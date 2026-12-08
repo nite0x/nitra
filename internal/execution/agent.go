@@ -146,6 +146,10 @@ func executeRequestWithSessions(ctx context.Context, r Request, openSessions fun
 		return installer.Diagnose(ctx, openSessions), nil
 	case "cursor-diagnostics":
 		return cursor.Diagnose(ctx, nil), nil
+	case "cursor-usage":
+		return cursor.ReadUsage(ctx)
+	case "agy-quota":
+		return agy.ReadQuota(ctx)
 	case "agy-diagnostics":
 		return agy.Diagnose(ctx, nil), nil
 	case "codex-install-status":

@@ -1,3 +1,4 @@
+import {AgentUsage} from "@/features/conversations/usage/agent-usage"
 import {uiText} from "@/shared/i18n"
 import type {Root} from "react-dom/client"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
@@ -37,6 +38,7 @@ interface WindowChromeProps {
   ready: boolean
   sidebarExpanded?: boolean
   toggleSidebar?: () => void
+  environment?: string
   activeView?: string
   canGoBack?: boolean
   canGoForward?: boolean
@@ -125,6 +127,7 @@ function WindowChrome(props: WindowChromeProps) {
         <TooltipContent side="right" className="window-header-tooltip">{settingsLabel}</TooltipContent>
       </Tooltip>}
       {companionButton}
+      <AgentUsage key={JSON.stringify([props.environment, props.activeView])} environment={props.environment || "local"} expanded={!!props.sidebarExpanded} />
     </div>
   </div></TooltipProvider>
 }

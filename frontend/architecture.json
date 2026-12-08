@@ -13,7 +13,7 @@
     "conversations": {"files": ["ui/browser.tsx", "model/changes.ts"]},
     "files": {},
     "git": {},
-    "projects": {},
+    "projects": {"conversations": ["list/browser.tsx"]},
     "issues": {},
     "tasks": {},
     "settings": {},

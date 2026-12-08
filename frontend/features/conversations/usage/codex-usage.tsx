@@ -1,4 +1,3 @@
-import {createAPIClient} from "@/core/api-client"
 import {uiText, uiLocale} from "@/shared/i18n"
 import {useEffect, useId, useRef, useState} from "react"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
@@ -6,10 +5,10 @@ import {Popover} from "radix-ui"
 import {Gauge, ChevronRight, RefreshCw, X} from "lucide-react"
 import "./codex-usage.css"
 
-interface LimitWindow { usedPercent?: number | null; windowDurationMins?: number | null; resetsAt?: number | null }
-interface LimitSnapshot { limitId?: string; limitName?: string; planType?: string; primary?: LimitWindow | null; secondary?: LimitWindow | null }
-interface ResetCard { id: string; resetType: string; status: string; expiresAt?: number | null; title?: string | null }
-export interface CodexRateLimits { rateLimits?: LimitSnapshot | null; rateLimitsByLimitId?: Record<string, LimitSnapshot>; rateLimitResetCredits?: {availableCount: number; credits?: ResetCard[] | null} | null; checkedAt?: number }
+import {type CodexRateLimits, type ResetCard, percent, quotaDuration, quotaRequest, quotaWindows, resetTime} from "./quota"
+
+export {type CodexRateLimits, quotaDuration, quotaWindows} from "./quota"
+
 interface Environment { id: string; name: string }
 interface ResetAttempt { idempotencyKey: string; creditId: string }
 const attemptKey = (environment: string) => `workhub:codex-reset-attempt:v1:${environment}`
@@ -25,38 +24,7 @@ export function availableResetCards(data?: CodexRateLimits) {
 }
 const cardName = (card: ResetCard) => card.title === "Full reset" ? uiText("完整重置卡") : card.title || uiText("额度重置卡")
 
-export function quotaWindows(data?: CodexRateLimits) {
-  const buckets = Object.entries(data?.rateLimitsByLimitId || {})
-  if (!buckets.length && data?.rateLimits) buckets.push([data.rateLimits.limitId || "codex", data.rateLimits])
-  return buckets.flatMap(([id, bucket]) => (["primary", "secondary"] as const).flatMap(key => {
-    const window = bucket[key]
-    if (!window) return []
-    const used = window.usedPercent
-    const remaining = typeof used === "number" && Number.isFinite(used) ? Math.max(0, Math.min(100, 100 - used)) : null
-    return [{ key: `${id}:${key}`, bucket: bucket.limitName || (id === "codex" ? "Codex" : id), id, plan: bucket.planType, ...window, remaining }]
-  }))
-}
-
-export function quotaDuration(minutes?: number | null) {
-  if (!minutes || minutes <= 0) return uiText("额度窗口")
-  if (minutes === 10080) return uiText("每周额度")
-  if (minutes % 1440 === 0) return uiText("{0} 天额度", minutes / 1440)
-  if (minutes % 60 === 0) return uiText("{0} 小时额度", minutes / 60)
-  return uiText("{0} 分钟额度", minutes)
-}
-
-const percent = (value: number) => `${Number(value.toFixed(1))}%`
-const resetTime = (seconds?: number | null) => seconds && seconds > 0 ? new Date(seconds * 1000).toLocaleString(uiLocale(), { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit", hour12:false }) : null
 const visible = () => !document.hidden && !document.documentElement.hasAttribute("data-workspace-inactive") && !(document.documentElement.hasAttribute("data-workspace-conversation") && !document.documentElement.hasAttribute("data-workspace-navigation"))
-
-async function quotaRequest<T>(path: string, environment: string, init: RequestInit = {}): Promise<T> {
-  const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || ""
-  const request = createAPIClient({
-    token, context: () => ({environment, revision:0}),
-    read: (url, options) => fetch(url, options), text:uiText,
-  })
-  return request<T>(path, {...init, environment})
-}
 
 export function CodexUsage({ portal, placement = "sidebar" }: { portal: HTMLElement; placement?: "header" | "sidebar" }) {
   const title = useId()

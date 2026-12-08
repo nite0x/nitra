@@ -13,6 +13,13 @@ function readResourceLocation(route) {
   const params = new URLSearchParams(query);
   const directory = params.get('directory') || '';
   resourceLocation = { key, directory, locate: !!directory && /^\/projects\/[\w-]+$/.test(pathname) };
+  if (state.view === 'projects' && projectDetailOpen) {
+    const view = projectDetailView(state.selectedProject);
+    view.selectedDirectory = window.WorkHubUI.conversationPathKey(directory);
+    if (params.get('missing') === '1') view.missingExpanded = true;
+    const project = state.projects.find(project => project.id === state.selectedProject);
+    if (project?.worktrees.some(tree => (tree.missing || tree.prunable) && window.WorkHubUI.conversationPathKey(tree.path) === view.selectedDirectory)) view.missingExpanded = true;
+  }
   if (!resourceLocation.locate) return;
   if (state.view === 'projects' && projectDetailOpen) {
     const view = projectDetailView(state.selectedProject);

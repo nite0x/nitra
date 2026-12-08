@@ -53,6 +53,11 @@ type Service struct {
 	catalogMu         sync.Mutex
 	catalogs          map[string]*catalogEntry
 	cloudCatalogCache *cloudCatalogEntry
+	agyQuotaMu        sync.Mutex
+	agyQuota          []agy.QuotaGroup
+	agyQuotaAt        time.Time
+	cursorUsageMu     sync.Mutex
+	cursorUsage       *cursor.Usage
 	rateLimitsMu      sync.Mutex
 	rateLimits        *RateLimitsResponse
 	bridges           map[string]*terminalBridge

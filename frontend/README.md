@@ -21,7 +21,7 @@ frontend/
       runtime/                  Controller, drafts, history and reading lifetime
       ui/                       Chat panels, questions, context and media
       voice/                    Dictation transport and composer integration
-      usage/                    Codex usage display
+      usage/                    Agent usage and Codex quota details
       components/assistant-ui/  Registry-derived conversation components
       bridge.tsx                Conversation methods exposed to native controllers
     files/                      File browser, diffs and lazy source viewer

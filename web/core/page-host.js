@@ -598,6 +598,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
     const rpState = rightPanelStore.getState();
     if (controls) window.WorkHubLayout.renderChrome(controls, {
       ready,
+      environment: page?.snapshot.environment || 'local',
       sidebarExpanded: sidebarExpanded(),
       toggleSidebar,
       activeView,

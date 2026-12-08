@@ -77,6 +77,12 @@ The conversation header lists directories with branch, access and validation sta
 
 When two active agents can write to the same directory, Yolu asks for explicit confirmation to share it. Choose an independent worktree to isolate the checkouts. Read-only and dynamic access depend on the provider and live protocol. Inspect the directory's reported status before sending, and answer an agent's structured access request in the conversation when supported.
 
+### Agent usage
+
+Open **Agent usage** beside Settings in the navigator to see the active execution environment's account quotas. Codex and Antigravity show their quota windows. Cursor shows the account's model pools and any reported on-demand spend directly in the panel. Missing limits remain unknown rather than becoming zero usage. Refresh reads the provider again; a failed refresh retains the last result for the same environment and labels it as stale.
+
+Quota reads use the provider login on the execution host. For a Cursor authentication error, run `cursor-agent login` on that host. For an Antigravity authentication error, run `agy` there and complete sign-in. A DNS or network timeout does not prove the login expired: check that host's DNS, Google/Cursor service connectivity and `HTTPS_PROXY` configuration. Desktop processes inherit their launch environment; restart Yolu after changing proxy environment variables. Quota reads do not initiate interactive login or modify network settings.
+
 ### Project memory
 
 Desktop installations with Engram Core make project memory available to managed local Codex conversations whose primary directory belongs to a registered project. Yolu stores memory in its application data for that project, so separate conversations and worktrees of the same project can search the same entries.

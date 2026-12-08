@@ -134,7 +134,7 @@ test('the first completed check enables project actions even with no Git changes
   await h.refresh(snapshot());
   assert.equal(h.element('#content').writes, writes + 1);
   assert.equal(markup(h.element('#content').innerHTML).querySelector('[data-project-open-primary]').disabled, false);
-  assert.equal(markup(h.element('#content').innerHTML).querySelector('.directory-local-status').textContent, '干净');
+  assert.equal(markup(h.element('#content').innerHTML).querySelector('.directory-identity-main').textContent.includes('无未提交改动'), true);
 });
 
 test('real status changes are rendered, including errors and branch drift', async () => {

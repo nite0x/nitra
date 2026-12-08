@@ -2,6 +2,8 @@ package session
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,8 +26,11 @@ type agyPromptGroup struct {
 // Native user echoes can precede the RPC reply and the next assistant update.
 // Insert the supplement at the echo, or at acknowledgement if agy omits it.
 type agySupplement struct {
-	input SteerTurnInput
-	shown bool
+	input  SteerTurnInput
+	shown  bool
+	echo   chan struct{}
+	text   string
+	images []string
 }
 
 func (g *agyPromptGroup) observe(update acp.SessionUpdate) {
@@ -34,8 +39,16 @@ func (g *agyPromptGroup) observe(update acp.SessionUpdate) {
 		return
 	}
 	text, images := decodeACPContentBlock(update.Content)
-	if (text != "" && text == d.input.Text) || (len(images) > 0 && len(d.input.Images) > 0 && images[0] == d.input.Images[0]) {
+	if text != "" {
+		if !strings.HasPrefix(d.input.Text, d.text+text) {
+			return
+		}
+		d.text += text
+	}
+	d.images = append(d.images, images...)
+	if d.text == d.input.Text && slices.Equal(d.images, d.input.Images) {
 		g.show(d)
+		close(d.echo)
 	}
 }
 
@@ -81,37 +94,61 @@ func (a *Service) submitAgySteer(ctx context.Context, run *ChatRun, input SteerT
 	if err := a.Execution.Store.ReserveInput(ctx, run.session, input.RequestID, fingerprint); err != nil {
 		return nil, conversationStorageFailure(err)
 	}
-	d := &agySupplement{input: input}
+	d := &agySupplement{input: input, echo: make(chan struct{})}
 	g.delivery = d
 	g.pending.Add(1)
 	done := make(chan error, 1)
 	go func() {
 		defer g.pending.Done()
 		// An HTTP disconnect must not cancel the prompt or cause a second send.
-		var result acp.PromptResult
-		err := g.Client.Call(g.ctx, "session/prompt", map[string]any{"sessionId": run.session, "prompt": acpPromptBlocks(input.Text, input.Images)}, &result)
-		if err != nil || result.StopReason == "cancelled" {
-			run.mu.Lock()
-			g.uncertain = true
-			g.delivery = nil
-			run.mu.Unlock()
-			done <- uncertainAgySteer()
-			return
+		type reply struct {
+			result acp.PromptResult
+			err    error
+		}
+		replies := make(chan reply, 1)
+		go func() {
+			var result acp.PromptResult
+			err := g.Client.Call(g.ctx, "session/prompt", map[string]any{"sessionId": run.session, "prompt": acpPromptBlocks(input.Text, input.Images)}, &result)
+			replies <- reply{result, err}
+		}()
+		var response *reply
+		select {
+		case <-d.echo:
+			// A complete native echo confirms delivery before generation finishes.
+		case r := <-replies:
+			response = &r
+			if r.err != nil || r.result.StopReason == "cancelled" {
+				select {
+				case <-d.echo: // Delivery remains confirmed even if generation fails.
+				default:
+					run.mu.Lock()
+					g.uncertain = true
+					g.delivery = nil
+					run.mu.Unlock()
+					done <- uncertainAgySteer()
+					return
+				}
+			}
 		}
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		err = a.Execution.Store.AcceptInput(saveCtx, run.session, input.RequestID)
+		err := a.Execution.Store.AcceptInput(saveCtx, run.session, input.RequestID)
 		run.change(func(s *ChatState) {
 			g.show(d)
-			g.delivery = nil
 			s.Entries = g.reducer.entries()
 			s.AcceptedInputs = append(s.AcceptedInputs, input.RequestID)
 		})
 		if err != nil {
 			done <- conversationStorageFailure(err)
-			return
+		} else {
+			done <- nil
 		}
-		done <- nil
+		if response == nil {
+			<-replies
+		}
+		run.mu.Lock()
+		g.delivery = nil
+		run.mu.Unlock()
 	}()
 	return done, nil
 }

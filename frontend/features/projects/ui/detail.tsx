@@ -1,4 +1,4 @@
-import {Activity, ChevronRight, Folder, ListTodo, GitBranchPlus, Maximize2, MessageSquare, MoreHorizontal, Pencil, Plus, RefreshCw, X} from "lucide-react"
+import {ChevronDown, ChevronRight, Folder, ListTodo, GitBranchPlus, Maximize2, MoreHorizontal, Plus, RefreshCw, SquarePen, Trash2} from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {NativeSelect, NativeSelectOption} from "@/shared/ui/primitives/native-select"
 import {Action} from "@/shared/ui/actions/button"
@@ -8,7 +8,8 @@ import {ResourceIcon} from "@/shared/ui/resource-icons"
 import {ResourceSwitcherTrigger} from "@/shared/ui/list-controls"
 import {conversationPathKey} from "@/shared/lib/workspace-identity"
 import {conversationStatusMatches} from "@/entities/conversations/status"
-import {DirectoryPath, ProjectConversationFeedback, WorkingDirectoryCard, directoryHasIssue, directoryNames, directoryNeedsAttention, directoryUsable, type DirectoryCardState, type ProjectConversations} from "./working-directories"
+import {ConversationList} from "@/features/conversations/list/browser"
+import {ProjectConversationFeedback, WorkingDirectoryCard, directoryHasIssue, directoryNames, directoryNeedsAttention, directoryUsable, directoryBranch, type DirectoryCardState, type ProjectConversations} from "./working-directories"
 import type {Project} from "@/entities/projects/model"
 import type {Session} from "@/entities/conversations/catalog"
 
@@ -16,7 +17,7 @@ export type DirectoryFilter = "all" | "dirty" | "active" | "clean" | "issues"
 export type DirectorySort = "recent" | "name" | "changes"
 export type ProjectDetailView = {
   filter: DirectoryFilter; sort: DirectorySort; cards: Map<string, DirectoryCardState>
-  conversations: ProjectConversations; directory?: string; readOnly?: boolean
+  conversations: ProjectConversations; directory?: string; readOnly?: boolean; selectedDirectory?: string; missingExpanded?: boolean
 }
 
 export function ProjectDetail({project, tool, view}: {project: Project; tool: ProjectOpenTool; view: ProjectDetailView}) {
@@ -38,7 +39,7 @@ export function ProjectDetail({project, tool, view}: {project: Project; tool: Pr
     const primary = key === mainKey
     const name = resolvedNames.get(key) ?? tree.path
     const related = sessionsByPath.get(key) ?? []
-    return {tree, primary, name, related, state: cards.get(key) ?? {expanded: primary || key === directory}}
+    return {tree, primary, name, related, state: cards.get(key) ?? {expanded:true}}
   })
   const visible = items.filter(({tree, related}) => {
     switch (filter) {
@@ -58,9 +59,19 @@ export function ProjectDetail({project, tool, view}: {project: Project; tool: Pr
   const totalChanges = items.reduce((total, {tree}) => total + (directoryUsable(tree) ? tree.dirty || 0 : 0), 0)
   const totalRunning = sessions.filter(session => conversationStatusMatches(session, "running")).length
   const unknownSessions = !sessions.length && !!(conversations.loading || conversations.error)
-  const unknownStatus = items.some(({tree}) => !directoryUsable(tree))
+  const unknownStatus = items.some(({tree}) => !tree.missing && !tree.prunable && !directoryUsable(tree))
   const main = items.find(item => item.primary)
-  const allExpanded = visible.every(({state}) => state.expanded)
+  const selected = items.find(item => conversationPathKey(item.tree.path) === view.selectedDirectory)
+    ?? items.find(item => conversationPathKey(item.tree.path) === directory) ?? main ?? items[0]
+  const missing = items.filter(({tree}) => tree.missing || tree.prunable)
+  const groups = [
+    {label: uiText("置顶"), entries: visible.filter(item => item.primary && !item.tree.missing && !item.tree.prunable)},
+    {label: uiText("活跃 Worktree"), entries: visible.filter(item => !item.primary && !item.tree.missing && !item.tree.prunable)},
+  ]
+
+  const showWorktreeNav = items.length > 1 || missing.length > 0 || filter !== "all"
+  const selectedSessions = selected?.related ?? []
+  const selectedUsable = directoryUsable(selected?.tree)
 
   return <div className="resource-detail-content project-detail-content" data-project-id={project.id}>
     <header className="project-detail-heading desktop-pane-header">
@@ -71,6 +82,12 @@ export function ProjectDetail({project, tool, view}: {project: Project; tool: Pr
         <h2 tabIndex={-1} data-detail-focus="project-title" title={project.name}>{project.name}</h2>
         <ResourceSwitcherTrigger kind="project" />
       </div>
+      <ul className="project-detail-summary" aria-label={uiText("项目摘要")}>
+        <li className="project-summary-stat">{uiText("{0} 个目录", items.length)}</li>
+        <li className="project-summary-stat">{unknownStatus ? "—" : totalChanges}{uiText("项本地变更")}</li>
+        <li><Action action="project-conversations" id={project.id} variant="ghost" className="project-summary-stat">{unknownSessions ? "—" : sessions.length}{uiText("条项目对话")}</Action></li>
+        <li className="project-summary-stat">{unknownSessions ? "—" : totalRunning}{uiText("个运行中 Agent")}</li>
+      </ul>
       <div className="project-detail-actions">
         <Action action="new-worktree" id={project.id} variant="ghost" size="icon-sm" title={uiText("创建 Worktree")} aria-label={uiText("创建 Worktree")} disabled={!!project.error}><GitBranchPlus aria-hidden="true" /></Action>
         <details className="workspace-project-details project-more"><summary title={uiText("更多项目操作")} aria-label={uiText("更多项目操作")}><MoreHorizontal aria-hidden="true" /></summary>
@@ -86,57 +103,55 @@ export function ProjectDetail({project, tool, view}: {project: Project; tool: Pr
       </div>
     </header>
     <div className="project-detail-workspace" id="projectDetailWorkspace">
-    <div className="project-detail-body">
-      {directory && project.status_updated_at && !project.refreshing && !items.some(item => conversationPathKey(item.tree.path) === directory) && <Feedback tone="error">{uiText("此工作目录已不存在或不再属于该项目。")}</Feedback>}
-      <div className="project-detail-overview">
-        {items.length !== 1 ? <DirectoryPath path={project.path} project /> : null}
-        {!project.error ? <ul className="project-detail-summary" aria-label={uiText("项目摘要")}>
-          <li><Action action="project-directory-reset" id={project.id} variant="ghost" className="project-summary-stat" data-active={filter === "all" ? undefined : "false"}><Folder aria-hidden="true" /><strong>{project.refreshing && !items.length ? "…" : items.length}</strong>{uiText("个工作目录")}</Action></li>
-          <li title={unknownStatus ? uiText("部分工作目录的 Git 状态暂不可用") : undefined}><Action action="project-directory-filter" id={project.id} data-filter="dirty" variant="ghost" className="project-summary-stat" data-tone={totalChanges ? "warning" : undefined} data-zero={!totalChanges && !unknownStatus || undefined} aria-pressed={filter === "dirty"}><Pencil aria-hidden="true" /><strong>{unknownStatus ? items.some(({tree}) => directoryUsable(tree)) ? `${totalChanges}+` : "—" : totalChanges}</strong>{uiText("项本地变更")}</Action></li>
-          <li><Action action="project-conversations" id={project.id} variant="ghost" className="project-summary-stat" data-zero={!unknownSessions && !sessions.length || undefined}><MessageSquare aria-hidden="true" /><strong>{unknownSessions ? "—" : sessions.length}</strong>{uiText("条项目对话")}</Action></li>
-          <li><span className="project-summary-stat" data-tone={totalRunning ? "primary" : undefined} data-zero={!unknownSessions && !totalRunning || undefined}><Activity aria-hidden="true" /><strong>{unknownSessions ? "—" : totalRunning}</strong>{uiText("个运行中 Agent")}</span></li>
-        </ul> : null}
+      <div className="project-detail-body project-studio-layout">
+        <div className="project-main-pane">
+          {directory && project.status_updated_at && !project.refreshing && !items.some(item => conversationPathKey(item.tree.path) === directory) ? <Feedback tone="error">{uiText("此工作目录已不存在或不再属于该项目。")}</Feedback> : null}
+          {project.error ? <Feedback tone="error">{project.error}<Action action="project-refresh" id={project.id}>{uiText("重新检查")}</Action></Feedback> : selected ? <>
+            <WorkingDirectoryCard project={project.id} tree={selected.tree} name={selected.name} tool={tool} primary={selected.primary} readOnly={readOnly} />
+            <aside id="projectFilesPane" className="project-files-pane" aria-label={uiText("文件与改动")} hidden={!selectedUsable}>
+              <header className="project-files-heading">
+                <h3>{uiText("文件与改动")}</h3>
+                <span id="projectFilesDirectory" />
+                <Action action="project-directory-files-expand" variant="ghost" size="icon-sm" title={uiText("全屏查看文件")} aria-label={uiText("全屏查看文件")} aria-pressed={false}><Maximize2 aria-hidden="true" /></Action>
+              </header>
+              <div id="projectFilesMount" />
+            </aside>
+          </> : <div className="project-detail-empty" role="status">{project.refreshing ? uiText("正在发现工作目录…") : uiText("尚未发现工作目录，请检查项目路径后重新扫描。")}<Action action="project-refresh" id={project.id}>{uiText("重新检查")}</Action></div>}
+        </div>
+        <aside className="project-right-rail" aria-label={uiText("工作目录与关联对话")}>
+          {showWorktreeNav ? <nav className="project-worktree-nav" aria-label={uiText("项目工作目录")}>
+            <div className="project-rail-heading">
+              <h3>{uiText("工作目录")}<span>{items.length}</span></h3>
+              <div className="project-directory-controls">
+                <NativeSelect size="sm" defaultValue={filter} data-project-directory-filter aria-label={uiText("筛选工作目录")}>
+                  <NativeSelectOption value="all">{uiText("全部目录")}</NativeSelectOption><NativeSelectOption value="dirty">{uiText("有改动")}</NativeSelectOption><NativeSelectOption value="active">{uiText("有对话")}</NativeSelectOption><NativeSelectOption value="clean">{uiText("干净")}</NativeSelectOption><NativeSelectOption value="issues">{uiText("需要处理 ·")} {issueCount}</NativeSelectOption>
+                </NativeSelect>
+                <NativeSelect size="sm" defaultValue={sort} data-project-directory-sort aria-label={uiText("排序工作目录")}><NativeSelectOption value="recent">{uiText("最近使用")}</NativeSelectOption><NativeSelectOption value="name">{uiText("名称")}</NativeSelectOption><NativeSelectOption value="changes">{uiText("改动数量")}</NativeSelectOption></NativeSelect>
+              </div>
+            </div>
+            <div className="project-worktree-scroll">
+              {groups.filter(group => group.entries.length > 0).map(group => <section key={group.label} className="project-worktree-group"><h4>{group.label}<span>{group.entries.length}</span></h4>{group.entries.map(item => <Action key={item.tree.path} action="project-directory-select" id={project.id} data-path={item.tree.path} variant="ghost" className="project-worktree-row justify-start h-auto" aria-pressed={selected === item}>
+                <Folder aria-hidden="true" /><span><strong title={item.name}>{item.name}</strong><small title={item.tree.path}>{directoryBranch(item.tree)}</small></span>{item.tree.error ? <span className="project-worktree-badge" title={item.tree.error}>{uiText("读取失败")}</span> : item.tree.dirty ? <span className="project-worktree-badge">{item.tree.dirty}</span> : null}
+              </Action>)}</section>)}
+              {missing.length ? <section className="project-worktree-group project-missing-group">
+                <Action action="project-directory-missing-toggle" id={project.id} variant="ghost" aria-expanded={!!view.missingExpanded} aria-controls="projectMissingDirectories">{view.missingExpanded ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}{uiText("失效目录")}<span>{missing.length}</span></Action>
+                <span title={uiText("失效目录清理接口暂不可用")}><Action action="project-directory-cleanup-missing" id={project.id} variant="ghost" disabled><Trash2 aria-hidden="true" />{uiText("一键清理")}</Action></span>
+                <div id="projectMissingDirectories" hidden={!view.missingExpanded}>{missing.map(item => <div key={item.tree.path} className="project-missing-row"><Action action="project-directory-select" id={project.id} data-path={item.tree.path} variant="ghost" className="project-worktree-row justify-start h-auto" aria-pressed={selected === item}><span><strong title={item.name}>{item.name}</strong><small title={item.tree.path}>{uiText("目录丢失")}</small></span></Action><span title={uiText("失效目录清理接口暂不可用")}><Action action="project-directory-cleanup-missing" id={project.id} data-path={item.tree.path} variant="ghost" size="icon-sm" aria-label={uiText("清理失效目录")} disabled><Trash2 aria-hidden="true" /></Action></span></div>)}</div>
+              </section> : null}
+            </div>
+          </nav> : null}
+          <section className="project-conversations-pane" aria-label={uiText("关联对话")}>
+            <div className="project-rail-heading">
+              <h3>{uiText("关联对话")}<span>{selectedSessions.length}</span></h3>
+              {selected ? <Action action="project-conversation-new" id={project.id} data-path={selected.tree.path} variant="ghost" size="icon-sm" disabled={!selectedUsable || readOnly} title={uiText("在此目录新建对话")} aria-label={uiText("在此目录新建对话")}><SquarePen aria-hidden="true" /></Action> : null}
+            </div>
+            <div className="project-conversations-scroll">
+              {conversations.error && selectedSessions.length ? <ProjectConversationFeedback project={project.id} conversations={conversations} /> : null}
+              <ConversationList sessions={selectedSessions} showDirectory={false} showContext={false} loading={conversations.loading && !selectedSessions.length} error={!!conversations.error && !selectedSessions.length} canCreate={false} projectAction={project.id} />
+            </div>
+          </section>
+        </aside>
       </div>
-      {project.error ? <Feedback tone="error"><p className="m-0">{uiText("项目读取失败：")}{project.error}</p><Action action="project-refresh" id={project.id}>{uiText("重新检查")}</Action></Feedback> : <section className="project-directories-section" aria-labelledby="projectDirectoriesTitle">
-          <div className="resource-section-heading project-directories-heading">
-            <h3 id="projectDirectoriesTitle">{uiText("工作目录")} <span className="resource-section-count">{visible.length}</span></h3>
-            {items.length > 1 ? <div className="project-directory-controls">
-              <Action action="project-directory-expand-all" id={project.id} data-expand={String(!allExpanded)} data-detail-focus="expand-all" variant="ghost" disabled={!visible.length}>{allExpanded && visible.length ? uiText("全部收起") : uiText("全部展开")}</Action>
-              <span className="project-directory-select"><NativeSelect size="sm" className="h-[26px] border-transparent bg-muted py-0 text-xs shadow-none" defaultValue={filter} data-project-directory-filter data-detail-focus="directory-filter" aria-label={uiText("筛选工作目录")}>
-                <NativeSelectOption value="all">{uiText("全部目录")}</NativeSelectOption>
-                <NativeSelectOption value="dirty">{uiText("有改动")}</NativeSelectOption>
-                <NativeSelectOption value="active">{uiText("有对话")}</NativeSelectOption>
-                <NativeSelectOption value="clean">{uiText("干净")}</NativeSelectOption>
-                {issueCount || filter === "issues" ? <NativeSelectOption value="issues">{uiText("需要处理 ·")} {issueCount}</NativeSelectOption> : null}
-              </NativeSelect></span>
-              <span className="project-directory-select"><NativeSelect size="sm" className="h-[26px] border-transparent bg-muted py-0 text-xs shadow-none" defaultValue={sort} data-project-directory-sort data-detail-focus="directory-sort" aria-label={uiText("排序工作目录")}>
-                <NativeSelectOption value="recent">{uiText("最近使用")}</NativeSelectOption>
-                <NativeSelectOption value="name">{uiText("名称")}</NativeSelectOption>
-                <NativeSelectOption value="changes">{uiText("改动数量")}</NativeSelectOption>
-              </NativeSelect></span>
-            </div> : null}
-          </div>
-          {visible.length ? <section className="working-directory-cards" aria-label={uiText("项目工作目录")}>{visible.map(({tree, name, primary, state, related}) =>
-            <WorkingDirectoryCard key={tree.path} project={project.id} tree={tree} name={name} tool={tool} primary={primary} state={state} sessions={related} conversations={conversations} readOnly={readOnly} />)}</section>
-            : <div className="project-detail-empty" role="status">{items.length ? <>
-              {filter === "active" && unknownSessions ? <ProjectConversationFeedback conversations={conversations} project={project.id} /> : uiText("没有符合筛选条件的工作目录")}
-              <Action action="project-directory-reset" id={project.id} data-detail-focus="directory-filter">{uiText("查看全部目录")}</Action>
-            </> : <>{project.refreshing ? uiText("正在发现工作目录…") : uiText("尚未发现工作目录，请检查项目路径后重新扫描。")}
-              {!project.refreshing ? <Action action="project-refresh" id={project.id}>{uiText("重新检查")}</Action> : null}</>}
-            </div>}
-        </section>}
-    </div>
-    {/* biome-ignore lint/a11y/useSemanticElements: This focusable splitter uses pointer and keyboard resizing, rather than a static horizontal rule. */}
-    <div id="projectFilesResize" className="reading-splitter project-files-resize" role="separator" aria-valuenow={0} tabIndex={0} aria-label={uiText("调整文件预览区域大小")} aria-orientation="vertical" hidden />
-    <aside id="projectFilesPane" className="project-files-pane" aria-label={uiText("文件与改动")} hidden>
-      <header className="project-files-heading">
-        <h3>{uiText("文件与改动")}</h3>
-        <span id="projectFilesDirectory" />
-        <Action action="project-directory-files-expand" variant="ghost" size="icon-sm" title={uiText("全屏查看文件")} aria-label={uiText("全屏查看文件")} aria-pressed={false}><Maximize2 aria-hidden="true" /></Action>
-        <Action action="project-directory-files-close" variant="ghost" size="icon-sm" title={uiText("关闭文件预览")} aria-label={uiText("关闭文件预览")}><X aria-hidden="true" /></Action>
-      </header>
-      <div id="projectFilesMount" />
-    </aside>
     </div>
   </div>
 }

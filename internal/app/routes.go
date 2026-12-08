@@ -45,6 +45,17 @@ func (a *App) handler() http.Handler {
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
+	mux.HandleFunc("POST /api/cursor/open-usage", func(w http.ResponseWriter, r *http.Request) {
+		if isBrowserRequest(r) {
+			httpx.WriteError(w, http.StatusForbidden, "请在浏览器中打开 Cursor 用量页")
+			return
+		}
+		if err := platform.OpenExternal("https://cursor.com/dashboard/usage"); err != nil {
+			httpx.WriteError(w, http.StatusInternalServerError, "无法打开 Cursor 用量页")
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
 	mux.HandleFunc("GET /api/resource-icons", a.resourceIconsHandler)
 	mux.HandleFunc("PUT /api/resource-icons", a.resourceIconsHandler)
 	mux.HandleFunc("GET /api/settings/language", a.languageHandler)

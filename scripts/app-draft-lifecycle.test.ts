@@ -57,3 +57,24 @@ test('restoring a cloud conversation draft preserves the session capability rest
   assert.equal(owner.getSnapshot().draft, draft.text)
   assert.deepEqual(owner.getSnapshot().capabilities, {steer:false,fork:false,handoff:false,rate_limits:false,voice:false})
 })
+
+test('late supplement confirmation clears only its restored draft, attachments and error', async t => {
+  const {ChatController} = await import('../frontend/features/conversations/runtime/controller')
+  const owner = new ChatController({environment:'local',created() {},close() {},request:async <T>() => ({} as T),stream:async () => {throw new Error('unused')}})
+  t.after(() => owner.dispose())
+  const state = owner as unknown as {supplement?:{id:string;text:string;attachments:typeof owner.draftAttachments;error?:string};pending?:{request_id:string};apply: (chat:ReturnType<typeof owner.getSnapshot>['chat']) => void;update:(patch:Record<string,unknown>) => void}
+  const sent = restoreImages([{id:'sent',name:'sent.png',contentType:'image/png',url:'data:image/png;base64,eA=='}])
+  const added = restoreImages([{id:'new',name:'new.png',contentType:'image/png',url:'data:image/png;base64,eQ=='}])
+  for (const edited of [false,true]) {
+    state.supplement = {id:'receipt',text:'sent text',attachments:sent,error:'unconfirmed'}
+    state.pending = {request_id:'receipt'}
+    owner.draftAttachments = [...sent,...added]
+    state.update({draft:edited ? 'new text' : 'sent text',error:edited ? 'other error' : 'unconfirmed'})
+    state.apply({...owner.getSnapshot().chat,accepted_inputs:['receipt']})
+    assert.equal(owner.getSnapshot().draft,edited ? 'new text' : '')
+    assert.equal(owner.getSnapshot().error,edited ? 'other error' : '')
+    assert.deepEqual(owner.draftAttachments.map(a => a.id),['new'])
+    assert.equal(state.pending,undefined)
+    assert.equal(state.supplement,undefined)
+  }
+})

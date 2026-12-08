@@ -11,6 +11,12 @@ import (
 	"worktree-hub/internal/platform"
 )
 
+func (s *Store) CountProviderSessions(ctx context.Context, provider string) (int, error) {
+	var count int
+	err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM sessions WHERE provider = ?`, provider).Scan(&count)
+	return count, err
+}
+
 func migrateSessions(tx *sql.Tx) error {
 	_, err := tx.Exec(`
 CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY);

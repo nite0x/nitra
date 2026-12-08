@@ -24,12 +24,18 @@ type SteerTurnInput struct {
 	TurnID    string   `json:"turn_id"`
 }
 
+var errSteerPending = errors.New("supplement delivery pending")
+
 func (a *Service) ChatSteerHandler(w http.ResponseWriter, r *http.Request) {
 	var input SteerTurnInput
 	if !httpx.DecodeLimit(w, r, &input, chatRequestLimit) {
 		return
 	}
 	state, err := a.SteerTurn(r.Context(), r.PathValue("session"), input)
+	if errors.Is(err, errSteerPending) {
+		httpx.WriteJSON(w, 200, map[string]any{"chat": state, "accepted": "", "pending": true})
+		return
+	}
 	if err != nil {
 		writeConversationError(w, err)
 		return
@@ -102,7 +108,7 @@ func (a *Service) SteerTurn(ctx context.Context, session string, input SteerTurn
 		case <-ctx.Done():
 			return ChatState{}, uncertainAgySteer()
 		case <-timer.C:
-			return ChatState{}, uncertainAgySteer()
+			return run.snapshot(), errSteerPending
 		}
 	}
 	run.mu.Lock()

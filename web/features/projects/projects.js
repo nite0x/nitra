@@ -6,6 +6,38 @@ let projectAddedCallback = null;
 let projectScan = null;
 let projectOpenTool;
 let projectFilter = 'all';
+let projectListMode = 'list';
+let projectActivity = {sessions:[], loading:true};
+let projectActivityEnvironment = '';
+let projectActivityPending = null;
+let projectActivityCheckedAt = 0;
+function refreshProjectActivity(force = false) {
+  if (state.view !== 'projects' || projectDetailOpen || window.WorkHubPage?.active === false) return;
+  const environment = activeEnvironment;
+  if (projectActivityEnvironment !== environment) {
+    projectActivityEnvironment = environment;
+    projectActivity = {sessions:[], loading:true};
+    projectActivityCheckedAt = 0;
+    projectActivityPending = null;
+  }
+  if (projectActivityPending || (!force && Date.now() - projectActivityCheckedAt < 10000)) return projectActivityPending;
+  projectActivityCheckedAt = Date.now();
+  const pending = conversationRequests.load(api, environment, '', force).then(
+    result => ({sessions:Array.isArray(result.sessions) ? result.sessions : [], error:result.error}),
+    error => ({sessions:projectActivity.sessions, error:error.message}),
+  ).then(result => {
+    if (environment !== projectActivityEnvironment || projectActivityPending !== pending) return;
+    projectActivityPending = null;
+    projectActivity = result;
+    if (activeEnvironment === environment && state.view === 'projects' && !projectDetailOpen && window.WorkHubPage?.active !== false) render();
+  });
+  projectActivityPending = pending;
+  return pending;
+}
+// TODO: Connect single and bulk missing-worktree metadata cleanup when a backend
+// capability exists. The current worktree DELETE endpoint rejects missing paths.
+function cleanupMissingProjectDirectories(_project, _paths) { return false; }
+
 let projectDetailOpen = false;
 const projectDetailViews = new Map();
 function projectDetailView(id) {
@@ -88,6 +120,7 @@ document.addEventListener('scroll', positionOpenWorkspaceMenus, true);
 window.addEventListener('resize', positionOpenWorkspaceMenus);
 
 function renderProjects() {
+  void refreshProjectActivity();
   const status = !state.loaded ? 'loading' : !state.projects.length ? 'empty' : undefined;
   const text = projectDetailOpen ? '' : $('#search').value.trim().toLowerCase();
   const projects = state.projects.filter(p => `${p.name} ${p.path}`.toLowerCase().includes(text));
@@ -102,7 +135,7 @@ function renderProjects() {
   }
   return window.WorkHubUI.projects(projects, state.selectedProject, preferredProjectOpenTool(), projectFilter, projectDetailOpen, {
     ...view, directory:window.WorkHubUI.conversationPathKey(resourceLocation.directory), readOnly:sessionReadOnly,
-  }, !!text, status);
+  }, !!text, status, projectListMode, projectActivityEnvironment === activeEnvironment ? projectActivity : {sessions:[], loading:true});
 }
 
 let renderedProjectDetail = '';
@@ -167,8 +200,9 @@ function renderProjectPage(markup) {
   if (!list.contains(toolbar)) list.prepend(toolbar);
   if (!toolbar.contains($('#projectAddButton'))) toolbar.querySelector('.toolbar-actions').append($('#projectAddButton'));
   if (!$('#projectEnvironmentSlot').contains($('#projectEnvironmentWrap'))) $('#projectEnvironmentSlot').append($('#projectEnvironmentWrap'));
-  if (renderedProjectFilters !== filterMarkup || !$('#projectListFilterSlot').firstElementChild) {
-    $('#projectListFilterSlot').replaceChildren(filters);
+  if (renderedProjectFilters !== filterMarkup) {
+    const currentFilters = list.querySelector('.project-filters');
+    if (currentFilters !== filters) currentFilters?.replaceWith(filters);
     renderedProjectFilters = filterMarkup;
   }
   syncProjectFiles();
@@ -183,61 +217,58 @@ let projectFilesIdentity = '';
 let projectFilesMount;
 let projectFilesHandle;
 let disposeProjectFilesResize;
+function selectedProjectWorktree(project, view) {
+  if (!project?.worktrees?.length) return null;
+  const pathKey = window.WorkHubUI.conversationPathKey;
+  const mainKey = pathKey(project.path);
+  const routeKey = pathKey(resourceLocation.directory);
+  return project.worktrees.find(item => pathKey(item.path) === view.selectedDirectory)
+    || project.worktrees.find(item => pathKey(item.path) === routeKey)
+    || project.worktrees.find(item => pathKey(item.path) === mainKey)
+    || project.worktrees[0];
+}
 function syncProjectFiles() {
   const workspace = $('#projectDetailWorkspace');
   const mount = $('#projectFilesMount');
   if (!workspace || !mount) return;
   const view = projectDetailView(state.selectedProject);
-  const files = view.files;
   const project = state.projects.find(item => item.id === state.selectedProject);
-  const tree = project?.worktrees.find(item => item.path === files?.path);
+  const tree = selectedProjectWorktree(project, view);
   const available = !!tree && !project.error && !tree.missing && !tree.error && !tree.prunable && !tree.bare && !!tree.status_updated_at;
-  const open = projectDetailOpen && !!files?.open && available;
+  const open = projectDetailOpen && available;
+  const files = view.files?.path === tree?.path ? view.files : null;
+  const mode = files?.mode || (tree?.dirty ? 'working' : 'all');
+  const expanded = open && !!files?.expanded;
   workspace.toggleAttribute('data-files-open', open);
-  workspace.toggleAttribute('data-files-expanded', open && !!files.expanded);
-  $('#projectFilesPane').hidden = !open;
-  $('#projectFilesResize').hidden = !open || !!files?.expanded;
-  $('#projectFilesDirectory').textContent = tree ? tree.branch || tree.path.split(/[\\/]/).filter(Boolean).at(-1) : '';
-  $('#projectFilesDirectory').title = tree?.path || '';
-  const expand = workspace.querySelector('[data-action="project-directory-files-expand"]');
-  expand.setAttribute('aria-pressed', String(!!files?.expanded));
-  expand.setAttribute('aria-label', files?.expanded ? uiText("还原") : uiText("全屏查看文件"));
-  expand.title = expand.getAttribute('aria-label');
-  for (const card of workspace.querySelectorAll('[data-directory-path]')) {
-    const current = open && card.dataset.directoryPath === files.path;
-    card.toggleAttribute('data-files-current', current);
-    card.querySelector('.directory-session-count')?.toggleAttribute('hidden', open);
-    const trigger = card.querySelector('[data-detail-focus="files"]');
-    trigger?.setAttribute('aria-expanded', String(current));
+  workspace.toggleAttribute('data-files-expanded', expanded);
+  const pane = $('#projectFilesPane');
+  if (pane) pane.hidden = !open;
+  const dirLabel = $('#projectFilesDirectory');
+  if (dirLabel) {
+    dirLabel.textContent = tree ? tree.branch || tree.path.split(/[\\/]/).filter(Boolean).at(-1) : '';
+    dirLabel.title = tree?.path || '';
   }
-  const identity = open ? JSON.stringify([activeEnvironment, project.id, files.path, files.mode]) : '';
+  for (const expand of workspace.querySelectorAll('[data-action="project-directory-files-expand"]')) {
+    expand.setAttribute('aria-pressed', String(expanded));
+    expand.setAttribute('aria-label', expanded ? uiText("还原") : uiText("全屏查看文件"));
+    expand.title = expand.getAttribute('aria-label');
+  }
+  const identity = open ? JSON.stringify([activeEnvironment, project.id, tree.path, files?.mode || '']) : '';
   if (identity !== projectFilesIdentity || mount !== projectFilesMount) {
     if (projectFilesMount) window.WorkHubUI.mountFileBrowser(projectFilesMount);
     projectFilesMount = mount;
     projectFilesIdentity = identity;
     if (identity) window.WorkHubUI.mountFileBrowser(mount, {
-      project:project.id, path:files.path, environment:activeEnvironment, request:api,
-      idPrefix:'projectFiles', initialMode:files.mode,
-      onOpenInPane: window.parent !== window ? file => window.dispatchEvent(new CustomEvent('workhub:open-file-pane', {detail:{environment:activeEnvironment,file:{projectId:project.id,cwd:files.path,git:true,...file}}})) : undefined,
+      project:project.id, path:tree.path, environment:activeEnvironment, request:api,
+      idPrefix:'projectFiles', initialMode:mode,
+      onOpenInPane: window.parent !== window ? file => window.dispatchEvent(new CustomEvent('workhub:open-file-pane', {detail:{environment:activeEnvironment,file:{projectId:project.id,cwd:tree.path,git:true,...file}}})) : undefined,
     });
   }
   const handle = $('#projectFilesResize');
-  if (handle !== projectFilesHandle) {
+  if (!handle) {
     disposeProjectFilesResize?.();
-    projectFilesHandle = handle;
-    try {
-      const width = Number(localStorage.getItem('workhub:project-files-width:v1'));
-      if (width >= 360) workspace.style.setProperty('--project-files-width', `${width}px`);
-    } catch { /* Optional storage. */ }
-    disposeProjectFilesResize = window.WorkHubUI.setupSplitResize({
-      handle, container:workspace, panel:$('#projectFilesPane'), axis:'x', direction:-1,
-      bounds:() => {
-        const width = workspace.getBoundingClientRect().width;
-        return width > 900 && workspace.hasAttribute('data-files-open') && !workspace.hasAttribute('data-files-expanded') ? {min:360, max:width - 360} : null;
-      },
-      resize:width => workspace.style.setProperty('--project-files-width', `${width}px`),
-      commit:() => {try {localStorage.setItem('workhub:project-files-width:v1', workspace.style.getPropertyValue('--project-files-width').replace('px',''));} catch { /* Optional storage. */ }},
-    });
+    disposeProjectFilesResize = null;
+    projectFilesHandle = null;
   }
 }
 window.addEventListener('pagehide', () => {
@@ -247,15 +278,28 @@ window.addEventListener('pagehide', () => {
 
 function changeProjectDirectories(action, target) {
   const view = projectDetailView(state.selectedProject);
+  if (action === 'project-directory-cleanup-missing') return cleanupMissingProjectDirectories(state.selectedProject, target.dataset.path ? [target.dataset.path] : []);
+  if (action === 'project-directory-missing-toggle') {
+    view.missingExpanded = !view.missingExpanded;
+    render(); return;
+  }
+  if (action === 'project-directory-select') {
+    view.selectedDirectory = window.WorkHubUI.conversationPathKey(target.dataset.path);
+    view.files = {path: target.dataset.path, expanded: false};
+    navigate(resourceDirectoryRoute('/projects/' + state.selectedProject, target.dataset.path));
+    render(); return;
+  }
   if (action === 'project-directory-files-close') {
-    if (view.files) { view.files.open = false; view.files.expanded = false; }
+    if (view.files) view.files.expanded = false;
     syncProjectFiles();
-    const origin = [...$('#projectDetail').querySelectorAll('[data-action="changes-open"][data-detail-focus="files"]')].find(button => button.dataset.path === view.files?.path);
-    (origin || $('#projectDetail h2'))?.focus({preventScroll:true});
     return;
   }
   if (action === 'project-directory-files-expand') {
-    if (view.files) view.files.expanded = !view.files.expanded;
+    const project = state.projects.find(item => item.id === state.selectedProject);
+    const tree = selectedProjectWorktree(project, view);
+    if (!tree) return;
+    const same = view.files?.path === tree.path;
+    view.files = {path: tree.path, mode: same ? view.files.mode : undefined, expanded: same ? !view.files.expanded : true};
     syncProjectFiles();
     return;
   }
@@ -617,13 +661,15 @@ for (const id of ['gitDialog','worktreeDialog']) {
 function captureProjectResourceView() {
   const detail = projectDetailView(state.selectedProject);
   const scroller = projectDetailOpen ? $('#projectDetail') : document.querySelector('.project-list-scroll');
-  return {search:$('#search').value, filter:projectDetailOpen ? detail.filter : projectFilter,
+  return {listMode:projectListMode, missingExpanded:!!detail.missingExpanded, search:$('#search').value, filter:projectDetailOpen ? detail.filter : projectFilter,
     sort:detail.sort, expanded:[...detail.cards].filter(([, card]) => card.expanded).map(([path]) => path), scrollTop:scroller?.scrollTop || 0};
 }
 let resourceScrollRestore = null;
 function restoreProjectResourceView(saved) {
   $('#search').value = typeof saved.search === 'string' ? saved.search.slice(0, 2000) : '';
   const detail = projectDetailView(state.selectedProject);
+  if (['list','card'].includes(saved.listMode)) projectListMode = saved.listMode;
+  if (typeof saved.missingExpanded === 'boolean') detail.missingExpanded = saved.missingExpanded;
   if (projectDetailOpen) {
     if (['all','dirty','active','clean','issues'].includes(saved.filter)) detail.filter = saved.filter;
     if (['recent','name','changes'].includes(saved.sort)) detail.sort = saved.sort;
@@ -631,7 +677,7 @@ function restoreProjectResourceView(saved) {
       detail.restoredExpanded = saved.expanded.filter(path => typeof path === 'string');
       for (const path of detail.restoredExpanded) detail.cards.set(path, {expanded:true});
     }
-  } else if (['all','dirty','error'].includes(saved.filter)) projectFilter = saved.filter;
+  } else if (['all','dirty','error','running','missing'].includes(saved.filter)) projectFilter = saved.filter;
   resourceScrollRestore = typeof saved.scrollTop === 'number' ? saved.scrollTop : 0;
   render();
 }

@@ -54,9 +54,74 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
     assert.equal(geometry.overflow,false);
     assert.equal(await page.evaluate(() => scrollX || scrollY),0);
   };
+  const usage = page.getByRole('button', {name:'Agent 使用量', exact:true});
+  const popup = page.getByRole('dialog', {name:'Agent 使用量'});
+  let quotaFails = false;
+  let agyHang = false;
+  await page.route('**/api/codex/rate-limits*', route => route.fulfill(quotaFails
+    ? {status:503,json:{error:'Quota temporarily unavailable'}}
+    : {json:{rateLimits:{primary:{windowDurationMins:300,usedPercent:25}}}}));
+  await page.route('**/api/agy/rate-limits*', route => agyHang ? undefined : route.fulfill({json:{groups:[{name:'Gemini',buckets:[
+    {id:'weekly',window:'weekly',remaining_fraction:0,reset_time:''},
+    {id:'5h',window:'5h',remaining_fraction:null,reset_time:''},
+  ]}]}}));
+  await page.route('**/api/cursor/usage*', route => route.fulfill({json:{windows:[{id:'auto',used_percent:22},{id:'api',used_percent:null},{id:'on_demand',used_percent:10,used_cents:100,limit_cents:1000}],unlimited:false,checked_at:1}}));
+  await usage.hover();
+  await expect(popup).toBeVisible();
+  await expect(popup.getByText('剩余 75%')).toBeVisible();
+  await expect(popup.getByText('剩余 0%')).toBeVisible();
+  await expect(popup.getByText('未提供比例').first()).toBeVisible();
+  await expect(popup.getByText('Cursor 模型')).toBeVisible();
+  await expect(popup.getByText('剩余 78%')).toBeVisible();
+  await expect(popup.getByText(/已用 .*1\.00 \/ .*10\.00/)).toBeVisible();
+  await expect(popup.getByText('已收录对话')).toHaveCount(0);
+  await expect(popup.getByRole('link')).toHaveCount(0);
+  if (process.env.YOLU_TEST_ARTIFACT_DIR) {
+    await mkdir(process.env.YOLU_TEST_ARTIFACT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR,`${platform}-agent-usage.png`)});
+  }
+  await popup.hover();
+  await page.locator('.window-sidebar-settings').hover();
+  await expect(popup).toBeHidden();
+  await usage.hover();
+  await expect(popup).toBeVisible();
+  await usage.click();
+  await page.locator('.window-sidebar-settings').hover();
+  quotaFails = true;
+  await popup.getByRole('button',{name:'刷新使用量'}).click();
+  await expect(popup.getByRole('alert')).toContainText('Quota temporarily unavailable');
+  await expect(popup.getByText('剩余 75%')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(popup).toBeHidden();
+  await expect(usage).toBeFocused();
+  quotaFails = false;
+  await usage.click();
+  await page.clock.install();
+  agyHang = true;
+  await popup.getByRole('button',{name:'刷新使用量'}).click();
+  const agySection = popup.getByRole('region',{name:'Antigravity',exact:true});
+  await expect(agySection.getByRole('status')).toBeVisible();
+  await expect(popup.getByRole('region',{name:'Cursor',exact:true}).getByRole('status')).toHaveCount(0);
+  await page.clock.fastForward(28001);
+  await expect(agySection.getByRole('alert')).toContainText('额度查询超时');
+  await expect(agySection.getByText('剩余 0%')).toBeVisible();
+  agyHang = false;
+  await popup.getByRole('button',{name:'刷新使用量'}).click();
+  await expect(agySection.getByRole('status')).toHaveCount(0);
+  await expect(agySection.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.clock.resume();
   await checkSection('settings-issue-sources');
   for (const viewport of [{width:2293,height:1262},{width:1440,height:900},{width:760,height:900}]) {
     await page.setViewportSize(viewport);
+    await usage.focus();
+    await usage.press('Enter');
+    await expect(popup).toBeInViewport();
+    if (process.env.YOLU_TEST_ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR,`${platform}-agent-usage-${viewport.width}.png`)});
+    const bounds = await popup.boundingBox();
+    assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height);
+    await usage.press('Escape');
+    await expect(popup).toBeHidden();
     for (const id of ['settings-general','settings-conversation','settings-issue-sources','settings-diagnostics','settings-general']) {
       await settings.locator(`[data-settings-section="${id}"]`).click();
       await checkSection(id);

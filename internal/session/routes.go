@@ -33,6 +33,8 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/codex/cloud-environments", s.CloudEnvironmentsHandler)
 	mux.HandleFunc("GET /api/codex/chat-options", s.ChatOptionsHandler)
 	mux.HandleFunc("GET /api/agents/chat-options", s.ChatOptionsHandler)
+	mux.HandleFunc("GET /api/agy/rate-limits", s.AgyQuotaHandler)
+	mux.HandleFunc("GET /api/cursor/usage", s.CursorUsageHandler)
 	mux.HandleFunc("GET /api/codex/rate-limits", s.RateLimitsHandler)
 	mux.HandleFunc("POST /api/codex/rate-limit-reset", s.RateLimitResetHandler)
 	mux.HandleFunc("GET /api/sessions/{session}/context", s.ChatContextHandler)

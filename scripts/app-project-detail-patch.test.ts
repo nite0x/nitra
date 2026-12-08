@@ -29,9 +29,9 @@ function fixture(t: {after: (callback: () => void) => void}) {
   return {dom, project, view, target, update, card}
 }
 
-test("a directory status update retains unrelated cards, heading, file reader and focused controls", t => {
+test("a directory status update retains heading, file reader and focused controls", t => {
   const h = fixture(t)
-  const main = h.card("/repo"), other = h.card("/worktrees/b")
+  const main = h.card("/repo")
   const heading = h.target.querySelector(".project-detail-heading")
   const workspace = h.target.querySelector("#projectDetailWorkspace")!
   workspace.setAttribute("data-files-open", "")
@@ -40,12 +40,9 @@ test("a directory status update retains unrelated cards, heading, file reader an
   mount.innerHTML = '<input value="Unfinished file search"><div class="browser-files"></div>'
   const input = mount.querySelector("input")!, files = mount.querySelector(".browser-files")!
   files.scrollTop = 127; input.focus()
-  let clicks = 0
-  other.addEventListener("click", () => clicks++)
   h.project.worktrees[0].dirty = 2
   h.update()
   assert.notEqual(h.card("/repo"), main)
-  assert.equal(h.card("/worktrees/b"), other)
   assert.equal(h.target.querySelector(".project-detail-heading"), heading)
   assert.equal(h.target.querySelector("#projectDetailWorkspace"), workspace)
   assert(workspace.hasAttribute("data-files-open"))
@@ -53,35 +50,31 @@ test("a directory status update retains unrelated cards, heading, file reader an
   assert.equal(h.target.querySelector("#projectFilesMount input"), input)
   assert.equal(h.dom.window.document.activeElement, input)
   assert.equal(files.scrollTop, 127)
-  other.click(); assert.equal(clicks, 1)
   assert.match(h.target.querySelector(".project-detail-summary")!.textContent || "", /2项本地变更/)
 })
 
-test("sorting moves surviving directory cards and removals release only the removed card", t => {
+test("selection shows one directory and falls back to main after removal", t => {
   const h = fixture(t)
-  const a = h.card("/worktrees/a"), b = h.card("/worktrees/b")
-  h.view.sort = "name"
+  h.view.selectedDirectory = "/worktrees/b"
   h.update()
-  assert.deepEqual([...h.target.querySelectorAll<HTMLElement>("[data-directory-path]")].map(node => node.dataset.directoryPath), ["/repo", "/worktrees/a", "/worktrees/b"])
-  assert.equal(h.card("/worktrees/a"), a)
-  assert.equal(h.card("/worktrees/b"), b)
+  assert.equal(h.target.querySelectorAll("[data-directory-path]").length, 1)
+  assert(h.card("/worktrees/b"))
   h.project.worktrees = h.project.worktrees.filter(tree => tree.path !== "/worktrees/b")
   h.update()
-  assert.equal(b.isConnected, false)
-  assert.equal(h.card("/worktrees/a"), a)
-  assert.equal(h.target.querySelectorAll("[data-directory-path]").length, 2)
+  assert(h.card("/repo"))
+  assert.equal(h.target.querySelectorAll("[data-directory-path]").length, 1)
 })
 
 test("identical source sections retain runtime menu enhancements without DOM mutations", t => {
   const h = fixture(t)
-  const card = h.card("/worktrees/b")
+  const card = h.card("/repo")
   const host = h.dom.window.document.createElement("span")
   host.className = "ui-action-host"; host.textContent = "Enhanced menu"
   card.querySelector("details")!.before(host)
   const observer = new h.dom.window.MutationObserver(() => {})
   observer.observe(h.target, {childList:true, subtree:true})
   for (let index = 0; index < 5; index++) h.update()
-  assert.equal(h.card("/worktrees/b"), card)
+  assert.equal(h.card("/repo"), card)
   assert.equal(host.isConnected, true)
   assert.equal(observer.takeRecords().length, 0)
   observer.disconnect()

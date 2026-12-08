@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"worktree-hub/internal/codex"
+	"worktree-hub/internal/cursor"
 )
 
 func TestRateLimitsReadCachesAndRefreshesWithoutStartingThreads(t *testing.T) {
@@ -120,5 +121,34 @@ func TestRateLimitsFailureNeverBecomesAnAvailableQuota(t *testing.T) {
 		if code != 503 || strings.Contains(string(raw), "private upstream") || a.rateLimits != nil {
 			t.Fatalf("%d %s", code, raw)
 		}
+	}
+}
+
+func TestCursorUsageReturnsCachedAccountQuotaAndAuthFailure(t *testing.T) {
+	a := testApp(t)
+	used := 37.5
+	a.cursorUsage = &cursor.Usage{Windows: []cursor.UsageWindow{{ID: "auto", UsedPercent: &used}}, CheckedAt: time.Now().Unix()}
+	status, body := call(t, a, "GET", "/api/cursor/usage", nil)
+	var result cursor.Usage
+	if status != 200 || json.Unmarshal(body, &result) != nil || len(result.Windows) != 1 || *result.Windows[0].UsedPercent != 37.5 || strings.Contains(string(body), "conversations") {
+		t.Fatalf("%d %s", status, body)
+	}
+	t.Setenv("CURSOR_AUTH_TOKEN", "")
+	t.Setenv("AGENT_CLI_CREDENTIAL_STORE", "memory")
+	status, body = call(t, a, "GET", "/api/cursor/usage?refresh=1", nil)
+	if status != 503 || !strings.Contains(string(body), "cursor-agent login") {
+		t.Fatalf("%d %s", status, body)
+	}
+	if a.cursorUsage == nil {
+		t.Fatal("failure discarded cached quota")
+	}
+}
+
+func TestQuotaErrorsDoNotExposeTransportDetails(t *testing.T) {
+	if got := quotaError(fmt.Errorf("secret token"), cursor.ErrUsageUnavailable, cursor.ErrUsageAuth); got != cursor.ErrUsageUnavailable.Error() {
+		t.Fatal(got)
+	}
+	if got := quotaError(fmt.Errorf("%s", cursor.ErrUsageAuth), cursor.ErrUsageUnavailable, cursor.ErrUsageAuth); got != cursor.ErrUsageAuth.Error() {
+		t.Fatal(got)
 	}
 }

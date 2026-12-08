@@ -28,6 +28,7 @@ type fakeACPClient struct {
 	events        chan acp.Message
 	promptActive  bool
 	steers        []map[string]any
+	steerGate     chan struct{}
 	promptGate    chan acp.PromptResult
 	replySignal   chan struct{}
 	listSessions  []acp.SessionSummary
@@ -110,7 +111,16 @@ func (f *fakeACPClient) Call(ctx context.Context, method string, params any, out
 		f.mu.Lock()
 		if f.promptActive {
 			f.steers = append(f.steers, m)
+			gate := f.steerGate
 			f.mu.Unlock()
+			if gate != nil {
+				f.emitUpdate(acp.SessionUpdate{SessionUpdate: "user_message_chunk", Content: json.RawMessage(`{"type":"text","text":"extra"}`)})
+				select {
+				case <-gate:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			}
 			result = acp.PromptResult{StopReason: "end_turn"}
 			break
 		}
@@ -370,6 +380,17 @@ func testACPProviderLifecycle(t *testing.T, provider string) {
 	}
 
 	if provider == model.ProviderAgy {
+		gate := make(chan struct{})
+		fakeACP.mu.Lock()
+		fakeACP.steerGate = gate
+		fakeACP.mu.Unlock()
+		defer func() {
+			select {
+			case <-gate:
+			default:
+				close(gate)
+			}
+		}()
 		path := "/api/sessions/agy-session-1/chat/steer"
 		extra := map[string]any{"text": "extra", "request_id": "s1", "run_id": "stale", "turn_id": waitingState.TurnID}
 		if code, _ := call(t, a, "POST", path, extra); code != 409 {
@@ -390,6 +411,7 @@ func testACPProviderLifecycle(t *testing.T, provider string) {
 		if !after.Busy || after.ID != waitingState.ID || len(after.AcceptedInputs) != 1 || after.Entries[len(after.Entries)-1].Text != "extra" {
 			t.Fatalf("wrong state after steering: %+v", after)
 		}
+		close(gate)
 	}
 	// Complete prompt
 	fakeACP.promptGate <- acp.PromptResult{StopReason: "end_turn"}

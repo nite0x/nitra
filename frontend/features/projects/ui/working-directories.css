@@ -133,9 +133,68 @@
 .directory-section-content { padding-top: 10px; }
 .directory-sessions-footer { display: flex; justify-content: flex-end; padding-top: 6px; margin-top: 4px; border-top: 1px solid color-mix(in srgb, var(--yolu-border) 65%, transparent); }
 .directory-sessions-footer button { height: 26px !important; padding-inline: 8px !important; font-size: var(--yolu-font-size-label) !important; color: var(--yolu-primary-ink) !important; }
+.directory-overview-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.directory-overview-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 26px;
+  font-size: var(--yolu-font-size-label);
+}
+.directory-overview-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 64px;
+  flex: none;
+  color: var(--yolu-muted-ink);
+  font-weight: 500;
+}
+.directory-git-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--yolu-muted-ink);
+}
+.directory-git-meta .branch {
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 6px !important;
+  color: var(--yolu-secondary-ink) !important;
+  background: var(--yolu-subtle) !important;
+  border-color: transparent !important;
+}
+.directory-git-meta .branch > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.directory-git-meta .branch svg { flex: none; width: 11px; height: 11px; color: var(--yolu-muted-ink); }
+.directory-head-sha,
+.directory-baseline code {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--yolu-secondary-ink);
+}
+.directory-baseline {
+  color: var(--yolu-muted-ink);
+  font-size: var(--yolu-font-size-label);
+}
+.directory-checked-at {
+  color: var(--yolu-faint-ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .directory-summary-content, .directory-summary-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
-.directory-summary-actions { margin-inline-start: auto; gap: 4px; }
-.directory-summary-actions button { color: var(--yolu-primary-ink) !important; }
+.directory-summary-actions { margin-inline-start: auto; gap: 2px; flex: none; }
+.directory-summary-actions button { height: 24px !important; padding-inline: 7px !important; font-size: var(--yolu-font-size-label) !important; color: var(--yolu-muted-ink) !important; }
+.directory-summary-actions button:hover { color: var(--yolu-foreground) !important; background: var(--yolu-subtle) !important; }
+.directory-summary-actions button svg { width: 13px; height: 13px; }
 .directory-detail-content { display: grid; min-width: 0; gap: 5px; color: var(--yolu-muted-ink); font-size: var(--yolu-font-size-label); overflow-wrap: anywhere; }
 .directory-change-breakdown { display: flex; min-width: 0; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 7px 10px; }
 .directory-change-bar { display: flex; flex: 0 1 150px; width: 150px; height: 6px; overflow: hidden; border-radius: 6px; }

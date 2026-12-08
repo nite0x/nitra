@@ -51,6 +51,7 @@ export class ChatController {
   private handoffID?: string;
   private submitted?: {id?: string; text: string; attachments: readonly Attachment[]};
   private pending?: SessionTarget & {text: string; images?: string[]; provider?: AgentProvider; request_id: string; settings?: TurnSettings; turn_id?: string; run_id?:string};
+  private supplement?: {id:string; text:string; attachments:readonly Attachment[]; error?:string};
   private retryCreationID?: string;
   private agyDetailsRequested = false;
   private openingApproval = false;
@@ -346,6 +347,21 @@ export class ChatController {
     if (previous.busy && !chat.id && !previous.external && !chat.external &&
       !(chat.status === "idle" && !chat.busy && polledFrom === previous)) return;
     if (chat.id === previous.id && (chat.revision || 0) < (previous.revision || 0)) return;
+    const supplement = this.supplement;
+    if (supplement && chat.accepted_inputs?.includes(supplement.id)) {
+      this.settleAttachments(supplement.attachments);
+      if (this.pending?.request_id === supplement.id) this.pending = undefined;
+      this.supplement = undefined;
+      this.update({...(this.snapshot.draft === supplement.text ? {draft:""} : {}),
+        ...(supplement.error && this.snapshot.error === supplement.error ? {error:""} : {})});
+      this.draftChanged();
+    }
+    if (supplement && this.supplement && !chat.busy) {
+      const error = uiText("补充消息未确认，草稿已保留");
+      supplement.error = error;
+      this.update({error, ...(!this.snapshot.draft ? {draft:supplement.text} : {})});
+      this.draftChanged();
+    }
     const pendingQuestions = new Set(chat.approvals.filter(a => a.kind === "questions").map(a => JSON.stringify([chat.id, a.id])));
     for (const key of this.questionDrafts.keys()) if (!key.startsWith('["async",') && (!chat.busy || !pendingQuestions.has(key))) this.questionDrafts.delete(key);
     if (chat.session_name && chat.session_name !== previous.session_name && this.snapshot.session) {
@@ -418,6 +434,7 @@ export class ChatController {
     const before = this.snapshot;
     const steering = before.chat.busy;
     if (!messageText && !images.length) return;
+    if (this.supplement && !this.supplement.error) throw new Error(uiText("补充消息未确认，草稿已保留"));
     if (before.submitting || (steering && (before.provider === "agy" && before.chat.status !== "running" || !before.capabilities.steer || !before.chat.turn_id || !["running","waiting"].includes(before.chat.status))) || before.chat.blocked || !this.canSend()) throw new Error(uiText("当前暂不能发送，草稿已保留，请稍后重试"));
     try { validateImages(images); }
     catch (error) { this.update({error: (error as Error).message}); throw error; }
@@ -440,6 +457,7 @@ export class ChatController {
     this.pending = pending;
     this.retryCreationID = undefined;
     const attachments = this.draftAttachments;
+    if (steering) this.supplement = {id:pending.request_id,text,attachments};
     const entry: Entry = {id: `local:${pending.request_id}`, turn_id: `local:${pending.request_id}`, kind: "user", text: messageText, ...(images.length ? {images} : {})};
     this.echoes.set(pending.request_id, {entry, known: new Set(mergeEntries(before.entries, before.chat.entries).map(entryKey)), turn: steering ? before.chat.turn_id : undefined, steering});
     // Preserve the current live turn before appending a steering message.
@@ -448,7 +466,8 @@ export class ChatController {
     try {
       let chat: ChatState;
       if (steering) {
-        const result = await this.options.request<{chat:ChatState;accepted:string}>(`${this.base()}/chat/steer`, {method:"POST",body:JSON.stringify({text: messageText,images,request_id:pending.request_id,turn_id:pending.turn_id,run_id:pending.run_id})});
+        const result = await this.options.request<{chat:ChatState;accepted:string;pending?:boolean}>(`${this.base()}/chat/steer`, {method:"POST",body:JSON.stringify({text: messageText,images,request_id:pending.request_id,turn_id:pending.turn_id,run_id:pending.run_id})});
+        if (result.pending) { if (!this.snapshot.draft && this.supplement) this.update({draft:text}); this.apply(result.chat); this.draftChanged(); return; }
         if (result.accepted !== pending.request_id) throw new Error(uiText("补充消息未确认，草稿已保留"));
         chat = result.chat;
       } else if (!before.session) {
@@ -468,6 +487,7 @@ export class ChatController {
       } else {
         chat = await this.options.request<ChatState>(`${this.base()}/chat`, {method: "POST", body: JSON.stringify({text: messageText, ...(images.length ? {images} : {}), request_id: pending.request_id, ...(Object.keys(settings).length ? {settings} : {})})});
       }
+      if (steering && this.supplement?.id === pending.request_id) this.supplement = undefined;
       this.update({nativeResumeNotice:undefined});
       this.settleAttachments(attachments);
       this.pending = undefined; if (!steering) this.submitted = {id: chat.id, text, attachments}; this.apply(chat); this.draftChanged();
@@ -484,6 +504,9 @@ export class ChatController {
         } catch { /* Keep the same idempotency key for an explicit retry. */ }
       }
       if (!before.session && createProvider === "agy" && (error as {code?:string})?.code === "agy_creation_timeout") this.retryCreationID = pending.request_id;
+      // An event may have confirmed delivery while the POST was failing.
+      if (steering && this.supplement?.id !== pending.request_id) return;
+      if (steering && this.supplement) this.supplement.error = (error as Error).message;
       this.removeEcho(pending.request_id);
       if (restoreDraftOnError && !this.snapshot.draft) {
         this.update({draft: text}); this.draftChanged();

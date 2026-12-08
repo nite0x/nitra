@@ -1,4 +1,6 @@
 export interface ResourceViewState {
+  listMode?: "list" | "card"
+  missingExpanded?: boolean
   search?: string
   filter?: string
   sort?: string
@@ -20,8 +22,10 @@ export function sanitizeResourceViewState(value: unknown): ResourceViewState | u
     return expandedBudget >= 0
   }).slice(0, 40) : undefined
   return {
+    ...(value.listMode === "list" || value.listMode === "card" ? {listMode:value.listMode} : {}),
+    ...(typeof value.missingExpanded === "boolean" ? {missingExpanded:value.missingExpanded} : {}),
     ...(string(value.search) ? {search: value.search.slice(0, 128)} : {}),
-    ...(string(value.filter) && ["all", "dirty", "error", "active", "clean", "issues"].includes(value.filter) ? {filter: value.filter} : {}),
+    ...(string(value.filter) && ["all", "dirty", "error", "running", "missing", "active", "clean", "issues"].includes(value.filter) ? {filter: value.filter} : {}),
     ...(string(value.sort) && ["recent", "name", "changes"].includes(value.sort) ? {sort: value.sort} : {}),
     ...(typeof value.scrollTop === "number" && Number.isFinite(value.scrollTop) ? {scrollTop: Math.max(0, Math.min(10000000, value.scrollTop))} : {}),
     ...(expanded ? {expanded} : {}),

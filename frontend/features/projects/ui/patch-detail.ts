@@ -4,7 +4,9 @@ const rendered = new WeakMap<Element, string>()
 // These shells have static attributes within one project. Patch their child
 // sections while preserving geometry attributes owned by native controllers.
 const containers = new Set([
-  "project-detail-content", "project-detail-workspace", "project-detail-body",
+  "project-detail-content", "project-detail-heading", "project-detail-workspace", "project-detail-body",
+  "project-studio-layout", "project-main-pane", "project-right-rail",
+  "project-directory-canvas", "project-worktree-nav", "project-conversations-pane",
   "project-directories-section", "project-directories-heading", "working-directory-cards",
 ])
 const isContainer = (node: Element) => [...node.classList].some(name => containers.has(name))

@@ -127,7 +127,8 @@ async function harness(t, readOnly = true, {origin = 'http://localhost:4317', pi
 
 for (const readOnly of [true, false]) test(`the production project and conversation UI mounts in ${readOnly ? 'read-only' : 'interactive'} mode`, async t => {
   const h = await harness(t, readOnly);
-  assert(h.$('#content .working-directory-cards'));
+  assert(h.$('#content .project-master-detail'));
+  assert.equal(h.document.querySelectorAll('#projectDetail [data-directory-path]').length, 1);
   assert(h.$('#projectForm [data-slot="input"]'));
   const ids = [...h.document.querySelectorAll('[id]')].map(node => node.id);
   assert.equal(new Set(ids).size, ids.length);
@@ -143,7 +144,8 @@ test('desktop project controls stay in the list through search, refresh and page
   const search = h.$('#projectListPane #search');
   const projectList = h.$('#projectListPane');
   assert.equal(toolbar.querySelector('#projectAddButton button').closest('[hidden]'), null);
-  assert(toolbar.querySelector('.list-search #projectFilters .project-filters'));
+  assert(projectList.querySelector('.project-filters'));
+  assert.equal(toolbar.querySelector('.project-filters'), null);
   assert(toolbar.querySelector('#projectFilters #projectEnvironment'));
   search.focus();
   h.input('#search','Backend');
@@ -1402,10 +1404,12 @@ test('project filters retain selection, distinguish directory changes and recove
   const h = await harness(t);
   h.data.projects[0].worktrees[1].dirty = 3;
   h.data.projects[1].error = 'Repository unavailable';
+  h.data.projects[1].worktrees[0].missing = true;
   await h.navigate('/projects');
   await h.window.refresh(true);
   assert.equal(h.document.querySelectorAll('.project-list-item').length, 2);
-  assert.equal(h.$('.project-list-item [data-action]'), null);
+  assert(h.$('.project-list-item [data-action="project-conversation-new"]'));
+  assert.equal(h.$('.project-list-item button button'), null);
   assert.equal(h.$('.page-heading'),null);
   assert.equal(h.$('#stats'),null);
   assert(h.$('#panelToolbar [data-action="new-project"]'));
@@ -1415,12 +1419,12 @@ test('project filters retain selection, distinguish directory changes and recove
   assert.equal(h.$('#projectDetail').hidden, true);
   h.click('[data-action="select-project"][data-id="app"]');
   assert.equal(h.$('.project-workspace').dataset.pane, 'detail');
-  assert.match(h.$('#projectDetail').textContent, /有改动 3/);
+  assert.match(h.$('#projectDetail').textContent, /3项本地变更/);
   assert.equal(h.$('#projectDetail h2').textContent, 'App');
   h.click('[data-action="project-list"]');
   assert.equal(h.$('.project-workspace').dataset.pane, 'list');
-  assert.equal(h.document.activeElement, h.$('.project-list-item'));
-  h.click('[data-action="project-filter"][data-filter="error"]');
+  assert.equal(h.document.activeElement, h.$('.project-list-item [data-action="select-project"]'));
+  h.click('[data-action="project-filter"][data-filter="missing"]');
   assert.equal(h.$('.project-list-item').dataset.id, 'backend');
   h.click('[data-action="select-project"][data-id="backend"]');
   assert.match(h.$('#projectDetail').textContent, /Repository unavailable/);
@@ -1438,21 +1442,21 @@ test('unchanged project renders preserve list rows, filter controls and focused 
   const h = await harness(t, true, {route:'/projects'});
   const list = h.$('.project-list-scroll');
   const rows = [...list.querySelectorAll('.project-list-item')];
-  const filters = h.$('#projectListFilterSlot').firstElementChild;
-  rows[0].focus();
+  const filters = h.$('#projectListPane .project-filters');
+  const focused = rows[0].querySelector('[data-action="select-project"]'); focused.focus();
   const observer = new h.window.MutationObserver(() => {});
   observer.observe(list, {childList:true,subtree:true});
   observer.observe(h.$('#projectListFilterSlot'), {childList:true});
   for (let index = 0; index < 5; index++) h.window.render();
   assert.deepEqual([...list.querySelectorAll('.project-list-item')], rows);
-  assert.equal(h.$('#projectListFilterSlot').firstElementChild, filters);
-  assert.equal(h.document.activeElement, rows[0]);
+  assert.equal(h.$('#projectListPane .project-filters'), filters);
+  assert.equal(h.document.activeElement, focused);
   assert.equal(observer.takeRecords().length, 0);
   observer.disconnect();
   h.data.projects[0].name = 'Updated project';
   await h.window.refresh(true);
   assert.match(list.textContent, /Updated project/);
-  assert.equal(h.$('#projectListFilterSlot').firstElementChild, filters, 'renaming does not rebuild unchanged filters');
+  assert.equal(h.$('#projectListPane .project-filters'), filters, 'renaming does not rebuild unchanged filters');
 });
 
 test('project directory controls retain the exact worktree and compact zero-value Git details', async t => {
@@ -1461,13 +1465,13 @@ test('project directory controls retain the exact worktree and compact zero-valu
   Object.assign(tree, { upstream: 'origin/feature/workspace', sync_available: true, sync_ahead: 0, sync_behind: 0, compare_available: true, comparison_ref: 'main', ahead: 0, behind: 0 });
   await h.navigate('/projects/app');
   await h.window.refresh(true);
+  h.click('[data-action="project-directory-select"][data-path="/workspace/workspace/app"]'); await settle();
   const row = h.$('[data-action="git-open"][data-path="/workspace/workspace/app"]').closest('article');
   assert.equal(row.querySelector('.directory-sync-summary').textContent, 'origin/feature/workspace↑0↓0');
   assert.equal(row.querySelector('.directory-sync-counts').getAttribute('aria-label'), '待推送 0 个提交，待拉取 0 个提交');
-  assert.equal(row.querySelector('.directory-local-status').textContent, '干净');
-  assert.equal(row.querySelector('.directory-card-expanded').hidden, true);
+  assert.match(row.querySelector('.directory-identity-main').textContent, /无未提交改动/);
+  assert.equal(row.querySelector('.directory-card-expanded').hidden, false);
   const rowSelector = '[data-directory-path="/workspace/workspace/app"]';
-  h.click(rowSelector + ' [data-action="project-directory-toggle"]');
   h.click(rowSelector + ' [data-section="git"]');
   assert.match(h.$(rowSelector + ' .directory-detail-content').textContent, /与基线一致/);
   h.click('[data-action="git-open"][data-path="/workspace/workspace/app"]'); await settle();
@@ -1480,21 +1484,20 @@ test('project directory controls retain the exact worktree and compact zero-valu
   const updatedRow = () => h.$('[data-directory-path="/workspace/workspace/app"]');
   assert.equal(updatedRow().querySelector('.directory-sync-counts').textContent, '↑2↓3');
   assert.match(updatedRow().querySelector('.directory-sync-counts').title, /已分歧/);
-  assert.equal(updatedRow().querySelector('.directory-local-status').textContent, '已提交');
-  assert.equal(updatedRow().querySelector('.directory-local-status > span').title, '已有 2 个提交待推送');
+  assert.match(updatedRow().querySelector('.directory-sync-counts').textContent, /↑2/);
   assert.equal(updatedRow().querySelector('.project-linked-workspaces'),null);
   tree.dirty = 1;
   await h.window.refresh();
-  assert.equal(updatedRow().querySelector('.directory-local-status').textContent, '有改动 1已提交');
-  assert.equal(updatedRow().querySelector('.directory-changes-link').dataset.path, tree.path);
+  assert.match(updatedRow().querySelector('.directory-identity-main').textContent, /1 项改动/);
+  assert.equal(updatedRow().querySelector('[data-action="changes-open"]').dataset.path, tree.path);
   tree.sync_available = false;
   await h.window.refresh();
   assert.equal(updatedRow().querySelector('.directory-sync-counts'), null);
   assert.match(updatedRow().querySelector('.directory-sync-summary').textContent, /暂不可用/);
-  assert.equal(updatedRow().querySelector('.directory-local-status').textContent, '有改动 1');
+  assert.match(updatedRow().querySelector('.directory-identity-main').textContent, /1 项改动/);
 });
 
-test('project detail cards retain expansion and isolate Git and conversation activity by path', async t => {
+test('project master detail retains selection and isolate Git and conversation activity by path', async t => {
   const h = await harness(t);
   const [main, worktree] = h.data.projects[0].worktrees;
   const detached = {...worktree, path:'/repo/detached', branch:'', detached:true, sync_available:true, sync_ahead:4};
@@ -1507,24 +1510,22 @@ test('project detail cards retain expansion and isolate Git and conversation act
   await settle();
   const cards = () => [...h.document.querySelectorAll('#projectDetail [data-directory-path]')].map(row => row.dataset.directoryPath);
   const card = path => `[data-directory-path="${path}"]`;
-  assert.deepEqual(cards(), [main.path, detached.path, worktree.path, awaitingPush.path]);
+  assert.deepEqual(cards(), [main.path]);
   assert.equal(h.$('[data-primary-directory]').dataset.directoryPath, main.path);
+  const entries = () => [...h.document.querySelectorAll('[data-action="project-directory-select"]')].map(row => row.dataset.path);
   h.change('[data-project-directory-sort]', 'changes');
-  assert.deepEqual(cards().slice(0, 2), [main.path, awaitingPush.path]);
+  assert.deepEqual(entries().slice(0, 2), [main.path, awaitingPush.path]);
   h.change('[data-project-directory-filter]', 'dirty');
-  assert.deepEqual(cards(), [awaitingPush.path]);
-  h.click(card(awaitingPush.path) + ' [data-action="project-directory-toggle"]');
+  assert.deepEqual(entries(), [awaitingPush.path]);
+  h.click('[data-action="project-directory-select"][data-path="' + awaitingPush.path + '"]'); await settle();
+  h.click(card(awaitingPush.path) + ' [data-section="changes"]');
   assert.deepEqual([...h.document.querySelectorAll('.directory-change-legend span')].map(label => label.textContent), ['修改 1', '新增 2', '删除 1']);
   h.change('[data-project-directory-filter]', 'active');
-  assert(!cards().includes(awaitingPush.path));
-  h.click(card(detached.path) + ' .directory-session-count');
+  assert(!entries().includes(awaitingPush.path));
+  h.click('[data-action="project-directory-select"][data-path="' + detached.path + '"]'); await settle();
   assert.equal(h.$(card(detached.path) + ' .project-conversation-row').dataset.session, 'secondary');
-  h.click('[data-action="project-directory-expand-all"]');
-  assert([...h.document.querySelectorAll('.directory-card-expanded')].every(panel => !panel.hidden));
-  h.click('[data-action="project-directory-expand-all"]');
-  assert([...h.document.querySelectorAll('.directory-card-expanded')].every(panel => panel.hidden));
   await h.navigate('/projects/app?directory=' + encodeURIComponent(awaitingPush.path));
-  assert.deepEqual(cards().slice(0, 2), [main.path, awaitingPush.path]);
+  assert.deepEqual(cards(), [awaitingPush.path]);
   assert.equal(h.document.activeElement.dataset.directoryPath, awaitingPush.path);
   h.click(card(awaitingPush.path) + ' [data-action="project-commit-plan"]');
   assert.equal(h.$('#changesCommitPlan').hidden, false);
@@ -1535,7 +1536,7 @@ test('project detail cards retain expansion and isolate Git and conversation act
   h.$('#changesDialog').close();
 });
 
-test('project detail disambiguates duplicate worktree names, defaults clean primary cards to sessions and toggles dirty filter from summary', async t => {
+test('project detail disambiguates duplicate worktree names, shows all conversations and filters navigation', async t => {
   const h = await harness(t);
   const [main, worktree] = h.data.projects[0].worktrees;
   main.dirty = 0;
@@ -1553,18 +1554,21 @@ test('project detail disambiguates duplicate worktree names, defaults clean prim
   await h.window.refreshProjectConversations(true);
   await settle();
   const card = path => h.$(`[data-directory-path="${path}"]`);
+  const select = async path => {h.click(`[data-action="project-directory-select"][data-path="${path}"]`); await settle();};
+  await select(releaseAgent.path);
   assert.equal(card(releaseAgent.path).querySelector('h4').textContent, 'noah-release/agent');
-  assert.equal(card(reviewAgent.path).querySelector('h4').textContent, 'noah-review/agent');
   assert.equal(card(releaseAgent.path).querySelector('.branch').textContent, 'detached @ a1b2c3d');
   assert.equal(card(releaseAgent.path).querySelector('.directory-card-row .directory-sync'), null);
-  assert.equal(card(releaseAgent.path).dataset.idleDirectory, 'true');
+  await select(reviewAgent.path);
+  assert.equal(card(reviewAgent.path).querySelector('h4').textContent, 'noah-review/agent');
+  await select(main.path);
   assert.equal(card(main.path).querySelector('.directory-sections [data-section="sessions"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(card(main.path).querySelectorAll('.directory-section-content .project-conversation-row').length, 5);
-  assert.match(card(main.path).querySelector('.directory-sessions-footer').textContent, /查看全部 \d+ 条关联对话/);
-  h.click('.project-detail-summary [data-action="project-directory-filter"][data-filter="dirty"]');
-  assert.deepEqual([...h.document.querySelectorAll('#projectDetail [data-directory-path]')].map(node => node.dataset.directoryPath), [worktree.path]);
-  h.click('.project-detail-summary [data-action="project-directory-filter"][data-filter="dirty"]');
-  assert.equal(h.document.querySelectorAll('#projectDetail [data-directory-path]').length, 4);
+  assert.equal(card(main.path).querySelectorAll('.directory-section-content .project-conversation-row').length, 6);
+  h.change('[data-project-directory-filter]', 'dirty');
+  assert.deepEqual([...h.document.querySelectorAll('[data-action="project-directory-select"]')].map(node => node.dataset.path), [worktree.path]);
+  h.change('[data-project-directory-filter]', 'all');
+  assert.equal(h.document.querySelectorAll('[data-action="project-directory-select"]').length, 4);
+
 });
 
 test('empty search states offer a direct reset without confusing an empty project with a pending scan', async t => {
@@ -1605,7 +1609,7 @@ test('the independent project list restores search, scroll and focus after openi
   const h = await harness(t, true, {width:1440, route:'/projects'});
   h.data.projects[0].worktrees[1].dirty = 3;
   await h.window.refresh();
-  assert.equal(h.$('.project-change-indicator').textContent, '1 个目录有改动');
+  assert.match(h.$('.project-list-item[data-id="app"] .project-list-stats').textContent, /3 项本地变更/);
   h.input('#search', 'App');
   h.$('.project-list-scroll').scrollTop = 170;
   h.click('[data-action="select-project"][data-id="app"]');
@@ -1908,7 +1912,7 @@ test('read-only changes show working and staged files as inert text and reject l
     if(params.get('file')==='new.txt')return new Promise(resolve=>{release=resolve;});
     return {ok:true,json:async()=>({text:params.get('mode')==='index'?'+staged':'<script>inert</script>',truncated:false})};
   });
-  h.click('.directory-more [data-action="changes-open"]');await settle();
+  h.click('.directory-sections [data-section="changes"]'); h.click('.directory-summary-actions [data-action="changes-open"]');await settle();
   assert.equal(h.$('#changesDialog').open,false);
   assert.equal(h.$('#projectFilesPane').hidden,false);
   assert.equal(h.$('#projectFilesText script'),null);
@@ -2066,7 +2070,7 @@ test('file browser lazily expands directories, renders unchanged source and disp
     }
     return {ok:true,json:async()=>({entries:query.get('dir') === 'src' ? [{name:'clean.ts',path:'src/clean.ts',directory:false}] : [{name:'src',path:'src',directory:true},{name:'late.txt',path:'late.txt',directory:false},{name:'link',path:'link',symlink:true,directory:false}],truncated:false})};
   });
-  h.click('.directory-more [data-action="changes-open"]'); await settle();
+  h.click('.directory-sections [data-section="changes"]'); h.click('.directory-summary-actions [data-action="changes-open"]'); await settle();
   h.change('#projectFilesMode', 'all'); await settle();
   assert.equal(h.requests.filter(r=>r.url.includes('/files?') && r.url.includes('dir=src')).length,0);
   h.click('#projectFilesFiles button[aria-expanded="false"]'); await settle();
@@ -2094,7 +2098,7 @@ test('file browser switches Pierre diff layouts without refetching and falls bac
     const query = new URL(url,'http://localhost').searchParams;
     return {ok:true,json:async()=>query.has('file') ? {name:'file.ts',format:'patch',text:'<script>plain patch</script>',truncated} : {branch:'main',files:[{path:'file.ts',index:'M',working:'M'}]}};
   });
-  h.click('.directory-more [data-action="changes-open"]'); await settle();
+  h.click('.directory-sections [data-section="changes"]'); h.click('.directory-summary-actions [data-action="changes-open"]'); await settle();
   assert.deepEqual(layouts,[true]);
   const before=h.requests.filter(r=>r.url.includes('/changes?')).length;
   h.change('#projectFilesLayout','unified'); await settle();
@@ -2119,20 +2123,19 @@ for (const desktop of [false, true]) test(`project file dock preserves reading t
     if (query.get('file') === 'late.ts') {signal = options.signal; return new Promise(resolve => {release = resolve;});}
     return {ok:true,json:async()=>({text:query.get('path') + '/read.ts'})};
   });
-  const open = path => h.click(`[data-directory-path="${path}"] [data-detail-focus="files"]`);
-  open('/repo/app'); await settle();
+  const open = async path => {h.click(`[data-action="project-directory-select"][data-path="${path}"]`); await settle(); h.click(`[data-directory-path="${path}"] [data-detail-focus="files"]`);};
+  await open('/repo/app'); await settle();
   assert.equal(h.$('#projectFilesMode').value, 'all');
   assert.equal(h.$('#changesDialog').open, false);
   h.click('#projectFilesFiles [data-change-file="read.ts"]'); await settle();
   const source = h.$('#projectFilesText'); source.scrollTop = 86; source.scrollLeft = 24; source.focus();
-  const otherCard = h.$('[data-directory-path="/workspace/workspace/app"]');
   const heading = h.$('.project-detail-heading'), body = h.$('.project-detail-body');
   const filePane = h.$('#projectFilesPane'), splitter = h.$('#projectFilesResize');
   const reads = h.requests.filter(request => request.url.includes('/files?')).length;
   h.data.projects[0].worktrees[0].dirty = 2;
   await h.window.refresh(); await settle();
   assert.equal(h.$('#projectFilesText'), source);
-  assert.equal(h.$('[data-directory-path="/workspace/workspace/app"]'), otherCard);
+  assert(h.$('[data-action="project-directory-select"][data-path="/workspace/workspace/app"]'));
   assert.equal(h.$('.project-detail-heading'), heading);
   assert.equal(h.$('.project-detail-body'), body);
   assert.equal(h.$('#projectFilesPane'), filePane);
@@ -2145,7 +2148,7 @@ for (const desktop of [false, true]) test(`project file dock preserves reading t
   assert.equal(h.$('#projectFilesText'), source);
   h.click('[data-action="project-directory-files-expand"]');
   h.click('#projectFilesFiles [data-change-file="late.ts"]'); await settle();
-  open('/workspace/workspace/app'); await settle();
+  await open('/workspace/workspace/app'); await settle();
   assert.equal(signal.aborted, true);
   assert.equal(h.$('#projectFilesText').textContent.includes('/repo/app/read.ts'), false);
   release({ok:true,json:async()=>({text:'stale main checkout'})}); await settle();
@@ -2495,12 +2498,13 @@ test('page bridge delegates sidebar conversation navigation before changing the 
   assert.equal(scoped.conversation.scope.id,'backend');
   assert.equal(h.window.location.hash,'#/projects/backend');
   await h.navigate('/projects/app');
+  h.click('[data-action="project-directory-select"][data-path="/workspace/workspace/app"]'); await settle();
   h.click('[data-directory-path="/workspace/workspace/app"] [data-action="project-conversation-new"]'); await settle();
   const draft = host.messages.findLast(message=>message.type==='workhub:page-open');
   assert.equal(draft.create,true);
   assert.equal(draft.snapshot.conversation.scope.id,'app');
   assert.equal(draft.snapshot.conversation.creationDirectory,'/workspace/workspace/app');
-  h.click('[data-directory-path="/workspace/workspace/app"] [data-action="project-directory-toggle"]');
+  h.click('[data-directory-path="/workspace/workspace/app"] [data-section="sessions"]');
   h.click('[data-action="project-conversations"][data-session="session-1"]');
   assert.equal(host.messages.findLast(message=>message.type==='workhub:page-open').snapshot.conversation.selected, 'session-1');
   h.window.dispatchEvent(new h.window.MessageEvent('message',{source:host.window,origin:'http://localhost:4317',data:{type:'workhub:page-active',active:false}}));

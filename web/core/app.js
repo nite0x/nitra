@@ -11,7 +11,7 @@ function saveProjectListView(target) {
   const row = target || document.activeElement?.closest?.('#projectListPane [data-action="select-project"]');
   const previous = projectListMemory.get(projectListEnvironment);
   projectListMemory.set(projectListEnvironment, {
-    search: $('#search').value, filter: projectFilter,
+    search: $('#search').value, filter: projectFilter, listMode: projectListMode,
     scrollTop: $('.project-list-scroll')?.scrollTop || 0, focus: row?.dataset.id || previous?.focus,
   });
 }
@@ -68,6 +68,7 @@ async function refreshProjectState(force, revision) {
     $('#syncDot').classList.toggle('updating', pending && !failures.length);
     if (changed) render();
     else updateCheckTimes();
+    void refreshProjectActivity();
     if (typeof refreshConversations === 'function') void refreshConversations(false);
     result = failures.length ? 'failed' : pending ? 'pending' : 'updated';
   } catch (error) {
@@ -149,6 +150,7 @@ function render() {
     const saved = projectListMemory.get(activeEnvironment);
     $('#search').value = saved?.search || '';
     projectFilter = saved?.filter || 'all';
+    projectListMode = saved?.listMode || 'list';
   }
   projectListEnvironment = projectListView ? activeEnvironment : null;
   document.body.classList.toggle('projects-page', projectsView);
@@ -253,6 +255,12 @@ async function handleAction(action, target) {
   const id = target.dataset.id;
   if (action === 'new-project') return openProject();
   if (action === 'new-worktree') return openWorktree(id);
+  if (action === 'project-view-mode') { projectListMode = target.dataset.mode === 'card' ? 'card' : 'list'; render(); return; }
+  if (action === 'project-activity-refresh') return refreshProjectActivity(true);
+  if (action === 'project-missing-open') {
+    saveProjectListView(target);
+    navigate('/projects/' + id + '?missing=1'); return;
+  }
   if (action === 'select-project') { saveProjectListView(target); navigate('/projects/' + id); return; }
   if (action === 'jump-project') { navigate(target.hash.slice(1)); return; }
   if (action === 'project-list') { navigate('/projects'); return; }
