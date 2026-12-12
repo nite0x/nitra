@@ -264,8 +264,8 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
           aria-label={isRecentSection ? uiText("展开或折叠最近对话") : collection ? uiText("展开或折叠 {0} 的对话", group.name) : undefined}
           className={isRecentSection ? "session-recent-toggle" : collection ? "session-collection-toggle" : undefined}
           title={[group.name, reorderHint].filter(Boolean).join("\n")}>
-          {!isRecentSection && collection && (group.collection === "cloud" || group.collection === "yolu-assistant"
-            ? <AgentIcon agent={group.collection === "cloud" ? "codex-cloud" : "yolu-assistant"} className="session-collection-fallback-icon" decorative />
+          {!isRecentSection && collection && (group.collection === "cloud"
+            ? <AgentIcon agent="codex-cloud" className="session-collection-fallback-icon" decorative />
             : usesDefaultFolder ? <span className="shortcut-badge" data-icon="folder" data-tone="neutral" aria-hidden="true">{group.collapsed ? <Folder /> : <FolderOpen />}</span>
             : group.identity ? <ShortcutBadge name={group.iconName || group.name} identity={group.identity} appearance={group.icon} /> : <Folder className="session-collection-fallback-icon" aria-hidden="true" />)}
           <span className="session-workspace-name">{group.name}</span>
@@ -288,7 +288,6 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
             data-action={group.href ? "project-conversation-new" : undefined}
             data-conversation-action={group.href ? undefined : "new"}
             data-conversation-standalone={group.href ? undefined : "true"}
-            data-yolu-assistant={group.collection === "yolu-assistant" ? "true" : undefined}
             data-id={group.projectID} data-path={group.projectPath} data-environment={group.environment || undefined}
             disabled={!canCreate} aria-label={uiText("为 {0} 新建对话", group.name)} title={uiText("为 {0} 新建对话", group.name)}>
             <SquarePen aria-hidden="true" />

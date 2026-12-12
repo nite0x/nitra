@@ -3,7 +3,7 @@ import {uiText} from "@/shared/i18n"
 import type {Root} from "react-dom/client"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
 import {flushSync} from "react-dom"
-import {FolderGit2, ListTodo, MessagesSquare, PanelLeftClose, PanelLeftOpen, PanelRight, Search, Settings, SquarePen, Ticket} from "lucide-react"
+import {FolderGit2, ListTodo, PanelLeftClose, PanelLeftOpen, PanelRight, Search, Settings, SquarePen, Ticket} from "lucide-react"
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/shared/ui/primitives/tooltip"
 import {setupSplitResize} from "@/shared/lib/split-resize"
 import {LayoutRoot, type LayoutRootProps} from "@/app/pane-layout/components/layout-root"
@@ -27,12 +27,12 @@ export { createGlobalSearch } from "./search-loader"
 
 const roots = new WeakMap<HTMLElement, Root>()
 const destinations = [
-  { view: "sessions", label: "对话", Icon: MessagesSquare },
+  { view: "assistant", label: "Yolu 助手", Icon: null },
   { view: "projects", label: "项目", Icon: FolderGit2 },
   { view: "issues", label: "Issues", Icon: Ticket },
   { view: "tasks", label: "任务", Icon: ListTodo },
 ] as const
-type Destination = typeof destinations[number]["view"] | "settings"
+type Destination = typeof destinations[number]["view"] | "sessions" | "settings"
 type RefreshResult = "updated" | "pending" | "failed" | "cancelled"
 interface WindowChromeProps {
   ready: boolean
@@ -55,6 +55,7 @@ interface WindowChromeProps {
   rightPanelTabCount?: number
   toggleRightPanel?: () => void
   activeTaskCount?: number
+  assistantUnreadCount?: number
 }
 function WindowChrome(props: WindowChromeProps) {
   const sidebarLabel = props.sidebarExpanded ? uiText("收起侧栏") : uiText("展开侧栏")
@@ -106,12 +107,12 @@ function WindowChrome(props: WindowChromeProps) {
     <nav className="window-destinations" aria-label={uiText("主导航")}>
       {destinations.map(({view, label, Icon}) => {
         const text = uiText(label)
-        const count = view === "tasks" ? Math.max(0, props.activeTaskCount ?? 0) : 0
-        const accessibleLabel = count > 0 ? `${text} · ${uiText("{0} 个进行中", count)}` : text
+        const count = view === "tasks" ? Math.max(0, props.activeTaskCount ?? 0) : view === "assistant" ? Math.max(0, props.assistantUnreadCount ?? 0) : 0
+        const accessibleLabel = count > 0 ? `${text} · ${view === "assistant" ? uiText("{0} 条未读", count) : uiText("{0} 个进行中", count)}` : text
         const renderButton = () => <button type="button" className="window-utility-button window-nav-item"
           data-view={view} aria-label={accessibleLabel} aria-current={props.activeView === view ? "page" : undefined}
           disabled={!props.ready} onClick={() => props.navigate(view)}>
-          <Icon aria-hidden="true" />
+          {Icon ? <Icon aria-hidden="true" /> : <img src="/yolu.svg" alt="" className="window-nav-brand-icon" aria-hidden="true" />}
           <span className="window-nav-label">{text}</span>
           {count > 0 && <span className="window-nav-badge" aria-hidden="true">{count}</span>}
         </button>

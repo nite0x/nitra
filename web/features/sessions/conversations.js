@@ -411,7 +411,6 @@ function renderConversationList() {
   view.listRows = window.WorkHubUI.conversationTree(sessions, {
     recent,
     showRecent: sidebarMode === 'grouped' && view.scope.kind === 'all' && !view.directory && !filtered && conversationProjectDisplayState.recent !== false,
-    showYoluAssistant: !sessionReadOnly && view.scope.kind === 'all' && !view.directory && !filtered && (!view.environmentFilter || view.environmentFilter === 'local'),
     navigator: sidebarMode === 'grouped' ? {
       directories: projectDirectories.filter(directory => !view.environmentFilter || view.environmentFilter === directory.environment),
       projectOrder: view.projectGroupOrder,

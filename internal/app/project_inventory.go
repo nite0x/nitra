@@ -30,7 +30,7 @@ type projectInventory struct {
 	StatusRefreshing bool                          `json:"status_refreshing"`
 }
 
-func (a *App) projectInventoryHandler(w http.ResponseWriter, r *http.Request) {
+func (a *App) collectProjectInventory(refresh bool) (projectInventory, error) {
 	entries := []projectInventoryEnvironment{{Environment: Environment{ID: "local", Name: "本机 · " + runtime.GOOS, Root: a.Execution.Root, Connected: true}}}
 	apps := map[string]*App{"local": a}
 	if h := a.environments; h != nil {
@@ -55,7 +55,6 @@ func (a *App) projectInventoryHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	items := []projectInventoryEntry{}
 	refreshing := false
-	refresh := r.URL.Query().Get("refresh") == "1"
 	for i := range entries {
 		e := &entries[i]
 		app := apps[e.ID]
@@ -76,8 +75,7 @@ func (a *App) projectInventoryHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			if e.ID == "local" {
-				httpx.DbError(w, err)
-				return
+				return projectInventory{}, err
 			}
 			e.Error = fmt.Sprintf("无法读取已保存的项目：%v", err)
 			continue
@@ -99,5 +97,14 @@ func (a *App) projectInventoryHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		return items[i].ID < items[j].ID
 	})
-	httpx.WriteJSON(w, 200, projectInventory{Projects: items, Environments: entries, StatusRefreshing: refreshing})
+	return projectInventory{Projects: items, Environments: entries, StatusRefreshing: refreshing}, nil
+}
+
+func (a *App) projectInventoryHandler(w http.ResponseWriter, r *http.Request) {
+	inv, err := a.collectProjectInventory(r.URL.Query().Get("refresh") == "1")
+	if err != nil {
+		httpx.DbError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, 200, inv)
 }

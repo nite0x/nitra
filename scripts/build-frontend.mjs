@@ -82,7 +82,7 @@ if (watch) {
 // Keep their React islands out of the initial conversation/application bundle.
 const taskPagesOptions = {
   absWorkingDir: fileURLToPath(new URL('../', import.meta.url)),
-  entryPoints: {'task-pages': 'frontend/entrypoints/task-pages.ts', 'issue-sources': 'frontend/entrypoints/issue-sources.ts'}, outdir: 'web/ui',
+  entryPoints: {'task-pages': 'frontend/entrypoints/task-pages.ts', 'issue-sources': 'frontend/entrypoints/issue-sources.ts', 'assistant-page': 'frontend/entrypoints/assistant-page.ts'}, outdir: 'web/ui',
   bundle: true, format: 'esm', target: ['es2022'], jsx: 'automatic',
   minify: true, legalComments: 'linked',
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },

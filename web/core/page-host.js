@@ -17,6 +17,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
   let navigation = null, compactNavigationOpen = false, conversationListWidth = 280;
   let conversationsVisible = false, conversationsPresented = false, appliedURL = location.href;
   let activeTaskCount = 0;
+  let assistantUnreadCount = 0;
   const panePages = new Map(); // Map<paneId, HostPage>
   const paneLastUsed = new Map(); // Map<paneId, number>
   const conversationMeta = new Map(); // Map<conversationId, PersistedConversationMeta>
@@ -227,7 +228,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
 
   function normalize(value) {
     const snapshot = value && typeof value === 'object' ? value : {};
-    const route = typeof snapshot.route === 'string' && /^\/(projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|issues(?:\/[\w-]+)?|tasks(?:\/[\w-]+)?)(?:\?[^#]*)?$/.test(snapshot.route) ? snapshot.route : '/sessions';
+    const route = typeof snapshot.route === 'string' && /^\/(assistant|projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|issues(?:\/[\w-]+)?|tasks(?:\/[\w-]+)?)(?:\?[^#]*)?$/.test(snapshot.route) ? snapshot.route : '/sessions';
     return {...snapshot, route, environment:typeof snapshot.environment === 'string' ? snapshot.environment : 'local', title:typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : uiText("对话"), kind:route.split('/')[1].split('?')[0]};
   }
   function send(page, type, detail = {}) {
@@ -606,8 +607,9 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
       canGoForward: visitIndex < visits.length - 1,
       back: () => travel(-1),
       forward: () => travel(1),
-      navigate: view => openPage({route:'/' + view, environment:page?.snapshot.environment || 'local'}, true),
+      navigate: view => openPage({route:'/' + view, environment:view === 'assistant' ? 'local' : page?.snapshot.environment || 'local'}, true),
       activeTaskCount,
+      assistantUnreadCount,
       canCreateConversation: ready && !!navigator?.canCreateConversation,
       canSplitConversation: canSplitActive(),
       createConversation: placement => {
@@ -1134,6 +1136,11 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
     if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
       event.preventDefault();
       search.open(event.currentTarget.activeElement);
+      return;
+    }
+    if (event.altKey && event.shiftKey && !event.metaKey && !event.ctrlKey && event.code === 'KeyY') {
+      event.preventDefault();
+      openPage({route:'/assistant', environment:'local', title:uiText("Yolu 助手")}, true);
       return;
     }
     if (event.key === 'Escape' && (store.getInteraction().draggingPaneId || externalDrag)) {
@@ -1959,6 +1966,11 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
       }
     } else if (message.type === 'workhub:page-focus' && currentView().paneRects.has(page.id)) {
       focusPane(page.id);
+    } else if (message.type === 'workhub:assistant-unread' && typeof message.count === 'number') {
+      if (message.count !== assistantUnreadCount) {
+        assistantUnreadCount = Math.max(0, message.count);
+        renderChrome();
+      }
     }
   });
 

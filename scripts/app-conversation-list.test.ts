@@ -181,7 +181,8 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
   const sections = [...doc.querySelectorAll(".session-browser-workspaces > *")].map(el =>
     el.getAttribute("data-sidebar-section") ? `section:${el.getAttribute("data-sidebar-section")}` : `group:${el.getAttribute("data-collection")}`,
   )
-  assert.deepEqual(sections, ["group:yolu-assistant", "section:projects", "group:project", "group:project", "group:project", "section:cloud", "group:cloud", "group:recent"])
+  assert.deepEqual(sections, ["section:projects", "group:project", "group:project", "group:project", "section:cloud", "group:cloud", "group:recent"])
+  assert.equal(doc.querySelector('[data-conversation-session="assistant-chat"]'), null)
   assert.equal(doc.querySelector('[data-sidebar-section="cloud"]')?.textContent, uiText("云环境"))
   assert.equal(doc.querySelector("details.session-collection-menu"), null)
   const appGroup = doc.querySelector('[data-collection="project"][aria-label="App"]')!

@@ -118,7 +118,7 @@ function readRoute() {
   const project = route.match(/^\/projects\/([a-zA-Z0-9_-]+)(?:\/(git|worktrees))?$/);
   state.selectedProject = project ? project[1] : null;
   projectDetailOpen = !!project;
-  state.view = route === '/settings' ? 'settings' : /^\/issues(?:\/[\w-]+)?$/.test(route) ? 'issues' : /^\/tasks(?:\/[\w-]+)?$/.test(route) ? 'tasks' : route === '/projects' || project ? 'projects' : 'sessions';
+  state.view = route === '/assistant' ? 'assistant' : route === '/settings' ? 'settings' : /^\/issues(?:\/[\w-]+)?$/.test(route) ? 'issues' : /^\/tasks(?:\/[\w-]+)?$/.test(route) ? 'tasks' : route === '/projects' || project ? 'projects' : 'sessions';
   $('#projectFilters').open = false;
   readResourceLocation(rawRoute);
   window.dispatchEvent(new CustomEvent('workhub:route-read'));
@@ -158,10 +158,12 @@ function render() {
   rememberResourceVisit();
   let title = uiText("对话");
   if (projectsView) title = state.projects.find(p => projectDetailOpen && p.id === state.selectedProject)?.name || uiText("项目");
+  else if (state.view === 'assistant') title = uiText("Yolu 助手");
   else if (state.view === 'settings') title = uiText("设置");
   else if (state.view === 'issues') title = 'Issues';
   else if (state.view === 'tasks') title = uiText("任务");
   document.title = title + ' · Yolu';
+  $('#assistantPage').hidden = state.view !== 'assistant';
   $('#settingsPage').hidden = state.view !== 'settings';
   $('#issuesPage').hidden = state.view !== 'issues';
   $('#tasksPage').hidden = state.view !== 'tasks';
@@ -246,6 +248,42 @@ function syncTaskPages() {
   const active = window.WorkHubPage?.active !== false && !document.hidden;
   window.WorkHubUI.renderIssuePage($('#issuesPage'), {...context, active:active && state.view === 'issues'});
   window.WorkHubUI.renderTaskPage($('#tasksPage'), {...context, active:active && state.view === 'tasks'});
+  window.WorkHubUI.renderAssistantPage($('#assistantPage'), {
+    active: active && state.view === 'assistant',
+    csrfToken: document.querySelector('meta[name="csrf-token"]')?.content || '',
+    openProject: (projectId, directory, environment = 'local') => {
+      const q = new URLSearchParams();
+      if (directory) q.set('directory', directory);
+      const route = '/projects/' + encodeURIComponent(projectId) + (q.toString() ? '?' + q.toString() : '');
+      if (window.WorkHubPage) {
+        window.WorkHubBrowser.postPageMessage(window.parent, location.origin, 'workhub:page-open', {snapshot:{route, environment}, target:'main'});
+      } else {
+        navigate(route);
+      }
+    },
+    openSession: (sessionId, environment = 'local') => {
+      const snapshot = {route:'/sessions', environment, title:uiText("对话"), conversation:{scope:{kind:'all'}, selected:conversationEnvironmentKey(environment, sessionId), pane:'detail'}};
+      if (window.WorkHubPage) {
+        window.WorkHubBrowser.postPageMessage(window.parent, location.origin, 'workhub:page-open', {snapshot});
+      } else {
+        navigate('/sessions');
+        if (typeof selectConversation === 'function') selectConversation(conversationEnvironmentKey(environment, sessionId));
+      }
+    },
+    openTask: taskId => {
+      const route = '/tasks/' + encodeURIComponent(taskId);
+      if (window.WorkHubPage) {
+        window.WorkHubBrowser.postPageMessage(window.parent, location.origin, 'workhub:page-open', {snapshot:{route, environment:activeEnvironment}, target:'main'});
+      } else {
+        navigate(route);
+      }
+    },
+    onUnreadChange: count => {
+      if (window.WorkHubPage) {
+        window.WorkHubBrowser.postPageMessage(window.parent, location.origin, 'workhub:assistant-unread', {count});
+      }
+    },
+  });
 }
 window.addEventListener('workhub:page-visibility', syncTaskPages);
 document.addEventListener('visibilitychange', syncTaskPages);

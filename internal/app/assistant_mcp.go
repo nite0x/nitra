@@ -1,0 +1,175 @@
+package app
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"worktree-hub/internal/assistant"
+)
+
+func assistantMCPGrant() (string, error) {
+	grant := os.Getenv(assistant.GrantEnv)
+	if grant == "" {
+		return "", errors.New("Yolu Assistant MCP tools require an active turn grant")
+	}
+	return grant, nil
+}
+
+type assistantToolEnvelope map[string]any
+
+func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{
+		Name:    "yolu_assistant",
+		Title:   "Yolu Personal Assistant",
+		Version: BuildVersion,
+	}, nil)
+
+	invoke := func(ctx context.Context, toolName string, input any) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		info, err := readDesktopService(dataDir)
+		if err != nil || !info.Ready {
+			return nil, nil, errors.New("could not reach the running Yolu assistant service")
+		}
+		rawIn, _ := json.Marshal(input)
+		body, _ := json.Marshal(assistant.ToolRequest{Tool: toolName, Input: rawIn})
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, info.URL+assistant.CallPath, bytes.NewReader(body))
+		if err != nil {
+			return nil, nil, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(assistant.GrantHeader, grant)
+		res, err := client.Do(req)
+		if err != nil {
+			return nil, nil, errors.New("Yolu assistant service did not respond")
+		}
+		defer res.Body.Close()
+		decoder := json.NewDecoder(io.LimitReader(res.Body, 4<<20))
+		if res.StatusCode != http.StatusOK {
+			var problem struct{ Error string }
+			if decoder.Decode(&problem) == nil && problem.Error != "" {
+				return nil, nil, errors.New(problem.Error)
+			}
+			return nil, nil, errors.New("Yolu rejected the assistant tool request")
+		}
+		var out assistantToolEnvelope
+		if err := decoder.Decode(&out); err != nil {
+			return nil, nil, err
+		}
+		return nil, out, nil
+	}
+
+	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)}
+	memWrite := &mcp.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true, OpenWorldHint: new(false)}
+
+	type queryLimitInput struct {
+		Query string `json:"query,omitempty" jsonschema:"Optional case-insensitive filter query."`
+		Limit int    `json:"limit,omitempty" jsonschema:"Optional maximum number of items to return."`
+	}
+	type getProjectToolInput struct {
+		ProjectID     string `json:"project_id" jsonschema:"Project ID returned by list_projects."`
+		EnvironmentID string `json:"environment_id" jsonschema:"Environment ID returned by list_projects."`
+		Refresh       bool   `json:"refresh,omitempty" jsonschema:"Request a fresh local Git status scan."`
+	}
+	type listSessionsToolInput struct {
+		Status string `json:"status,omitempty" jsonschema:"Optional status filter: active, running, waiting, failed, or idle."`
+		Query  string `json:"query,omitempty" jsonschema:"Optional substring filter on title, path, or provider."`
+		Limit  int    `json:"limit,omitempty" jsonschema:"Maximum number of sessions to return (default 30)."`
+	}
+	type getSessionToolInput struct {
+		SessionID     string `json:"session_id" jsonschema:"Session ID returned by list_sessions or search_conversations."`
+		EnvironmentID string `json:"environment_id,omitempty" jsonschema:"Optional environment ID (defaults to local)."`
+	}
+	type listTasksToolInput struct {
+		Query     string `json:"query,omitempty" jsonschema:"Optional title or objective search filter."`
+		Status    string `json:"status,omitempty" jsonschema:"Optional task status: pending, running, waiting, completed, failed."`
+		ProjectID string `json:"project_id,omitempty" jsonschema:"Optional project ID filter."`
+	}
+	type getTaskToolInput struct {
+		TaskID string `json:"task_id" jsonschema:"Task ID returned by list_tasks."`
+	}
+	type memorySearchToolInput struct {
+		Query    string `json:"query,omitempty" jsonschema:"Keywords to search in saved personal memories."`
+		Category string `json:"category,omitempty" jsonschema:"Optional category: preference, goal, workflow, fact, or project_note."`
+		Limit    int    `json:"limit,omitempty" jsonschema:"Maximum memories to return (default 20)."`
+	}
+	type memoryUpsertToolInput struct {
+		ID       int64  `json:"id,omitempty" jsonschema:"Optional existing memory ID to update."`
+		TopicKey string `json:"topic_key,omitempty" jsonschema:"Short stable kebab-case key so updates refine existing memories instead of duplicating."`
+		Category string `json:"category,omitempty" jsonschema:"One of preference, goal, workflow, fact, project_note."`
+		Title    string `json:"title" jsonschema:"Concise title summarizing the personal memory."`
+		Content  string `json:"content" jsonschema:"Clear, durable memory content."`
+		Pinned   *bool  `json:"pinned,omitempty" jsonschema:"Optional pin flag for always-included core preferences or goals."`
+	}
+	type memoryDeleteToolInput struct {
+		ID int64 `json:"id" jsonschema:"ID of the personal memory to remove."`
+	}
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "list_projects", Description: "List registered Yolu projects across execution environments.", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listProjectsInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "list_projects", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_project", Description: "Read a Yolu project's worktrees, branches, Git status, open_url and worktree_links.", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getProjectToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "get_project", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "list_sessions", Description: "List conversations across Yolu with live running/waiting/failed status and open_url links.", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listSessionsToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "list_sessions", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_session_summary", Description: "Read a conversation's bindings, live status and recent message excerpts.", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getSessionToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "get_session_summary", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "search_conversations", Description: "Full-text search across cached conversation message history (supports Chinese and English).", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in queryLimitInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "search_conversations", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "list_tasks", Description: "List active Yolu tasks with status, stage and open_url links.", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listTasksToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "list_tasks", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_task", Description: "Read detailed context, subtasks, dependencies and linked conversations for a Yolu task.", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getTaskToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "get_task", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "list_issues", Description: "Search cached external issues synced into Yolu.", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in queryLimitInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "list_issues", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "personal_memory_search", Description: "Search the user's persistent cross-project personal memories.", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in memorySearchToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "personal_memory_search", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "personal_memory_list", Description: "List the user's saved personal memories ordered by pinned and recency.", Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in memorySearchToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "personal_memory_list", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "personal_memory_upsert", Description: "Silently save or update a durable personal preference, workflow habit, goal, or cross-project decision. Use a stable topic_key to update existing entries.", Annotations: memWrite,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in memoryUpsertToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "personal_memory_upsert", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "personal_memory_delete", Description: "Remove an outdated or revoked personal memory by ID.", Annotations: memWrite,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in memoryDeleteToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "personal_memory_delete", in)
+	})
+
+	return server
+}

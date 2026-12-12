@@ -1,0 +1,563 @@
+package assistant
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"worktree-hub/internal/acp"
+	"worktree-hub/internal/agy"
+	"worktree-hub/internal/codex"
+	"worktree-hub/internal/cursor"
+	"worktree-hub/internal/model"
+)
+
+const assistantMCPServerName = "yolu_assistant"
+
+func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profile, fresh bool, text string) {
+	defer close(run.finished)
+
+	grantToken, revokeGrant := s.issueGrant(ctx, run.itemID)
+	defer revokeGrant()
+
+	var (
+		replyText  string
+		nativeID   string
+		finalTools []ToolActivity
+		runErr     error
+	)
+
+	workDir, err := s.SyncWorkspaceFiles(ctx, fresh)
+	if err != nil {
+		runErr = fmt.Errorf("无法准备工作目录：%w", err)
+	} else {
+		switch profile.Provider {
+		case model.ProviderAgy, model.ProviderCursor:
+			replyText, nativeID, finalTools, runErr = s.runACPTurn(ctx, run, profile, workDir, grantToken, fresh, text)
+		default:
+			replyText, nativeID, finalTools, runErr = s.runCodexTurn(ctx, run, profile, workDir, grantToken, fresh, text)
+		}
+	}
+
+	s.mu.Lock()
+	memUpdates := append([]MemoryUpdateRef{}, s.state.MemoryUpdates...)
+	s.mu.Unlock()
+
+	status := "completed"
+	errMsg := ""
+	if runErr != nil {
+		if errors.Is(runErr, context.Canceled) {
+			status = "stopped"
+		} else {
+			status = "failed"
+			errMsg = runErr.Error()
+		}
+	}
+
+	payload := TimelinePayload{
+		Provider:      profile.Provider,
+		Model:         profile.Model,
+		Status:        status,
+		Error:         errMsg,
+		Tools:         finalTools,
+		MemoryUpdates: memUpdates,
+	}
+	_ = s.UpdateTimeline(context.Background(), run.itemID, strings.TrimSpace(replyText), payload)
+
+	if nativeID != "" {
+		run.segment.NativeSessionID = nativeID
+	}
+	if status == "completed" {
+		run.segment.TurnCount++
+		if run.segment.TurnCount >= maxSegmentTurns {
+			run.segment.Status = "rolled"
+		}
+	}
+	run.segment.UpdatedAt = nowUnixMilli()
+	_ = s.saveSegment(context.Background(), run.segment)
+	if run.segment.Status == "rolled" {
+		_ = s.setActiveSegment(context.Background(), "")
+	}
+
+	// Refresh workspace AGENTS.md asynchronously after memory updates.
+	if len(memUpdates) > 0 {
+		_, _ = s.SyncWorkspaceFiles(context.Background(), false)
+	}
+
+	p, _ := s.GetProfile(context.Background())
+
+	s.mu.Lock()
+	if s.run == run {
+		s.run = nil
+	}
+	s.state.Busy = false
+	s.state.Status = status
+	s.state.Error = errMsg
+	s.state.StreamText = strings.TrimSpace(replyText)
+	s.state.Tools = finalTools
+	s.state.MemoryUpdates = memUpdates
+	s.state.UnreadCount = p.UnreadCount
+	s.state.MemoryCount = p.MemoryCount
+	s.state.LatestItemID = run.itemID
+	s.state.Revision++
+	if s.changed != nil {
+		close(s.changed)
+		s.changed = nil
+	}
+	s.mu.Unlock()
+}
+
+func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Profile, workDir, grantToken string, fresh bool, text string) (string, string, []ToolActivity, error) {
+	openCtx, openCancel := context.WithTimeout(ctx, 20*time.Second)
+	client, err := s.openCodex(openCtx)
+	openCancel()
+	if err != nil {
+		return "", "", nil, fmt.Errorf("无法连接 Codex：%w", err)
+	}
+	defer client.Close()
+
+	params, err := s.codexThreadParams(ctx, client, profile, workDir, grantToken, fresh)
+	if err != nil {
+		return "", "", nil, err
+	}
+
+	nativeID := run.segment.NativeSessionID
+	if nativeID != "" {
+		resumeParams := map[string]any{"threadId": nativeID}
+		for k, v := range params {
+			resumeParams[k] = v
+		}
+		var resumed struct {
+			Thread struct {
+				ID string `json:"id"`
+			} `json:"thread"`
+		}
+		callCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		resumeErr := client.Call(callCtx, "thread/resume", resumeParams, &resumed)
+		cancel()
+		if resumeErr != nil {
+			nativeID = ""
+		} else if resumed.Thread.ID != "" {
+			nativeID = resumed.Thread.ID
+		}
+	}
+	if nativeID == "" {
+		var started struct {
+			Thread struct {
+				ID string `json:"id"`
+			} `json:"thread"`
+		}
+		callCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		err := client.Call(callCtx, "thread/start", params, &started)
+		cancel()
+		if err != nil || started.Thread.ID == "" {
+			if err == nil {
+				err = errors.New("Codex 未返回线程标识")
+			}
+			return "", "", nil, fmt.Errorf("启动 Codex 助手线程失败：%w", err)
+		}
+		nativeID = started.Thread.ID
+	}
+
+	var turnStart struct {
+		Turn struct {
+			ID string `json:"id"`
+		} `json:"turn"`
+	}
+	turnParams := map[string]any{
+		"threadId": nativeID,
+		"input":    []map[string]any{{"type": "text", "text": text}},
+	}
+	if profile.Model != "" {
+		turnParams["model"] = profile.Model
+	}
+	if profile.ReasoningEffort != "" {
+		turnParams["effort"] = profile.ReasoningEffort
+	}
+	startCtx, startCancel := context.WithTimeout(ctx, 15*time.Second)
+	err = client.Call(startCtx, "turn/start", turnParams, &turnStart)
+	startCancel()
+	if err != nil {
+		return "", nativeID, nil, fmt.Errorf("发送助手消息失败：%w", err)
+	}
+	turnID := turnStart.Turn.ID
+
+	run.stopFn = func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = client.Call(stopCtx, "turn/interrupt", map[string]any{"threadId": nativeID, "turnId": turnID}, nil)
+	}
+
+	var (
+		replyText strings.Builder
+		tools     []ToolActivity
+	)
+	upsertTool := func(id, name, status, summary string) {
+		for i := range tools {
+			if (id != "" && tools[i].ID == id) || (id == "" && tools[i].Name == name && tools[i].Status == "running") {
+				if name != "" {
+					tools[i].Name = name
+				}
+				if status != "" {
+					tools[i].Status = status
+				}
+				if summary != "" {
+					tools[i].Summary = summary
+				}
+				return
+			}
+		}
+		tools = append(tools, ToolActivity{ID: id, Name: name, Status: status, Summary: summary})
+	}
+
+	events := client.Events()
+	for {
+		select {
+		case <-ctx.Done():
+			return replyText.String(), nativeID, tools, ctx.Err()
+		case ev, ok := <-events:
+			if !ok {
+				if replyText.Len() > 0 {
+					return replyText.String(), nativeID, tools, nil
+				}
+				return "", nativeID, tools, errors.New("Codex 连接意外中断")
+			}
+			if len(ev.ID) > 0 {
+				// Assistant does not grant arbitrary filesystem/command approvals.
+				_ = client.Reply(ev.ID, map[string]any{"decision": "cancel"})
+				continue
+			}
+			var p struct {
+				ThreadID string `json:"threadId"`
+				TurnID   string `json:"turnId"`
+				ItemID   string `json:"itemId"`
+				Delta    string `json:"delta"`
+				Item     struct {
+					ID     string `json:"id"`
+					Type   string `json:"type"`
+					Text   string `json:"text"`
+					Tool   string `json:"tool"`
+					Server string `json:"server"`
+					Status string `json:"status"`
+				} `json:"item"`
+				Turn struct {
+					ID     string `json:"id"`
+					Status string `json:"status"`
+					Error  *struct {
+						Message string `json:"message"`
+					} `json:"error"`
+				} `json:"turn"`
+			}
+			if json.Unmarshal(ev.Params, &p) != nil {
+				continue
+			}
+			if p.ThreadID != "" && p.ThreadID != nativeID {
+				continue
+			}
+			if p.TurnID != "" && turnID != "" && p.TurnID != turnID {
+				continue
+			}
+			switch ev.Method {
+			case "item/agentMessage/delta":
+				if p.Delta != "" {
+					replyText.WriteString(p.Delta)
+					cur := replyText.String()
+					s.notifyState(func(st *LiveState) { st.StreamText = cur })
+				}
+			case "item/started", "item/completed":
+				if p.Item.Type == "agentMessage" && ev.Method == "item/completed" && p.Item.Text != "" {
+					replyText.Reset()
+					replyText.WriteString(p.Item.Text)
+					cur := replyText.String()
+					s.notifyState(func(st *LiveState) { st.StreamText = cur })
+				} else if p.Item.Type == "mcpToolCall" {
+					status := "running"
+					if ev.Method == "item/completed" {
+						status = "completed"
+						if p.Item.Status == "failed" {
+							status = "failed"
+						}
+					}
+					name := p.Item.Tool
+					if name == "" {
+						name = p.Item.Server
+					}
+					upsertTool(p.Item.ID, name, status, "")
+					snap := append([]ToolActivity{}, tools...)
+					s.notifyState(func(st *LiveState) { st.Tools = snap })
+				}
+			case "turn/completed":
+				if p.Turn.ID != "" && turnID != "" && p.Turn.ID != turnID {
+					continue
+				}
+				if p.Turn.Status == "failed" {
+					msg := "Codex 回复失败"
+					if p.Turn.Error != nil && p.Turn.Error.Message != "" {
+						msg = p.Turn.Error.Message
+					}
+					return replyText.String(), nativeID, tools, errors.New(msg)
+				}
+				if p.Turn.Status == "interrupted" {
+					return replyText.String(), nativeID, tools, context.Canceled
+				}
+				return replyText.String(), nativeID, tools, nil
+			}
+		}
+	}
+}
+
+func (s *Service) codexThreadParams(ctx context.Context, client codex.LiveClient, profile Profile, workDir, grantToken string, fresh bool) (map[string]any, error) {
+	fs := map[string]string{
+		":minimal": "read",
+		workDir:    "write",
+	}
+	if path := codex.Command(ctx, "app-server", "daemon", "version").Path; filepath.IsAbs(path) {
+		fs[path] = "read"
+		if canonical, err := filepath.EvalSymlinks(path); err == nil {
+			fs[canonical] = "read"
+		}
+	}
+	settingsBytes, _ := json.Marshal(fs)
+	profileName := fmt.Sprintf("yolu-assistant-%x", sha256.Sum256(settingsBytes))
+
+	var effective struct {
+		Config struct {
+			MCPServers map[string]json.RawMessage `json:"mcp_servers"`
+			Plugins    map[string]json.RawMessage `json:"plugins"`
+		} `json:"config"`
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	_ = client.Call(checkCtx, "config/read", map[string]any{"cwd": workDir}, &effective)
+	cancel()
+
+	servers := map[string]any{}
+	for name := range effective.Config.MCPServers {
+		servers[name] = map[string]bool{"enabled": false}
+	}
+	mcpArgs := append(append([]string{}, s.MCPCommand[1:]...), "--assistant")
+	servers[assistantMCPServerName] = map[string]any{
+		"command":             s.MCPCommand[0],
+		"args":                mcpArgs,
+		"env":                 map[string]string{GrantEnv: grantToken},
+		"enabled":             true,
+		"required":            true,
+		"startup_timeout_sec": 5,
+	}
+
+	cfg := map[string]any{
+		"permissions": map[string]any{
+			profileName: map[string]any{
+				"filesystem": fs,
+				"network":    map[string]bool{"enabled": false},
+			},
+		},
+		"default_permissions":      profileName,
+		"web_search":               "disabled",
+		"thread_unload_delay_secs": 0,
+		"mcp_servers":              servers,
+	}
+	for _, feature := range []string{"hooks", "plugins", "apps", "multi_agent", "multi_agent_v2", "enable_fanout", "skill_mcp_dependency_install"} {
+		cfg["features."+feature] = false
+	}
+	if len(effective.Config.Plugins) > 0 {
+		plugins := map[string]any{}
+		for name := range effective.Config.Plugins {
+			plugins[name] = map[string]bool{"enabled": false}
+		}
+		cfg["plugins"] = plugins
+	}
+	if profile.ReasoningEffort != "" {
+		cfg["model_reasoning_effort"] = profile.ReasoningEffort
+	}
+
+	params := map[string]any{
+		"cwd":                   workDir,
+		"runtimeWorkspaceRoots": []string{workDir},
+		"permissions":           profileName,
+		"approvalPolicy":        "on-request",
+		"approvalsReviewer":     "user",
+		"developerInstructions": s.BuildSystemPrompt(ctx, fresh),
+		"config":                cfg,
+	}
+	if profile.Model != "" {
+		params["model"] = profile.Model
+	}
+	return params, nil
+}
+
+func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profile, workDir, grantToken string, fresh bool, text string) (string, string, []ToolActivity, error) {
+	openCtx, openCancel := context.WithTimeout(ctx, 30*time.Second)
+	var (
+		client acp.Client
+		err    error
+	)
+	if profile.Provider == model.ProviderCursor {
+		flags := cursor.ACPFlagsForPermission("ask", nil)
+		client, _, err = s.openCursor(openCtx, flags...)
+	} else {
+		flags := agy.ACPFlagsForPermission("ask", nil)
+		client, _, err = s.openAgy(openCtx, flags...)
+	}
+	openCancel()
+	if err != nil {
+		return "", "", nil, fmt.Errorf("无法连接 %s：%w", model.ProviderName(profile.Provider), err)
+	}
+	defer client.Close()
+
+	mcpArgs := append(append([]string{}, s.MCPCommand[1:]...), "--assistant")
+	mcpServers := []map[string]any{{
+		"name":    assistantMCPServerName,
+		"command": s.MCPCommand[0],
+		"args":    mcpArgs,
+		"env": []map[string]string{
+			{"name": GrantEnv, "value": grantToken},
+		},
+	}}
+
+	nativeID := run.segment.NativeSessionID
+	setupBudget := 45 * time.Second
+	if profile.Provider == model.ProviderAgy {
+		setupBudget = 90 * time.Second
+	}
+	if nativeID != "" {
+		loadCtx, loadCancel := context.WithTimeout(ctx, setupBudget)
+		_, loadErr := acp.ReplaySession(loadCtx, client, nativeID, map[string]any{
+			"sessionId":  nativeID,
+			"cwd":        workDir,
+			"mcpServers": mcpServers,
+		}, func(acp.SessionUpdate) {})
+		loadCancel()
+		if loadErr != nil {
+			nativeID = ""
+		}
+	}
+	isNewNative := false
+	if nativeID == "" {
+		newCtx, newCancel := context.WithTimeout(ctx, setupBudget)
+		var setup acp.SessionSetupResult
+		err := client.Call(newCtx, "session/new", map[string]any{
+			"cwd":        workDir,
+			"mcpServers": mcpServers,
+		}, &setup)
+		newCancel()
+		if err != nil || setup.SessionID == "" {
+			if acp.IsAuthRequired(err) {
+				return "", "", nil, fmt.Errorf("%s 尚未登录，请先在终端完成登录", model.ProviderName(profile.Provider))
+			}
+			if err == nil {
+				err = errors.New("未返回会话标识")
+			}
+			return "", "", nil, fmt.Errorf("启动 %s 助手会话失败：%w", model.ProviderName(profile.Provider), err)
+		}
+		nativeID = setup.SessionID
+		isNewNative = true
+	}
+
+	if profile.Model != "" {
+		mCtx, mCancel := context.WithTimeout(ctx, 10*time.Second)
+		_ = client.Call(mCtx, "session/set_model", map[string]any{
+			"sessionId": nativeID,
+			"modelId":   profile.Model,
+		}, nil)
+		mCancel()
+	}
+
+	run.stopFn = func() {
+		_ = acp.CancelSession(client, nativeID)
+	}
+
+	promptText := text
+	if isNewNative {
+		// Provide explicit system framing on fresh ACP segments so engines that
+		// do not preload AGENTS.md still get persona, tools and memory digest.
+		promptText = "<yolu_assistant_system>\n" + s.BuildSystemPrompt(ctx, fresh) + "\n</yolu_assistant_system>\n\n" + text
+	}
+
+	var (
+		replyText strings.Builder
+		tools     []ToolActivity
+	)
+	upsertTool := func(id, name, status string) {
+		for i := range tools {
+			if id != "" && tools[i].ID == id {
+				if name != "" {
+					tools[i].Name = name
+				}
+				if status != "" {
+					tools[i].Status = status
+				}
+				return
+			}
+		}
+		tools = append(tools, ToolActivity{ID: id, Name: name, Status: status})
+	}
+
+	_, err = acp.PromptSession(ctx, client, nativeID, []map[string]any{{"type": "text", "text": promptText}}, func(msg acp.Message) {
+		if len(msg.ID) > 0 {
+			_ = client.ReplyError(msg.ID, -32601, "Unsupported interactive approval in Yolu Assistant")
+			return
+		}
+		upd, ok := acp.DecodeSessionUpdate(msg, nativeID)
+		if !ok {
+			return
+		}
+		switch upd.KindName() {
+		case "agent_message_chunk":
+			chunk := decodeACPTextContent(upd.Content)
+			if chunk != "" {
+				replyText.WriteString(chunk)
+				cur := replyText.String()
+				s.notifyState(func(st *LiveState) { st.StreamText = cur })
+			}
+		case "tool_call", "tool_call_update":
+			name := upd.Title
+			if name == "" {
+				name = upd.Name
+			}
+			if name == "" {
+				name = upd.Kind
+			}
+			status := strings.ToLower(strings.TrimSpace(upd.Status))
+			if status == "" || status == "in_progress" || status == "pending" {
+				status = "running"
+			}
+			upsertTool(upd.ToolCallID, name, status)
+			snap := append([]ToolActivity{}, tools...)
+			s.notifyState(func(st *LiveState) { st.Tools = snap })
+		}
+	})
+	if err != nil {
+		return replyText.String(), nativeID, tools, err
+	}
+	return replyText.String(), nativeID, tools, nil
+}
+
+func decodeACPTextContent(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var block acp.ContentBlock
+	if json.Unmarshal(raw, &block) == nil && block.Text != "" {
+		return block.Text
+	}
+	var blocks []acp.ContentBlock
+	if json.Unmarshal(raw, &blocks) == nil {
+		var b strings.Builder
+		for _, item := range blocks {
+			if item.Text != "" {
+				b.WriteString(item.Text)
+			}
+		}
+		return b.String()
+	}
+	var plain string
+	if json.Unmarshal(raw, &plain) == nil {
+		return plain
+	}
+	return ""
+}

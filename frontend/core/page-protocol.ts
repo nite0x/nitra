@@ -76,6 +76,7 @@ export interface PageMessages {
   'workhub:conversation-drag': {phase: 'start' | 'move' | 'end' | 'cancel'; snapshot?: PageSnapshot; clientX?: number; clientY?: number}
   'workhub:project-drag': {phase: 'start' | 'move' | 'end' | 'cancel'; project?: ProjectDragContext; clientX?: number; clientY?: number}
   'workhub:conversation-missing': {sessionId: string; environment?: string}
+  'workhub:assistant-unread': {count: number}
   'workhub:navigation-modal': {open: boolean}
   'workhub:navigation-route': {route: string}
   'workhub:page-navigate': {route: string}
@@ -90,7 +91,7 @@ const optional = (value: unknown, test: (value: unknown) => boolean) => value ==
 const string = (value: unknown): value is string => typeof value === 'string'
 const bool = (value: unknown) => typeof value === 'boolean'
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
-const route = (value: unknown) => string(value) && /^\/(projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|issues(?:\/[\w-]+)?|tasks(?:\/[\w-]+)?)(?:\?[^#]*)?$/.test(value)
+const route = (value: unknown) => string(value) && /^\/(assistant|projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|issues(?:\/[\w-]+)?|tasks(?:\/[\w-]+)?)(?:\?[^#]*)?$/.test(value)
 
 export function isPageSnapshot(value: unknown): value is PageSnapshot {
   if (!record(value) || !route(value.route) || !optional(value.environment, string) || !optional(value.title, string)) return false
@@ -136,6 +137,7 @@ export function readPageMessage(value: unknown): PageMessage | null {
       && optional(value.project, project => record(project) && ['id', 'cwd', 'environment', 'name'].every(key => string(project[key]) && project[key].trim().length > 0))
       && optional(value.clientX, finite) && optional(value.clientY, finite); break
     case 'workhub:conversation-missing': valid = string(value.sessionId) && optional(value.environment, string); break
+    case 'workhub:assistant-unread': valid = finite(value.count); break
     case 'workhub:navigation-modal': valid = bool(value.open); break
     case 'workhub:navigation-route': case 'workhub:page-navigate': valid = route(value.route); break
     case 'workhub:page-chrome': valid = record(value.chrome) && finite(value.chrome.left) && finite(value.chrome.top); break

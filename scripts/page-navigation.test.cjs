@@ -516,14 +516,17 @@ test('macOS reserves its native buttons when the sidebar narrows or collapses', 
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '40px');
 });
 
-test('removed global assistant cannot open a panel through links, messages or its former shortcut', t => {
+test('persistent Yolu Assistant opens as a primary workspace destination via route and Alt+Shift+Y', t => {
   const h = harness(t, '#/assistant', {desktop:true});
   assert.equal(h.w.document.getElementById('workspaceAssistant'), null);
-  assert.equal(h.w.location.hash,'#/sessions');
-  assert.equal(h.workspace,null);
-  h.send(h.nav(), 'workhub:assistant-toggle');
+  assert.equal(h.w.location.hash,'#/assistant');
+  assert(h.workspace);
+  assert.equal(h.chrome.at(-1).props.activeView, 'assistant');
+  h.chrome.at(-1).props.navigate('projects');
+  assert.equal(h.chrome.at(-1).props.activeView, 'projects');
   h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown', {code:'KeyY', altKey:true, shiftKey:true, bubbles:true}));
-  assert.equal(h.w.document.getElementById('workspaceAssistant'), null);
+  assert.equal(h.w.location.hash, '#/assistant');
+  assert.equal(h.chrome.at(-1).props.activeView, 'assistant');
 });
 
 for (const desktop of [false,true]) test(`header destinations, search and refresh work across page changes (desktop=${desktop})`, async t => {

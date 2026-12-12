@@ -86,6 +86,7 @@ func (a *App) handler() http.Handler {
 		a.registerTaskExecutionRoutes(mux)
 		mux.HandleFunc("POST "+taskCallPath, a.taskCallHandler)
 	}
+	a.registerAssistantRoutes(mux)
 	a.terminalRoutes(mux)
 	mux.Handle("/", a.assetsHandler())
 	return httpx.Diagnostics(a.secureHandler(mux))

@@ -2810,7 +2810,7 @@ test('Cloud conversations appear in Cloud environments below projects and above 
   await settle(); await settle();
   const children = [...nav.document.querySelectorAll('#sessionBrowserList .session-browser-workspaces > *')].map(el =>
     el.dataset.sidebarSection ? `section:${el.dataset.sidebarSection}` : `group:${el.dataset.collection}`);
-  assert.deepEqual(children, ['group:yolu-assistant','section:projects','group:project','section:cloud','group:cloud','group:recent']);
+  assert.deepEqual(children, ['section:projects','group:project','section:cloud','group:cloud','group:recent']);
   assert.equal(nav.$('[data-sidebar-section="cloud"]').textContent, '云环境');
   const group = () => nav.$('#sessionBrowserList [data-conversation-group="codex-cloud"]');
   assert.equal(group().dataset.conversationGroup,'codex-cloud');

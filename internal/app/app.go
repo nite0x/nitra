@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"worktree-hub/internal/assistant"
 	"worktree-hub/internal/codex"
 	"worktree-hub/internal/execution"
 	"worktree-hub/internal/issue"
@@ -26,6 +27,7 @@ type App struct {
 	Terminals           *terminal.Manager
 	Issues              *issue.Service
 	Tasks               *task.Service
+	Assistant           *assistant.Service
 	taskExecution       *taskExecutionCoordinator
 	taskTools           taskToolGrants
 	token               string
@@ -74,6 +76,7 @@ func openAppForExecution(dataDir, root string, remote *execution.Client) (*App, 
 		a.browser = newBrowserAccess(a)
 		projects.CheckWorktreeIdle = a.checkTerminalWorktree
 		projects.ReserveWorktree = a.reserveWorktree
+		a.setupAssistant()
 	}
 	if err := a.setupTaskExecution(); err != nil {
 		a.Close()
@@ -87,6 +90,9 @@ func openAppForExecution(dataDir, root string, remote *execution.Client) (*App, 
 func (a *App) Close() error {
 	a.closeOnce.Do(func() {
 		a.Execution.Closing.Store(true)
+		if a.Assistant != nil {
+			a.Assistant.Close()
+		}
 		a.closeTaskExecution()
 		a.taskTools.close()
 		if a.Issues != nil {

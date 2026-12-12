@@ -62,7 +62,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
     const project = state.projects.find(item => item.id === state.selectedProject);
     const draftTitle = view?.creating ? window.WorkHubAssistant?.draftTitle?.() || '' : '';
     const detailTitle = /^\/(tasks|issues)\/[\w-]+(?:\?[^#]*)?$/.test(route) ? $(state.view === 'tasks' ? '#tasksHeading' : '#issuesHeading')?.textContent : '';
-    const title = detailTitle || (view ? view.creating ? draftTitle ? uiText("草稿：{0}", draftTitle) : uiText(view.creatingYoluAssistant ? "Yolu 助手" : "新建对话") : session?.name || conversationScopeName(view.scope) : state.view === 'projects' && projectDetailOpen ? project?.name || uiText("项目") : state.view === 'settings' ? uiText("设置") : state.view === 'issues' ? 'Issues' : state.view === 'tasks' ? uiText("任务") : state.view === 'projects' ? uiText("项目") : uiText("对话"));
+    const title = detailTitle || (view ? view.creating ? draftTitle ? uiText("草稿：{0}", draftTitle) : uiText(view.creatingYoluAssistant ? "Yolu 助手" : "新建对话") : session?.name || conversationScopeName(view.scope) : state.view === 'assistant' ? uiText("Yolu 助手") : state.view === 'projects' && projectDetailOpen ? project?.name || uiText("项目") : state.view === 'settings' ? uiText("设置") : state.view === 'issues' ? 'Issues' : state.view === 'tasks' ? uiText("任务") : state.view === 'projects' ? uiText("项目") : uiText("对话"));
     const sessionEnvironment = session?.environment_id || activeEnvironment;
     const sessionContext = session ? window.WorkHubUI.conversationContext(session.cwd, conversationOverview(sessionEnvironment), session.primary_project_id) : null;
     return {

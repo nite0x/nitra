@@ -91,9 +91,11 @@ In a conversation with write access to its primary directory, start a message wi
 
 ### Yolu Assistant
 
-Open the **Yolu Assistant** group in the shared conversation navigator and select **New conversation** on its group row. The assistant uses local Codex with Yolu's built-in MCP server. Ask questions such as “Which registered projects have worktrees with uncommitted changes?” Select a project or worktree link in the reply to open its details in Yolu. The assistant can query registered projects across execution environments and reports unavailable or stale status when applicable.
+Open **Yolu Assistant** from the top of the primary sidebar navigation (or press **Alt+Shift+Y**). Unlike ordinary project or unbound conversations, Yolu Assistant is a single persistent personal development assistant with a continuous timeline across projects, worktrees, conversations, tasks and cached issues.
 
-Send the first message to start in a dedicated default directory. Use **Working details** in the conversation header to attach a project, worktree or local directory after creation. The conversation stays in the assistant group when you attach a directory.
+- **Configurable engine**: Switch between **Codex**, **Antigravity** and **Cursor** (and choose a model) from the assistant header at any time. Changing engines or starting a **New topic** rolls the underlying native thread segment cleanly while preserving the timeline and personal memories.
+- **Built-in workspace MCP tools**: Yolu runs a turn-scoped `yolu_assistant` MCP server (`yolu-backend --mcp --assistant`) providing read-only workspace inspection (`list_projects`, `get_project`, `list_sessions`, `get_session_summary`, `search_conversations`, `list_tasks`, `get_task`, `list_issues`) and personal memory tools. Click project, worktree, conversation or task links in replies to open them directly in Yolu.
+- **Personal memory**: Stable preferences, workflow habits, cross-project goals and decisions shared in conversation are silently distilled and updated in Yolu's local SQLite FTS5 personal memory store. Open the **Memory** drawer in the assistant header to search, pin, edit or delete saved memories at any time.
 
 ### Codex Cloud conversations
 

@@ -70,9 +70,10 @@ function projectBadgeAppearance(directory: NavigatorDirectory): ShortcutIcon {
 }
 
 export function conversationTree(sessions: Session[], options: TreeOptions): ConversationTreeRow[] {
+  const visibleSessions = sessions.filter(session => !session.yolu_assistant)
   if (options.recent) {
-    const group = {key: "recent", name: "", environment: "", showContext: false, collapsed: false, total: sessions.length, shown: sessions.length}
-    return sessions.map(session => ({key: JSON.stringify(["recent", sessionIdentity(session)]), group, kind: "session", session, projectName: session.context?.project}))
+    const group = {key: "recent", name: "", environment: "", showContext: false, collapsed: false, total: visibleSessions.length, shown: visibleSessions.length}
+    return visibleSessions.map(session => ({key: JSON.stringify(["recent", sessionIdentity(session)]), group, kind: "session", session, projectName: session.context?.project}))
   }
   const parallelSet = new Set((options.parallelSessions || []).filter(Boolean))
   const isHighlighted = (session: Session) => {
@@ -81,20 +82,8 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
   }
   const groups = new Map<string, { group: ConversationGroup; sessions: Session[] }>()
   const filed = new Set<string>()
-  const cloud = sessions.filter(session => session.provider === "codex-cloud")
+  const cloud = visibleSessions.filter(session => session.provider === "codex-cloud")
   for (const session of cloud) filed.add(sessionIdentity(session))
-  if (options.navigator) {
-    const assistants = sessions.filter(session => session.yolu_assistant && !filed.has(sessionIdentity(session)))
-    if (assistants.length || options.showYoluAssistant) {
-      const key = "yolu-assistant"
-      for (const session of assistants) filed.add(sessionIdentity(session))
-      groups.set(key, {group: {
-        key, name: uiText("Yolu 助手"), collection: "yolu-assistant", environment: "local",
-        containsSelection: assistants.some(isHighlighted),
-        collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
-      }, sessions: assistants})
-    }
-  }
   const directories = options.navigator?.directories || []
   const projectGroups = new Map<string, { group: ConversationGroup; sessions: Session[] }>()
   let selectedInProject = false
@@ -107,7 +96,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       const owner = session.primary_project_id || session.terminal?.projectID || session.context?.projectID
       return owner ? owner === projectID && (!!projectRoot || conversationPathKey(session.cwd) === path) : conversationPathKey(session.cwd) === path
     }
-    const matching = sessions.filter(session => !filed.has(sessionIdentity(session)) && matchesDirectory(session))
+    const matching = visibleSessions.filter(session => !filed.has(sessionIdentity(session)) && matchesDirectory(session))
       .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
     for (const session of matching) filed.add(sessionIdentity(session))
     if (options.selectedSession && matchesDirectory(options.selectedSession)) selectedInProject = true
@@ -124,7 +113,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       const project = projectGroups.get(key)
       if (project) groups.set(key, project)
     }
-    const independent = sessions.filter(session => !filed.has(sessionIdentity(session)))
+    const independent = visibleSessions.filter(session => !filed.has(sessionIdentity(session)))
       .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
     if (independent.length) {
       const key = "independent"
@@ -141,9 +130,9 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
         collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
       }, sessions: cloud })
     }
-    if (options.showRecent && !options.filtered && sessions.length) {
+    if (options.showRecent && !options.filtered && visibleSessions.length) {
       const key = "recent"
-      const recentSessions = [...sessions].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
+      const recentSessions = [...visibleSessions].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
       groups.set(key, {group: {
         key, name: uiText("最近"), collection: "recent", environment: "",
         containsSelection: recentSessions.some(isHighlighted),
@@ -151,7 +140,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       }, sessions: recentSessions})
     }
   } else {
-    for (const session of sessions) {
+    for (const session of visibleSessions) {
       if (filed.has(sessionIdentity(session))) continue
       const environment = session.environment_id || "local"
       const projectID = session.primary_project_id || session.terminal?.projectID || session.context?.projectID

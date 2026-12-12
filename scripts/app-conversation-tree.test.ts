@@ -142,14 +142,15 @@ test("grouped navigation optionally appends a collapsible recent section omitted
   assert.equal(filtered.some(row => row.group.collection === "recent"), false)
 })
 
-test("grouped navigation orders Yolu Assistant first, then projects, cloud environments, and recent", () => {
+test("grouped navigation omits retired legacy Yolu Assistant sessions and orders projects, unbound, cloud, and recent", () => {
   const items = [
     session("cloud-1", undefined, {provider: "codex-cloud", cloud_environment: "apix", updated_at: 90}),
     session("assistant-1", undefined, {yolu_assistant: true, updated_at: 80}),
     session("app-1", "app", {updated_at: 70}),
     session("free-1", undefined, {updated_at: 60}),
   ]
-  const rows = conversationTree(items, setup({showYoluAssistant: true, showRecent: true}))
+  const rows = conversationTree(items, setup({showRecent: true}))
   const collections = rows.filter(row => row.kind === "group").map(row => row.group.collection)
-  assert.deepEqual(collections, ["yolu-assistant", "project", "independent", "cloud", "recent"])
+  assert.deepEqual(collections, ["project", "independent", "cloud", "recent"])
+  assert.equal(rows.some(row => row.kind === "session" && row.session.id === "assistant-1"), false)
 })
