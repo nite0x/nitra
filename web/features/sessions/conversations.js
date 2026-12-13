@@ -420,13 +420,17 @@ function renderConversationList() {
     parallelSessions: window.WorkHubPage?.parallelSessions || [],
     reveal: view.locateSelection, limits: view.groupLimits, collapsed: groupState.collapsedGroups, filtered,
   });
-  if (view.locateSelection) groupState.collapsedGroups = groupState.collapsedGroups.filter(key => !view.listRows.some(row => row.kind === 'session' && row.group.key === key && row.group.collection !== 'recent' && conversationSessionKey(row.session) === view.locateSelection));
+  if (view.locateSelection) {
+    const opened = new Set(view.listRows.filter(row => row.kind === 'group' && !row.group.collapsed).map(row => row.group.key));
+    groupState.collapsedGroups = groupState.collapsedGroups.filter(key => !opened.has(key));
+  }
   const groupToggle = $('#sessionToggleAllGroups');
-  const groups = sidebarMode === 'grouped' ? view.listRows.filter(row => row.kind === 'group' && row.group.collection !== 'recent') : [];
+  const groups = sidebarMode === 'grouped' ? view.listRows.filter(row => row.kind === 'group') : [];
   view.projectGroups = groups.filter(row => row.group.collection === 'project').map(row => row.group);
-  const expand = groups.length > 0 && groups.every(row => row.group.collapsed);
+  const sections = groups.filter(row => row.group.sectionLabel || row.group.collection === 'recent');
+  const expand = sections.length > 0 && sections.every(row => row.group.collapsed);
   const toggleLabel = expand ? uiText("全部展开") : uiText("全部收起");
-  groupToggle.hidden = !groups.length;
+  groupToggle.hidden = !sections.length;
   groupToggle.dataset.expand = String(expand);
   groupToggle.setAttribute('aria-label', toggleLabel);
   groupToggle.title = toggleLabel;
@@ -999,7 +1003,8 @@ $('#sessionToggleAllGroups').addEventListener('click', event => {
   const control = event.currentTarget;
   const view = conversationState.current;
   if (!view || control.hidden) return;
-  const keys = new Set(view.listRows.filter(row => row.kind === 'group' && row.group.collection !== 'recent').map(row => row.group.key));
+  view.locateSelection = null;
+  const keys = new Set(view.listRows.filter(row => row.kind === 'group' && (row.group.sectionLabel || row.group.collection === 'recent')).map(row => row.group.key));
   const groupState = view.filteredGroupState || view;
   if (control.dataset.expand === 'true') {
     groupState.collapsedGroups = groupState.collapsedGroups.filter(key => !keys.has(key));
@@ -1044,7 +1049,10 @@ document.addEventListener('click', event => {
     else {
       const preview = previous.find(row => row.key === groupControl.dataset.conversationListRow);
       if (!preview) return;
-      view.groupLimits[key] = preview.group.shown + window.WorkHubUI.projectConversationStep;
+      const step = window.WorkHubUI.projectConversationStep;
+      view.groupLimits[key] = preview.group.shown + step;
+      // Keep the whole expansion mounted when it straddles a list batch.
+      if (previous.indexOf(preview) + step >= view.loadedCount) view.loadedCount += conversationBatchSize;
     }
     renderConversationList();
     const groupIndex = view.listRows.findIndex(row => row.kind === 'group' && row.group.key === key);

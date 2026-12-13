@@ -1,8 +1,7 @@
 import {uiText, uiLocale} from "@/shared/i18n"
-import {Fragment} from "react"
 import {ConversationCreationIntro} from "@/shared/ui/conversation-surface"
 import {ShortcutBadge} from "@/shared/ui/resource-icons"
-import {Search, ArrowLeft, LayoutDashboard, X, ChevronUp, ChevronsDownUp, ChevronsUpDown, Pin, GitBranch, Cloud, RotateCw, Folder, FolderOpen, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, Columns2, SquarePen, SquareSplitHorizontal, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
+import {Search, ArrowLeft, LayoutDashboard, X, ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, Pin, GitBranch, Cloud, RotateCw, Folder, FolderOpen, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, Columns2, SquarePen, SquareSplitHorizontal, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {ListCreateButton, ListFilter, ListSearch} from "@/shared/ui/list-controls"
 import {Button} from "@/shared/ui/primitives/button"
@@ -232,6 +231,11 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
     }
     const sectionList = [...sections.values()]
     return <div className="session-browser-groups session-browser-workspaces">{sectionList.map(({group, rows}) => {
+      if (group.sectionLabel) return <button key={group.key} type="button" className="session-sidebar-section-label"
+        data-sidebar-section={group.sectionLabel} data-conversation-group-toggle={group.key}
+        data-conversation-list-row={group.key} aria-expanded={!group.collapsed}>
+        <span>{group.name}</span><ChevronDown aria-hidden="true" />
+      </button>
       const environmentName = sidebarMode && group.environment === "local" ? undefined : group.environmentName
       const collection = !!group.collection
       const isRecentSection = group.collection === "recent"
@@ -269,6 +273,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
             : usesDefaultFolder ? <span className="shortcut-badge" data-icon="folder" data-tone="neutral" aria-hidden="true">{group.collapsed ? <Folder /> : <FolderOpen />}</span>
             : group.identity ? <ShortcutBadge name={group.iconName || group.name} identity={group.identity} appearance={group.icon} /> : <Folder className="session-collection-fallback-icon" aria-hidden="true" />)}
           <span className="session-workspace-name">{group.name}</span>
+          {isRecentSection && <ChevronDown aria-hidden="true" />}
           {environmentName && <small>{environmentName}</small>}
           {!isRecentSection && (collapsedStatus || count) && <span className="session-collection-trailing">
             {collapsedStatus && (collapsedStatus.state === "unread"
@@ -303,18 +308,6 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
         </div>
       })}
       </section>
-      if (sidebarMode === "grouped" && group.sectionLabel === "projects" && rows.some(row => row.kind === "group")) {
-        return <Fragment key={group.key}>
-          <div className="session-sidebar-section-label" data-sidebar-section="projects" aria-hidden="true"><span>{uiText("项目")}</span></div>
-          {sectionElement}
-        </Fragment>
-      }
-      if (sidebarMode === "grouped" && group.sectionLabel === "cloud" && rows.some(row => row.kind === "group")) {
-        return <Fragment key={group.key}>
-          <div className="session-sidebar-section-label" data-sidebar-section="cloud" aria-hidden="true"><span>{uiText("云环境")}</span></div>
-          {sectionElement}
-        </Fragment>
-      }
       return sectionElement
     })}</div>
   }

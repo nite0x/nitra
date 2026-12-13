@@ -127,7 +127,7 @@ test("grouped list omits project chevrons, middle-truncates long branch and dire
   })
   const dom = new JSDOM(renderToStaticMarkup(createElement(ConversationList, {sessions, rows, showDirectory: true, sidebarMode: "grouped"})))
   const doc = dom.window.document
-  assert.equal(doc.querySelector(".session-workspace-chevron, .lucide-chevron-right, .lucide-chevron-down"), null)
+  assert.equal(doc.querySelector(".session-collection-toggle :is(.session-workspace-chevron, .lucide-chevron-right, .lucide-chevron-down)"), null)
   const branch = doc.querySelector('[data-conversation-session="proj"] .session-browser-item-branch')!
   assert.equal(branch.getAttribute("title"), longBranch)
   assert.equal(branch.textContent, longBranch)
@@ -181,7 +181,7 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
   const sections = [...doc.querySelectorAll(".session-browser-workspaces > *")].map(el =>
     el.getAttribute("data-sidebar-section") ? `section:${el.getAttribute("data-sidebar-section")}` : `group:${el.getAttribute("data-collection")}`,
   )
-  assert.deepEqual(sections, ["section:projects", "group:project", "group:project", "group:project", "section:cloud", "group:cloud", "group:recent"])
+  assert.deepEqual(sections, ["group:recent", "section:projects", "group:project", "group:project", "group:project", "section:cloud", "group:cloud"])
   assert.equal(doc.querySelector('[data-conversation-session="assistant-chat"]'), null)
   assert.equal(doc.querySelector('[data-sidebar-section="cloud"]')?.textContent, uiText("云环境"))
   assert.equal(doc.querySelector("details.session-collection-menu"), null)

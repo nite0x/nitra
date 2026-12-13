@@ -2801,7 +2801,7 @@ test('grouped navigation expands by project name, saves display preferences and 
   assert.equal(nav.$('[data-conversation-session="new-session"]'),null);
 });
 
-test('Cloud conversations appear in Cloud environments below projects and above recent', async t => {
+test('Cloud conversations appear in Cloud environments below recent and projects', async t => {
   const host = pageHost(t), nav = await harness(t,false,{pageHost:host.window});
   nav.sessions.push({id:'cloud-task',provider:'codex-cloud',cloud_environment:'apix',name:'Cloud task',cwd:'/repo/app',updated_at:1});
   const post = data => nav.window.dispatchEvent(new nav.window.MessageEvent('message',{source:host.window,origin:'http://localhost:4317',data}));
@@ -2810,7 +2810,7 @@ test('Cloud conversations appear in Cloud environments below projects and above 
   await settle(); await settle();
   const children = [...nav.document.querySelectorAll('#sessionBrowserList .session-browser-workspaces > *')].map(el =>
     el.dataset.sidebarSection ? `section:${el.dataset.sidebarSection}` : `group:${el.dataset.collection}`);
-  assert.deepEqual(children, ['section:projects','group:project','section:cloud','group:cloud','group:recent']);
+  assert.deepEqual(children, ['group:recent','section:projects','group:project','section:cloud','group:cloud']);
   assert.equal(nav.$('[data-sidebar-section="cloud"]').textContent, '云环境');
   const group = () => nav.$('#sessionBrowserList [data-conversation-group="codex-cloud"]');
   assert.equal(group().dataset.conversationGroup,'codex-cloud');
@@ -2983,9 +2983,9 @@ test('search group overrides preserve saved expansion, explain matches and suppo
   toggleAll.click();
   assert.equal(nav.document.activeElement,toggleAll);
   assert.equal(toggleAll.getAttribute('aria-label'),'全部展开');
-  assert(group('App').hasAttribute('data-current-conversation'));
-  assert.equal(group('Backend').getAttribute('aria-expanded'),'false');
-  assert(nav.$('[data-collection="recent"] [data-conversation-session]'),'collapsing all project groups keeps the recent section open');
+  assert.equal(group('App'),null);
+  assert.equal(nav.$('[data-sidebar-section="projects"]').getAttribute('aria-expanded'),'false');
+  assert.equal(nav.$('[data-collection="recent"] [data-conversation-session]'),null);
   nav.click('#sessionSearchToggle');
   assert.equal(nav.$('#sessionBrowserScopeBar').hasAttribute('data-search-open'),true);
   assert.equal(nav.document.activeElement,nav.$('#sessionBrowserSearch'));
@@ -2999,11 +2999,13 @@ test('search group overrides preserve saved expansion, explain matches and suppo
   search('feature/workspace');
   assert.equal(session().querySelector('.session-browser-item-search-match').textContent,'分支 · feature/workspace');
   toggleAll.click();
-  assert.equal(group('App').getAttribute('aria-expanded'),'false');
+  assert.equal(group('App'),null);
+  toggleAll.click();
+  group('App').click();
   assert.match(group('App').getAttribute('aria-description'),/^当前对话所在项目 · \d+ 个对话 · 拖动标题排序或拖到面板新建对话；Alt 加上、下方向键排序$/);
   assert.equal(session(),null);
   nav.$('#sessionBrowserSearch').focus(); move('ArrowDown');
-  assert.equal(nav.document.activeElement,group('App'));
+  assert.equal(nav.document.activeElement,nav.$('[data-sidebar-section="projects"]'));
 
   search('');
   assert.equal(group('App').getAttribute('aria-expanded'),'true');
@@ -3011,10 +3013,13 @@ test('search group overrides preserve saved expansion, explain matches and suppo
   assert.equal(session().querySelector('.session-browser-item-search-match'),null);
   nav.$('#sessionBrowserSearch').focus(); move('ArrowDown');
   assert.equal(nav.document.activeElement,session());
+  group('App').focus();
+  move('ArrowDown');
+  assert.equal(nav.document.activeElement,group('App').closest('section').querySelector('[data-conversation-session]'));
   move('ArrowDown');
   assert.equal(nav.document.activeElement,group('Backend'));
   move('ArrowUp');
-  assert.equal(nav.document.activeElement,session());
+  assert.equal(nav.document.activeElement,group('App').closest('section').querySelector('[data-conversation-session]'));
 
   search('/workspace/workspace/app');
   assert.equal(session().querySelector('.session-browser-item-search-match').title,'工作目录 · /workspace/workspace/app');
@@ -3156,7 +3161,7 @@ test('resizing a shared list with 738 conversations does not regenerate its rows
  await settle(); await settle();
  const group = {type:'workhub:conversation-group',sessions:['session-1'],selected:'session-1',split:false,full:false,listWidth:280,targetTitle:'当前对话'};
  post(group);
- assert.equal(h.document.querySelectorAll('[data-conversation-session]').length,15);
+ assert.equal(h.document.querySelectorAll('[data-conversation-session]').length,10);
  const row = h.$('[data-conversation-session="session-1"]'), ui = h.window.WorkHubUI;
  let renders = 0;
  h.window.WorkHubUI = {...ui,conversationList:props=>{renders++; return ui.conversationList(props);}};

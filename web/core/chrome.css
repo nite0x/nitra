@@ -202,8 +202,9 @@ html[data-workspace-navigation] .sidebar .session-browser-list-tools {
   padding-inline-end: calc(4px + var(--navigator-content-inset));
 }
 html[data-workspace-navigation] .sidebar #sessionBrowserScopeBar:not([data-search-open])::before {
-  content: attr(data-sidebar-label); flex: 1; min-width: 0;
-  font-size: var(--yolu-font-size-compact); color: var(--yolu-muted-ink);
+  content: attr(data-sidebar-label); flex: 1; min-width: 0; padding-inline-start: 1px;
+  font-weight: 600;
+  font-size: var(--yolu-font-size-compact); color: var(--foreground);
 }
 html[data-workspace-navigation] .sidebar .session-search-toggle {
   flex: none; color: var(--muted-foreground);
@@ -224,6 +225,33 @@ html[data-workspace-navigation] .sidebar #sessionBrowserError { margin-inline-en
 html[data-workspace-navigation] .sidebar #sessionBrowserList {
   --session-row-inset: 8px; padding: 0 2px 12px;
   padding-inline-end: calc(2px + var(--navigator-content-inset));
+}
+/* A single inset for section labels and resources. Indent only child content,
+   keeping selection backgrounds, timestamps and split controls full-width. */
+html[data-workspace-navigation] .sidebar .session-browser-workspaces {
+  --navigator-start: 4px;
+  --navigator-icon-column: 22px;
+}
+html[data-workspace-navigation] .sidebar :is(.session-sidebar-section-label, .session-recent-toggle, .session-collection-toggle) {
+  padding-inline-start: var(--navigator-start);
+}
+html[data-workspace-navigation] .sidebar :is(.session-sidebar-section-label, .session-recent-toggle .session-workspace-name) {
+  color: var(--yolu-muted-ink);
+  font-size: var(--yolu-font-size-label);
+  font-weight: 500;
+}
+html[data-workspace-navigation] .sidebar [data-collection]:not([data-collection="recent"]) {
+  --navigator-child-indent: 8px;
+}
+html[data-workspace-navigation] .sidebar [data-collection] .session-browser-items {
+  --session-agent-size: 16px;
+  margin-inline-start: 0;
+}
+html[data-workspace-navigation] .sidebar [data-collection] .session-browser-item {
+  padding-inline-start: calc(var(--navigator-start) + var(--navigator-child-indent, 0px));
+}
+html[data-workspace-navigation] .sidebar [data-collection] .session-workspace-preview {
+  margin-inline-start: calc(var(--navigator-start) + var(--navigator-child-indent, 0px) + var(--navigator-icon-column) - 8px);
 }
 html[data-workspace-navigation] .sidebar .session-collection-toggle .shortcut-badge { width: 16px; height: 16px; border-radius: 0; }
 html[data-workspace-navigation] .sidebar .session-workspace-name { font-size: var(--yolu-font-size-compact); font-weight: 500; }

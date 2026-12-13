@@ -52,14 +52,14 @@ test("older imported sessions appear with their inferred repository and worktree
 
 test("project groups reveal selected conversations and honor limits, collapse and search", () => {
   const items = ["a","b","c","d","e","f","g"].map(id => session(id,"app"))
-  const key = conversationTree(items,setup()).find(row => row.kind === "group")!.group.key
+  const key = conversationTree(items,setup()).find(row => row.kind === "group" && row.group.collection === "project")!.group.key
   assert.equal(listed(conversationTree(items,setup({collapsed:[key]}))).length,0)
   assert(listed(conversationTree(items,setup({collapsed:[key],reveal:"g",selected:"g"}))).some(row => row.session.id === "g"))
   assert.equal(listed(conversationTree(items,setup({limits:{[key]:6}}))).length,6)
   assert.equal(listed(conversationTree(items,setup({filtered:true}))).length,7)
   const filtered = conversationTree(items,setup({collapsed:[key],filtered:true,selectedSession:session("outside the results","app")}))
   assert.equal(listed(filtered).length,0)
-  assert.equal(filtered.find(row => row.kind === "group")?.group.containsSelection,true)
+  assert.equal(filtered.find(row => row.kind === "group" && row.group.collection === "project")?.group.containsSelection,true)
 })
 
 test("grouping omits empty projects and recent mode uses registered project name", () => {
@@ -112,7 +112,7 @@ test("projects default to a uniform folder icon while preserving explicit custom
     {...directory("c"), name:"North Mail"},
   ]
   const options = setup({navigator:{directories}})
-  const badges = (items: Session[]) => conversationTree(items,options).filter(row => row.kind === "group").map(row => row.group.icon)
+  const badges = (items: Session[]) => conversationTree(items,options).filter(row => row.kind === "group" && row.group.collection === "project").map(row => row.group.icon)
   const first = session("one","a")
   const second = session("two","b")
   const third = session("three","c")
@@ -123,15 +123,15 @@ test("projects default to a uniform folder icon while preserving explicit custom
   assert.deepEqual(badges([first]), [firstIcon])
 })
 
-test("grouped navigation optionally appends a collapsible recent section omitted during filtering", () => {
+test("grouped navigation optionally prepends a collapsible recent section omitted during filtering", () => {
   const items = Array.from({length: 12}, (_, index) => session(`item-${index}`, "app", {updated_at: 100 - index, context: {project: "Application", projectID: "app", cwd: "/repo/app", kind: "Project", branch: "main"}}))
   const rows = conversationTree(items, setup({showRecent: true}))
   const recentHeader = rows.find(row => row.kind === "group" && row.group.collection === "recent")
   assert(recentHeader)
   assert.equal(recentHeader.group.total, 12)
-  assert.equal(recentHeader.group.shown, 10)
+  assert.equal(recentHeader.group.shown, 5)
   const recentRows = listed(rows).filter(row => row.group.collection === "recent")
-  assert.equal(recentRows.length, 10)
+  assert.equal(recentRows.length, 5)
   assert.equal(recentRows[0].projectName, "Application")
   assert(rows.some(row => row.kind === "more" && row.group.key === "recent"))
 
@@ -142,7 +142,7 @@ test("grouped navigation optionally appends a collapsible recent section omitted
   assert.equal(filtered.some(row => row.group.collection === "recent"), false)
 })
 
-test("grouped navigation omits retired legacy Yolu Assistant sessions and orders projects, unbound, cloud, and recent", () => {
+test("grouped navigation omits retired legacy Yolu Assistant sessions and puts recent before projects, unbound and cloud", () => {
   const items = [
     session("cloud-1", undefined, {provider: "codex-cloud", cloud_environment: "apix", updated_at: 90}),
     session("assistant-1", undefined, {yolu_assistant: true, updated_at: 80}),
@@ -150,7 +150,7 @@ test("grouped navigation omits retired legacy Yolu Assistant sessions and orders
     session("free-1", undefined, {updated_at: 60}),
   ]
   const rows = conversationTree(items, setup({showRecent: true}))
-  const collections = rows.filter(row => row.kind === "group").map(row => row.group.collection)
-  assert.deepEqual(collections, ["project", "independent", "cloud", "recent"])
+  const collections = rows.filter(row => row.kind === "group").map(row => row.group.sectionLabel || row.group.collection)
+  assert.deepEqual(collections, ["recent", "projects", "project", "independent", "cloud", "cloud"])
   assert.equal(rows.some(row => row.kind === "session" && row.session.id === "assistant-1"), false)
 })

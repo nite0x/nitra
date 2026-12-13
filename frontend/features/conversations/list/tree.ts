@@ -7,7 +7,7 @@ import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/work
 type CollectionKind = "project" | "independent" | "cloud" | "yolu-assistant" | "recent"
 export const projectConversationPreview = 5
 export const projectConversationStep = 5
-export const recentConversationPreview = 10
+export const recentConversationPreview = 5
 
 export interface ConversationGroup {
   key: string
@@ -109,6 +109,15 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       containsSelection:(options.selectedSession ? matchesDirectory(options.selectedSession) : false) || matching.some(isHighlighted)}, sessions:matching})
   }
   if (options.navigator) {
+    if (options.showRecent && !options.filtered && visibleSessions.length) {
+      const key = "recent"
+      const recentSessions = [...visibleSessions].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
+      groups.set(key, {group: {
+        key, name: uiText("最近"), collection: "recent", environment: "",
+        containsSelection: recentSessions.some(isHighlighted),
+        collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
+      }, sessions: recentSessions})
+    }
     for (const key of conversationProjectOrder(directories, options.navigator.projectOrder)) {
       const project = projectGroups.get(key)
       if (project) groups.set(key, project)
@@ -129,15 +138,6 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
         containsSelection: cloud.some(isHighlighted),
         collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
       }, sessions: cloud })
-    }
-    if (options.showRecent && !options.filtered && visibleSessions.length) {
-      const key = "recent"
-      const recentSessions = [...visibleSessions].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
-      groups.set(key, {group: {
-        key, name: uiText("最近"), collection: "recent", environment: "",
-        containsSelection: recentSessions.some(isHighlighted),
-        collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
-      }, sessions: recentSessions})
     }
   } else {
     for (const session of visibleSessions) {
@@ -163,19 +163,29 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     }
   }
   const rows: ConversationTreeRow[] = []
-  const sectionLabels = new Set<string>()
+  const sectionOf = (group: ConversationGroup) => group.collection === "cloud" ? "cloud"
+    : group.collection === "project" || group.collection === "independent" ? "projects" : undefined
+  const revealed = options.reveal && [...groups.values()].find(({group, sessions}) =>
+    group.collection !== "recent" && sessions.some(session => sessionIdentity(session) === options.reveal))
+  let section: ConversationGroup | undefined
   for (const { group, sessions } of groups.values()) {
-    const sectionLabel = group.collection === "project" || group.collection === "independent" ? "projects" : group.collection === "cloud" ? "cloud" : undefined
-    if (sectionLabel && !sectionLabels.has(sectionLabel)) {
-      group.sectionLabel = sectionLabel
-      sectionLabels.add(sectionLabel)
+    const label = options.navigator && sectionOf(group)
+    if (label && label !== section?.sectionLabel) {
+      const key = "section:" + label
+      section = {
+        key, sectionLabel: label, name: label === "projects" ? uiText("项目") : uiText("云环境"),
+        collapsed: options.collapsed.includes(key) && !(revealed && sectionOf(revealed.group) === label),
+        environment: "", total: 0, shown: 0, showContext: false,
+      }
+      rows.push({key, kind: "group", group: section})
     }
+    if (label && section?.collapsed) continue
     const isRecent = group.collection === "recent"
     group.running = sessions.some(session => conversationStatusMatches(session, "running"))
     group.waiting = sessions.some(session => conversationStatusMatches(session, "waiting"))
     group.failed = sessions.some(session => session.chat_status === "failed" || !!session.error)
     group.unread = sessions.some(session => conversationStatusMatches(session, "unread"))
-    if (!isRecent && options.reveal && sessions.some(session => sessionIdentity(session) === options.reveal)) group.collapsed = false
+    if (revealed && revealed.group === group) group.collapsed = false
     const basePreview = isRecent ? recentConversationPreview : projectConversationPreview
     const limit = options.limits[group.key] || basePreview
     const preview = new Set(isRecent ? [] : sessions.filter(session => {
