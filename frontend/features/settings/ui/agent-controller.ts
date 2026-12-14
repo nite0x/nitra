@@ -179,6 +179,7 @@ export function createAgentSettingsController(
       )
       if (environment !== host.context().environment || revision !== defaultAgentRevision) return
       defaultAgentSaved = provider
+      host.broadcastDefaults(environment)
       $("#defaultAgentStatus").textContent = uiText("已保存")
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause))

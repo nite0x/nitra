@@ -6,8 +6,9 @@ import { FileBrowser } from "@/features/files/ui/browser"
 import { uiText } from "@/shared/i18n"
 import { RenderBoundary } from "@/shared/ui/feedback/render-boundary"
 import { FileTypeIcon } from "@/shared/ui/file-type-icon"
+import type {PageMessage, PageSnapshot} from "@/core/page-protocol"
 import {resourceRegistry} from "./registry"
-import {ResourcePage, type ResourcePageProps} from "./resource-page"
+import {DirectResourcePage} from "./direct-resource-page"
 import type {ResourceDisplayMode, RightPanelState, RightPanelTab } from "./types"
 
 const reads = createRequestCache((path, options) => fetch(path, options))
@@ -37,11 +38,11 @@ export interface RightPanelProps {
   onCloseOtherTabs: (tabId: string) => void
   onTogglePinned: (tabId: string) => void
   onDisplayMode: (mode: ResourceDisplayMode) => void
-  onShortcut: ResourcePageProps["onShortcut"]
-  onGlobalSearch: ResourcePageProps["onGlobalSearch"]
-  onPageOpen: ResourcePageProps["onPageOpen"]
-  onConversationsOpen?: ResourcePageProps["onConversationsOpen"]
-  onPageState: ResourcePageProps["onPageState"]
+  onShortcut?: (event: KeyboardEvent) => void
+  onGlobalSearch?: () => void
+  onPageOpen: (message: Extract<PageMessage, {type: "workhub:page-open"}>) => void
+  onConversationsOpen?: (message: Extract<PageMessage, {type: "workhub:conversations-open"}>) => void
+  onPageState: (tabId: string, snapshot: PageSnapshot) => void
   onFullPage: (tab: RightPanelTab) => void
 }
 
@@ -110,7 +111,7 @@ export function RightPanel({
   onCloseAllTabs,
   onSelectFile,
   onCollapse, onSetDocked,
-  onCloseOtherTabs, onTogglePinned, onDisplayMode, onPageOpen, onConversationsOpen, onPageState, onFullPage, onShortcut, onGlobalSearch,
+  onCloseOtherTabs, onTogglePinned, onDisplayMode, onPageOpen, onConversationsOpen, onPageState, onFullPage,
 }: RightPanelProps) {
 
   const dockingAction = state.docked ? uiText("切换为抽屉") : uiText("固定在右侧")
@@ -275,7 +276,7 @@ export function RightPanel({
         <RenderBoundary>
           {resourceRegistry[tab.kind].view === "files"
             ? <RightTabContent tab={tab} onSelectFile={onSelectFile} />
-            : <ResourcePage tab={tab} active={state.open && tab.id === activeTab?.id} onPageOpen={onPageOpen} onConversationsOpen={onConversationsOpen} onPageState={onPageState} onShortcut={onShortcut} onGlobalSearch={onGlobalSearch} />}
+            : <DirectResourcePage tab={tab} active={state.open && tab.id === activeTab?.id} onPageOpen={onPageOpen} onConversationsOpen={onConversationsOpen} onPageState={onPageState} />}
         </RenderBoundary>
       </section>)}
       {!activeTab && (

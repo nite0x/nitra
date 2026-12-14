@@ -19,12 +19,19 @@ export function createSettingsController(host: SettingsHost, views: DiagnosticVi
   const terminal = createTerminalSettingsController(host, saves)
   const disposePreferences = mountPreferences(host, saves)
   const issueSources = mountLazyIssueSourceSettings(host)
-  window.addEventListener("pagehide", () => issueSources.dispose(), {once: true})
-  window.addEventListener("pagehide", disposePreferences, {once: true})
+  const disposeAll = () => {
+    issueSources.dispose()
+    disposePreferences()
+  }
+  window.addEventListener("pagehide", disposeAll, {once: true})
   return {
     enqueue: saves.enqueue,
     terminal,
     setUnregistered: diagnostics.setUnregistered,
+    dispose() {
+      window.removeEventListener("pagehide", disposeAll)
+      disposeAll()
+    },
     refresh() {
       issueSources.refresh()
       diagnostics.refresh()

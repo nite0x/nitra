@@ -36,28 +36,30 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends
   });
   await page.goto(app.url);
   await page.getByRole('button', {name:'新建对话',exact:true}).click();
-  const frame = page.frameLocator('iframe.workspace-page:visible');
+  const frame = page.locator('.workspace-page:visible');
   await frame.getByRole('button', {name:'终端',exact:true}).click();
   await frame.locator('[data-terminal-profile="shell"]').click();
-  await expect(frame.locator('.xterm')).toBeVisible();
-  await expect(frame.locator('#terminalStatus')).toHaveText('已连接');
-  const input = frame.locator('.xterm-helper-textarea');
+  const terminalPane = page.locator('.workspace-terminal-pane:visible');
+  await expect(terminalPane.locator('.xterm')).toBeVisible();
+  await expect(terminalPane.getByText('已连接', {exact:true})).toBeVisible();
+  const input = terminalPane.locator('.xterm-helper-textarea');
   async function expectRendered(marker) {
-    await frame.locator('#openTerminalSearch').click();
-    await frame.locator('#terminalSearch').fill(marker);
+    await terminalPane.getByRole('button', {name:'查找终端输出',exact:true}).click();
+    const searchInput = terminalPane.getByRole('searchbox', {name:'搜索终端输出',exact:true});
+    await searchInput.fill(marker);
     // Use the real search + copy integration to read the selected display
     // content. Received WS bytes alone cannot prove xterm parsed the output.
     // WebSocket receipt precedes xterm's queued parser. Search again on each
     // attempt so an initial miss does not leave us polling an empty selection.
     await expect.poll(async () => {
-      await frame.locator('#terminalSearch').press('Enter');
-      return frame.locator('.xterm').evaluate(node => {
+      await searchInput.press('Enter');
+      return terminalPane.locator('.xterm').evaluate(node => {
         const clipboard = new DataTransfer();
         node.dispatchEvent(new ClipboardEvent('copy', {bubbles:true,clipboardData:clipboard}));
         return clipboard.getData('text/plain');
       });
     }).toBe(marker);
-    await frame.locator('#closeTerminalSearch').click();
+    await terminalPane.getByRole('button', {name:'关闭终端搜索',exact:true}).click();
   }
   // Octal input ensures observing the command echo cannot satisfy the output
   // assertion; only the shell executing printf produces the literal marker.
@@ -66,9 +68,9 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends
   await expect.poll(() => output).toContain('YOLU_OK');
   await expectRendered('YOLU_OK');
   const reconnected = page.waitForEvent('websocket', {predicate:socket => socket.url().includes('/terminal-stream/')});
-  await frame.locator('#reconnectTerminal').click();
+  await terminalPane.getByRole('button', {name:'重连终端',exact:true}).click();
   await reconnected;
-  await expect(frame.locator('#terminalStatus')).toHaveText('已连接');
+  await expect(terminalPane.getByText('已连接', {exact:true})).toBeVisible();
   await input.pressSequentially("printf '\\131\\117\\114\\125\\137\\101\\106\\124\\105\\122\\012'");
   await input.press('Enter');
   await expect.poll(() => output).toContain('YOLU_AFTER');
@@ -77,7 +79,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends
   const wideColumns = sizes.at(-1).cols;
   for (const width of [1440, 760]) {
     await page.setViewportSize({width,height:900});
-    await expect(frame.locator('.xterm')).toBeVisible();
+    await expect(terminalPane.locator('.xterm')).toBeVisible();
     if (process.env.YOLU_TEST_ARTIFACT_DIR) {
       await mkdir(process.env.YOLU_TEST_ARTIFACT_DIR, {recursive:true});
       await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR, `${entry}-terminal-${width}.png`)});

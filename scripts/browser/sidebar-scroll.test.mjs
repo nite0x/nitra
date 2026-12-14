@@ -35,7 +35,7 @@ test('sidebar scrolling retains visible rows through batch loading and window sh
     await page.route('**/api/state', route => route.fulfill({json:{...state, projects}}));
     await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
     await page.goto(app.url);
-    const nav = page.frameLocator('iframe.workspace-navigation-frame');
+    const nav = page.locator('#workspaceSharedList');
     const list = nav.locator('#sessionBrowserList');
     await expect(list.locator('[data-conversation-session]').first()).toBeVisible();
     const samples = await list.evaluate(async list => {

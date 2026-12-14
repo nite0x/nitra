@@ -88,6 +88,8 @@ func (a *App) handler() http.Handler {
 	}
 	a.registerAssistantRoutes(mux)
 	a.terminalRoutes(mux)
+	a.backgroundRoutes(mux)
+	mux.HandleFunc("GET /api/runs", a.runsHandler)
 	mux.Handle("/", a.assetsHandler())
 	return httpx.Diagnostics(a.secureHandler(mux))
 }

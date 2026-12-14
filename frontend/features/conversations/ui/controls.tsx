@@ -1,5 +1,5 @@
 import {uiText} from "@/shared/i18n"
-import {memo, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject} from "react"
+import {memo, useEffect, useImperativeHandle, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject} from "react"
 import {ArchiveIcon, ArchiveRestoreIcon, ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, GaugeIcon, ListTodo, GitForkIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, RefreshCwIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldIcon, ShieldQuestionMarkIcon, XIcon, ZapIcon} from "lucide-react"
 import {Collapsible, DropdownMenu, Popover} from "radix-ui"
 import {TooltipIconButton} from "../components/assistant-ui/elements/tooltip-icon-button"
@@ -16,9 +16,10 @@ import {ConversationStatusBadge} from "@/shared/ui/conversation-surface"
 
 import {AgentPromptViewer} from "./agent-prompts"
 
-const providerLabel = (provider?: AgentProvider) => provider === "cursor" ? "Cursor" : provider === "agy" ? "Antigravity" : "Codex";
+const creationProviders: AgentProvider[] = ["codex", "agy", "cursor"];
+export const providerLabel = (provider?: AgentProvider) => provider === "cursor" ? "Cursor" : provider === "agy" ? "Antigravity" : "Codex";
 const permissionIcons = {ask: ShieldQuestionMarkIcon, auto: ShieldCheckIcon, full: ShieldAlertIcon};
-const modeLabel = (mode?: string) => mode === "plan" ? uiText("规划") : mode === "default" || mode === "agent" ? uiText("执行") : mode === "ask" ? uiText("问答") : mode === "accept-edits" ? uiText("自动编辑") : mode === "auto" ? uiText("自动") : mode || uiText("未获取工作模式");
+export const modeLabel = (mode?: string) => mode === "plan" ? uiText("规划") : mode === "default" || mode === "agent" ? uiText("执行") : mode === "ask" ? uiText("问答") : mode === "accept-edits" ? uiText("自动编辑") : mode === "auto" ? uiText("自动") : mode || uiText("未获取工作模式");
 const approvalLabel = (policy: unknown, provider?: AgentProvider) => typeof policy === "string" ? ({"on-request": uiText("按需审批"), untrusted: uiText("非受信任操作需审批"), "on-failure": uiText("失败后审批"), never: uiText("无需审批")}[policy] || policy) : provider === "cursor" ? uiText("由 Cursor 管理") : provider === "agy" ? uiText("由 Antigravity 管理") : uiText("由 Codex 管理");
 type ControlsProps = {controller: ChatController; portal: RefObject<HTMLElement | null>};
 const overlayClass = "shadcn-scope chat-control-overlay rounded-xl border border-border bg-background p-4 text-sm text-foreground shadow-lg outline-none";
@@ -149,6 +150,7 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
         <PermissionIcon data-danger={effectivePermission?.danger || undefined} />
         <SpeedIcon data-active={!!selectedTier || undefined} />
       </span>}
+      {s.settings.mode && <span className="chat-next-turn">{modeLabel(s.settings.mode)}</span>}
       {s.chat.busy && nextTurnChanged && <span className="chat-next-turn">{uiText("下轮")}</span>}
       <ChevronDownIcon aria-hidden="true" />
     </Button></Popover.Trigger>
@@ -183,16 +185,6 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
         </Collapsible.Content></Collapsible.Root>}
       </div>
       <AgentPromptViewer controller={controller} />
-      {!readOnly && !s.session && !assistant && <div className="chat-setting-creation">
-        <div className="chat-setting-line">
-          <strong>{uiText("新建时选择引擎")}</strong>
-          <SettingChoices label={uiText("对话引擎")} options={[
-            {value: "codex", label: providerLabel("codex"), icon: <AgentIcon agent="codex" decorative />},
-            {value: "agy", label: providerLabel("agy"), icon: <AgentIcon agent="agy" decorative />},
-            {value: "cursor", label: providerLabel("cursor"), icon: <AgentIcon agent="cursor" decorative />},
-          ]} value={s.provider} disabled={disabled} onChange={value => controller.setProvider(value as AgentProvider)} />
-        </div>
-      </div>}
       {!readOnly && (changed || (s.chat.busy && nextTurnChanged)) && <footer className="chat-setting-footer">
         {s.chat.busy && nextTurnChanged && <p>{uiText("下轮生效")}</p>}
         {changed && <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => controller.setSettings({})}>{s.session ? uiText("恢复当前设置") : uiText("恢复默认设置")}</Button>}
@@ -201,7 +193,8 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
   </Popover.Root>;
 }
 
-export function ChatSessionMenu({controller, portal, onSearch}: ControlsProps & {onSearch: () => void}) {
+export type SessionEditor = (mode:"rename"|"fork") => void
+export function ChatSessionMenu({controller, portal, onSearch, editorRef}: ControlsProps & {onSearch: () => void; editorRef?:RefObject<SessionEditor|null>}) {
   const s = useSyncExternalStore(controller.subscribe, controller.getViewSnapshot);
   const [editor, setEditor] = useState<"rename" | "fork" | null>(null);
   const [name, setName] = useState("");
@@ -211,8 +204,9 @@ export function ChatSessionMenu({controller, portal, onSearch}: ControlsProps & 
   const title = useId();
   const turns = [...new Set(mergeEntries(s.entries, s.chat.entries).filter(e => e.kind === "assistant" && e.turn_id && e.status !== "inProgress").map(e => e.turn_id))];
   const readOnly = !!controller.options.readOnly;
-  if (!s.session) return null;
   const openEditor = (mode: "rename" | "fork") => {setName(s.session?.name || ""); setTurn(""); setEditor(mode);};
+  useImperativeHandle(editorRef,()=>openEditor);
+  if (!s.session) return null;
   const submit = async () => {
     if (!editor) return;
     await controller.manage(editor, editor === "rename" ? name.trim() : undefined, turn);
@@ -275,5 +269,60 @@ export function ChatSearch({controller, container, open, onClose}: {controller: 
   </search>;
 }
 
+function ChatProviderPickerView({controller, onSelect}: {controller: ChatController; onSelect?: () => void}) {
+  const s = useChatState(controller, s => ({
+    session: s.session,
+    provider: s.provider,
+    submitting: s.submitting,
+    cloud: s.cloudEnvironment !== undefined,
+  }));
+  const bar = useRef<HTMLDivElement>(null);
+  const pointerSelect = useRef(false);
+  const name = useId();
+  const visible = !controller.options.readOnly && !s.session && !controller.isYoluAssistant() && !s.cloud;
+  useEffect(() => {
+    if (!visible || typeof document === "undefined") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey || event.code !== "KeyA") return;
+      if (!bar.current?.isConnected || bar.current.closest("[hidden],[inert],.workspace-conversation-pane:not([data-workspace-focused])") || document.documentElement.hasAttribute("data-workspace-inactive") || document.querySelector("dialog[open]")) return;
+      const snap = controller.getSnapshot();
+      if (snap.session || snap.submitting || snap.cloudEnvironment !== undefined || controller.isYoluAssistant()) return;
+      event.preventDefault();
+      const index = creationProviders.indexOf(snap.provider);
+      controller.setProvider(creationProviders[(index + 1) % creationProviders.length]);
+      onSelect?.();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [controller, onSelect, visible]);
+  if (!visible) return null;
+  const disabled = s.submitting;
+  const focusAfterPointer = () => {
+    if (!pointerSelect.current) return;
+    pointerSelect.current = false;
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => onSelect?.());
+    else onSelect?.();
+  };
+  const applePlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+  const shortcutLabel = applePlatform ? "⌘⇧A" : "Ctrl+Shift+A";
+  return <div ref={bar} className="chat-provider-bar">
+    <fieldset className="chat-provider-choices" disabled={disabled} aria-label={uiText("对话引擎")}>
+      {creationProviders.map(provider => (
+        <label key={provider} title={`${providerLabel(provider)} (${shortcutLabel})`}
+          onPointerDown={() => { if (!disabled) pointerSelect.current = true; }}>
+          <input type="radio" className="sr-only" name={name} value={provider} checked={s.provider === provider}
+            onClick={() => { if (!disabled && s.provider === provider) focusAfterPointer(); }}
+            onChange={() => { controller.setProvider(provider); focusAfterPointer(); }} />
+          <AgentIcon agent={provider} size={13} decorative />
+          <span>{providerLabel(provider)}</span>
+        </label>
+      ))}
+    </fieldset>
+    <kbd className="chat-provider-shortcut">{shortcutLabel}</kbd>
+  </div>;
+}
+
 export const ChatStatus = memo(ChatStatusView);
 export const ChatControls = memo(ChatControlsView);
+export const ChatProviderPicker = memo(ChatProviderPickerView);

@@ -29,9 +29,9 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reports layout
   await page.route('**/api/settings/pane-layout?context=*', route => offline && route.request().method() === 'PUT'
     ? route.fulfill({status:503,json:{error:'Fixture offline'}}) : route.continue());
   await page.goto(app.url);
-  const nav = page.frameLocator('iframe.workspace-navigation-frame');
+  const nav = page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  const editor = page.locator('iframe.workspace-page:visible').contentFrame().locator('textarea.aui-composer-input');
+  const editor = page.locator('.workspace-page:visible').locator('textarea.aui-composer-input');
   await editor.fill('Draft retained through layout save failures');
   const status = page.locator('.workspace-layout-save-status');
   for (const width of [1440,760]) {
@@ -39,7 +39,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reports layout
     await expect(status).toBeHidden();
     await page.evaluate(() => {window.fixtureQuotaExceeded = true;});
     offline = true;
-    const readerFrame = page.locator('iframe.workspace-page:visible').contentFrame();
+    const readerFrame = page.locator('.workspace-page:visible');
     if (width === 1440) {
       await readerFrame.locator('.chat-workspace-context > summary').click();
       await readerFrame.locator('.session-dir-quick-action').first().click();

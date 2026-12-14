@@ -71,18 +71,37 @@ const terminalOptions = {
   target: ['es2022'], jsx: 'automatic', minify: true, legalComments: 'linked',
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
 };
+const terminalPaneOptions = {
+  absWorkingDir: fileURLToPath(new URL('../', import.meta.url)),
+  entryPoints: ['frontend/entrypoints/terminal-pane.ts'],
+  outfile: 'web/ui/terminal-pane.js', bundle: true, format: 'esm',
+  loader: { '.woff2': 'file' }, assetNames: 'fonts/[name]-[hash]',
+  target: ['es2022'], jsx: 'automatic', minify: true, legalComments: 'linked',
+  define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+};
 if (watch) {
   const terminal = await context(terminalOptions);
   await terminal.watch();
+  const terminalPane = await context(terminalPaneOptions);
+  await terminalPane.watch();
 } else {
   await buildModule(terminalOptions);
+  await buildModule(terminalPaneOptions);
 }
 
 // Task and Issue consoles are opened on demand inside retained resource readers.
 // Keep their React islands out of the initial conversation/application bundle.
 const taskPagesOptions = {
   absWorkingDir: fileURLToPath(new URL('../', import.meta.url)),
-  entryPoints: {'task-pages': 'frontend/entrypoints/task-pages.ts', 'issue-sources': 'frontend/entrypoints/issue-sources.ts', 'assistant-page': 'frontend/entrypoints/assistant-page.ts'}, outdir: 'web/ui',
+  entryPoints: {
+    'run-center': 'frontend/entrypoints/run-center.tsx',
+    'task-pages': 'frontend/entrypoints/task-pages.ts',
+    'issue-sources': 'frontend/entrypoints/issue-sources.ts',
+    'assistant-page': 'frontend/entrypoints/assistant-page.ts',
+    'settings-page': 'frontend/entrypoints/settings-page.ts',
+    'projects-page': 'frontend/entrypoints/projects-page.ts',
+    'sidebar-nav': 'frontend/entrypoints/sidebar-nav.ts',
+  }, outdir: 'web/ui',
   bundle: true, format: 'esm', target: ['es2022'], jsx: 'automatic',
   minify: true, legalComments: 'linked',
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },

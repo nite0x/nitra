@@ -25,6 +25,8 @@ export class ChatController {
   reading: DraftRecord['reading'] = {top: 0, bottom: true, anchor: "", offset: 0};
   opening = true;
   latestMessage = () => latestEntryFingerprint(mergeEntries(this.snapshot.entries, this.snapshot.chat.entries));
+  queuedDrafts:string[]=[];
+  draftQuote?: import("@assistant-ui/react").QuoteInfo;
   draftAttachments: readonly Attachment[] = [];
   // Pending answers stay separate from the message draft, including on reopen.
   questionDrafts = new Map<string, Record<string, QuestionDraft>>();
@@ -68,6 +70,7 @@ export class ChatController {
     const detail = (event as CustomEvent<{environment:string; provider?:AgentProvider}>).detail;
     if (!this.options.readOnly && !this.snapshot.session && detail?.environment === this.options.environment &&
       (!detail.provider || detail.provider === this.snapshot.provider)) {
+      if (!detail.provider) this.defaultAgentLoaded = false;
       this.defaultsRefreshPending = true;
       void this.loadOptions();
     }
@@ -78,7 +81,7 @@ export class ChatController {
   private historyRevision = 0;
   private sessionRevision = 0;
   private echoes = new Map<string, {entry: Entry; known: Set<string>; turn?: string; steering: boolean}>();
-  private visible = () => typeof document === 'undefined' || !document.hidden && !document.documentElement?.hasAttribute('data-workspace-inactive');
+  private visible = () => typeof document === 'undefined' || !document.hidden && !this.options.pane?.host.hidden && !document.documentElement?.hasAttribute('data-workspace-inactive');
   private visibilityChanged = () => {
     if (!this.connected) return;
     this.streamAbort?.abort(); this.streamAbort = undefined; this.streamRun = undefined; this.historyRetryAt = 0; this.historyPollAt = 0;
@@ -111,7 +114,7 @@ export class ChatController {
       },
       missing: sessionId => {
         if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("workhub:conversation-missing", {detail: {sessionId, environment: this.options.environment}}));
+          ;(this.options.pane?.host || window).dispatchEvent(new CustomEvent("workhub:conversation-missing", {detail: {sessionId, environment: this.options.environment}}));
         }
       },
       synchronized: () => { this.historyNeedsSync = false; },
@@ -122,7 +125,7 @@ export class ChatController {
       enabled: () => !!this.options.persistDraft && !this.options.readOnly,
       connected: () => this.connected,
       submitting: () => this.snapshot.submitting,
-      capture: () => ({text:this.snapshot.draft, images:draftImages(this.draftAttachments), files:draftFiles(this.draftAttachments), ...(this.snapshot.session ? {} : {provider: this.snapshot.provider, cloudEnvironment: this.snapshot.cloudEnvironment}), settings:this.snapshot.settings, project:this.snapshot.project, reading:this.reading, questions:Object.fromEntries([...this.questionDrafts].filter(([key]) => key.startsWith('["async",')))}),
+      capture: () => ({text:this.snapshot.draft,quote:this.draftQuote,queued:this.queuedDrafts, images:draftImages(this.draftAttachments), files:draftFiles(this.draftAttachments), ...(this.snapshot.session ? {} : {provider: this.snapshot.provider, cloudEnvironment: this.snapshot.cloudEnvironment}), settings:this.snapshot.settings, project:this.snapshot.project, reading:this.reading, questions:Object.fromEntries([...this.questionDrafts].filter(([key]) => key.startsWith('["async",')))}),
       restore: record => this.restoreDraft(record),
       notice: draftNotice => this.update({draftNotice}),
     });
@@ -225,7 +228,7 @@ export class ChatController {
     const normalized = normalizeProvider(provider);
     if (normalized === this.snapshot.provider) return;
     if (this.snapshot.optionsLoading) this.defaultsRefreshPending = true;
-    this.update({provider: normalized, capabilities: defaultCapabilities(normalized), settings: {}, models: [], modes: [], defaults: {}, error: ""});
+    this.update({provider: normalized, capabilities: defaultCapabilities(normalized), settings: {}, models: [], modes: [], composer: undefined, defaults: {}, error: ""});
     this.draftChanged();
     if (!this.options.readOnly) void this.loadOptions();
   };
@@ -259,7 +262,7 @@ export class ChatController {
     };
     if (this.options.persistDraft && !this.options.readOnly && typeof window !== "undefined") window.addEventListener("pagehide", this.pageHide);
     if (typeof document !== 'undefined') document.addEventListener?.("visibilitychange", this.visibilityChanged);
-    if (typeof window !== 'undefined') window.addEventListener('workhub:page-visibility', this.visibilityChanged);
+    if (typeof window !== 'undefined') (this.options.pane?.host || window).addEventListener('workhub:page-visibility', this.visibilityChanged);
     if (typeof window !== 'undefined') window.addEventListener('workhub:conversation-defaults', this.defaultsChanged);
     if (this.options.readOnly) {
       void this.history().then(() => {opened(); return this.watchHistory();});
@@ -280,7 +283,7 @@ export class ChatController {
     if (this.connected) this.dismissPrediction();
     if (this.connected) this.persist();
     if (typeof window !== "undefined") window.removeEventListener("pagehide",this.pageHide);
-    if (typeof window !== 'undefined') window.removeEventListener('workhub:page-visibility', this.visibilityChanged);
+    if (typeof window !== 'undefined') (this.options.pane?.host || window).removeEventListener('workhub:page-visibility', this.visibilityChanged);
     if (typeof window !== 'undefined') window.removeEventListener('workhub:conversation-defaults', this.defaultsChanged);
     if (typeof document !== "undefined") document.removeEventListener?.("visibilitychange", this.visibilityChanged);
     this.connected = false; this.generation++; clearInterval(this.timer);
@@ -295,12 +298,14 @@ export class ChatController {
     if (this.options.readOnly) return true;
     // Blocking answers are intentionally kept in memory rather than durable drafts.
     if ([...this.questionDrafts.keys()].some(key => !key.startsWith('["async",'))) return false;
-    if (!this.options.persistDraft) return !state.draft && !this.draftAttachments.length && !this.questionDrafts.size;
+    if (!this.options.persistDraft) return !state.draft && !this.draftQuote && !this.queuedDrafts.length && !this.draftAttachments.length && !this.questionDrafts.size;
     return this.flushDraft();
   }
   dispose() {
     this.disconnect();
     this.draftPersistence.dispose();
+    this.queuedDrafts=[];
+    this.draftQuote=undefined;
     this.draftAttachments = [];
     this.questionDrafts.clear(); this.resolvedQuestions.clear(); this.echoes.clear();
     this.snapshot = {...this.snapshot, entries: [], chat: idleChat(), draft: ""};
@@ -368,7 +373,7 @@ export class ChatController {
       this.update({session: {...this.snapshot.session, name: chat.session_name}});
       this.options.managed?.(this.snapshot.session!, "title");
     }
-    if (chat.turn_id && this.submitted?.id === chat.id) this.submitted = undefined;
+    if ((chat.turn_id || chat.status==="completed") && this.submitted?.id === chat.id) this.submitted = undefined;
     if (!chat.busy && !chat.turn_id && this.submitted && this.submitted.id === chat.id) {
       this.removeEcho(chat.id!);
       if (!this.snapshot.draft && !this.draftAttachments.length) {
@@ -425,6 +430,12 @@ export class ChatController {
     } catch { if (!abort.signal.aborted && generation === this.generation) this.connectionFailed(uiText("实时连接暂时断开，将自动重连，不会重复发送消息。")); }
     finally { if (this.streamAbort === abort) this.streamRun = undefined; }
   }
+  nativeCommand(text:string) {
+    const s=this.snapshot;
+    if(!s.session||this.isCloud()||this.isYoluAssistant()) return;
+    const token=text.trimStart().split(/\s/u,1)[0];
+    return s.composer?.native?.find(item=>token===`/${item.name}`)?.name;
+  }
   send = async (text: string, images: string[] = [], restoreDraftOnError = true, update: SessionTarget = {}) => {
     if (this.options.readOnly || this.snapshot.chat.external && (this.snapshot.chat.busy || this.snapshot.chat.status === "unknown")) return;
     text = text.trim();
@@ -433,6 +444,8 @@ export class ChatController {
     this.dismissPrediction();
     const before = this.snapshot;
     const steering = before.chat.busy;
+    const native=this.nativeCommand(text);
+    if(native && (steering || this.draftAttachments.length || images.length)) throw new Error(uiText("请在对话空闲时单独发送原生命令，不要附带文件或图片"));
     if (!messageText && !images.length) return;
     if (this.supplement && !this.supplement.error) throw new Error(uiText("补充消息未确认，草稿已保留"));
     if (before.submitting || (steering && (before.provider === "agy" && before.chat.status !== "running" || !before.capabilities.steer || !before.chat.turn_id || !["running","waiting"].includes(before.chat.status))) || before.chat.blocked || !this.canSend()) throw new Error(uiText("当前暂不能发送，草稿已保留，请稍后重试"));
@@ -459,9 +472,9 @@ export class ChatController {
     const attachments = this.draftAttachments;
     if (steering) this.supplement = {id:pending.request_id,text,attachments};
     const entry: Entry = {id: `local:${pending.request_id}`, turn_id: `local:${pending.request_id}`, kind: "user", text: messageText, ...(images.length ? {images} : {})};
-    this.echoes.set(pending.request_id, {entry, known: new Set(mergeEntries(before.entries, before.chat.entries).map(entryKey)), turn: steering ? before.chat.turn_id : undefined, steering});
+    if(!native) this.echoes.set(pending.request_id, {entry, known: new Set(mergeEntries(before.entries, before.chat.entries).map(entryKey)), turn: steering ? before.chat.turn_id : undefined, steering});
     // Preserve the current live turn before appending a steering message.
-    this.update({submitting: true, error: "", entries: [...mergeEntries(before.entries, before.chat.entries), entry]});
+    this.update({submitting: true, error: "", entries:native ? before.entries : [...mergeEntries(before.entries, before.chat.entries), entry]});
     this.update({draft: ""}); this.draftChanged();
     try {
       let chat: ChatState;
@@ -485,7 +498,7 @@ export class ChatController {
         const session = {...result.session, provider: result.session.provider || createdProvider};
         this.update({session, provider: createdProvider, capabilities: createdProvider === this.snapshot.provider && !isCloudSession(session) ? this.snapshot.capabilities : defaultCapabilities(createdProvider, isCloudSession(session))}); this.options.created(session); chat = result.chat;
       } else {
-        chat = await this.options.request<ChatState>(`${this.base()}/chat`, {method: "POST", body: JSON.stringify({text: messageText, ...(images.length ? {images} : {}), request_id: pending.request_id, ...(Object.keys(settings).length ? {settings} : {})})});
+        chat = await this.options.request<ChatState>(`${this.base()}/chat`, {method: "POST", body: JSON.stringify({text: messageText, native_command:native, ...(images.length ? {images} : {}), request_id: pending.request_id, ...(Object.keys(settings).length ? {settings} : {})})});
       }
       if (steering && this.supplement?.id === pending.request_id) this.supplement = undefined;
       this.update({nativeResumeNotice:undefined});
@@ -521,6 +534,8 @@ export class ChatController {
   }
   private restoreDraft(record: DraftRecord) {
     this.reading = {...record.reading};
+    this.queuedDrafts=record.queued||[];
+    this.draftQuote=record.quote;
     this.draftAttachments = [...restoreImages(record.images), ...restoreFiles(record.files)];
     for (const [key, draft] of Object.entries(record.questions || {})) {
       if (key.startsWith('["async",') && draft && typeof draft === "object") this.questionDrafts.set(key, draft);
@@ -531,7 +546,7 @@ export class ChatController {
     const savedCloud = typeof record.cloudEnvironment === "string" ? record.cloudEnvironment : undefined;
     if (cloudAllowed && savedCloud !== undefined) this.lastCloudEnvironment = savedCloud;
     const cloudEnvironment = cloudAllowed && (this.draftExecution === "cloud" || this.draftExecution === undefined && savedCloud !== undefined) ? this.lastCloudEnvironment : undefined;
-    this.update({draft:record.text,cloudEnvironment,provider:restoredProvider,capabilities:defaultCapabilities(restoredProvider, isCloudSession(this.snapshot.session)),settings:this.snapshot.session ? record.settings : newConversationSettings(record.settings),project:record.project || this.snapshot.project,draftRestore:this.snapshot.draftRestore+1});
+    this.update({draft:record.text,cloudEnvironment,provider:restoredProvider,composer:restoredProvider===this.snapshot.provider?this.snapshot.composer:undefined,capabilities:defaultCapabilities(restoredProvider, isCloudSession(this.snapshot.session)),settings:this.snapshot.session ? record.settings : newConversationSettings(record.settings),project:record.project || this.snapshot.project,draftRestore:this.snapshot.draftRestore+1});
   }
   private loadDraft() { return this.draftPersistence.load(); }
   private draftChanged() { this.draftPersistence.changed(); }
@@ -571,12 +586,12 @@ export class ChatController {
     }
     try {
       const optionsPath = provider !== "codex" ? `/api/agents/chat-options?provider=${provider}${provider === "agy" && !this.agyDetailsRequested ? "&basic=1" : ""}` : "/api/codex/chat-options";
-      const [catalog,context] = await Promise.all([this.options.readOnly ? Promise.resolve({models:[],modes:[]}) : this.options.request<{models:ChatModel[];modes:string[];defaults?:ConversationDefaults;capabilities?:ProviderCapabilities}>(optionsPath),this.snapshot.session ? this.options.request<ChatContext>(`${this.base()}/context`) : Promise.resolve(undefined)]);
+      const [catalog,context] = await Promise.all([this.options.readOnly ? Promise.resolve({models:[],modes:[]}) : this.options.request<{models:ChatModel[];modes:string[];composer?:Snapshot["composer"];defaults?:ConversationDefaults;capabilities?:ProviderCapabilities}>(optionsPath),this.snapshot.session ? this.options.request<ChatContext>(`${this.base()}/context`) : Promise.resolve(undefined)]);
       if (normalizeProvider(this.snapshot.session?.provider || this.snapshot.provider) !== provider) return;
       // A retained draft can keep using its acknowledged provider options while
       // they refresh. A different provider still waits for its first catalog.
       this.optionsReadyFor = provider;
-      this.update({models:catalog.models||[],modes:catalog.modes||[],defaults:("defaults" in catalog ? catalog.defaults : undefined)||{},capabilities:("capabilities" in catalog && catalog.capabilities) ? catalog.capabilities : defaultCapabilities(provider),context});
+      this.update({composer:"composer" in catalog ? catalog.composer : undefined,models:catalog.models||[],modes:catalog.modes||[],defaults:("defaults" in catalog ? catalog.defaults : undefined)||{},capabilities:("capabilities" in catalog && catalog.capabilities) ? catalog.capabilities : defaultCapabilities(provider),context});
     } catch(error){if (normalizeProvider(this.snapshot.session?.provider || this.snapshot.provider) === provider) this.update({error:(error as Error).message});}
     finally{
       const refresh = this.defaultsRefreshPending;

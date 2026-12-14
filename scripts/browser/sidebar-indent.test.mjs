@@ -19,7 +19,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   }));
   await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
   await page.goto(app.url);
-  const nav = page.frameLocator('iframe.workspace-navigation-frame');
+  const nav = page.locator('#workspaceSharedList');
   const list = nav.locator('#sessionBrowserList');
   const project = list.locator('[data-collection="project"]').first();
   const toggle = project.locator('.session-collection-toggle');
@@ -42,7 +42,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await expect(project.locator('.session-browser-item').first()).toBeVisible();
   if (process.env.YOLU_TEST_ARTIFACT_DIR) {
     await page.mouse.move(500,300);
-    await nav.locator('.sidebar').screenshot({path:process.env.YOLU_TEST_ARTIFACT_DIR+'/sidebar-'+entry+'.png'});
+    await nav.screenshot({path:process.env.YOLU_TEST_ARTIFACT_DIR+'/sidebar-'+entry+'.png'});
   }
   const left = locator => locator.first().evaluate(el => el.getBoundingClientRect().left);
   const start = await left(list.locator('.session-sidebar-section-label span'));
@@ -63,7 +63,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await project.locator('.session-browser-item').first().click();
   await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button', {name:'新建对话',exact:true}).click();
-  await expect(page.frameLocator('iframe.workspace-page:visible').locator('#sessionCreationSetup')).toBeVisible();
+  await expect(page.locator('.workspace-page:visible').locator('.conversation-creation-setup')).toBeVisible();
   await list.locator('[data-collection="recent"] .session-browser-item').first().click();
   await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
 });

@@ -21,7 +21,7 @@ view.load(URLRequest(url: URL(string: args[1])!))
 Task { @MainActor in
     do {
         for _ in 0..<200 {
-            if (try? await view.evaluateJavaScript("!!document.querySelector('iframe.workspace-navigation-frame')")) as? Bool == true { break }
+            if (try? await view.evaluateJavaScript("!!document.querySelector('#workspaceSharedList')")) as? Bool == true { break }
             try await Task.sleep(for: .milliseconds(50))
         }
         let scenario = try String(contentsOfFile: args[3], encoding: .utf8)

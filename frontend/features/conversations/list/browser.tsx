@@ -1,13 +1,12 @@
 import {uiText, uiLocale} from "@/shared/i18n"
 import {ConversationCreationIntro} from "@/shared/ui/conversation-surface"
 import {ShortcutBadge} from "@/shared/ui/resource-icons"
-import {Search, ArrowLeft, LayoutDashboard, X, ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, Pin, GitBranch, Cloud, RotateCw, Folder, FolderOpen, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, Columns2, SquarePen, SquareSplitHorizontal, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
+import {Search, ArrowLeft, LayoutDashboard, X, ChevronDown, ChevronUp, Pin, GitBranch, Cloud, RotateCw, Folder, FolderOpen, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, SquarePen, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {ListCreateButton, ListFilter, ListSearch} from "@/shared/ui/list-controls"
 import {Button} from "@/shared/ui/primitives/button"
 import {Input} from "@/shared/ui/primitives/input"
 import {Label} from "@/shared/ui/primitives/label"
-import {Check as Checkbox} from "@/shared/ui/forms/check"
 import {NativeSelect} from "@/shared/ui/primitives/native-select"
 import {SessionHistoryPanel} from "./sessions"
 import type {Session} from "@/entities/conversations/catalog"
@@ -54,24 +53,8 @@ export function SessionBrowser() {
           <Button type="button" variant="ghost" size="sm" id="sessionSidebarNewChat" className="session-sidebar-new-chat" data-conversation-action="new" data-conversation-standalone="true" title={uiText("新建对话")} hidden>
             <SquarePen aria-hidden="true" /><span>{uiText("新建对话")}</span>
           </Button>
-        } filter={<>
-          <Button type="button" variant="ghost" size="icon-sm" id="sessionSearchToggle" className="session-search-toggle size-[28px] rounded-[5px]"
-            aria-label={uiText("搜索对话")} title={uiText("搜索对话")} aria-controls="sessionBrowserSearch" aria-expanded={false} hidden>
-            <Search aria-hidden="true" />
-          </Button>
-          <ListFilter id="sessionScopePicker" label={uiText("筛选对话")} descriptionID="sessionScopeLabel" description={uiText("全部对话")} menuClass="session-scope-menu" icon={<ListFilterIcon aria-hidden="true" />}>
+        } filter={<ListFilter id="sessionScopePicker" label={uiText("筛选对话")} descriptionID="sessionScopeLabel" description={uiText("全部对话")} menuClass="session-scope-menu" icon={<ListFilterIcon aria-hidden="true" />}>
           <Label className="sr-only" htmlFor="sessionScopeSearch">{uiText("切换对话范围")}</Label><Input id="sessionScopeSearch" className="h-[32px] text-[12px] shadow-none focus-visible:ring-2 focus-visible:ring-ring/20" type="search" placeholder={uiText("搜索项目或目录")} />
-          {/* biome-ignore lint/a11y/useSemanticElements: These command groups retain the shared controller layout, rather than native fieldset form styling. */}
-          <div id="sessionSidebarModes" className="session-sidebar-modes" role="group" aria-label={uiText("对话列表显示方式")} hidden>
-            <Button type="button" size="sm" variant="ghost" data-conversation-list-mode="recent" aria-controls="sessionBrowserList" aria-pressed={false}>{uiText("按时间")}</Button>
-            <Button type="button" size="sm" variant="ghost" data-conversation-list-mode="grouped" aria-controls="sessionBrowserList" aria-pressed={true}>{uiText("分组")}</Button>
-          </div>
-          {/* biome-ignore lint/a11y/useSemanticElements: These command groups retain the shared controller layout, rather than native fieldset form styling. */}
-          <div id="sessionSidebarProjectDisplay" role="group" aria-label={uiText("项目分组显示")} hidden>
-            <Checkbox name="icons" defaultChecked label={uiText("显示项目图标")} />
-            <Checkbox name="counts" label={uiText("显示项目对话数量")} />
-            <Checkbox name="recent" defaultChecked label={uiText("显示最近对话")} />
-          </div>
           <Button type="button" variant="ghost" size="sm" data-conversation-action="all" id="sessionScopeAll" hidden>{uiText("查看全部对话")}</Button>
           <div id="sessionScopeOptions" />
           <div className="session-scope-filters">
@@ -81,17 +64,7 @@ export function SessionBrowser() {
             <div id="sessionStatusFilters" className="session-status-filters" role="group" aria-label={uiText("按对话状态筛选")}>{[["all", uiText("全部")], ["running", uiText("进行中")], ["waiting", uiText("待确认")], ["unread", uiText("未读")]].map(([value, label]) => <button key={value} type="button" data-conversation-status={value} aria-pressed={value === "all"}>{label}<span data-status-count={value} hidden /></button>)}</div>
             <Button type="button" variant="ghost" size="sm" id="sessionClearFilters" data-conversation-action="clear-filters" hidden>{uiText("清除筛选")}</Button>
           </div>
-            <Button type="button" variant="ghost" size="sm" id="sessionSidebarRefresh" data-conversation-action="refresh" hidden>{uiText("刷新对话列表")}</Button>
-          </ListFilter>
-        </>} actions={<>
-          <span className="session-sidebar-group-control">
-            <Button type="button" variant="ghost" size="icon-sm" className="list-create-button size-[28px] rounded-[5px]"
-              id="sessionToggleAllGroups" aria-controls="sessionBrowserList" aria-label={uiText("全部收起")} title={uiText("全部收起")} hidden>
-              <ChevronsDownUp aria-hidden="true" /><ChevronsUpDown aria-hidden="true" />
-            </Button>
-          </span>
-          <ListCreateButton id="newBrowserSession" data-conversation-action="new" label={uiText("新建对话")} icon={<SquarePen aria-hidden="true" />} />
-        </>} />
+        </ListFilter>} actions={<ListCreateButton id="newBrowserSession" data-conversation-action="new" label={uiText("新建对话")} icon={<SquarePen aria-hidden="true" />} />} />
         <div id="sessionActiveFilterLabel" className="session-active-filter-label" hidden><span id="sessionActiveFilterText" /><button type="button" data-conversation-action="clear-scope-filters" aria-label={uiText("清除范围与筛选")} title={uiText("清除范围与筛选")}><X aria-hidden="true" /></button></div>
       </div><div id="sessionBrowserError" role="alert" hidden />
       <details id="sessionCloudWarning" hidden>
@@ -122,7 +95,7 @@ export function SessionBrowser() {
     </div>
   </div><dialog id="conversationFilesDialog" className="conversation-files-dialog shadcn-scope" aria-labelledby="conversationFilesTitle" /></>
 }
-export function ConversationList({ sessions, rows, selected, search = "", showDirectory, showContext = true, loading, filtered, error, canCreate = true, parallel = false, parallelSessions = [], parallelFull = false, now = Date.now(), onSelect, sidebarMode, canReorderProjects = false, projectAction }: { onSelect?: (id: string) => void; sessions: Session[]; rows?: ConversationTreeRow[]; selected?: string | null; search?: string; showDirectory: boolean; showContext?: boolean; loading?: boolean; filtered?: boolean; error?: boolean; canCreate?: boolean; parallel?: boolean; parallelSessions?: string[]; parallelFull?: boolean; now?: number; sidebarMode?: SidebarMode; canReorderProjects?: boolean; projectAction?: string }) {
+export function ConversationList({ sessions, rows, selected, search = "", showDirectory, showContext = true, loading, filtered, error, canCreate = true, parallel = false, parallelSessions = [], now = Date.now(), onSelect, sidebarMode, canReorderProjects = false, projectAction }: { onSelect?: (id: string) => void; sessions: Session[]; rows?: ConversationTreeRow[]; selected?: string | null; search?: string; showDirectory: boolean; showContext?: boolean; loading?: boolean; filtered?: boolean; error?: boolean; canCreate?: boolean; parallel?: boolean; parallelSessions?: string[]; parallelFull?: boolean; now?: number; sidebarMode?: SidebarMode; canReorderProjects?: boolean; projectAction?: string }) {
   if (!sessions.length && !rows?.length) return <div className="session-browser-empty-list" role="status">
     {loading ? <RotateCw className="session-list-loading" aria-hidden="true" /> : error ? <CircleAlert aria-hidden="true" /> : filtered ? <Search aria-hidden="true" /> : <MessageSquare aria-hidden="true" />}
     <strong>{loading ? uiText("正在读取对话…") : error ? uiText("暂时无法读取对话") : filtered ? uiText("没有匹配的对话") : uiText("还没有对话")}</strong>
@@ -197,7 +170,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
             {StatusIcon && <StatusIcon aria-hidden="true" />}
           </span>
           {s.unread && !status && <span className="session-browser-unread-dot" role="img" aria-label={uiText("有新消息")} title={uiText("有新消息")} />}
-          {parallel ? <span className="session-browser-item-end">{timestamp}</span> : timestamp}
+          {timestamp}
         </span>
       </span>
       {branchMatch >= 0 || pathMatch >= 0 ? <span className="session-browser-item-meta">
@@ -217,9 +190,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
         {showEnvironment && <span className="session-browser-environment" title={location}>{location}</span>}
       </span>}
       {s.error && !rowError ? <span className="table-message">{s.error}</span> : null}
-    </button>{parallel ? <Button type="button" variant="ghost" size="icon-sm" className="parallel-list-add transition-none" data-conversation-parallel={key} data-conversation-terminal={s.terminal ? s.id : undefined} data-parallel-open={isParallel || undefined} disabled={s.available === false || parallelFull && !isParallel} aria-label={isParallel ? uiText("定位对话：{0}", s.name) : uiText("将对话加入并列：{0}", s.name)} title={isParallel ? `${uiText("已并列")} · ${uiText("定位到对应栏")}` : parallelFull ? uiText("已达到最大分屏数量，请先关闭其他面板") : uiText("加入右侧并列")}>
-      {isParallel ? <Columns2 aria-hidden="true" /> : <SquareSplitHorizontal aria-hidden="true" />}
-    </Button> : null}</li>
+    </button></li>
   }
   if (rows && sidebarMode === "recent") return <ul className="session-browser-items session-browser-items-flat">{rows.filter(row => row.kind === "session").map(row => renderSession(row.session, row))}</ul>
   if (rows) {

@@ -17,9 +17,9 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} keeps ACP histo
   const context=await browser.newContext({viewport:{width:1240,height:860},locale:'zh-CN'});
   if(entry==='desktop-chrome') await context.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
   const page=await context.newPage();
-  const nav=page.frameLocator('iframe.workspace-navigation-frame');
+  const nav=page.locator('#workspaceSharedList');
   const row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
-  const pane=page.frameLocator('iframe.workspace-page:visible');
+  const pane=page.locator('.workspace-page:visible');
   await page.goto(app.url);
   // A history failure arriving alongside live output must not claim the run failed.
   await page.route('**'+base+'/history',route=>route.fulfill({status:503,json:{code:'history_timeout',error:'context deadline exceeded'}}),{times:1});
@@ -66,8 +66,8 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} clears a missed
     ? {status:'idle',busy:false,entries:[],approvals:[],revision:0}
     : {...completed,status:'running',busy:true}}));
   await page.route('**'+base+'/chat/events?*', route => route.fulfill({contentType:'text/event-stream',body:': keepalive\n\n'}));
-  const row = id => page.frameLocator('iframe.workspace-navigation-frame').locator(`[data-conversation-session="${id}"]`).first();
-  const pane = page.frameLocator('iframe.workspace-page:visible');
+  const row = id => page.locator('#workspaceSharedList').locator(`[data-conversation-session="${id}"]`).first();
+  const pane = page.locator('.workspace-page:visible');
   const stop = pane.getByRole('button',{name:'停止',exact:true});
   await page.goto(app.url);
   await row(session.id).click();

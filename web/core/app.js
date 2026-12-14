@@ -101,12 +101,18 @@ function renderStateKey(data) {
 
 function updateCheckTimes() {
   const trees = new Map(allTrees().map(t => [t.path, t]));
-  document.querySelectorAll('#content time[data-status-path]').forEach(time => {
-    const updatedAt = trees.get(time.dataset.statusPath)?.status_updated_at;
+  document.querySelectorAll('#content .directory-git-row [data-action="project-refresh"]').forEach(button => {
+    const updatedAt = trees.get(button.closest('[data-directory-path]')?.dataset.directoryPath)?.status_updated_at;
     if (!updatedAt) return;
     const checked = new Date(updatedAt).toLocaleTimeString(window.YoluI18n?.locale || 'zh-CN', { hour12: false });
-    if (time.textContent !== checked) time.textContent = checked;
-    if (time.getAttribute('datetime') !== updatedAt) time.setAttribute('datetime', updatedAt);
+    const time = button.closest('.directory-git-row')?.querySelector('time[data-status-path]');
+    if (time && time.dateTime !== updatedAt) {
+      time.dateTime = updatedAt;
+      time.textContent = checked;
+      time.title = uiText("上次检查 {0}", checked);
+    }
+    const title = uiText("刷新 Git 状态 · 上次检查 {0}", checked);
+    if (button.title !== title) button.title = title;
   });
 }
 

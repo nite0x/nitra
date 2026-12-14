@@ -32,6 +32,7 @@ type Profile struct {
 }
 
 type Info struct {
+	PID       int    `json:"-"`
 	ID        string `json:"id"`
 	SessionID string `json:"session_id,omitempty"`
 	BindingID string `json:"binding_id,omitempty"`
@@ -235,6 +236,9 @@ func (m *Manager) Start(input Start) (*Session, error) {
 		_ = unix.Slave().Close()
 	}
 	s := &Session{info: Info{ID: model.NewID(), SessionID: input.SessionID, BindingID: input.BindingID, ProjectID: input.ProjectID, Cwd: input.Cwd, Name: filepath.Base(name), ProfileID: input.ProfileID, CreatedAt: time.Now().Unix(), State: "running"}, pty: p, cmd: cmd, changed: make(chan struct{}), done: make(chan struct{}), readDone: make(chan struct{})}
+	if cmd.Process != nil {
+		s.info.PID = cmd.Process.Pid
+	}
 	m.sessions[s.info.ID] = s
 	go s.read()
 	go s.wait()
@@ -435,4 +439,11 @@ func (m *Manager) consume(key, id string) (*Session, error) {
 		return nil, io.EOF
 	}
 	return s, nil
+}
+
+// Tail snapshots output without claiming the interactive PTY connection.
+func (s *Session) Tail() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return string(s.buffer[max(0, len(s.buffer)-(32<<10)):])
 }

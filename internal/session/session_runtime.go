@@ -85,6 +85,7 @@ func (a *chatRuntime) publishRun(run *ChatRun) error {
 	if a.active == nil {
 		a.active = make(map[*ChatRun]struct{})
 	}
+	run.admittedAt = time.Now().Unix()
 	a.active[run] = struct{}{}
 	a.chats[run.session] = run
 	return nil

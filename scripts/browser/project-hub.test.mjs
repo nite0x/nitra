@@ -20,7 +20,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project hub fil
  if(entry==='desktop-chrome') await context.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("windows");'});
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(app.url+'#/projects');
- const f=page.frameLocator('iframe.workspace-page:visible');
+ const f=page.locator('#workspaceMainView');
  await expect(f.getByRole('button',{name:'轻卡片',exact:true})).toBeVisible();
  await f.getByRole('button',{name:'轻卡片',exact:true}).click();
  await expect(f.locator('.project-list-group')).toHaveAttribute('data-view-mode','card');
@@ -33,16 +33,14 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project hub fil
  await expect(f.getByRole('button',{name:'一键清理',exact:true})).toBeDisabled();
  await f.locator('[data-action="project-directory-select"]').filter({hasText:'目录丢失'}).click();
  await expect(f.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',missing);
- await expect(f.getByRole('button',{name:'在此目录新建对话',exact:true})).toBeDisabled();
+ await expect(f.getByRole('button',{name:'在此目录新建对话',exact:true}).first()).toBeDisabled();
  await f.locator('[data-action="project-directory-select"]').filter({hasText:'主工作目录'}).click();
  await expect(f.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',app.repository);
  for(const width of [1440,760]){
   await page.setViewportSize({width,height:900});
-  await f.locator('[data-section="git"]').click();
-  await expect(f.locator('.directory-section-content')).toContainText('当前分支');
-  await f.locator('[data-section="changes"]').click();
-  await expect(f.locator('.directory-section-content')).toContainText('工作目录干净');
-  assert(await f.locator('.project-master-detail').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  await expect(f.locator('.directory-git-row')).toContainText('Git 状态');
+  await expect(f.locator('.directory-changes-row')).toContainText('工作目录干净');
+  assert(await f.locator('#projectDetail').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  }
  await f.getByRole('link',{name:'返回项目列表',exact:true}).click();
  await expect(f.locator('.project-list-group')).toHaveAttribute('data-view-mode','card');

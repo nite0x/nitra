@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+const Background = `When intentionally starting a long-running local background job or service in a POSIX shell, run it from a conversation directory, redirect its output to a dedicated .log file when appropriate, and immediately after the background launch print its PID in the same command using echo "YOLU_BACKGROUND_PID=$!". Use one launch per command. Yolu uses this line for read-only tracking. Do not relaunch existing jobs to register them.`
+
 const Questions = "Yolu renders request_user_input as an interactive question card. When asking the user a question and this tool is available, use it to provide the question and any choices."
 
 const Assistant = `You are Yolu Assistant in a standard Yolu conversation. Help users find registered projects and understand their worktrees, branches and local Git status.
@@ -32,6 +34,7 @@ type Feature struct {
 
 func Catalog() []Feature {
 	return []Feature{
+		{"background", 1, "本机受管 Codex 对话支持后台进程跟踪时启用", []string{Background}},
 		{"questions", 1, "支持结构化提问的 Codex 对话", []string{Questions}},
 		{"directories", 1, "受管 Codex 对话有关联目录时启用；目录信息不构成额外的权限限制", []string{Directories}},
 		{"assistant", 1, "Yolu 助手模式且项目查询工具可用时启用", []string{Assistant}},

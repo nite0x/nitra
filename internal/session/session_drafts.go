@@ -34,6 +34,11 @@ func (a *Service) DraftHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var draft struct {
+		Queued []string `json:"queued,omitempty"`
+		Quote  *struct {
+			Text      string `json:"text"`
+			MessageID string `json:"messageId"`
+		} `json:"quote,omitempty"`
 		Text             string `json:"text"`
 		AssistantRequest *struct {
 			ID       string                   `json:"request_id"`
@@ -85,7 +90,17 @@ func (a *Service) DraftHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 400, "云端环境标识无效")
 		return
 	}
-	if len(draft.Text) > 128000 || len(draft.Project) > 200 || len(draft.Reading.Anchor) > 1000 || len(draft.Reading.Latest) > 2000 || draft.Updated <= 0 {
+	if len(draft.Queued) > 12 {
+		httpx.WriteError(w, 400, "排队消息过多")
+		return
+	}
+	for _, text := range draft.Queued {
+		if len(text) > 128000 {
+			httpx.WriteError(w, 400, "排队消息过长")
+			return
+		}
+	}
+	if (draft.Quote != nil && (len(draft.Quote.Text) > 128000 || len(draft.Quote.MessageID) > 1000)) || len(draft.Text) > 128000 || len(draft.Project) > 200 || len(draft.Reading.Anchor) > 1000 || len(draft.Reading.Latest) > 2000 || draft.Updated <= 0 {
 		httpx.WriteError(w, 400, "草稿内容无效")
 		return
 	}

@@ -59,6 +59,7 @@ func (a *Service) acpChatOptions(ctx context.Context, provider string, basic boo
 		"provider":     provider,
 		"models":       catalog.Models,
 		"modes":        catalog.Modes,
+		"composer":     map[string]any{"commands": catalog.Commands, "modes": catalog.ReportedModes},
 		"defaults":     defaults,
 		"capabilities": a.providerCapabilities(provider),
 	}
@@ -388,7 +389,7 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 			if len(plan.AdditionalDirectories) > 0 {
 				resumeParams["additionalDirectories"] = plan.AdditionalDirectories
 			}
-			setup, err := acp.ReplaySession(resumeCtx, c, run.session, resumeParams, func(event acp.SessionUpdate) { replay.apply(event) })
+			setup, err := acp.ReplaySession(resumeCtx, c, run.session, resumeParams, func(event acp.SessionUpdate) { replay.apply(event); run.observeCommands(event) })
 			endResume()
 			if err != nil {
 				if acp.IsAuthRequired(err) {
@@ -432,6 +433,7 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 		run.fail("页面对话已停止，请刷新历史检查进展")
 		return
 	}
+	observeBackground := a.backgroundObserver(ctx, run, plan)
 	var group *agyPromptGroup
 	handleMessage := func(msg acp.Message) {
 		if msg.Method == "session/request_permission" && len(msg.ID) > 0 {
@@ -460,6 +462,9 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 			return
 		}
 		if update, ok := acp.DecodeSessionUpdate(msg, run.session); ok {
+			if run.observeCommands(update) {
+				return
+			}
 			var changedTitle string
 			run.change(func(s *ChatState) {
 				if group != nil {
@@ -469,6 +474,11 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 				s.Retrying = ""
 				s.Entries = reducer.entries()
 			})
+			if observeBackground != nil && update.ToolCallID != "" && (update.KindName() == "tool_call" || update.KindName() == "tool_call_update") {
+				if i, ok := reducer.byID["tool:"+update.ToolCallID]; ok {
+					observeBackground(reducer.list[i])
+				}
+			}
 			if changedTitle != "" {
 				if updated, err := a.Execution.Store.ObserveSessionTitle(run.session, changedTitle); err == nil && updated {
 					run.change(func(s *ChatState) { s.SessionName = changedTitle })
@@ -985,7 +995,7 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 			}
 			entry.Text = boundedChatText(strings.Join(paths, "\n"))
 		}
-	} else if kindLower == "execute" || extractACPCommand(u.RawInput) != "" {
+	} else if entry.Kind == "command" || kindLower == "execute" || extractACPCommand(u.RawInput) != "" {
 		entry.Kind = "command"
 		if cmd := extractACPCommand(u.RawInput); cmd != "" {
 			entry.Command = cmd
@@ -1149,4 +1159,13 @@ func extractACPOutput(raw json.RawMessage) string {
 		}
 	}
 	return ""
+}
+
+func (run *ChatRun) observeCommands(u acp.SessionUpdate) bool {
+	if u.KindName() != "available_commands_update" {
+		return false
+	}
+	commands := append([]acp.Command{}, u.AvailableCommands...)
+	run.change(func(s *ChatState) { s.Commands = &commands })
+	return true
 }

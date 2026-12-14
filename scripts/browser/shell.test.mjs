@@ -27,13 +27,13 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} sideba
   });
   await page.goto(app.url);
   const toggle = page.locator('.window-sidebar-toggle');
-  const nav = page.frameLocator('.workspace-navigation-frame');
+  const nav = page.locator('#workspaceSharedList');
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy', 'false');
   await expect.poll(() => nav.locator('#sessionBrowserList').evaluate(node => node.ownerDocument.defaultView.WorkHubConversations.current?.error)).toContain('Authentication required');
   await expect(nav.locator('#sessionBrowserError')).toBeHidden();
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  const reader = page.locator('iframe.workspace-page:visible');
-  const editor = reader.contentFrame().locator('textarea.aui-composer-input');
+  const reader = page.locator('.workspace-page:visible');
+  const editor = reader.locator('textarea.aui-composer-input');
   await editor.fill('Preserve the sidebar layout draft');
   const retained = await reader.elementHandle();
   const checkGeometry = async () => {
@@ -61,8 +61,8 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} sideba
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
   await expect(page.locator('.workhub-window-drag')).toHaveCSS('width', '240px');
-  const afterReload = page.locator('iframe.workspace-page:visible');
-  const reloadedEditor = afterReload.contentFrame().locator('textarea.aui-composer-input');
+  const afterReload = page.locator('.workspace-page:visible');
+  const reloadedEditor = afterReload.locator('textarea.aui-composer-input');
   await expect(reloadedEditor).toHaveValue('Preserve the sidebar layout draft');
   const stable = await afterReload.elementHandle();
   await page.locator('.window-sidebar-footer [data-view="settings"]').click();
@@ -86,7 +86,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} sideba
   await checkGeometry();
   if (platform === 'windows') {
     const actions = await page.locator('.workhub-window-actions').boundingBox();
-    const paneActions = await afterReload.contentFrame().locator('.chat-panel-actions').boundingBox();
+    const paneActions = await afterReload.locator('.chat-panel-actions').boundingBox();
     assert(paneActions.x + paneActions.width <= actions.x, 'System buttons do not obscure pane controls');
   }
   assert.deepEqual(errors, []);

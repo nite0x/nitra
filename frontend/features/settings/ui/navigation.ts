@@ -69,16 +69,26 @@ export function setupSettingsNavigation() {
   window.addEventListener("hashchange", followRoute)
   page?.addEventListener("click", jump)
   scroller?.addEventListener("scroll", track, {passive: true})
-  window.addEventListener(
-    "pagehide",
-    () => {
-      page?.removeEventListener("click", jump)
-      scroller?.removeEventListener("scroll", track)
-      cancelAnimationFrame(frame)
+  const cleanup = () => {
+    page?.removeEventListener("click", jump)
+    scroller?.removeEventListener("scroll", track)
+    cancelAnimationFrame(frame)
+    cancelAnimationFrame(routeFrame)
+    window.removeEventListener("workhub:route-read", followRoute)
+    window.removeEventListener("hashchange", followRoute)
+  }
+  window.addEventListener("pagehide", cleanup, {once: true})
+  return {
+    revealSection(section: string) {
+      if (!section || !/^[a-z-]+$/.test(section)) return
       cancelAnimationFrame(routeFrame)
-      window.removeEventListener("workhub:route-read", followRoute)
-      window.removeEventListener("hashchange", followRoute)
+      routeFrame = requestAnimationFrame(() => {
+        reveal(section.startsWith("settings-") ? section : `settings-${section}`)
+      })
     },
-    {once: true},
-  )
+    dispose() {
+      window.removeEventListener("pagehide", cleanup)
+      cleanup()
+    },
+  }
 }

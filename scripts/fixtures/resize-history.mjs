@@ -4,10 +4,10 @@ export const resizeEntries=Array.from({length:96},(_,i)=>({id:'item-'+i,turn_id:
 // Runs in the host document in Chromium and in the native macOS WebView.
 export async function measureResize({selector,x,y}) {
   const el=document.querySelector(selector);
-  const frames=[],widths=new Set(),reader=document.querySelector('iframe.workspace-page:not([hidden])').contentWindow;
+  const frames=[],widths=new Set(),reader=document.querySelector('.workspace-conversation-pane:not([hidden])');
   let updates=0;
-  const resized=()=>{updates++;widths.add(reader.innerWidth)};
-  reader.addEventListener('resize',resized);
+  const resized=()=>{updates++;widths.add(reader.clientWidth)};
+  const observer=new ResizeObserver(resized);observer.observe(reader);
   let last;
   await new Promise(resolve=>{
     let i=0;
@@ -21,7 +21,7 @@ export async function measureResize({selector,x,y}) {
       if(++i<=120)requestAnimationFrame(sample);else resolve();
     };requestAnimationFrame(sample);
   });
-  reader.removeEventListener('resize',resized);
+  observer.disconnect();
   frames.sort((a,b)=>a-b);
   return {p50:frames[59],p95:frames[113],long:frames.filter(v=>v>50).length,positions:widths.size,updates,range:Math.max(...widths)-Math.min(...widths)};
 }

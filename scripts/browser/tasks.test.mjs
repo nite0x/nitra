@@ -29,17 +29,17 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a ta
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(app.url);
-  const nav = page.frameLocator('iframe.workspace-navigation-frame');
+  const nav = page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  const originalFrame = page.locator('iframe.workspace-page:visible');
+  const originalFrame = page.locator('.workspace-page:visible');
   const retained = await originalFrame.elementHandle();
-  const editor = originalFrame.contentFrame().locator('textarea.aui-composer-input');
+  const editor = originalFrame.locator('textarea.aui-composer-input');
   const draft = 'Preserve this independent conversation while working on a task';
   await editor.fill(draft);
   await page.locator('.window-destinations [data-view="tasks"]').click();
   const resource = page.locator('#workspaceRightPanel');
-  const mainPage = () => page.locator('#page-workspace').contentFrame();
-  const sidePage = () => page.locator('.resource-view:not([hidden]) iframe').contentFrame();
+  const mainPage = () => page.locator('#workspaceMainView');
+  const sidePage = () => page.locator('.resource-view:not([hidden])');
   await expect(mainPage().getByRole('heading',{name:'任务',exact:true})).toBeVisible();
   await mainPage().getByRole('button',{name:'创建任务',exact:true}).first().click();
   const title = `Review fixture directory (${entry})`;
@@ -125,19 +125,19 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a ta
   // Opening a task conversation from main workspace switches to conversations and docks the task as a companion monitor.
   await mainPage().getByRole('tab',{name:'概览',exact:true}).click();
   await mainPage().locator('.task-conversation-card').getByRole('button',{name:'打开',exact:true}).first().click();
-  await expect(page.locator('iframe.workspace-page:visible').contentFrame().getByText('Reviewed the selected directory.',{exact:true}).first()).toBeVisible();
+  await expect(page.locator('.workspace-page:visible').getByText('Reviewed the selected directory.',{exact:true}).first()).toBeVisible();
   const tabs = page.locator('.right-panel-tab');
   await expect(tabs).toHaveCount(1);
   await expect(page.locator('[data-resource-kind="task"] [role="tab"]')).toContainText(title);
   await expect(sidePage().getByRole('heading',{name:title,exact:true})).toBeVisible();
-  const conversationTask = page.locator('iframe.workspace-page:visible').contentFrame().getByRole('navigation',{name:'关联任务',exact:true}).getByRole('button',{name:title,exact:true});
+  const conversationTask = page.locator('.workspace-page:visible').getByRole('navigation',{name:'关联任务',exact:true}).getByRole('button',{name:title,exact:true});
   await expect(conversationTask).toBeVisible();
   await conversationTask.click();
   await expect(sidePage().getByRole('heading',{name:title,exact:true})).toBeVisible();
   await expect(tabs).toHaveCount(1);
   assert(await retained.evaluate(node => node.isConnected));
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  await expect(page.locator('iframe.workspace-page:visible').contentFrame().locator('textarea.aui-composer-input')).toHaveValue(draft);
+  await expect(page.locator('.workspace-page:visible').locator('textarea.aui-composer-input')).toHaveValue(draft);
   await resource.locator('[data-resource-kind="task"] [role="tab"]').click();
 
   // Read errors retain the already loaded task and provide explicit recovery.
@@ -160,7 +160,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a ta
       const box = await resource.boundingBox();
       return !!box && box.x >= 0 && box.x + box.width <= width + 1;
     }, {message:'the resource console fits the viewport'}).toBe(true);
-    assert(await sidePage().locator('body').evaluate(body => body.scrollWidth <= body.ownerDocument.documentElement.clientWidth + 1), 'task forms do not create horizontal page overflow');
+    assert(await sidePage().locator('.resource-direct-host').evaluate(host => host.scrollWidth <= host.clientWidth + 1), 'task forms do not create horizontal page overflow');
     await page.screenshot({path:path.join(artifactDirectory, `tasks-${entry}-${theme}-${width}.png`)});
   }
   await page.setViewportSize({width:1440,height:950});

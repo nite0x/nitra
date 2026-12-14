@@ -16,15 +16,16 @@ test('saved send shortcuts bootstrap independently of browser storage and invali
 });
 
 test('saving updates all open panes without storage and storage signals update other windows', t => {
-  const dom = new JSDOM('<iframe></iframe>', {url:'http://localhost', runScripts:'outside-only'});
+  const dom = new JSDOM('', {url:'http://localhost', runScripts:'outside-only'});
   t.after(() => dom.window.close());
   const w = dom.window;
-  const pane = w.document.querySelector('iframe').contentWindow;
-  for (const page of [w, pane]) page.eval(source);
+  w.eval(source);
+  const changes = [];
+  for (const id of [1, 2]) w.addEventListener('yolu:chat-input', () => changes.push([id,w.YoluChatInput.current()]));
   Object.defineProperty(w, 'localStorage', {get() {throw new Error('Storage unavailable');}});
-  pane.YoluChatInput.apply('enter');
-  assert.equal(w.YoluChatInput.current(), 'enter');
-  assert.equal(pane.YoluChatInput.current(), 'enter');
+  w.YoluChatInput.apply('ctrlEnter');
+  assert.deepEqual(changes, [[1,'ctrlEnter'],[2,'ctrlEnter']]);
+  w.YoluChatInput.apply('enter');
   w.dispatchEvent(new w.StorageEvent('storage', {key:'yolu:chat-input-signal:v1', newValue:JSON.stringify({sendShortcut:'ctrlEnter'})}));
   assert.equal(w.YoluChatInput.current(), 'ctrlEnter');
   w.dispatchEvent(new w.StorageEvent('storage', {key:'yolu:chat-input-signal:v1', newValue:'invalid'}));

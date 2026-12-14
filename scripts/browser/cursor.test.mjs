@@ -20,7 +20,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
  const page=await context.newPage();page.setDefaultTimeout(15000);
  await page.goto(app.url);
  await page.getByRole('button',{name:'设置',exact:true}).click();
- const settings=page.frameLocator('iframe.workspace-page:visible');
+ const settings=page.locator('#workspaceMainView');
  await settings.getByRole('button',{name:'对话',exact:true}).click();
  await settings.locator('#defaultAgentSelect').selectOption('cursor');
  await expect.poll(async()=>(await app.request('/api/settings/default-agent')).provider).toBe('cursor');
@@ -39,24 +39,22 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
  }
  await page.setViewportSize({width:1440,height:1000});
  await page.getByRole('button',{name:'新建对话',exact:true}).click();
- let pane=page.frameLocator('iframe.workspace-page:visible');
- await pane.locator('#sessionCreationSetup').getByRole('button',{name:/Browser fixture/}).click();
+ let pane=page.locator('.workspace-page:visible');
+ await pane.locator('.conversation-creation-setup').getByRole('button',{name:/Browser fixture/}).click();
  await pane.getByRole('checkbox',{name:'创建新 Worktree'}).check();
- await pane.getByRole('button',{name:'上下文与设置',exact:true}).click();
  await expect(pane.getByRole('group',{name:'对话引擎',exact:true}).getByRole('radio',{name:'Cursor',exact:true})).toBeChecked();
- await pane.getByRole('button',{name:'关闭设置',exact:true}).click();
  const editor=()=>pane.locator('textarea.aui-composer-input');
  const creation=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/sessions/new'));
  await editor().fill('Cursor integration [approval]');await editor().press('Enter');
  const response=await creation;assert(response.ok(),await response.text());assert.equal(response.request().postDataJSON().provider,'cursor');
  const created=(await response.json()).session;assert.notEqual(created.cwd,app.repository);
- pane=page.frameLocator('iframe.workspace-page:visible');
+ pane=page.locator('.workspace-page:visible');
  await expect(pane.getByText('Run fixture command',{exact:true})).toBeVisible();
  await pane.getByRole('button',{name:'Allow once',exact:true}).click();
  await expect.poll(async()=>(await app.request(`/api/sessions/${created.id}/chat`)).status).toBe('completed');
  await expect(pane.getByText('Cursor fixture completed the request.',{exact:true})).toBeVisible();
  await page.reload();
- pane=page.frameLocator('iframe.workspace-page:visible');
+ pane=page.locator('.workspace-page:visible');
  await expect(pane.getByText('Cursor fixture completed the request.',{exact:true})).toBeVisible();
  const send=async text=>{
   await expect(pane.getByRole('button',{name:'停止',exact:true})).toHaveCount(0);
@@ -82,8 +80,8 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
  await expect.poll(async()=>(await app.request('/api/sessions/search')).sessions.find(s=>s.id===created.id)?.name).toBe('Cursor integration verified');
  for(const width of [1440,760]){
   await page.setViewportSize({width,height:1000});
-  await page.getByRole('button',{name:'项目',exact:true}).click();
-  await page.getByRole('button',{name:'对话',exact:true}).click();
+  await page.locator('.window-nav-item[data-view="projects"]').click();
+  await page.goBack();
   await expect(editor()).toBeVisible();
   if(process.env.YOLU_TEST_ARTIFACT_DIR)await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR,`${entry}-cursor-conversation-${width}.png`)});
  }

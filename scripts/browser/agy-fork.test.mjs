@@ -18,9 +18,9 @@ for(const entry of ['browser','desktop-chrome']) test(`${entry} forks an agy con
  const context=await browser.newContext({viewport:{width:1240,height:860},locale:'zh-CN'});
  if(entry==='desktop-chrome')await context.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
  const page=await context.newPage();await page.goto(app.url);
- const nav=page.frameLocator('iframe.workspace-navigation-frame');
+ const nav=page.locator('#workspaceSharedList');
  const row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
- const pane=page.frameLocator('iframe.workspace-page:visible');
+ const pane=page.locator('.workspace-page:visible');
  await row(session.id).click();
  await expect(pane.locator('[data-role=user]').getByText('Fork source text',{exact:true})).toBeVisible();
  await pane.getByRole('button',{name:'更多对话操作'}).click();

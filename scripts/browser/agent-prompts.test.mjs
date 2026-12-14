@@ -20,7 +20,7 @@ for (const entry of ['browser', 'desktop-chrome']) {
     const page = await context.newPage();
     await page.goto(app.url);
     await page.getByRole('button',{name:'设置',exact:true}).click();
-    const settings = page.frameLocator('iframe.workspace-page:visible');
+    const settings=page.locator('#workspaceMainView');
     const text = settings.locator('#userAgentInstructions');
     await expect(text).toBeEnabled();
     await expect(text).toHaveValue('');
@@ -46,12 +46,12 @@ for (const entry of ['browser', 'desktop-chrome']) {
       assert(await text.evaluate(node => node.getBoundingClientRect().width <= window.innerWidth));
     }
     const first = app.sessions[0].id;
-    const nav = page.frameLocator('iframe.workspace-navigation-frame');
+    const nav = page.locator('#workspaceSharedList');
     await nav.locator(`[data-collection="project"] [data-conversation-session="${first}"]`).click();
-    const pane = page.frameLocator('iframe.workspace-page:visible');
+    const pane = page.locator('.workspace-page:visible');
     await pane.getByRole('button',{name:'上下文与设置',exact:true}).click();
     await pane.getByRole('button',{name:'查看 Agent 提示词',exact:true}).click();
-    const dialog = pane.getByRole('dialog');
+    const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading',{name:'Yolu 发给 Agent 的内容'})).toBeVisible();
     await expect(dialog.locator('section[aria-label="用户提示词"]').first()).toContainText(instruction);
     await expect(dialog.locator('section[aria-label="Yolu 增强说明"]').first()).toContainText('request_user_input');

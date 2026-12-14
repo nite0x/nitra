@@ -116,3 +116,27 @@ func TestDiagnoseReportsAuthRequiredAsWarning(t *testing.T) {
 		t.Fatalf("unexpected report: %+v", report)
 	}
 }
+
+func TestOptionDiscoveryUsesLatestCommandsForProbeOnly(t *testing.T) {
+	client := &stubACPClient{events: make(chan acp.Message, 3)}
+	client.callFn = func(method string, params, result any) error {
+		if method == "session/close" {
+			return nil
+		}
+		if method != "session/new" {
+			return errors.New("unexpected call")
+		}
+		result.(*acp.SessionSetupResult).SessionID = "probe"
+		for _, pair := range [][2]string{{"probe", "old"}, {"probe", "custom"}, {"foreign", "wrong"}} {
+			data, _ := json.Marshal(acp.SessionUpdateEnvelope{SessionID: pair[0], Update: acp.SessionUpdate{SessionUpdate: "available_commands_update", AvailableCommands: []acp.Command{{Name: pair[1]}}}})
+			client.events <- acp.Message{Method: "session/update", Params: data}
+		}
+		return nil
+	}
+	catalog, err := DiscoverCatalog(t.Context(), func(context.Context, ...string) (acp.Client, acp.InitializeResult, error) {
+		return client, acp.InitializeResult{}, nil
+	})
+	if err != nil || len(catalog.Commands) != 1 || catalog.Commands[0].Name != "custom" || len(catalog.ReportedModes) != 0 {
+		t.Fatalf("unexpected discovery: %+v, %v", catalog, err)
+	}
+}

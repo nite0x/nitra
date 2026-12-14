@@ -15,24 +15,26 @@ import (
 )
 
 type StartTurnInput struct {
-	Text        string       `json:"text"`
-	RequestID   string       `json:"request_id"`
-	Images      []string     `json:"images"`
-	Settings    TurnSettings `json:"settings"`
-	AllowShared bool         `json:"allow_shared"` // Deprecated: accepted for compatibility; directories may be shared.
+	NativeCommand string       `json:"native_command,omitempty"`
+	Text          string       `json:"text"`
+	RequestID     string       `json:"request_id"`
+	Images        []string     `json:"images"`
+	Settings      TurnSettings `json:"settings"`
+	AllowShared   bool         `json:"allow_shared"` // Deprecated: accepted for compatibility; directories may be shared.
 }
 
 type turnPrompt struct {
-	text        string
-	images      []string
-	receipt     string
-	fingerprint string
+	nativeCommand string
+	text          string
+	images        []string
+	receipt       string
+	fingerprint   string
 }
 
 func newTurnPrompt(input StartTurnInput) turnPrompt {
 	raw, _ := json.Marshal(input)
 	return turnPrompt{
-		text: input.Text, images: input.Images,
+		nativeCommand: input.NativeCommand, text: input.Text, images: input.Images,
 		receipt:     "turn-start:" + input.RequestID,
 		fingerprint: fmt.Sprintf("%x", sha256.Sum256(raw)),
 	}
@@ -74,6 +76,18 @@ func (a *Service) StartTurn(ctx context.Context, session string, input StartTurn
 	record, err := a.resolveSession(ctx, session)
 	if err != nil {
 		return ChatState{}, 0, err
+	}
+	if input.NativeCommand != "" {
+		if record.Provider == model.ProviderCodexCloud || model.NormalizeProvider(record.Provider) != model.ProviderCodex || record.YoluAssistant || len(input.Images) != 0 {
+			return ChatState{}, 0, conversationFailure(400, "", "此对话或附件不支持原生命令")
+		}
+		method, _, err := nativeRequest(record.ID, input.NativeCommand, input.Text)
+		if err != nil {
+			return ChatState{}, 0, conversationFailure(400, "", err.Error())
+		}
+		if !a.composerMethods(ctx)[method] {
+			return ChatState{}, 0, conversationFailure(409, "", "当前执行环境不支持此命令")
+		}
 	}
 	if previous := a.ChatFor(record.ID); previous != nil {
 		snapshot := previous.snapshot()

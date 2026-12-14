@@ -37,7 +37,7 @@ bash scripts/run.sh --headless --listen 127.0.0.1:4317 \
   --data /path/to/test-data --root /path/to/test-worktrees
 ```
 
-Open `http://127.0.0.1:4317`. The script builds both frontend bundles before building and running `bin/yolu`. An installed or separately built Go binary can use the same flags. The primary `--listen` address accepts loopback addresses. Enable the separate LAN listener through **Settings → Browser access**. It defaults to port `4318` and serves the same embedded UI, API and terminal streams after pairing.
+Open `http://127.0.0.1:4317`. The script builds both frontend bundles before building and running `bin/yolu`. An installed or separately built Go binary can use the same flags. The primary `--listen` address accepts loopback addresses. Enable the separate LAN listener through **Settings → Connections and access → Browser access**. It defaults to port `4318` and serves the same embedded UI, API and terminal streams after pairing.
 
 The desktop DEB and AppImage packages include browser access through their existing Go sidecar. The desktop handshake continues to discover the primary loopback endpoint. Browser access configuration is saved atomically to `browser-access.json` in the application data directory with owner-only file permissions, independently of environment metadata exports. Startup restores an enabled listener. A port conflict leaves the desktop endpoint available and appears in Settings for correction.
 
@@ -122,7 +122,13 @@ The complete build checks `frontend/bundle-budgets.json` against that manifest.
 `npm run bundle:test` checks missing assets, invalid sizes and threshold failures.
 The critical sum covers workspace, conversation and host-layout scripts across
 their independent entry points, rather than claiming they all transfer on the
-first page. Adjust a budget deliberately with measured output and a reason. Generic resource panes reuse the file browser in the host entry: the measured layout entry is about 452 kB raw / 144 kB gzip, and aggregate critical JavaScript is about 792 kB gzip. Its budgets are 470 kB / 150 kB and 800 kB respectively; syntax highlighting and diff rendering remain lazy.
+first page. Adjust a budget deliberately with measured output and a reason.
+The conversation entry includes assistant-ui completion adapters, input history,
+quote selection, queued prompts and speech controls. It measures about 1,317 kB
+raw and 401 kB gzip, with limits of 1,325 kB and 404 kB respectively. The
+three critical scripts together measure about 826 kB gzip against 830 kB.
+The host layout reuses the file browser for
+generic resource panes. Syntax highlighting and diff rendering remain lazy.
 Mermaid keeps `/chat/mermaid.js` as its stable lazy entry and loads graph modules
 from `/chat/diagrams/` only when needed. Its entry size excludes those later
 requests. Browser regression tests render a graph under the real application CSP.

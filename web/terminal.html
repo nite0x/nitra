@@ -25,11 +25,11 @@
     <section class="terminal-launch-content conversation-start conversation-creation-setup">
       <div id="terminalCreationSetup"></div>
       <form id="terminalForm">
-        <div class="terminal-directory-field">
-          <label for="terminalProject" data-i18n="工作目录">工作目录</label>
-          <span class="terminal-select"><select id="terminalProject" aria-describedby="terminalDirectoryPath" disabled></select></span>
-          <code id="terminalDirectoryPath" class="terminal-help" hidden></code>
-          <p id="terminalDirectoryHint" class="terminal-help" data-i18n="请先注册一个本机项目，再启动终端。" hidden>请先注册一个本机项目，再启动终端。</p>
+        <div class="terminal-directory-field session-browser-new-directory">
+          <span id="terminalDirectoryLabel" class="terminal-field-label" data-i18n="工作目录">工作目录</span>
+          <div id="terminalDirectoryChoices" class="creation-choices" role="group" aria-labelledby="terminalDirectoryLabel"></div>
+          <select id="terminalProject" aria-labelledby="terminalDirectoryLabel" aria-describedby="terminalDirectoryPath" hidden disabled></select>
+          <code id="terminalDirectoryPath" class="terminal-help sr-only" hidden></code>
         </div>
         <div id="terminalProfileChoices" role="group" aria-label="终端工具" data-i18n-aria-label="终端工具"></div>
         <details id="customTerminal" class="terminal-disclosure" hidden>

@@ -2100,7 +2100,7 @@ test("sending multiple project mentions links them once and shows pending access
   try {
     await until(h.input);
     h.type("Check @yolu");
-    const choice = () => [...document.querySelectorAll<HTMLButtonElement>(".session-context-suggestion button")].find(button => button.textContent === "@yolu-web");
+    const choice = () => [...document.querySelectorAll<HTMLButtonElement>(".session-context-suggestion button")].find(button => button.querySelector("span")?.textContent === "@yolu-web");
     await until(choice);
     assert.equal(calls.some(call => call.method === "POST"),false);
     choice()!.click();
@@ -2532,5 +2532,114 @@ test("failed history refresh preserves visible messages and draft until retry su
     assert.equal(h.input().value, 'Unsent task');
     assert(h.w.document.body.textContent!.includes(entry.text!));
     assert.deepEqual(h.errors, []);
+  } finally {h.dispose();}
+});
+
+test("new conversation exposes a horizontal provider bar above the composer with keyboard cycling", async () => {
+  const optionsCalls: string[] = [];
+  const h = mount(false, [], {request: async (path, init) => {
+    if (path.includes('/chat-options')) {
+      optionsCalls.push(path);
+      return {models: [{id: path, model: path, displayName: path.includes('cursor') ? 'Cursor Model' : path.includes('agy') ? 'Agy Model' : 'Codex Model', isDefault: true}], modes: []} as any;
+    }
+    if (path.endsWith('/sessions/new')) {
+      const body = JSON.parse(String(init?.body));
+      h.calls.push({path, body});
+      return {session: {...session, provider: body.provider}, chat: idleChat()} as any;
+    }
+    return idleChat() as any;
+  }});
+  try {
+    await until(() => h.input() && h.w.document.querySelector('fieldset[aria-label="对话引擎"]'));
+    const bar = h.w.document.querySelector<HTMLElement>('.chat-provider-bar')!;
+    const composer = h.w.document.querySelector<HTMLElement>('.aui-composer-root')!;
+    assert(bar.closest('.aui-thread-viewport-footer'));
+    assert.equal(Boolean(bar.compareDocumentPosition(composer) & h.w.Node.DOCUMENT_POSITION_FOLLOWING), true, 'provider bar appears above the composer');
+    assert.deepEqual([...bar.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map(input => input.value), ['codex', 'agy', 'cursor']);
+    assert.equal(bar.querySelector<HTMLInputElement>('input[value="codex"]')!.checked, true);
+
+    // Settings popover no longer duplicates the provider selector.
+    h.w.document.querySelector<HTMLButtonElement>('[aria-label="上下文与设置"]')!.click();
+    await until(() => h.w.document.querySelector('.chat-settings-popover'));
+    assert.equal(h.w.document.querySelectorAll('fieldset[aria-label="对话引擎"]').length, 1);
+    h.w.document.querySelector<HTMLButtonElement>('[aria-label="关闭设置"]')!.click();
+    await until(() => !h.w.document.querySelector('.chat-settings-popover'));
+
+    // Pointer click switches provider, keeps the draft, and returns focus to the composer.
+    h.type('Compare agents');
+    const cursorLabel = bar.querySelector<HTMLLabelElement>('label:has(input[value="cursor"])')!;
+    cursorLabel.dispatchEvent(new h.w.MouseEvent('pointerdown', {bubbles: true}));
+    cursorLabel.click();
+    await until(() => bar.querySelector<HTMLInputElement>('input[value="cursor"]')!.checked && optionsCalls.some(p => p.includes('provider=cursor')));
+    assert.equal(h.input().value, 'Compare agents');
+    await until(() => h.w.document.activeElement === h.input());
+
+    // Cmd/Ctrl+Shift+A cycles providers unless a modal dialog is open.
+    const shortcut = () => h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown', {code: 'KeyA', key: 'A', metaKey: true, shiftKey: true, bubbles: true, cancelable: true}));
+    shortcut();
+    await until(() => bar.querySelector<HTMLInputElement>('input[value="codex"]')!.checked);
+    shortcut();
+    await until(() => bar.querySelector<HTMLInputElement>('input[value="agy"]')!.checked);
+    const dialog = h.w.document.createElement('dialog'); dialog.open = true; h.w.document.body.append(dialog);
+    shortcut(); await tick();
+    assert.equal(bar.querySelector<HTMLInputElement>('input[value="agy"]')!.checked, true, 'shortcut is ignored while a modal dialog is open');
+    dialog.remove();
+    assert.equal(h.input().value, 'Compare agents');
+
+    // Sending creates the session with the chosen provider and removes the creation bar.
+    h.w.document.querySelector<HTMLButtonElement>('.aui-composer-send')!.click();
+    await until(() => h.calls.some(c => c.path.endsWith('/sessions/new')));
+    assert.equal(h.calls.find(c => c.path.endsWith('/sessions/new'))!.body.provider, 'agy');
+    await until(() => !h.w.document.querySelector('.chat-provider-bar'));
+    assert.deepEqual(h.errors, []);
+  } finally {h.dispose();}
+});
+
+test("provider bar stays hidden for existing, read-only, assistant and cloud conversations", async () => {
+  const cloudRequest = async (path: string) => path === '/api/codex/cloud-environments' ? [{id: 'env-1', name: 'Cloud Env', shared: false}] as any : idleChat() as any;
+  for (const [label, existing, extra] of [
+    ['existing', true, {}],
+    ['readOnly', true, {readOnly: true}],
+    ['assistant', false, {target: {yolu_assistant: true}}],
+    ['cloud', false, {draftExecution: 'cloud' as const, request: cloudRequest}],
+  ] as const) {
+    const h = mount(existing, [], extra);
+    try {
+      await until(() => h.w.document.querySelector('#assistantChatTitle'));
+      await tick();
+      assert.equal(h.w.document.querySelector('.chat-provider-bar'), null, `${label} should not show provider bar`);
+      assert.deepEqual(h.errors, []);
+    } finally {h.dispose();}
+  }
+});
+
+test("assistant-ui queues text separately from steering and releases only after completion", async () => {
+  let emit: ((chat:ChatState)=>void)|undefined;
+  const active:ChatState={...idleChat(),id:"run",turn_id:"turn",status:"running",busy:true};
+  const h=mount(true,[],{stream:async(_path,signal)=>new Response(new ReadableStream({
+    start(stream){emit=chat=>stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(chat)}\n\n`));
+      signal.addEventListener("abort",()=>stream.close(),{once:true});}
+  }),{headers:{"Content-Type":"text/event-stream"}})});
+  h.setChat(active);
+  const button=(name:string)=>[...h.w.document.querySelectorAll<HTMLButtonElement>(".yolu-queue button")].find(b=>b.textContent===name);
+  const rows=()=>h.w.document.querySelectorAll(".yolu-queue-row");
+  try{
+    await until(()=>emit&&h.input());
+    for(const text of ["first","second"]){
+      h.type(text);
+      await until(()=>button("排队"));
+      button("排队")!.click();
+      await until(()=>h.input().value==="");
+    }
+    await until(()=>rows().length===2);
+    rows()[1].querySelector<HTMLButtonElement>("button")!.click();
+    await until(()=>rows()[0].textContent?.includes("second"));
+    button("移除")!.click();
+    await until(()=>rows().length===1);
+    assert(!h.calls.some(c=>c.path.endsWith("/chat/steer")));
+    emit!({...active,status:"completed",busy:false});
+    await until(()=>h.calls.some(c=>c.path.endsWith("/chat")&&c.body?.text==="first"));
+    assert.equal(h.calls.filter(c=>c.body?.text==="first").length,1);
+    assert.deepEqual(h.errors,[]);
   } finally {h.dispose();}
 });

@@ -6,6 +6,7 @@ import {FitAddon} from "@xterm/addon-fit"
 import {SearchAddon} from "@xterm/addon-search"
 import {WebglAddon} from "@xterm/addon-webgl"
 import {mountTerminalSurface, mountTerminalTools, type TerminalProfile} from "./surface"
+import {renderCreationChoices, resetCreationChoices} from "@/shared/ui/creation-choices"
 import {conversationDefaults} from "@/shared/lib/preferences"
 import {mainCreationProjects} from "@/entities/projects/creation"
 import "./terminal.css"
@@ -26,6 +27,7 @@ export function mountTerminalPage() {
   })
   const terminalTools = mountTerminalTools(id => void launchTerminal(id))
   const projectSelect = element<HTMLSelectElement>("terminalProject"), profileSelect = element<HTMLSelectElement>("terminalProfile")
+  const directoryChoices = element("terminalDirectoryChoices")
   const customTerminal = element<HTMLDetailsElement>("customTerminal")
   const startCustom = element<HTMLButtonElement>("startTerminal")
   const executable = element<HTMLInputElement>("customExecutable"), argsInput = element<HTMLTextAreaElement>("customArgs"), envInput = element<HTMLTextAreaElement>("customEnv"), nameInput = element<HTMLInputElement>("customName")
@@ -42,6 +44,7 @@ export function mountTerminalPage() {
   let active = false, disposed = false, restoring = true, savingProfile = false
   let startingProfile: string | undefined
   let projects: Project[] = [], profiles: TerminalProfile[] = [], customProfiles: TerminalProfile[] = [], rows: TerminalInfo[] = []
+  let localDirectories: {value: string; cwd: string; name: string; branch: string; projectID?: string}[] = []
   let term: Terminal | undefined, fit: FitAddon | undefined, search: SearchAddon | undefined, socket: WebSocket | undefined
   let current: TerminalInfo | undefined, seq = 0, generation = 0, retry: ReturnType<typeof setTimeout> | undefined
   let connectingGeneration: number | undefined
@@ -117,15 +120,44 @@ export function mountTerminalPage() {
   }
 
   function workingDirectoryChanged() {
-    const projectID = projectSelect.value || undefined
-    const cwd = saved.terminal?.bindingID ? saved.terminal.cwd : projects.find(project => project.id === projectID)?.path
+    const selected = projectSelect.value || ""
+    const localDir = localDirectories.find(entry => entry.value === selected)
+    const project = projects.find(entry => entry.id === (localDir?.projectID || selected))
+    const projectID = saved.terminal?.bindingID ? saved.terminal.projectID : project?.id
+    const cwd = (saved.terminal?.bindingID ? saved.terminal.cwd : localDir?.cwd || project?.path) || ""
     const path = element("terminalDirectoryPath")
-    path.textContent = cwd || ""
+    path.textContent = cwd
     path.hidden = !cwd
     saved.terminal = {...saved.terminal, projectID, cwd}
-    saved.conversation = {...saved.conversation, creationDirectory:cwd || ""}
+    saved.conversation = {...saved.conversation, creationDirectory:cwd}
     context()
     syncLauncher()
+  }
+  async function chooseTerminalFolder() {
+    const result = await api<{path?: string}>("/api/dialogs/directory", "POST", {})
+    if (!result.path || disposed) return
+    const inspected = await api<{directory: string; branch?: string; project_id?: string; main_directory?: string; worktree?: {detached?: boolean}}>("/api/session-bindings/inspect", "POST", {directory: result.path, access: "write"})
+    if (disposed) return
+    const dirPath = inspected.directory || result.path
+    const registered = projects.find(project => project.id === inspected.project_id || project.path === dirPath)
+    if (registered) {
+      projectSelect.value = registered.id
+    } else {
+      const value = `local:${dirPath}`
+      const name = dirPath.split(/[\\/]/).filter(Boolean).at(-1) || dirPath
+      const branch = inspected.branch || ""
+      localDirectories = [...localDirectories.filter(entry => entry.value !== value), {value, cwd: dirPath, name, branch}]
+      const option = new Option([name, branch].filter(Boolean).join(" · "), value)
+      option.dataset.name = name
+      option.dataset.branch = branch
+      option.title = dirPath
+      projectSelect.append(option)
+      projectSelect.value = value
+    }
+    workingDirectoryChanged()
+    feedback()
+    showRows()
+    publish()
   }
   function renderCustomProfiles(selected = profileSelect.value) {
     profileSelect.replaceChildren(new Option(uiText("新建配置"), "custom"), ...customProfiles.map(profile => new Option(profile.name, profile.id)))
@@ -135,13 +167,16 @@ export function mountTerminalPage() {
   function syncLauncher() {
     const waiting = !!startingProfile || savingProfile
     const local = saved.environment === "local"
-    const unavailable = restoring || waiting || !!current || !local || !saved.terminal?.cwd
+    const unavailable = restoring || waiting || !!current || !local
     startCustom.disabled = unavailable
     startCustom.textContent = startingProfile === "custom" ? uiText("正在启动…") : uiText("启动自定义 Agent")
     element<HTMLFieldSetElement>("customTerminalFields").disabled = waiting
-    customTerminal.hidden = restoring || !local || !saved.terminal?.cwd
-    projectSelect.disabled = restoring || waiting || !!saved.terminal?.bindingID || projectSelect.options.length <= 1 || !local
-    element("terminalDirectoryHint").hidden = restoring || !local || !!saved.terminal?.cwd || projectSelect.options.length > 1
+    customTerminal.hidden = restoring || !local
+    projectSelect.disabled = restoring || waiting || !!saved.terminal?.bindingID || !local
+    directoryChoices.hidden = !local
+    if (!directoryChoices.hidden) {
+      renderCreationChoices(projectSelect, directoryChoices, undefined, {chooseFolder: chooseTerminalFolder})
+    }
     element<HTMLButtonElement>("terminalKindUI").disabled = restoring || waiting
     const cloudKind = element<HTMLButtonElement>("terminalKindCloud")
     cloudKind.hidden = !local
@@ -312,20 +347,41 @@ export function mountTerminalPage() {
       } else {
         const roots = mainCreationProjects(projects)
         const cwd = saved.terminal?.cwd || saved.conversation?.creationDirectory
+        resetCreationChoices(directoryChoices)
         if (saved.terminal?.bindingID) {
           const project = projects.find(project => project.id === saved.terminal?.projectID)
-          projectSelect.replaceChildren(new Option(project?.name || uiText("对话工作目录"), project?.id || ""))
+          const option = new Option(project?.name || uiText("对话工作目录"), project?.id || "")
+          option.dataset.name = project?.name || uiText("对话工作目录")
+          option.title = saved.terminal.cwd || project?.path || ""
+          projectSelect.replaceChildren(option)
         } else {
           const preferred = cwd || conversationDefaults.get("terminal-directory")
           const requested = saved.terminal?.projectID
           const project = roots.find(project => requested ? project.id === requested : project.path === preferred || project.worktrees.some(tree => tree.path === preferred))
-          const placeholder = new Option(uiText("选择本机项目"), "")
-          placeholder.disabled = true
-          projectSelect.replaceChildren(placeholder, ...roots.map(project => {
-            const branch = project.worktrees.find(tree => tree.path === project.path)?.branch
-            return new Option([project.name, branch].filter(Boolean).join(" · "), project.id)
-          }))
-          projectSelect.value = project?.id || (!requested && !cwd ? roots[0]?.id : "") || ""
+          const defaultOption = new Option(uiText("默认目录（无需项目）"), "")
+          defaultOption.dataset.name = uiText("默认目录（无需项目）")
+          defaultOption.dataset.branch = ""
+          const options = [
+            defaultOption,
+            ...roots.map(project => {
+              const branch = project.worktrees.find(tree => tree.path === project.path)?.branch
+              const option = new Option([project.name, branch].filter(Boolean).join(" · "), project.id)
+              option.dataset.name = project.name
+              option.dataset.branch = branch || ""
+              option.title = project.path
+              return option
+            }),
+            ...localDirectories.map(entry => {
+              const option = new Option([entry.name, entry.branch].filter(Boolean).join(" · "), entry.value)
+              option.dataset.name = entry.name
+              option.dataset.branch = entry.branch
+              option.title = entry.cwd
+              return option
+            }),
+          ]
+          projectSelect.replaceChildren(...options)
+          const explicitDefault = saved.conversation !== undefined && !requested && !cwd
+          projectSelect.value = project?.id || (!explicitDefault && !requested && !cwd ? roots[0]?.id : "") || ""
         }
         workingDirectoryChanged()
         renderCustomProfiles()
@@ -364,7 +420,7 @@ export function mountTerminalPage() {
   }
   async function launchTerminal(id: string) {
     const target = saved.terminal
-    if (startingProfile || savingProfile || current || restoring || saved.environment !== "local" || !target?.cwd) return
+    if (startingProfile || savingProfile || current || restoring || saved.environment !== "local") return
     startingProfile = id
     syncLauncher()
     feedback()
@@ -374,7 +430,7 @@ export function mountTerminalPage() {
         ? {name:nameInput.value.trim(), executable:executable.value.trim(), args:parsedArgs(), env:parsedEnv()}
         : preset ? {name:preset.name, executable:preset.executable, args:preset.args || []} : undefined
       if (command && !command.executable) throw new Error(uiText("请填写可执行文件"))
-      const directory = target.bindingID ? {session_id:target.sessionID,binding_id:target.bindingID} : {project_id:target.projectID,cwd:target.cwd}
+      const directory = target?.bindingID ? {session_id:target.sessionID,binding_id:target.bindingID} : {project_id:target?.projectID,cwd:target?.cwd || undefined}
       const info = await api<TerminalInfo>("/api/terminals", "POST", {...directory, profile_id:command ? "custom" : id, ...command, cols:100, rows:30})
       conversationDefaults.set("terminal-directory",info.cwd)
       if (!disposed) await showTerminal(info)

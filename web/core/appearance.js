@@ -30,19 +30,13 @@
     if (!valid(choice)) return;
     // Apply directly even when browser storage is unavailable. This includes
     // the page host, the shared sidebar, and each open conversation pane.
-    const visit = page => {
-      try {
-        page.YoluTheme?.update(choice);
-        for (const frame of page.document.querySelectorAll('iframe')) if (frame.contentWindow) visit(frame.contentWindow);
-      } catch { /* Ignore frames that are navigating or not same-origin. */ }
-    };
-    visit(window.top);
+    update(choice);
     try { localStorage.setItem(signalKey, JSON.stringify({colorTheme:choice, changedAt:Date.now()})); } catch { /* Live application does not require storage. */ }
   }
   window.YoluTheme = {current:() => preference, palette:() => resolve(preference), update, apply};
   const initial = document.querySelector('meta[name="ui-color-theme"]')?.content;
   update(valid(initial) ? initial : 'mint');
-  // Every frame listens itself, so "system" follows the OS without a broadcast.
+  // Each window listens directly, so "system" follows the OS without a broadcast.
   systemDark?.addEventListener?.('change', () => { if (preference === 'system') update('system'); });
   window.addEventListener('storage', event => {
     if (event.key !== signalKey || !event.newValue) return;

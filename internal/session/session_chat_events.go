@@ -94,6 +94,9 @@ func (run *ChatRun) handle(event codex.Event) bool {
 	}
 	switch event.Method {
 	case "item/started", "item/completed":
+		if p.Item.Type == "subAgentActivity" || p.Item.Type == "collabAgentToolCall" {
+			run.change(func(_ *ChatState) { run.observeChildren(p.Item) })
+		}
 		if e, ok := visibleHistoryEntry(codexHistoryEntry{TurnID: p.TurnID, Item: p.Item}); ok {
 			if e.Kind == "assistant" || e.Status == "" && e.Kind == "activity" {
 				if event.Method == "item/started" {
@@ -106,8 +109,14 @@ func (run *ChatRun) handle(event codex.Event) bool {
 				if p.Item.Type == "agentMessage" || p.Item.Type == "plan" {
 					s.Retrying = ""
 				}
-				upsertLiveEntry(s, e)
+				e = upsertLiveEntry(s, e)
 			})
+			if run.observeBackground != nil && e.Kind == "command" {
+				if event.Method == "item/started" {
+					e.Status = "inProgress"
+				}
+				run.observeBackground(e)
+			}
 		}
 	case "item/agentMessage/delta":
 		run.change(func(s *ChatState) {
@@ -220,7 +229,7 @@ func liveEntry(s *ChatState, id, turn, kind string) *HistoryEntry {
 	s.Entries = append(s.Entries, HistoryEntry{ID: id, TurnID: turn, Kind: kind, Status: "inProgress"})
 	return &s.Entries[len(s.Entries)-1]
 }
-func upsertLiveEntry(s *ChatState, entry HistoryEntry) {
+func upsertLiveEntry(s *ChatState, entry HistoryEntry) HistoryEntry {
 	if entry.Kind == "command" && entry.Output != nil {
 		out := boundedChatText(*entry.Output)
 		entry.Output = &out
@@ -232,7 +241,11 @@ func upsertLiveEntry(s *ChatState, entry HistoryEntry) {
 	if entry.Output == nil && old.Output != nil {
 		entry.Output = old.Output
 	}
+	if entry.Kind == "command" && entry.Command == "" {
+		entry.Command = old.Command
+	}
 	*old = entry
+	return entry
 }
 func makeChatApproval(event codex.Event) (ChatApproval, error) {
 	var p struct {

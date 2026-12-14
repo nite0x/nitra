@@ -18,11 +18,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} composer accep
   }
   const page = await context.newPage();
   await page.goto(app.url);
-  const reader = page.frameLocator('iframe.workspace-page:visible');
+  const reader = page.locator('.workspace-page:visible');
   const editor = reader.locator('textarea.aui-composer-input');
   await expect(editor).toBeVisible();
   await editor.fill('Draft text must stay in the editor');
-  await expect(reader.locator('#assistantChatTitle')).toHaveText('新建对话');
+  await expect(reader.locator('.chat-panel-title')).toHaveText('新建对话');
   await expect(page).toHaveTitle('新建对话 · Yolu');
   const transfer = await editor.evaluateHandle(() => {
     const data = new DataTransfer();
@@ -39,19 +39,19 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} composer accep
   await expect(editor).toHaveValue('Draft text must stay in the editor');
   await page.setViewportSize({width:900,height:700});
   await expect(editor).toBeVisible();
-  await page.getByRole('button', {name:'项目', exact:true}).click();
-  await expect(page.locator('.resource-view:not([hidden]) iframe')).toBeVisible();
+  await page.locator('.window-sidebar-settings').click();
+  await expect(page.locator('#workspaceMainView')).toBeVisible(); await page.locator('.window-sidebar-settings').click();
   await expect(editor).toHaveValue('Draft text must stay in the editor');
   await expect(reader.locator('.aui-attachment-tile-remove')).toHaveCount(2);
-  await page.getByRole('button', {name:'收起右侧面板', exact:true}).click();
+  await expect(page.locator('#workspaceMainView')).toBeHidden();
   await reader.locator('.aui-composer-send').click();
   await expect(reader.locator('.aui-user-message-content').last()).toContainText('Draft text must stay in the editor');
   await expect(reader.locator('.aui-user-message-content').last()).toContainText('dropped.txt');
   await expect(reader.locator('.aui-user-message-content').last()).toContainText('archive.zip');
   await expect(editor).toHaveValue('');
-  await expect(reader.locator('#assistantChatTitle')).toHaveText('Draft text must stay');
+  await expect(reader.locator('.chat-panel-title')).toHaveText('Draft text must stay');
   await editor.fill('A follow-up draft');
-  const before = await reader.locator('#assistantChatTitle').textContent();
+  const before = await reader.locator('.chat-panel-title').textContent();
   await editor.fill('Changed follow-up draft');
-  await expect(reader.locator('#assistantChatTitle')).toHaveText(before);
+  await expect(reader.locator('.chat-panel-title')).toHaveText(before);
 });

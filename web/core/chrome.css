@@ -59,7 +59,7 @@ html[data-workhub-desktop] .workhub-window-drag {
 .workspace-shared-navigation { background: var(--yolu-canvas, #eef2ef); }
 html[data-workhub-desktop] .workspace-shared-navigation[data-modal] { background: transparent; }
 
-/* Content documents and their iframe backing share the same surface so route
+/* Main pages and retained panes share the same surface so route
    changes and parallel readers keep the navigation/content distinction. */
 html[data-workhub-desktop][data-workspace-page]:not([data-workspace-navigation]),
 html[data-workhub-desktop][data-workspace-page]:not([data-workspace-navigation]) body,
@@ -185,7 +185,8 @@ dialog, .conversation-picker, .shortcut-icon-dialog { border-color: transparent;
 html[data-workspace-page]:not([data-workspace-navigation]) :is(.sidebar,.sidebar-resize) { display: none !important; }
 html[data-workspace-page]:not([data-workspace-navigation]) body .shell { margin-left: 0; }
 html[data-workspace-navigation] body .shell { display: none; }
-html[data-workspace-navigation] .sidebar {
+html[data-workspace-navigation] .sidebar,
+.workspace-sidebar-nav {
   position: absolute; inset: 0 auto 0 0; box-sizing: border-box;
   --navigator-content-inset: 8px;
   width: var(--workspace-shared-list-width,280px); max-height: none;
@@ -194,70 +195,64 @@ html[data-workspace-navigation] .sidebar {
   display: flex; flex-direction: column; gap: 4px; overflow: hidden;
   border-inline-end: 1px solid var(--yolu-border);
 }
+.workspace-sidebar-nav {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+}
 html[data-workhub-desktop][data-workspace-navigation] .sidebar :is(.brand,nav,.sidebar-footer) { display: none; }
 html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0; }
-html[data-workspace-navigation] .sidebar :is(.session-browser,.session-browser-list) { background: transparent; }
-html[data-workspace-navigation] .sidebar .session-browser-list-tools {
-  gap: 0; padding: 2px 4px 4px; border-bottom: 0;
-  padding-inline-end: calc(4px + var(--navigator-content-inset));
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) :is(.session-browser,.session-browser-list) { background: transparent; flex: 1; flex-basis: auto; min-height: 0; }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-list-tools {
+  gap: 0; padding: 0; border-bottom: 0;
 }
-html[data-workspace-navigation] .sidebar #sessionBrowserScopeBar:not([data-search-open])::before {
-  content: attr(data-sidebar-label); flex: 1; min-width: 0; padding-inline-start: 1px;
-  font-weight: 600;
-  font-size: var(--yolu-font-size-compact); color: var(--foreground);
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) #sessionBrowserScopeBar {
+  display: none;
 }
-html[data-workspace-navigation] .sidebar .session-search-toggle {
-  flex: none; color: var(--muted-foreground);
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-active-filter-label:not([hidden]) {
+  margin: 2px calc(4px + var(--navigator-content-inset)) 4px 4px;
 }
-html[data-workspace-navigation] .sidebar .session-search-toggle svg { width: 15px; height: 15px; }
-html[data-workspace-navigation] .sidebar #sessionBrowserScopeBar:not([data-search-open]) .list-search-field {
-  position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none;
-}
-html[data-workspace-navigation] .sidebar #sessionBrowserError { margin-inline-end: calc(12px + var(--navigator-content-inset)); }
-.session-sidebar-modes:not([hidden]) {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px;
-  padding: 2px; border-radius: var(--yolu-chip-radius); background: var(--yolu-hover);
-}
-.session-sidebar-modes button { min-width: 0; height: 28px; padding-inline: 4px; color: var(--yolu-muted-ink); font-size: var(--yolu-font-size-label); }
-.session-sidebar-modes button[aria-pressed="true"] { background: var(--yolu-surface); color: var(--yolu-foreground); box-shadow: var(--yolu-elevation-sm); }
-.session-sidebar-modes button:focus-visible { outline: 2px solid var(--yolu-ring); outline-offset: -2px; }
-@media (pointer: coarse) { .session-sidebar-modes button { min-height: 44px; } }
-html[data-workspace-navigation] .sidebar #sessionBrowserList {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) #sessionBrowserError { margin-inline-end: calc(12px + var(--navigator-content-inset)); }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) #sessionBrowserList {
   --session-row-inset: 8px; padding: 0 2px 12px;
   padding-inline-end: calc(2px + var(--navigator-content-inset));
 }
 /* A single inset for section labels and resources. Indent only child content,
    keeping selection backgrounds, timestamps and split controls full-width. */
-html[data-workspace-navigation] .sidebar .session-browser-workspaces {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-workspaces {
   --navigator-start: 4px;
   --navigator-icon-column: 22px;
 }
-html[data-workspace-navigation] .sidebar :is(.session-sidebar-section-label, .session-recent-toggle, .session-collection-toggle) {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) :is(.session-sidebar-section-label, .session-recent-toggle, .session-collection-toggle) {
   padding-inline-start: var(--navigator-start);
 }
-html[data-workspace-navigation] .sidebar :is(.session-sidebar-section-label, .session-recent-toggle .session-workspace-name) {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) :is(.session-sidebar-section-label, .session-recent-toggle .session-workspace-name) {
   color: var(--yolu-muted-ink);
   font-size: var(--yolu-font-size-label);
   font-weight: 500;
 }
-html[data-workspace-navigation] .sidebar [data-collection]:not([data-collection="recent"]) {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection]:not([data-collection="recent"]) {
   --navigator-child-indent: 8px;
 }
-html[data-workspace-navigation] .sidebar [data-collection] .session-browser-items {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection] .session-browser-items {
   --session-agent-size: 16px;
   margin-inline-start: 0;
 }
-html[data-workspace-navigation] .sidebar [data-collection] .session-browser-item {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection] .session-browser-item {
   padding-inline-start: calc(var(--navigator-start) + var(--navigator-child-indent, 0px));
 }
-html[data-workspace-navigation] .sidebar [data-collection] .session-workspace-preview {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection] .session-workspace-preview {
   margin-inline-start: calc(var(--navigator-start) + var(--navigator-child-indent, 0px) + var(--navigator-icon-column) - 8px);
 }
-html[data-workspace-navigation] .sidebar .session-collection-toggle .shortcut-badge { width: 16px; height: 16px; border-radius: 0; }
-html[data-workspace-navigation] .sidebar .session-workspace-name { font-size: var(--yolu-font-size-compact); font-weight: 500; }
-html[data-workspace-navigation] .sidebar .session-browser-item { min-height: 30px; padding: var(--session-row-block-inset, 6px) var(--session-row-inset, 8px); border-radius: 7px; }
-html[data-workspace-navigation] .sidebar .session-browser-item-title { font-size: var(--yolu-font-size-compact); font-weight: 450; }
-html[data-workspace-navigation] .sidebar .session-browser-item-time { font-size: 11px; --session-time-muted-opacity: .75; }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-collection-toggle .shortcut-badge { width: 16px; height: 16px; border-radius: 0; }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-workspace-name { font-size: var(--yolu-font-size-compact); font-weight: 500; }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item { min-height: 30px; padding: var(--session-row-block-inset, 6px) var(--session-row-inset, 8px); border-radius: 7px; }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item-title { font-size: var(--yolu-font-size-compact); font-weight: 450; }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item-time { font-size: 11px; --session-time-muted-opacity: .75; }
 /* Shared 44px flush desktop pane header matching .conversation-surface-header. */
 html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage:not([hidden])) {
   max-width: none;
@@ -356,7 +351,8 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
 
 /* Only the top-right Windows page reserves space for native system buttons.
    The host updates this inset as panes and the resource workspace change. */
-html[data-workspace-native-controls] :is(.conversation-surface-header.chat-panel-header,.resource-list-header,.resource-detail-header,.desktop-pane-header,.task-page-header,.page-heading) {
+html[data-workspace-native-controls] :is(.conversation-surface-header.chat-panel-header,.resource-list-header,.resource-detail-header,.desktop-pane-header,.task-page-header,.page-heading),
+.workspace-page[data-workspace-native-controls] :is(.conversation-surface-header.chat-panel-header,.resource-list-header,.resource-detail-header,.desktop-pane-header,.task-page-header,.page-heading) {
   padding-inline-end: calc(12px + var(--workspace-native-controls-inset,0px));
 }
 /* Git and worktree tools reuse full-page dialog headers at the window edge. */

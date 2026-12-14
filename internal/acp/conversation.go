@@ -126,3 +126,20 @@ func ForkSession(ctx context.Context, c Client, source, cwd string) (SessionSetu
 		}
 	})
 }
+
+// DiscoverOptions collects the notifications that accompany the existing sandbox probe.
+func DiscoverOptions(ctx context.Context, client Client, dir string) (SessionSetupResult, []Command, error) {
+	var updates []Message
+	setup, err := callWithUpdates[SessionSetupResult](ctx, client, "session/new", map[string]any{"cwd": dir, "mcpServers": []any{}}, 80*time.Millisecond, func(msg Message) {
+		if msg.Method == "session/update" {
+			updates = append(updates, msg)
+		}
+	})
+	var commands []Command
+	for _, msg := range updates {
+		if u, ok := DecodeSessionUpdate(msg, setup.SessionID); ok && u.KindName() == "available_commands_update" {
+			commands = u.AvailableCommands
+		}
+	}
+	return setup, commands, err
+}

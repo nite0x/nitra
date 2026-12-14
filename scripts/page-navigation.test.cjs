@@ -21,14 +21,36 @@ function harness(t, hash = '#/projects', {desktop = false, listWidth, width = 18
     w.localStorage.setItem('workhub:sidebar-collapsed:v1','false');
     w.localStorage.setItem('workhub:sidebar-width:v1','360');
   }
-  const layouts = [], splitters = [], chrome = [], rightPanels = [];
+  const layouts = [], splitters = [], chrome = [], rightPanels = [], mainWorkspaces = [];
   const search = { openers: [], visits: [], options: [] };
   w.eval(fs.readFileSync(path.join(root,'ui/page-layout.js'),'utf8') + '\nwindow.WorkHubLayout = WorkHubLayout;');
   const realLayout = w.WorkHubLayout;
   const realPaneLayout = realLayout.paneLayout;
+  const renders = new Map(), callbacks = new Map();
+  const record = (element, props) => {
+    if (!renders.has(element)) renders.set(element,[]);
+    renders.get(element).push(props);
+  };
+  const pane = {
+    render(element,props) {
+      callbacks.set(element,props);
+      record(element,props);
+    },
+    unmount(element) {callbacks.delete(element);},
+  };
+  const sidebar = {
+    setVisible(){}, setRoute(route){record(nav(),{route});},
+    setGroupState(group){record(nav(),group);},
+    refresh(){}, refreshTerminals(){}, recentConversations(){return [];},
+  };
+  const nav = () => w.document.getElementById('workspaceSharedList');
+  const main = () => w.document.getElementById('workspaceMainView');
   w.WorkHubLayout = {
     ...realLayout,
+    conversationPane:pane, terminalPane:pane,
+    createSidebarNavigation(element,props){callbacks.set(element,props);return sidebar;},
     renderChrome(container,props) {chrome.push({container,props});},
+    renderMainWorkspace(container,props) {mainWorkspaces.push({container,props});callbacks.set(container,props);record(container,props);},
     setupSplitResize(options) { splitters.push(options); },
     createGlobalSearch(_, {navigate}) {
       search.navigate = navigate;
@@ -57,52 +79,48 @@ function harness(t, hash = '#/projects', {desktop = false, listWidth, width = 18
   for (const file of ['ui/browser-runtime.js','core/conversation-list-width.js','core/page-host.js']) w.eval(fs.readFileSync(path.join(root,file),'utf8'));
   const pagesEl = w.document.getElementById('workspacePages');
   pagesEl.getBoundingClientRect = () => ({left:0, top:0, right:w.innerWidth, bottom:w.innerHeight, width:w.innerWidth, height:w.innerHeight});
-  const frames = () => [...w.document.querySelectorAll('iframe.workspace-page')];
-  const send = (frame,type,extra = {},origin = w.location.origin) => w.dispatchEvent(new w.MessageEvent('message',{source:frame.contentWindow,origin,data:{type,...extra}}));
-  const messages = new Map();
-  const ready = (frame,restored = true) => {
-    const received = [];
-    frame.contentWindow.postMessage = message => received.push(message);
-    frame.contentWindow.WorkHubPage = {canClose:() => true,dispose() {}};
-    messages.set(frame,received); send(frame,'workhub:page-ready');
-    if (restored) send(frame,'workhub:page-restored');
-    return received;
-  };
-  const workspace = () => w.document.getElementById('page-workspace');
-  if (workspace()) ready(workspace());
-  return {w,frames,send,ready,messages,layouts,chrome,rightPanels,requests,splitters,search,get workspace(){return workspace();},nav:() => w.document.querySelector('.workspace-navigation-frame')};
+  const pages = () => [...pagesEl.querySelectorAll('.workspace-page')].filter(el=>callbacks.has(el));
+  const readySet = new Set();
+  function ready(element, restored=true) {
+    if (!element || readySet.has(element)) return;
+    readySet.add(element);
+    if(restored) restore(element);
+  }
+  function restore(el) {
+    const props=callbacks.get(el);
+    if(el===nav())props.onReady();
+    else props?.onRestored?.();
+  }
+  const settle=()=>{ready(nav());for(const element of pages())ready(element);};
+  return {w,pages,restore,ready,readySet,settle,callbacks,sidebar,layouts,chrome,rightPanels,mainWorkspaces,requests,splitters,search,
+    get workspace(){return callbacks.has(main())?main():null;},get mainView(){return main();},nav,
+    last:el=>renders.get(el)?.at(-1),renders};
 }
 const conversation = id => ({route:'/sessions',environment:'local',title:id,conversation:{scope:{kind:'all'},selected:id,pane:'detail'}});
 const open = (h,snapshot,placement) => {
-  const source = h.workspace || h.nav();
-  if (!h.messages.has(source)) h.ready(source);
-  h.send(source,'workhub:page-open',{snapshot,placement});
-  // Complete the normal frame handshake. Transition tests below deliver the
-  // two readiness notifications individually to model slow document loads.
-  if (h.nav() && !h.messages.has(h.nav())) h.ready(h.nav());
-  for (const frame of h.frames()) if (!h.messages.has(frame)) h.ready(frame);
+  h.callbacks.get(h.nav()).onOpenPage({snapshot,placement,target:'main'});
+  h.settle();
 };
-const visible = h => h.frames().filter(frame => !frame.hidden);
+const visible = h => h.pages().filter(frame => !frame.hidden);
 // Primary navigation opens full-page views in the main workspace directly.
 const openMain = (h, snapshot) => {
   open(h, snapshot);
-  if (h.workspace && !h.messages.has(h.workspace)) h.ready(h.workspace);
+  if (h.workspace && !h.readySet.has(h.workspace)) h.ready(h.workspace);
 };
 // Companion panel tabs open from conversations or with explicit target: 'side'.
 const openSide = (h, snapshot) => {
   const source = visible(h).find(frame => frame !== h.workspace) || h.workspace || h.nav();
-  if (!h.messages.has(source)) h.ready(source);
-  h.send(source, 'workhub:page-open', {snapshot, target: 'side'});
-  if (h.nav() && !h.messages.has(h.nav())) h.ready(h.nav());
-  for (const frame of h.frames()) if (!h.messages.has(frame)) h.ready(frame);
+  const props = h.callbacks.get(source);
+  (props.onOpenPage || props.onPageOpen)({snapshot, target: 'side'});
+  h.settle();
 };
 
 test('unrelated layout refreshes retain resource renders while overlay and tab changes still update them', t => {
   const h = harness(t);
   open(h, conversation('one'));
   const reader = visible(h)[0];
-  h.send(reader, 'workhub:page-open', {snapshot: {route:'/projects',environment:'local',title:'Projects'}});
-  const frame = h.w.document.querySelector('.resource-page-frame');
+  h.callbacks.get(reader).onOpenPage({snapshot: {route:'/projects',environment:'local',title:'Projects'}});
+  const frame = h.w.document.querySelector('.resource-direct-host');
   assert(frame);
   assert.equal(h.rightPanels.at(-1).overlay, true);
   h.rightPanels.at(-1).onSetDocked(true);
@@ -110,12 +128,12 @@ test('unrelated layout refreshes retain resource renders while overlay and tab c
   const count = h.rightPanels.length;
   for (let index = 0; index < 5; index++) h.w.dispatchEvent(new h.w.Event('resize'));
   assert.equal(h.rightPanels.length, count);
-  assert.equal(h.w.document.querySelector('.resource-page-frame'), frame);
+  assert.equal(h.w.document.querySelector('.resource-direct-host'), frame);
   Object.defineProperty(h.w, 'innerWidth', {value:700,configurable:true});
   h.w.dispatchEvent(new h.w.Event('resize'));
   assert.equal(h.rightPanels.length, count + 1);
   assert.equal(h.rightPanels.at(-1).overlay, true);
-  assert.equal(h.w.document.querySelector('.resource-page-frame'), frame);
+  assert.equal(h.w.document.querySelector('.resource-direct-host'), frame);
   h.w.document.querySelector('.right-panel-tab-close').click();
   assert.equal(h.rightPanels.length, count + 2);
   assert.equal(h.rightPanels.at(-1).state.tabs.length, 0);
@@ -123,30 +141,25 @@ test('unrelated layout refreshes retain resource renders while overlay and tab c
 
 test('global search opens from the visible workspace page or a focused conversation and keeps the result environment', t => {
   const h = harness(t);
-  const mount = (frame, tag) => {
-    const doc = frame.contentDocument;
-    const html = doc.documentElement || doc.appendChild(doc.createElement('html'));
-    const body = doc.body || html.appendChild(doc.createElement('body'));
-    return body.appendChild(doc.createElement(tag));
-  };
+  const mount = (pane, tag) => pane.appendChild(h.w.document.createElement(tag));
   const launcher = mount(h.workspace, 'button');
   launcher.id = 'openGlobalSearch';
-  h.send(h.workspace, 'workhub:global-search');
+  h.chrome.at(-1).props.search(launcher);
   assert.equal(h.search.openers[0], launcher);
 
   const remote = {...conversation(JSON.stringify(['remote', 'thread'])), environment:'remote'};
   h.search.navigate(remote);
   h.ready(h.nav());
-  const reader = h.frames()[1];
+  const reader = h.pages()[1];
   h.ready(reader);
   assert.equal(h.w.location.search, '?environment=remote');
   assert.equal(h.search.visits.at(-1).conversation.selected, remote.conversation.selected);
-  h.send(h.workspace, 'workhub:global-search');
+  assert(h.workspace.hidden);
   assert.equal(h.search.openers.length, 1);
 
   const composer = mount(reader, 'textarea');
   composer.focus();
-  const shortcut = new reader.contentWindow.KeyboardEvent('keydown', {key:'k', metaKey:true, bubbles:true, cancelable:true});
+  const shortcut = new h.w.KeyboardEvent('keydown', {key:'k', metaKey:true, bubbles:true, cancelable:true});
   composer.dispatchEvent(shortcut);
   assert.equal(shortcut.defaultPrevented, true);
   assert.equal(h.search.openers.at(-1), composer);
@@ -154,30 +167,30 @@ test('global search opens from the visible workspace page or a focused conversat
 
 test('one shared navigator is mounted on the initial page without a rail inset', t => {
   const h = harness(t, '#/projects', {desktop:true});
-  const nav = h.nav(), source = nav.src;
-  assert.equal(new URL(source).searchParams.has('app-sidebar-width'),false);
-  assert.equal(nav.parentElement.hidden,false);
+  const nav = h.nav();
+  assert.equal(h.w.document.querySelectorAll('iframe').length,0);
+  assert.equal(nav.hidden,false);
   assert(h.w.document.body.hasAttribute('data-workspace-navigation-visible'));
   open(h, {route:'/issues',environment:'local'});
   open(h, {route:'/settings',environment:'local'});
   assert.equal(h.nav(),nav);
-  assert.equal(nav.src,source);
-  assert.equal(nav.parentElement.hidden,false);
-  assert.equal(h.messages.get(nav).findLast(message=>message.type==='workhub:navigation-route').route,'/settings');
+
+  assert.equal(nav.hidden,false);
+  assert.equal(h.renders.get(nav).findLast(item=>item.route).route,'/settings');
 });
 
 for (const desktop of [false, true]) test(`message search restores its anchor in an existing pane (${desktop ? 'desktop' : 'browser'})`, t => {
   const h = harness(t, '#/projects', {desktop});
   open(h, conversation('search-session'));
-  const reader = h.frames().find(frame => frame !== h.workspace);
+  const reader = h.pages().find(frame => frame !== h.workspace);
   h.ready(reader);
-  const before = h.frames().length;
+  const before = h.pages().length;
   const target = conversation('search-session');
   target.conversation.historyAnchor = JSON.stringify(['old-turn', 'old-message']);
   h.search.navigate(target);
-  const restored = h.messages.get(reader).findLast(message => message.type === 'workhub:page-restore');
+  const restored = h.last(reader);
   assert.equal(restored.snapshot.conversation.historyAnchor, target.conversation.historyAnchor);
-  assert.equal(h.frames().length, before);
+  assert.equal(h.pages().length, before);
   assert.equal(reader.hidden, false);
 });
 
@@ -213,36 +226,36 @@ test('desktop conversation list leaves space for detail on resize and restores t
 
 for (const first of ['navigation','reader']) test(`projects remain visible until both conversation documents restore (${first} first)`, t => {
   const h = harness(t,'#/projects');
-  const document = h.workspace.contentDocument, source = h.workspace.src;
-  h.send(h.workspace,'workhub:page-open',{snapshot:{route:'/sessions',environment:'local'}});
-  const reader = h.frames().find(frame => frame !== h.workspace), navigation = h.nav();
+  const document = h.workspace;
+  h.callbacks.get(h.workspace).onPageOpen({snapshot:{route:'/sessions',environment:'local'}});
+  const reader = h.pages().find(frame => frame !== h.workspace), navigation = h.nav();
   assert.deepEqual(visible(h),[h.workspace]);
   assert.equal(h.w.document.body.hasAttribute('data-workspace-conversations'),false);
-  assert.equal(navigation.parentElement.hidden,false);
+  assert.equal(navigation.hidden,false);
   h.ready(reader,false); h.ready(navigation,false);
   assert.deepEqual(visible(h),[h.workspace],'registered listeners do not imply a restored layout');
-  assert.equal(h.messages.get(reader).findLast(message=>message.type==='workhub:page-restore').active,false);
+  assert.equal(h.last(reader).active,false);
   const order = first === 'navigation' ? [navigation,reader] : [reader,navigation];
-  h.send(order[0],'workhub:page-restored');
+  h.restore(order[0]);
   assert.deepEqual(visible(h),[h.workspace]);
-  h.send(order[1],'workhub:page-restored');
+  h.restore(order[1]);
   assert.deepEqual(visible(h),[reader]);
-  assert.equal(navigation.parentElement.hidden,false);
+  assert.equal(navigation.hidden,false);
   assert.equal(h.w.document.body.hasAttribute('data-workspace-conversations'),true);
-  assert.equal(h.workspace.contentDocument,document);
-  assert.equal(h.workspace.src,source);
-  assert.equal(h.messages.get(reader).findLast(message=>message.type==='workhub:page-active').active,true);
+  assert.equal(h.workspace,document);
+
+  assert.equal(h.last(reader).active,true);
 });
 
 test('a late conversation restore cannot override navigation back to projects', t => {
   const h = harness(t,'#/projects');
-  h.send(h.workspace,'workhub:page-open',{snapshot:conversation('one')});
-  const reader = h.frames().find(frame => frame !== h.workspace), navigation = h.nav();
+  h.callbacks.get(h.workspace).onPageOpen({snapshot:conversation('one')});
+  const reader = h.pages().find(frame => frame !== h.workspace), navigation = h.nav();
   h.ready(reader,false); h.ready(navigation,false);
   openMain(h,{route:'/projects/app',environment:'local'});
-  h.send(reader,'workhub:page-restored'); h.send(navigation,'workhub:page-restored');
+  h.restore(reader); h.restore(navigation);
   assert.deepEqual(visible(h),[h.workspace]);
-  assert.equal(navigation.parentElement.hidden,false);
+  assert.equal(navigation.hidden,false);
   assert.equal(h.w.location.hash,'#/projects/app');
   open(h,{route:'/sessions',environment:'local'});
   assert.deepEqual(visible(h),[reader]);
@@ -252,29 +265,20 @@ test('loading an additional pane keeps the existing conversation on screen', t =
   const h = harness(t);
   open(h,conversation('one'));
   const reader = visible(h)[0];
-  h.send(h.workspace,'workhub:page-open',{snapshot:conversation('two'),placement:'split'});
+  h.callbacks.get(h.workspace).onPageOpen({snapshot:conversation('two'),placement:'split'});
   assert.equal(reader.hidden,false);
   assert.equal(h.workspace.hidden,true);
-  assert.equal(h.nav().parentElement.hidden,false);
+  assert.equal(h.nav().hidden,false);
 });
 
-test('shared navigation expands for its modal and restores pane input on close', t => {
-  const h = harness(t);
-  open(h, conversation('one'));
-  const reader = visible(h)[0], nav = h.nav();
-  const pages = h.w.document.querySelector('#workspacePages');
-  const resize = h.w.document.querySelector('.workspace-shared-list-resize');
-  h.send(reader, 'workhub:navigation-modal', {open:true});
-  assert.equal(pages.hasAttribute('inert'), false);
-  h.send(nav, 'workhub:navigation-modal', {open:true});
-  assert.equal(nav.parentElement.hasAttribute('data-modal'), true);
-  assert.equal(pages.hasAttribute('inert'), true);
-  assert.equal(resize.hidden, true);
-  h.send(nav, 'workhub:navigation-modal', {open:false});
-  assert.equal(nav.parentElement.hasAttribute('data-modal'), false);
-  assert.equal(pages.hasAttribute('inert'), false);
-  assert.equal(resize.hidden, false);
-  assert.deepEqual(visible(h), [reader]);
+test('compact navigation isolates the workspace and Escape restores input',t=>{
+  const h=harness(t,'#/projects',{width:680});
+  open(h,conversation('one'));
+  const pages=h.w.document.getElementById('workspacePages');
+  h.w.document.getElementById('workspaceNavigationToggle').click();
+  assert(pages.hasAttribute('inert'));
+  h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert(!pages.hasAttribute('inert'));
 });
 
 test('a retained creation form can finish restoring while its alternate is visible', t => {
@@ -282,13 +286,13 @@ test('a retained creation form can finish restoring while its alternate is visib
   const draft = {route:'/sessions',environment:'local',conversation:{scope:{kind:'all'},creating:true,pane:'detail'}};
   open(h,draft);
   const reader = visible(h)[0];
-  h.send(reader,'workhub:conversation-kind',{kind:'terminal',snapshot:draft});
+  h.callbacks.get(reader).onSwitchKind('terminal', draft);
   const terminal = visible(h)[0];
   h.ready(terminal,false);
-  h.send(terminal,'workhub:conversation-kind',{kind:'ui',snapshot:{route:'/terminals',environment:'local'}});
+  h.callbacks.get(terminal).onSwitchKind('ui', {route:'/terminals',environment:'local'});
   assert.deepEqual(visible(h),[reader]);
-  h.send(terminal,'workhub:page-restored');
-  h.send(reader,'workhub:conversation-kind',{kind:'terminal',snapshot:draft});
+  h.restore(terminal);
+  h.callbacks.get(reader).onSwitchKind('terminal', draft);
   assert.deepEqual(visible(h),[terminal]);
   openMain(h,{route:'/projects',environment:'local'});
   open(h,{route:'/sessions',environment:'local'});
@@ -300,10 +304,10 @@ for (const desktop of [false, true]) test(`saving a draft keeps navigator filter
   const draft = {route:'/sessions',environment:'local',conversation:{scope:{kind:'all'},creating:true,pane:'detail'}};
   open(h,draft);
   const nav = h.nav(), reader = visible(h)[0];
-  const group = () => h.messages.get(nav).findLast(message => message.type === 'workhub:conversation-group');
+  const group = () => h.renders.get(nav).findLast(item=>item.sessions);
 
   assert.equal(group().target.conversation.creating,true);
-  h.send(reader,'workhub:page-state',{snapshot:conversation('created')});
+  h.callbacks.get(reader).onState(conversation('created'));
   assert.equal(group().selected,'created');
   assert.equal(group().createdConversation,true);
 
@@ -314,14 +318,19 @@ for (const desktop of [false, true]) test(`saving a draft keeps navigator filter
 
 test('independent pages reuse one document and preserve project routes and directory parameters', t => {
   const h = harness(t);
-  for (const route of ['/projects','/projects/app','/projects/app/git?path=%2Frepo%2Fapp','/projects/app/worktrees','/projects/app','/settings']) {
+  for (const route of ['/projects','/projects/app','/projects/app/git?path=%2Frepo%2Fapp','/projects/app/worktrees','/projects/app']) {
     openMain(h,{route,environment:'remote'});
-    assert.equal(h.frames().length,1);
+    assert.equal(h.pages().length,1);
     assert.equal(visible(h)[0],h.workspace);
     assert.equal(h.w.location.hash,'#' + route);
     assert.equal(h.w.location.search,'?environment=remote');
-    assert.equal(h.messages.get(h.workspace).findLast(message => message.type === 'workhub:page-restore').snapshot.route,route);
+    assert.equal(h.last(h.workspace).snapshot.route,route);
   }
+  openMain(h,{route:'/settings',environment:'remote'});
+  assert.equal(h.mainView.hidden,false);
+  assert.equal(h.w.location.hash,'#/settings');
+  assert.equal(h.w.location.search,'?environment=remote');
+  assert.equal(h.mainWorkspaces.at(-1).props.snapshot.route,'/settings');
   assert.equal(h.w.document.getElementById('workspaceRightPanel').hidden,true);
   assert.equal(h.requests.length,0);
   for (const key of ['t','w','Tab','1']) {
@@ -336,25 +345,25 @@ test('parallel Agents remain mounted while sidebar navigation opens independent 
   open(h,conversation('one')); h.ready(visible(h)[0]); h.ready(h.nav());
   open(h,conversation('two'),'split'); h.ready(visible(h)[1]);
   open(h,conversation('three'),'split'); h.ready(visible(h)[2]);
-  const readers = visible(h), documents = readers.map(frame => frame.contentDocument);
+  const readers = visible(h), documents = readers.map(frame => frame);
   assert.equal(readers.length,3);
   assert.equal(h.nav().hidden,false);
-  h.send(h.nav(),'workhub:page-open',{snapshot:{route:'/projects/app',environment:'local'}});
+  h.callbacks.get(h.nav()).onOpenPage({snapshot:{route:'/projects/app',environment:'local'}});
   assert.deepEqual(visible(h),[h.workspace]);
-  assert.equal(h.nav().parentElement.hidden,false);
+  assert.equal(h.nav().hidden,false);
   open(h,{route:'/sessions',environment:'local'});
   assert.deepEqual(visible(h),readers);
-  assert.deepEqual(readers.map(frame => frame.contentDocument),documents);
-  assert.equal(h.nav().parentElement.hidden,false);
-  assert.equal(h.frames().length,4);
+  assert.deepEqual(readers.map(frame => frame),documents);
+  assert.equal(h.nav().hidden,false);
+  assert.equal(h.pages().length,4);
   open(h,conversation('four'),'split');
   assert.equal(visible(h).length,4);
-  h.send(readers[0], 'workhub:page-focus');
+  h.callbacks.get(readers[0]).onFocus();
   open(h,conversation('five'),'split');
-  h.send(readers[0], 'workhub:page-focus');
+  h.callbacks.get(readers[0]).onFocus();
   open(h,conversation('six'),'split');
   assert.equal(visible(h).length,6);
-  h.send(readers[0], 'workhub:page-focus');
+  h.callbacks.get(readers[0]).onFocus();
   open(h,conversation('seven'),'split');
   assert.equal(visible(h).length,6,'product limit caps simultaneous panes at six');
 });
@@ -365,19 +374,19 @@ test('sidebar selection preserves multi-pane groups, switches to standalone conv
   open(h,conversation('two'),'split'); h.ready(visible(h)[1]);
   const readers = visible(h);
   // Selecting an ungrouped conversation switches to a standalone view without destroying the one+two group.
-  h.send(h.nav(),'workhub:conversation-select',{snapshot:conversation('three')});
-  const threeFrame = h.frames().find(f => f !== h.workspace && !readers.includes(f));
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('three'));
+  const threeFrame = h.pages().find(f => f !== h.workspace && !readers.includes(f));
   assert.ok(threeFrame);
   h.ready(threeFrame);
   assert.deepEqual(visible(h), [threeFrame]);
-  assert.equal(h.messages.get(threeFrame).findLast(message => message.type === 'workhub:page-restore').snapshot.conversation.selected,'three');
-  // Clicking any member of the one+two group restores the entire split group with both iframes intact.
-  h.send(h.nav(),'workhub:conversation-select',{snapshot:conversation('one')});
+  assert.equal(h.last(threeFrame).snapshot.conversation.selected,'three');
+  // Clicking any member of the one+two group restores the entire split group with both React roots intact.
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('one'));
   assert.deepEqual(visible(h), readers);
   assert.equal(readers[0].dataset.focused,'true');
   assert.equal(readers[1].dataset.focused,'false');
-  assert.equal(h.nav().parentElement.hidden,false);
-  const groupMsg = h.messages.get(h.nav()).findLast(m => m.type === 'workhub:conversation-group');
+  assert.equal(h.nav().hidden,false);
+  const groupMsg = h.renders.get(h.nav()).findLast(item=>item.sessions);
   assert.deepEqual(Array.from(groupMsg.sessions), ['one', 'two']);
   assert.equal(groupMsg.selected, 'one');
 });
@@ -387,14 +396,14 @@ test('pane close and zoom controls operate independently of page navigation', t 
   open(h,conversation('one')); h.ready(visible(h)[0]); h.ready(h.nav());
   open(h,conversation('two'),'split'); h.ready(visible(h)[1]);
   const [first,second] = visible(h);
-  h.send(second,'workhub:page-pane-command',{command:'zoom'});
+  h.callbacks.get(second).onPaneCommand('zoom');
   assert.deepEqual(visible(h),[second]);
-  h.send(h.nav(),'workhub:conversation-select',{snapshot:conversation('two')});
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('two'));
   assert.deepEqual(visible(h),[first,second]);
-  h.send(second,'workhub:page-pane-command',{command:'close'});
+  h.callbacks.get(second).onPaneCommand('close');
   assert.deepEqual(visible(h),[first]);
   assert.equal(second.isConnected,false);
-  assert.equal(h.nav().parentElement.hidden,false);
+  assert.equal(h.nav().hidden,false);
 });
 
 test('narrow windows expose every retained conversation through a selector', t => {
@@ -419,24 +428,24 @@ test('draft pane labels distinguish empty drafts and update without changing the
   const selector = h.w.document.getElementById('workspaceNarrowPanes');
   assert.equal(new Set([...selector.options].map(option=>option.textContent)).size,2);
   const focused = selector.value;
-  h.send(panes[0],'workhub:page-state',{snapshot:{...draft,title:'草稿：优化导航',draftTitle:'优化导航'}});
+  h.callbacks.get(panes[0]).onState({...draft,title:'草稿：优化导航',draftTitle:'优化导航'});
   assert.match(selector.options[0].textContent,/草稿：优化导航/);
   assert.equal(selector.value,focused,'renaming a draft preview does not focus another pane');
 });
 
 test('foreign messages cannot navigate the workspace or replace a conversation', t => {
   const h = harness(t), route = h.w.location.hash;
-  h.send(h.workspace,'workhub:page-open',{snapshot:conversation('one')},'https://example.invalid');
+  h.w.dispatchEvent(new h.w.MessageEvent('message',{origin:'https://example.invalid',data:{type:'workhub:page-open',snapshot:conversation('one')}}));
   assert.equal(h.w.location.hash,route);
-  assert.equal(h.frames().length,1);
+  assert.equal(h.pages().length,1);
 });
 
 test('late updates from the hidden workspace cannot replace a parallel Agent', t => {
   const h = harness(t);
   open(h,conversation('one')); h.ready(visible(h)[0]); h.ready(h.nav());
   open(h,conversation('two'),'split'); h.ready(visible(h)[1]);
-  const reader = visible(h)[1], messages = h.messages.get(reader), before = messages.length;
-  h.send(h.workspace,'workhub:page-state',{snapshot:conversation('stale')});
+  const reader = visible(h)[1], messages = h.renders.get(reader), before = messages.length;
+  h.mainWorkspaces.at(-1).props.onTitleChange('Late project title');
   assert.equal(messages.length,before);
   assert.equal(h.w.location.hash.split('?')[0],'#/sessions');
 });
@@ -444,11 +453,11 @@ test('late updates from the hidden workspace cannot replace a parallel Agent', t
 test('page navigation from a single reader preserves its conversation and opens a resource tab', t => {
   const h = harness(t);
   open(h,conversation('one')); const reader = visible(h)[0]; h.ready(reader); h.ready(h.nav());
-  h.send(reader,'workhub:page-state',{snapshot:{route:'/projects/app',environment:'local'}});
+  h.callbacks.get(reader).onOpenPage({snapshot:{route:'/projects/app',environment:'local'}});
   assert.deepEqual(visible(h),[reader]);
-  assert.equal(h.w.document.querySelectorAll('.resource-page-frame').length,1);
+  assert.equal(h.w.document.querySelectorAll('.resource-direct-host').length,1);
   assert.equal(h.w.location.hash.split('?')[0],'#/sessions');
-  const restored = h.messages.get(reader).findLast(message => message.type === 'workhub:page-restore');
+  const restored = h.last(reader);
   assert.equal(restored.snapshot.conversation.selected,'one');
   assert.equal(restored.active,true);
   open(h,{route:'/sessions',environment:'local'});
@@ -461,15 +470,15 @@ test('narrow navigation uses the retained navigator and dismisses on chat select
   open(h,conversation('one'));
   const reader = visible(h)[0], nav = h.nav();
   const button = h.w.document.getElementById('workspaceNavigationToggle');
-  assert.equal(nav.parentElement.hidden,true);
+  assert.equal(nav.hidden,true);
   assert.equal(h.w.document.body.hasAttribute('data-workspace-navigation-visible'),false);
-  assert.equal(h.messages.get(reader).findLast(message => message.type === 'workhub:page-pane').shared,true);
+  assert.equal(h.last(reader).active,true);
   button.click();
-  assert.equal(nav.parentElement.hidden,false);
+  assert.equal(nav.hidden,false);
   assert.equal(button.getAttribute('aria-expanded'),'true');
-  h.send(nav,'workhub:conversation-select',{snapshot:conversation('one')});
+  h.callbacks.get(nav).onSelectConversation(conversation('one'));
   assert.deepEqual(visible(h),[reader]);
-  assert.equal(nav.parentElement.hidden,true);
+  assert.equal(nav.hidden,true);
   assert.equal(button.getAttribute('aria-expanded'),'false');
 });
 
@@ -479,18 +488,18 @@ for (const width of [1800, 760]) test(`sidebar collapse retains navigation, read
   const nav = h.nav(), reader = visible(h)[0];
   const originalWidth = h.w.document.body.style.getPropertyValue('--workspace-conversation-list-width');
   if (width > 760) {
-    assert.equal(nav.parentElement.hidden, false);
+    assert.equal(nav.hidden, false);
     h.chrome.at(-1).props.toggleSidebar();
     assert.equal(h.w.localStorage.getItem('workhub:sidebar-collapsed:v1'), 'true');
   }
   assert.equal(h.chrome.at(-1).props.sidebarExpanded, false);
-  assert.equal(nav.parentElement.hidden, true);
+  assert.equal(nav.hidden, true);
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '44px');
   assert.equal(h.w.document.querySelector('.workspace-shared-list-resize').hidden, true);
   assert(reader.isConnected && !reader.hidden);
   h.chrome.at(-1).props.toggleSidebar();
   assert.equal(h.chrome.at(-1).props.sidebarExpanded, true);
-  assert.equal(nav.parentElement.hidden, false);
+  assert.equal(nav.hidden, false);
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-conversation-list-width'), originalWidth);
   assert.equal(h.nav(), nav);
   assert(reader.isConnected && !reader.hidden);
@@ -520,13 +529,17 @@ test('persistent Yolu Assistant opens as a primary workspace destination via rou
   const h = harness(t, '#/assistant', {desktop:true});
   assert.equal(h.w.document.getElementById('workspaceAssistant'), null);
   assert.equal(h.w.location.hash,'#/assistant');
-  assert(h.workspace);
+  assert.equal(h.workspace, h.mainView);
+  assert.equal(h.mainView.hidden, false);
+  assert.equal(h.mainWorkspaces.at(-1).props.snapshot.route, '/assistant');
   assert.equal(h.chrome.at(-1).props.activeView, 'assistant');
   h.chrome.at(-1).props.navigate('projects');
   assert.equal(h.chrome.at(-1).props.activeView, 'projects');
+  assert(h.workspace);
   h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown', {code:'KeyY', altKey:true, shiftKey:true, bubbles:true}));
   assert.equal(h.w.location.hash, '#/assistant');
   assert.equal(h.chrome.at(-1).props.activeView, 'assistant');
+  assert.equal(h.mainView.hidden, false);
 });
 
 for (const desktop of [false,true]) test(`header destinations, search and refresh work across page changes (desktop=${desktop})`, async t => {
@@ -540,13 +553,13 @@ for (const desktop of [false,true]) test(`header destinations, search and refres
   openMain(h,{route:'/projects/app',environment:'remote'});
   assert.equal(h.chrome.at(-1).props.activeView,'projects');
   const refreshed = [];
-  h.workspace.contentWindow.WorkHubPage.refresh = async () => {refreshed.push('workspace'); return 'updated';};
-  h.nav().contentWindow.WorkHubPage.refresh = async () => {refreshed.push('navigation'); return 'updated';};
+
+  h.sidebar.refresh = async () => {refreshed.push('navigation'); return 'updated';};
   assert.equal(await h.chrome.at(-1).props.refresh(),'updated');
-  assert.deepEqual(refreshed.sort(),['navigation','workspace']);
-  h.nav().contentWindow.WorkHubPage.refresh = async () => 'pending';
+  assert.deepEqual(refreshed.sort(),['navigation']);
+  h.sidebar.refresh = async () => 'pending';
   assert.equal(await h.chrome.at(-1).props.refresh(),'pending');
-  h.nav().contentWindow.WorkHubPage.refresh = async () => 'failed';
+  h.sidebar.refresh = async () => 'failed';
   assert.equal(await h.chrome.at(-1).props.refresh(),'failed');
   for (const view of ['issues','tasks','settings','projects']) {
     h.chrome.at(-1).props.navigate(view);
@@ -555,14 +568,14 @@ for (const desktop of [false,true]) test(`header destinations, search and refres
     assert.equal(h.w.location.search,'?environment=remote');
   }
   const drafts = [];
-  Object.assign(h.nav().contentWindow.WorkHubPage,{
+  Object.assign(h.sidebar,{
     canCreateConversation:true,
     createConversation: (...args) => drafts.push(args),
   });
   Object.defineProperty(h.w,'innerWidth',{value:760,configurable:true});
   h.w.dispatchEvent(new h.w.Event('resize'));
   h.chrome.at(-1).props.navigate('settings');
-  assert(h.nav().parentElement.hidden);
+  assert(h.nav().hidden);
   assert(h.chrome.at(-1).props.canCreateConversation);
   h.chrome.at(-1).props.createConversation('current');
   h.chrome.at(-1).props.createConversation('split');
@@ -580,17 +593,15 @@ for (const desktop of [false,true]) test(`back and forward restore the exact ret
   assert.equal(h.chrome.at(-1).props.canGoForward, false);
   const snapshot = {...conversation('remote-thread'), environment:'remote'};
   open(h, snapshot);
-  const reader = visible(h)[0], document = reader.contentDocument;
-  const html = document.appendChild(document.createElement('html'));
-  const body = html.appendChild(document.createElement('body'));
-  const draft = body.appendChild(document.createElement('textarea'));
+  const reader = visible(h)[0];
+  const draft = reader.appendChild(h.w.document.createElement('textarea'));
   draft.value = 'unsent draft';
   const route = '/projects/app?directory=%2Frepo%2Ffeature';
   openMain(h, {route,environment:'remote'});
   const length = h.w.history.length;
   await traverse(h, () => h.chrome.at(-1).props.back());
   assert.deepEqual(visible(h), [reader]);
-  assert.equal(reader.contentDocument, document);
+  assert(reader.isConnected);
   assert.equal(draft.value, 'unsent draft');
   assert.equal(h.w.location.search, '?environment=remote');
   assert.equal(h.chrome.at(-1).props.canGoForward, true);
@@ -607,27 +618,29 @@ test('browser history distinguishes conversation URLs and ignores metadata updat
   const reader = visible(h)[0];
   open(h,conversation('two'));
   const length = h.w.history.length;
-  h.send(reader, 'workhub:page-state', {snapshot:{...conversation('two'),title:'Renamed',context:'Running'}});
+  const second = visible(h)[0];
+  assert.notEqual(second, reader);
+  h.callbacks.get(second).onState({...conversation('two'),title:'Renamed',context:'Running'});
   assert.equal(h.w.history.length, length);
   await traverse(h, () => h.w.history.back());
-  assert.equal(h.messages.get(reader).findLast(m => m.type === 'workhub:page-restore').snapshot.conversation.selected, 'one');
+  assert.equal(h.last(reader).snapshot.conversation.selected, 'one');
   await traverse(h, () => h.w.history.forward());
-  assert.equal(h.messages.get(reader).findLast(m => m.type === 'workhub:page-restore').snapshot.title, 'Renamed');
+  assert.equal(h.last(second).snapshot.title, 'Renamed');
   await traverse(h, () => h.w.history.back());
   open(h, {route:'/settings',environment:'local'});
   assert.equal(h.chrome.at(-1).props.canGoForward, false);
   await traverse(h, () => h.w.history.back());
-  assert.equal(h.messages.get(reader).findLast(m => m.type === 'workhub:page-restore').snapshot.conversation.selected, 'one');
+  assert.equal(h.last(reader).snapshot.conversation.selected, 'one');
 });
 
-test('history restores focused split readers and keyboard navigation works inside frames', async t => {
+test('history restores focused split readers and keyboard navigation works inside pane roots', async t => {
   const h = harness(t);
   open(h,conversation('one'));
   open(h,conversation('two'),'split');
   const readers = visible(h);
   openMain(h,{route:'/projects/app',environment:'local'});
-  const key = new h.workspace.contentWindow.KeyboardEvent('keydown', {key:'ArrowLeft',altKey:true,bubbles:true,cancelable:true});
-  await traverse(h, () => h.workspace.contentDocument.dispatchEvent(key));
+  const key = new h.w.KeyboardEvent('keydown', {key:'ArrowLeft',altKey:true,bubbles:true,cancelable:true});
+  await traverse(h, () => h.workspace.dispatchEvent(key));
   assert.equal(key.defaultPrevented,true);
   assert.deepEqual(visible(h),readers);
   assert.equal(readers[1].dataset.focused,'true');
@@ -639,8 +652,8 @@ test('history restores focused split readers and keyboard navigation works insid
 test('history respects resource close guards and recovers its URL and controls', async t => {
   const h = harness(t);
   open(h, conversation('one'));
-  open(h, {route:'/settings',environment:'local'});
-  h.workspace.contentWindow.WorkHubPage.canClose = () => false;
+  openMain(h, {route:'/projects/app',environment:'local'});
+  h.mainWorkspaces.at(-1).props.onCanCloseChange(false);
   await new Promise((resolve,reject) => {
     const timer = setTimeout(() => reject(new Error('guarded history did not return')),1000);
     let count = 0;
@@ -648,9 +661,9 @@ test('history respects resource close guards and recovers its URL and controls',
     h.w.addEventListener('popstate',listener);
     h.chrome.at(-1).props.back();
   });
-  assert.equal(h.w.location.hash,'#/settings');
+  assert.equal(h.w.location.hash,'#/projects/app');
   assert.deepEqual(visible(h),[h.workspace]);
-  h.workspace.contentWindow.WorkHubPage.canClose = () => true;
+  h.mainWorkspaces.at(-1).props.onCanCloseChange(true);
   await traverse(h, () => h.chrome.at(-1).props.back());
   assert.equal(h.w.location.hash.split('?')[0],'#/sessions');
 });
@@ -669,41 +682,43 @@ test('an initially empty conversation destination resolves in place instead of t
 test('starting in conversations loads the resource workspace on its first visit and retains it', t => {
   const h = harness(t,'#/sessions');
   assert.equal(h.workspace,null);
-  assert.deepEqual(h.frames(),[]);
+  assert.deepEqual(h.pages(),[]);
   open(h,conversation('one'));
   const reader = visible(h)[0];
   assert.equal(h.workspace,null);
   openMain(h,{route:'/projects/app?directory=%2Frepo',environment:'remote'});
   const workspace = h.workspace;
   assert.deepEqual(visible(h),[workspace]);
-  const url = new URL(workspace.src);
+  const url = new URL(h.w.location.href);
   assert.equal(url.searchParams.get('environment'),'remote');
   assert.equal(url.hash,'#/projects/app?directory=%2Frepo');
   open(h,conversation('one'));
   assert.deepEqual(visible(h),[reader]);
   open(h,{route:'/settings',environment:'local'});
   assert.equal(h.workspace,workspace);
-  assert.equal(workspace.src,url.href);
-  assert.equal(h.messages.get(workspace).findLast(message=>message.type==='workhub:page-restore').snapshot.route,'/settings');
+  assert.equal(h.workspace,workspace);
+  assert.equal(h.mainView.hidden,false);
+  assert.equal(workspace.hidden,false);
+  assert.equal(h.mainWorkspaces.at(-1).props.snapshot.route,'/settings');
 });
 
 test('a deep-linked conversation starts restoring alongside the shared list', t => {
   const h = harness(t,'#/sessions?session=one');
   assert.equal(h.workspace,null);
   assert(h.nav());
-  assert.equal(h.frames().length,1);
-  h.ready(h.frames()[0],false);
-  const restore = h.messages.get(h.frames()[0]).find(message=>message.type==='workhub:page-restore');
+  assert.equal(h.pages().length,1);
+  h.ready(h.pages()[0],false);
+  const restore = h.last(h.pages()[0]);
   assert.equal(restore.snapshot.conversation.selected,'one');
 });
 
 test('a narrow conversation launch restores its reader while the navigator is closed', t => {
   const h = harness(t,'#/sessions',{width:760});
   assert.equal(h.workspace,null);
-  assert.equal(h.nav().parentElement.hidden,true);
-  assert.equal(h.frames().length,1);
-  h.ready(h.frames()[0]);
-  assert.deepEqual(visible(h),h.frames());
+  assert.equal(h.nav().hidden,true);
+  assert.equal(h.pages().length,1);
+  h.ready(h.pages()[0]);
+  assert.deepEqual(visible(h),h.pages());
 });
 
 test('macOS history shortcuts preserve Option-arrow text editing inside a composer', async t => {
@@ -719,95 +734,95 @@ test('macOS history shortcuts preserve Option-arrow text editing inside a compos
   assert.equal(h.w.location.hash,'#/projects');
 });
 
-test('recursive pane splitting opens new conversation drafts directly, inherits project context, preserves sibling iframes, and supports mixed directions', t => {
+test('recursive pane splitting opens new conversation drafts directly, inherits project context, preserves sibling roots, and supports mixed directions', t => {
   const h = harness(t);
   const projectConv = {
     route: '/sessions', environment: 'local', title: 'App chat',
     conversation: {scope: {kind: 'project', id: 'app', environment: 'local'}, selected: 'one', pane: 'detail', session: {id: 'one', cwd: '/repo/app', primary_project_id: 'app'}},
   };
   open(h, projectConv);
-  const first = visible(h)[0], firstDoc = first.contentDocument;
+  const first = visible(h)[0], firstDoc = first;
 
   // Split right from a project conversation -> directly opens a new conversation draft inheriting the project without reloading pane 1
-  h.send(first, 'workhub:page-pane-command', {command: 'split-right'});
-  let splitDraft = h.frames().find(f => f !== h.workspace && f !== first);
-  assert.ok(splitDraft, 'new split directly mounts a conversation draft iframe');
+  h.callbacks.get(first).onPaneCommand('split-right');
+  let splitDraft = h.pages().find(f => f !== h.workspace && f !== first);
+  assert.ok(splitDraft, 'new split directly mounts a conversation draft root');
   assert.equal(h.w.document.querySelector('.pane-layout-empty'), null);
   h.ready(splitDraft);
-  assert.equal(first.contentDocument, firstDoc);
+  assert.equal(first, firstDoc);
   assert.equal(parseFloat(first.style.left), 0);
   assert.equal(parseFloat(first.style.width), 50);
   assert.equal(parseFloat(splitDraft.style.left), 50);
   assert.equal(parseFloat(splitDraft.style.width), 50);
-  const draftRestore = h.messages.get(splitDraft).findLast(m => m.type === 'workhub:page-restore').snapshot;
+  const draftRestore = h.last(splitDraft).snapshot;
   assert.equal(draftRestore.conversation.creating, true);
   assert.equal(draftRestore.conversation.scope.id, 'app');
   assert.equal(draftRestore.conversation.creationDirectory, '/repo/app');
 
   // Bind conversation two via sidebar drag-drop center replace into the focused split pane
-  h.send(h.nav(), 'workhub:conversation-drag', {phase: 'start', snapshot: conversation('two'), clientX: 100, clientY: 100});
-  h.send(h.nav(), 'workhub:conversation-drag', {phase: 'move', clientX: 1350, clientY: 500});
-  h.send(h.nav(), 'workhub:conversation-drag', {phase: 'end', clientX: 1350, clientY: 500});
+  h.callbacks.get(h.nav()).onConversationDrag({phase: 'start', snapshot: conversation('two'), clientX: 100, clientY: 100});
+  h.callbacks.get(h.nav()).onConversationDrag({phase: 'move', clientX: 1350, clientY: 500});
+  h.callbacks.get(h.nav()).onConversationDrag({phase: 'end', clientX: 1350, clientY: 500});
   assert.equal(visible(h).length, 2);
   const retainedDraft = splitDraft;
-  splitDraft = h.frames().find(f => f !== h.workspace && !h.messages.has(f));
+  splitDraft = h.pages().find(f => f !== h.workspace && !h.readySet.has(f));
   assert.ok(splitDraft); h.ready(splitDraft);
   assert(retainedDraft.isConnected && retainedDraft.hidden);
-  assert.equal(h.messages.get(splitDraft).findLast(m => m.type === 'workhub:page-restore').snapshot.conversation.selected, 'two');
+  assert.equal(h.last(splitDraft).snapshot.conversation.selected, 'two');
 
   // Split down from an unbound conversation -> nested vertical split falling back to default directory
-  h.send(splitDraft, 'workhub:page-pane-command', {command: 'split-down'});
-  const third = h.frames().find(f => f !== h.workspace && !h.messages.has(f));
+  h.callbacks.get(splitDraft).onPaneCommand('split-down');
+  const third = h.pages().find(f => f !== h.workspace && !h.readySet.has(f));
   h.ready(third);
-  assert.equal(first.contentDocument, firstDoc);
+  assert.equal(first, firstDoc);
   assert.equal(parseFloat(splitDraft.style.top), 0);
   assert.equal(parseFloat(splitDraft.style.height), 50);
   assert.equal(parseFloat(third.style.top), 50);
   assert.equal(parseFloat(third.style.height), 50);
-  const defaultDraft = h.messages.get(third).findLast(m => m.type === 'workhub:page-restore').snapshot;
+  const defaultDraft = h.last(third).snapshot;
   assert.equal(defaultDraft.conversation.creating, true);
   assert.equal(defaultDraft.conversation.scope.kind, 'all');
   assert.equal(defaultDraft.conversation.creationDirectory, '');
   assert.equal(h.w.document.querySelectorAll('.pane-layout-divider[role="separator"]').length, 2);
 
   // Close panes down to the last remaining pane -> resets directly to a new conversation draft and does NOT autoSelect
-  h.send(third, 'workhub:page-pane-command', {command: 'close'});
-  h.send(splitDraft, 'workhub:page-pane-command', {command: 'close'});
+  h.callbacks.get(third).onPaneCommand('close');
+  h.callbacks.get(splitDraft).onPaneCommand('close');
   assert.deepEqual(visible(h), [first]);
-  h.send(first, 'workhub:page-pane-command', {command: 'close'});
-  const resetDraft = h.frames().find(f => f !== h.workspace && !h.messages.has(f));
+  h.callbacks.get(first).onPaneCommand('close');
+  const resetDraft = h.pages().find(f => f !== h.workspace && !h.readySet.has(f));
   assert.ok(resetDraft, 'closing the last pane opens a fresh new conversation draft');
   h.ready(resetDraft);
   assert.equal(h.w.document.querySelector('.pane-layout-empty'), null);
-  assert.equal(h.messages.get(resetDraft).findLast(m => m.type === 'workhub:page-restore').snapshot.conversation.creating, true);
-  assert.equal(h.messages.get(resetDraft).findLast(m => m.type === 'workhub:parallel-layout').canClose, false);
-  const lastGroup = h.messages.get(h.nav()).findLast(m => m.type === 'workhub:conversation-group');
+  assert.equal(h.last(resetDraft).snapshot.conversation.creating, true);
+  assert.equal(h.last(resetDraft).layout.canClose, false);
+  const lastGroup = h.renders.get(h.nav()).findLast(item=>item.sessions);
   assert.equal(lastGroup.autoSelect, false, 'closing the last pane must not autoSelect a conversation back over the fresh draft');
 });
 
-test('pane drag-and-drop moves and swaps panes without reloading iframes and Escape cancels cleanly', t => {
+test('pane drag-and-drop moves and swaps panes without remounting roots and Escape cancels cleanly', t => {
   const h = harness(t);
   open(h, conversation('one'));
   open(h, conversation('two'), 'split');
   const [first, second] = visible(h);
-  const firstDoc = first.contentDocument, secondDoc = second.contentDocument;
+  const firstDoc = first, secondDoc = second;
 
   first.getBoundingClientRect = () => ({left:0, top:0, width:900, height:1000, right:900, bottom:1000});
   // Drag first onto center of second, then cancel via Escape -> unchanged
-  h.send(first, 'workhub:page-pane-drag', {phase: 'start'});
-  h.send(first, 'workhub:page-pane-drag', {phase: 'move', clientX: 1350, clientY: 500});
+  h.callbacks.get(first).onPaneDrag({phase: 'start'});
+  h.callbacks.get(first).onPaneDrag({phase: 'move', clientX: 1350, clientY: 500});
   assert.equal(h.w.document.querySelector('.pane-layout-drop-preview')?.dataset.zone, 'center');
   h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown', {key: 'Escape', cancelable: true}));
   assert.equal(h.w.document.querySelector('.pane-layout-drop-preview'), null);
   assert.equal(parseFloat(first.style.left), 0);
 
-  // Drag first onto bottom of second and commit -> vertical split, no iframe reloads
-  h.send(first, 'workhub:page-pane-drag', {phase: 'start'});
-  h.send(first, 'workhub:page-pane-drag', {phase: 'move', clientX: 1350, clientY: 920});
+  // Drag first onto bottom of second and commit -> vertical split, no remounts
+  h.callbacks.get(first).onPaneDrag({phase: 'start'});
+  h.callbacks.get(first).onPaneDrag({phase: 'move', clientX: 1350, clientY: 920});
   assert.equal(h.w.document.querySelector('.pane-layout-drop-preview')?.dataset.zone, 'bottom');
-  h.send(first, 'workhub:page-pane-drag', {phase: 'end'});
-  assert.equal(first.contentDocument, firstDoc);
-  assert.equal(second.contentDocument, secondDoc);
+  h.callbacks.get(first).onPaneDrag({phase: 'end'});
+  assert.equal(first, firstDoc);
+  assert.equal(second, secondDoc);
   assert.equal(parseFloat(second.style.top), 0);
   assert.equal(parseFloat(second.style.height), 50);
   assert.equal(parseFloat(first.style.top), 50);
@@ -820,7 +835,7 @@ test('pane keyboard shortcuts handle split, directional focus, maximize/restore 
   open(h, conversation('one'));
   open(h, conversation('two'), 'split');
   const [first, second] = visible(h);
-  const firstDoc = first.contentDocument, secondDoc = second.contentDocument;
+  const firstDoc = first, secondDoc = second;
   assert.equal(second.dataset.focused, 'true');
 
   // Focus left (Cmd+Opt+ArrowLeft)
@@ -832,12 +847,12 @@ test('pane keyboard shortcuts handle split, directional focus, maximize/restore 
   assert.deepEqual(visible(h), [first]);
   h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown', {key: 'Enter', metaKey: true, shiftKey: true, cancelable: true}));
   assert.deepEqual(visible(h), [first, second]);
-  assert.equal(first.contentDocument, firstDoc);
-  assert.equal(second.contentDocument, secondDoc);
+  assert.equal(first, firstDoc);
+  assert.equal(second, secondDoc);
 
   // Split down (Cmd+Shift+\) opens a new conversation draft directly
   h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown', {key: '|', code: 'Backslash', metaKey: true, shiftKey: true, cancelable: true}));
-  const third = h.frames().find(f => f !== h.workspace && f !== first && f !== second);
+  const third = h.pages().find(f => f !== h.workspace && f !== first && f !== second);
   assert.ok(third);
   h.ready(third);
   assert.deepEqual(visible(h), [first, second, third]);
@@ -873,7 +888,7 @@ test('persisted layout restores across restart, migrates legacy 3-column state, 
 
   const h = harness(t, '#/sessions', {bootstrapLayout: saved});
   h.ready(h.nav());
-  for (const frame of h.frames()) h.ready(frame);
+  for (const frame of h.pages()) h.ready(frame);
   const restored = visible(h);
   assert.equal(restored.length, 2);
   assert.equal(parseFloat(restored[0].style.height), 35);
@@ -881,31 +896,31 @@ test('persisted layout restores across restart, migrates legacy 3-column state, 
   assert.equal(restored[1].dataset.focused, 'true');
 
   // Narrow/short -> wide recovery preserves custom 35/65 ratio and blocks phantom drag in compact mode
-  const doc0 = restored[0].contentDocument, doc1 = restored[1].contentDocument;
+  const doc0 = restored[0], doc1 = restored[1];
   Object.defineProperty(h.w, 'innerHeight', {value: 500, configurable: true});
   h.w.dispatchEvent(new h.w.Event('resize'));
   assert.equal(visible(h).length, 1);
   assert.ok(h.w.document.getElementById('workspaceNarrowPanes'));
-  h.send(restored[1], 'workhub:page-pane-drag', {phase: 'start'});
+  h.callbacks.get(restored[1]).onPaneDrag({phase: 'start'});
   assert.equal(h.w.document.getElementById('workspacePages').hasAttribute('data-pane-dragging'), false);
   Object.defineProperty(h.w, 'innerHeight', {value: 1000, configurable: true});
   h.w.dispatchEvent(new h.w.Event('resize'));
   assert.equal(visible(h).length, 2);
   assert.equal(parseFloat(restored[0].style.height), 35);
-  assert.equal(restored[0].contentDocument, doc0);
-  assert.equal(restored[1].contentDocument, doc1);
+  assert.equal(restored[0], doc0);
+  assert.equal(restored[1], doc1);
 
   // Stale conversation-missing for a different session ID does NOT wipe active pane
-  h.send(restored[1], 'workhub:conversation-missing', {sessionId: 'stale-other', environment: 'local'});
+  h.callbacks.get(restored[1]).onMissing({sessionId: 'stale-other', environment: 'local'});
   assert.equal(visible(h).length, 2);
 
   // Matching missing/deleted conversation degrades only that pane to a fresh draft without harming sibling
-  h.send(restored[1], 'workhub:conversation-missing', {sessionId: 'two', environment: 'local'});
-  const degraded = h.frames().find(f => f !== h.workspace && f !== restored[0]);
+  h.callbacks.get(restored[1]).onMissing({sessionId: 'two', environment: 'local'});
+  const degraded = h.pages().find(f => f !== h.workspace && f !== restored[0]);
   assert.ok(degraded);
   h.ready(degraded);
   assert.deepEqual(visible(h), [restored[0], degraded]);
-  assert.equal(h.messages.get(degraded).findLast(m => m.type === 'workhub:page-restore').snapshot.conversation.creating, true);
+  assert.equal(h.last(degraded).snapshot.conversation.creating, true);
 
   // pagehide flushes layout to PUT /api/settings/pane-layout with keepalive: true
   h.w.dispatchEvent(new h.w.Event('pagehide'));
@@ -916,9 +931,9 @@ test('persisted layout restores across restart, migrates legacy 3-column state, 
   // Corrupt saved layout degrades gracefully to a fresh new conversation draft
   const corrupt = harness(t, '#/sessions', {savedLayout: '{corrupt-json'});
   corrupt.ready(corrupt.nav());
-  assert.equal(corrupt.frames().length, 1);
-  corrupt.ready(corrupt.frames()[0]);
-  assert.equal(corrupt.messages.get(corrupt.frames()[0]).findLast(m => m.type === 'workhub:page-restore').snapshot.conversation.creating, true);
+  assert.equal(corrupt.pages().length, 1);
+  corrupt.ready(corrupt.pages()[0]);
+  assert.equal(corrupt.last(corrupt.pages()[0]).snapshot.conversation.creating, true);
 
   // Legacy 3-column state migrates cleanly to binary tree
   const legacy = JSON.stringify({
@@ -927,7 +942,7 @@ test('persisted layout restores across restart, migrates legacy 3-column state, 
   });
   const migrated = harness(t, '#/sessions', {savedLayout: legacy});
   migrated.ready(migrated.nav());
-  for (const frame of migrated.frames()) migrated.ready(frame);
+  for (const frame of migrated.pages()) migrated.ready(frame);
   assert.equal(visible(migrated).length, 2);
   assert.equal(visible(migrated)[0].dataset.focused, 'true');
 });
@@ -937,10 +952,10 @@ for (const desktop of [false, true]) test(`global file search opens the right pr
   open(h,conversation('search-reader'));
   const reader=visible(h)[0];
   h.ready(reader);
-  const source=reader.src;
+
   h.search.navigate({route:'/files',environment:'remote',title:'权限.ts',file:{cwd:'/repo/worktree',projectId:'app',path:'src/权限.ts',git:false,mode:'all'}});
   assert.equal(visible(h).length,1);
-  assert.equal(reader.src,source);
+  assert.equal(visible(h)[0], reader);
   assert.equal(h.w.document.body.hasAttribute('data-right-panel-open'),true);
   assert.equal(h.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]').length,1);
   assert(h.w.document.querySelector('#workspaceRightPanel').textContent.includes('权限.ts'));
@@ -950,32 +965,32 @@ for (const desktop of [false, true]) test(`independent right multi-tab panel ope
   const h = harness(t, '#/projects', {desktop, width: 1800, height: 1000});
   open(h, conversation('one'));
   const reader = visible(h)[0];
-  const readerSource = reader.src;
+
   const file1 = {cwd:'/repo/feature',projectId:'p1',sessionId:'one',bindingId:'binding-2',path:'src/main.ts',line:23,git:true,mode:'all'};
   const file2 = {cwd:'/repo/other',projectId:'p2',sessionId:'one',path:'src/main.ts',git:true,mode:'working'};
-  h.send(reader, 'workhub:page-open', {placement:'split',snapshot:{route:'/files',environment:'remote',title:'main.ts',file:file1}});
+  h.callbacks.get(reader).onOpenPage({placement:'split',snapshot:{route:'/files',environment:'remote',title:'main.ts',file:file1}});
   // Conversation split stage stays pure single-pane; file opens in right multi-tab panel.
   assert.equal(visible(h).length, 1);
-  assert.equal(reader.src, readerSource);
+  assert.equal(visible(h)[0], reader);
   assert.equal(h.w.document.body.hasAttribute('data-right-panel-open'), true);
   assert.equal(h.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]').length, 1);
   assert.ok(h.w.document.querySelector('#workspaceRightPanel .file-browser'));
 
   // Opening a second file adds an independent second tab with context disambiguation for same filename.
-  h.send(reader, 'workhub:page-open', {placement:'split',snapshot:{route:'/files',environment:'local',title:'main.ts',file:file2}});
+  h.callbacks.get(reader).onOpenPage({placement:'split',snapshot:{route:'/files',environment:'local',title:'main.ts',file:file2}});
   const tabs = [...h.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]')];
   assert.equal(tabs.length, 2);
   assert.ok(tabs[0].querySelector('.right-panel-tab-context'));
   assert.ok(tabs[1].querySelector('.right-panel-tab-context'));
 
   // Switching conversations does NOT close or switch the independent right-panel tabs.
-  h.send(h.nav(), 'workhub:conversation-select', {snapshot: conversation('two')});
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('two'));
   assert.equal(h.w.document.body.hasAttribute('data-right-panel-open'), true);
   assert.equal(h.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]').length, 2);
   assert.equal(h.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]')[1].getAttribute('aria-selected'), 'true');
 
   // Reopening file1 at a new line focuses the existing tab without duplicating it.
-  h.send(reader, 'workhub:page-open', {placement:'split',snapshot:{route:'/files',environment:'remote',title:'main.ts',file:{...file1,line:48}}});
+  h.callbacks.get(reader).onOpenPage({placement:'split',snapshot:{route:'/files',environment:'remote',title:'main.ts',file:{...file1,line:48}}});
   assert.equal(h.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]').length, 2);
   assert.equal(h.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]')[0].getAttribute('aria-selected'), 'true');
 
@@ -989,7 +1004,7 @@ for (const desktop of [false, true]) test(`independent right multi-tab panel ope
 
   const restored = harness(t, '#/sessions', {savedLayout:JSON.stringify(saved), width:1800});
   restored.ready(restored.nav());
-  for (const frame of restored.frames()) restored.ready(frame);
+  for (const frame of restored.pages()) restored.ready(frame);
   assert.equal(restored.w.document.body.hasAttribute('data-right-panel-open'), true);
   assert.equal(restored.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]').length, 2);
 
@@ -1014,29 +1029,29 @@ test('sidebar drag-to-split lays out multi-pane groups and moving a conversation
   const first = visible(h)[0];
 
   // Drag conversation 'two' from sidebar onto the right edge of single pane 'one' -> auto splits!
-  h.send(h.nav(), 'workhub:conversation-drag', {phase: 'start', snapshot: conversation('two'), clientX: 50, clientY: 120});
-  h.send(h.nav(), 'workhub:conversation-drag', {phase: 'move', clientX: 1600, clientY: 500});
+  h.callbacks.get(h.nav()).onConversationDrag({phase: 'start', snapshot: conversation('two'), clientX: 50, clientY: 120});
+  h.callbacks.get(h.nav()).onConversationDrag({phase: 'move', clientX: 1600, clientY: 500});
   const preview = h.w.document.querySelector('.pane-layout-drop-preview');
   assert.ok(preview);
   assert.equal(preview.dataset.zone, 'right');
-  h.send(h.nav(), 'workhub:conversation-drag', {phase: 'end', clientX: 1600, clientY: 500});
-  const second = h.frames().find(f => f !== h.workspace && f !== first);
+  h.callbacks.get(h.nav()).onConversationDrag({phase: 'end', clientX: 1600, clientY: 500});
+  const second = h.pages().find(f => f !== h.workspace && f !== first);
   assert.ok(second);
   h.ready(second);
   assert.deepEqual(visible(h), [first, second]);
 
   // Switch to standalone conversation 'three' -> group (one+two) stays preserved in memory.
-  h.send(h.nav(), 'workhub:conversation-select', {snapshot: conversation('three')});
-  const third = h.frames().find(f => f !== h.workspace && f !== first && f !== second);
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('three'));
+  const third = h.pages().find(f => f !== h.workspace && f !== first && f !== second);
   assert.ok(third);
   h.ready(third);
   assert.deepEqual(visible(h), [third]);
 
   // Drag 'one' from sidebar onto the bottom edge of 'three' -> forms group (three+one) AND dissolves former group (one+two)!
-  h.send(h.nav(), 'workhub:conversation-drag', {phase: 'start', snapshot: conversation('one'), clientX: 50, clientY: 80});
-  h.send(h.nav(), 'workhub:conversation-drag', {phase: 'move', clientX: 900, clientY: 920});
+  h.callbacks.get(h.nav()).onConversationDrag({phase: 'start', snapshot: conversation('one'), clientX: 50, clientY: 80});
+  h.callbacks.get(h.nav()).onConversationDrag({phase: 'move', clientX: 900, clientY: 920});
   assert.equal(h.w.document.querySelector('.pane-layout-drop-preview').dataset.zone, 'bottom');
-  h.send(h.nav(), 'workhub:conversation-drag', {phase: 'end', clientX: 900, clientY: 920});
+  h.callbacks.get(h.nav()).onConversationDrag({phase: 'end', clientX: 900, clientY: 920});
   assert.equal(visible(h).length, 2);
   assert.ok(visible(h).includes(third) && visible(h).includes(first));
   assert.equal(parseFloat(third.style.top), 0);
@@ -1044,11 +1059,11 @@ test('sidebar drag-to-split lays out multi-pane groups and moving a conversation
   assert.equal(h.w.document.querySelectorAll('.pane-layout-divider[data-direction="vertical"]').length, 1);
 
   // Clicking 'two' now opens 'two' as a standalone single pane because its former group dissolved.
-  h.send(h.nav(), 'workhub:conversation-select', {snapshot: conversation('two')});
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('two'));
   assert.deepEqual(visible(h), [second]);
 
   // Clicking 'three' restores the new (three+one) vertical split group intact!
-  h.send(h.nav(), 'workhub:conversation-select', {snapshot: conversation('three')});
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('three'));
   assert.equal(visible(h).length, 2);
   assert.ok(visible(h).includes(third) && visible(h).includes(first));
   assert.equal(parseFloat(third.style.top), 0);
@@ -1064,24 +1079,24 @@ for (const desktop of [false, true]) test(`global creation always opens a new ma
   const second = visible(h)[1];
   assert.deepEqual(visible(h), [first, second]);
 
-  Object.assign(h.nav().contentWindow.WorkHubPage, {
+  Object.assign(h.sidebar, {
     canCreateConversation: true,
     createConversation(placement) {
       assert.equal(placement, 'current');
-      h.send(h.nav(), 'workhub:page-open', {create:true, placement, snapshot:{route:'/sessions',environment:'local',conversation:{scope:{kind:'all'},creating:true,selected:null,pane:'detail'}}});
+      h.callbacks.get(h.nav()).onOpenPage({create:true, placement, snapshot:{route:'/sessions',environment:'local',conversation:{scope:{kind:'all'},creating:true,selected:null,pane:'detail'}}});
     },
   });
   h.w.dispatchEvent(new h.w.Event('resize'));
   h.chrome.at(-1).props.createConversation('current');
-  const newDraft = h.frames().find(f => f !== h.workspace && f !== first && f !== second);
+  const newDraft = h.pages().find(f => f !== h.workspace && f !== first && f !== second);
   assert.ok(newDraft, 'global creation mounts a new maximized standalone conversation draft');
   h.ready(newDraft);
   assert.deepEqual(visible(h), [newDraft]);
   assert.equal(h.w.document.querySelectorAll('.pane-layout-divider').length, 0);
-  assert.equal(h.messages.get(newDraft).findLast(m => m.type === 'workhub:page-restore').snapshot.conversation.creating, true);
+  assert.equal(h.last(newDraft).snapshot.conversation.creating, true);
 
   // Clicking 'one' in sidebar restores the preserved (one+two) multi-pane group!
-  h.send(h.nav(), 'workhub:conversation-select', {snapshot: conversation('one')});
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('one'));
   assert.deepEqual(visible(h), [first, second]);
   assert.equal(h.w.document.querySelectorAll('.pane-layout-divider').length, 1);
 });
@@ -1103,10 +1118,10 @@ for (const desktop of [false, true]) test(`shared pane split controls open conve
   const header = () => hostContainer.querySelector('.pane-layout-empty .pane-layout-header');
   assert.equal(header().querySelectorAll('[data-pane-action]').length, 1);
   header().querySelector('[data-pane-action="split-right"]').click();
-  const splitRightFrame = h.frames().find(f => f !== h.workspace && f !== first);
+  const splitRightFrame = h.pages().find(f => f !== h.workspace && f !== first);
   assert.ok(splitRightFrame);
   h.ready(splitRightFrame);
-  assert.equal(h.messages.get(splitRightFrame).findLast(m => m.type === 'workhub:page-restore').snapshot.conversation.scope.id, 'app');
+  assert.equal(h.last(splitRightFrame).snapshot.conversation.scope.id, 'app');
   const trigger = header().querySelector('[data-pane-menu-trigger]');
   trigger.focus();
   trigger.dispatchEvent(new h.w.KeyboardEvent('keydown', {key:'ArrowDown',bubbles:true,cancelable:true}));
@@ -1122,7 +1137,7 @@ for (const desktop of [false, true]) test(`shared pane split controls open conve
   const down = [...header().querySelectorAll('[role="menuitem"]')].find(item => item.textContent === '向下分屏');
   assert.equal(down.disabled, false);
   down.click();
-  const splitDownFrame = h.frames().find(f => f !== h.workspace && f !== first && f !== splitRightFrame);
+  const splitDownFrame = h.pages().find(f => f !== h.workspace && f !== first && f !== splitRightFrame);
   assert.ok(splitDownFrame);
   h.ready(splitDownFrame);
   assert.equal(h.w.document.querySelectorAll('.pane-layout-divider[data-direction="vertical"]').length, 1);
@@ -1134,19 +1149,19 @@ test('sidebar add and pane header share the six-pane limit', t => {
   const h = harness(t, '#/projects', {width: 16000, height: 3000});
   open(h, conversation('one'));
   for (const id of ['two', 'three', 'four', 'five', 'six']) {
-    h.send(h.nav(), 'workhub:conversation-add', {snapshot: conversation(id)});
-    const created = h.frames().find(f => f !== h.workspace && !h.messages.has(f));
+    h.callbacks.get(h.nav()).onAddConversation(conversation(id));
+    const created = h.pages().find(f => f !== h.workspace && !h.readySet.has(f));
     assert.ok(created, id);
     h.ready(created);
   }
   assert.equal(visible(h).length, 6);
-  assert.equal(h.messages.get(h.nav()).findLast(m => m.type === 'workhub:conversation-group').full, true);
-  h.send(h.nav(), 'workhub:conversation-add', {snapshot: conversation('seven')});
+  assert.equal(h.renders.get(h.nav()).findLast(item=>item.sessions).full, true);
+  h.callbacks.get(h.nav()).onAddConversation(conversation('seven'));
   assert.equal(visible(h).length, 6);
   const first = visible(h)[0];
-  h.send(h.nav(), 'workhub:conversation-add', {snapshot: conversation('one')});
+  h.callbacks.get(h.nav()).onAddConversation(conversation('one'));
   assert.equal(first.dataset.focused, 'true');
-  h.send(first, 'workhub:page-pane-command', {command:'split-down'});
+  h.callbacks.get(first).onPaneCommand('split-down');
   assert.equal(visible(h).length, 6);
 });
 
@@ -1157,14 +1172,14 @@ for (const desktop of [false, true]) test(`project drops create independent proj
   h.w.WorkHubLayout.conversationDefaults.get = () => 'terminal';
   const project = {id:'project-remote',cwd:'/srv/repo',environment:'remote',name:'Remote project'};
   const drop = (x,y) => {
-    h.send(h.nav(),'workhub:project-drag',{phase:'start',project,clientX:50,clientY:120});
-    h.send(h.nav(),'workhub:project-drag',{phase:'move',clientX:x,clientY:y});
-    h.send(h.nav(),'workhub:project-drag',{phase:'end',clientX:x,clientY:y});
+    h.callbacks.get(h.nav()).onProjectDrag({phase:'start',project,clientX:50,clientY:120});
+    h.callbacks.get(h.nav()).onProjectDrag({phase:'move',clientX:x,clientY:y});
+    h.callbacks.get(h.nav()).onProjectDrag({phase:'end',clientX:x,clientY:y});
   };
   drop(1600,500);
-  const second = h.frames().find(f => f !== h.workspace && !h.messages.has(f));
+  const second = h.pages().find(f => f !== h.workspace && !h.readySet.has(f));
   assert.ok(second); h.ready(second);
-  const snapshot = h.messages.get(second).findLast(m=>m.type==='workhub:page-restore').snapshot;
+  const snapshot = h.last(second).snapshot;
   assert.equal(snapshot.route,'/sessions');
   assert.equal(snapshot.environment,'remote');
   assert.equal(snapshot.conversation.creating,true);
@@ -1174,7 +1189,7 @@ for (const desktop of [false, true]) test(`project drops create independent proj
   assert.equal(visible(h).length,2);
   // A center drop creates another reader, preserving the first unsent draft.
   drop(1350,500);
-  const third=h.frames().find(f=>f!==h.workspace&&!h.messages.has(f));
+  const third=h.pages().find(f=>f!==h.workspace&&!h.readySet.has(f));
   assert.ok(third); h.ready(third);
   assert.equal(visible(h).length,2);
   assert(first.isConnected && second.isConnected && second.hidden);
@@ -1186,32 +1201,32 @@ test('rejected cross-group replacement preserves the source group', t => {
   const h=harness(t);
   open(h,conversation('one')); open(h,conversation('two'),'split');
   const pair=visible(h);
-  h.send(h.nav(),'workhub:conversation-select',{snapshot:conversation('three')});
-  const third=h.frames().find(f=>f!==h.workspace&&!h.messages.has(f)); h.ready(third);
-  third.contentWindow.WorkHubPage.canClose=()=>false;
-  h.send(h.nav(),'workhub:conversation-drag',{phase:'start',snapshot:conversation('one')});
-  h.send(h.nav(),'workhub:conversation-drag',{phase:'end',clientX:900,clientY:500});
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('three'));
+  const third=h.pages().find(f=>f!==h.workspace&&!h.readySet.has(f)); h.ready(third);
+  h.callbacks.get(third).onCanCloseChange(false);
+  h.callbacks.get(h.nav()).onConversationDrag({phase:'start',snapshot:conversation('one')});
+  h.callbacks.get(h.nav()).onConversationDrag({phase:'end',clientX:900,clientY:500});
   assert.deepEqual(visible(h),[third]);
-  third.contentWindow.WorkHubPage.canClose=()=>true;
-  h.send(h.nav(),'workhub:conversation-select',{snapshot:conversation('two')});
+  h.callbacks.get(third).onCanCloseChange(true);
+  h.callbacks.get(h.nav()).onSelectConversation(conversation('two'));
   assert.deepEqual(visible(h),pair);
 });
 
 test('project cancellation restores resource navigation and blocked edges never replace a pane', t => {
   const h=harness(t,'#/projects',{width:650,height:800});
   const project={id:'p1',cwd:'/repo',environment:'local',name:'Project'};
-  h.send(h.nav(),'workhub:project-drag',{phase:'start',project});
-  h.send(h.nav(),'workhub:project-drag',{phase:'move',clientX:600,clientY:400});
-  h.send(h.nav(),'workhub:project-drag',{phase:'cancel'});
+  h.callbacks.get(h.nav()).onProjectDrag({phase:'start',project});
+  h.callbacks.get(h.nav()).onProjectDrag({phase:'move',clientX:600,clientY:400});
+  h.callbacks.get(h.nav()).onProjectDrag({phase:'cancel'});
   assert.equal(h.workspace.hidden,false);
   open(h,conversation('one'));
   const first=visible(h)[0];
-  h.send(h.nav(),'workhub:project-drag',{phase:'start',project});
-  h.send(h.nav(),'workhub:project-drag',{phase:'move',clientX:645,clientY:400});
+  h.callbacks.get(h.nav()).onProjectDrag({phase:'start',project});
+  h.callbacks.get(h.nav()).onProjectDrag({phase:'move',clientX:645,clientY:400});
   const preview=h.w.document.querySelector('.pane-layout-drop-preview');
   assert.equal(preview.dataset.zone,'right');
   assert.equal(preview.dataset.disabled,'true');
-  h.send(h.nav(),'workhub:project-drag',{phase:'end',clientX:645,clientY:400});
+  h.callbacks.get(h.nav()).onProjectDrag({phase:'end',clientX:645,clientY:400});
   assert.deepEqual(visible(h),[first]);
 });
 
@@ -1219,17 +1234,17 @@ test('internal moves reject a candidate that squeezes another branch below its m
   const h=harness(t,'#/projects',{width:1200,height:1000});
   open(h,conversation('one'));open(h,conversation('two'),'split');
   const [first,second]=visible(h);
-  h.send(first,'workhub:page-pane-command',{command:'split-down'});
-  const third=h.frames().find(f=>f!==h.workspace&&!h.messages.has(f));h.ready(third);
-  h.send(second,'workhub:page-pane-command',{command:'split-down'});
-  const fourth=h.frames().find(f=>f!==h.workspace&&!h.messages.has(f));h.ready(fourth);
+  h.callbacks.get(first).onPaneCommand('split-down');
+  const third=h.pages().find(f=>f!==h.workspace&&!h.readySet.has(f));h.ready(third);
+  h.callbacks.get(second).onPaneCommand('split-down');
+  const fourth=h.pages().find(f=>f!==h.workspace&&!h.readySet.has(f));h.ready(fourth);
   const before=visible(h);
-  h.send(third,'workhub:page-pane-drag',{phase:'start'});
-  h.send(third,'workhub:page-pane-drag',{phase:'move',clientX:1195,clientY:250});
+  h.callbacks.get(third).onPaneDrag({phase:'start'});
+  h.callbacks.get(third).onPaneDrag({phase:'move',clientX:1195,clientY:250});
   const preview=h.w.document.querySelector('.pane-layout-drop-preview');
   assert.equal(preview.dataset.zone,'right');
   assert.equal(preview.dataset.disabled,'true');
-  h.send(third,'workhub:page-pane-drag',{phase:'end'});
+  h.callbacks.get(third).onPaneDrag({phase:'end'});
   assert.deepEqual(visible(h),before);
   assert.equal(h.w.document.querySelectorAll('.pane-layout-divider').length,3);
 });
@@ -1252,18 +1267,19 @@ test('a working-details popover keeps Escape ahead of the compact navigator', t 
 for (const desktop of [false,true]) test(`resource pages preserve conversations, pins, view state and focus geometry (desktop=${desktop})`, async t => {
   const h=harness(t,'#/sessions',{desktop,width:1800});
   open(h,conversation('resource-reader'));
-  const reader=visible(h)[0], document=reader.contentDocument;
+  const reader=visible(h)[0];
   openSide(h,{route:'/projects',environment:'local',title:'Projects'});
-  const list=h.w.document.querySelector('.resource-page-frame');
-  h.ready(list);
-  h.send(list,'workhub:page-state',{snapshot:{route:'/projects',environment:'local',title:'Projects',resourceView:{search:'fixture',filter:'dirty',scrollTop:123}}});
-  h.send(list,'workhub:page-open',{snapshot:{route:'/projects/app',environment:'local',title:'App'}});
-  const project=h.w.document.querySelectorAll('.resource-page-frame')[1];
-  h.ready(project);
+  assert(h.w.document.querySelector('.resource-direct-host'));
+  const resourceProps=h.rightPanels.at(-1);
+  const listId=resourceProps.state.tabs[0].id;
+  resourceProps.onPageState(listId,{route:'/projects',environment:'local',title:'Projects',resourceView:{search:'fixture',filter:'dirty',scrollTop:123}});
+  resourceProps.onPageOpen({snapshot:{route:'/projects/app',environment:'local',title:'App'}});
+  const project=h.w.document.querySelectorAll('.resource-direct-host')[1];
+  assert(project);
   assert.deepEqual(visible(h),[reader]);
-  assert.equal(reader.contentDocument,document);
+  assert(reader.isConnected);
   assert.equal(h.w.document.querySelectorAll('.right-panel-tab').length,2);
-  h.send(list,'workhub:page-open',{snapshot:{route:'/projects/app',environment:'local',title:'Renamed App'}});
+  resourceProps.onPageOpen({snapshot:{route:'/projects/app',environment:'local',title:'Renamed App'}});
   assert.equal(h.w.document.querySelectorAll('.right-panel-tab').length,2);
   const action=text=>[...h.w.document.querySelectorAll('.resource-tab-menu-body button')].find(button=>button.textContent===text);
   action('固定标签页').click();
@@ -1275,39 +1291,44 @@ for (const desktop of [false,true]) test(`resource pages preserve conversations,
   const expanded=h.w.document.body.style.getPropertyValue('--workspace-right-panel-width');
   display('专注资源工作区').click();
   assert(h.w.document.body.hasAttribute('data-resource-focus'));
-  assert.equal(reader.contentDocument,document);
+  assert(reader.isConnected);
   display('退出专注模式').click();
   assert(!h.w.document.body.hasAttribute('data-resource-focus'));
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-right-panel-width'),expanded);
   assert.equal(display('扩展资源工作区').getAttribute('aria-pressed'),'true');
   open(h,conversation('other-reader'));
   assert.equal(h.w.document.querySelectorAll('.right-panel-tab').length,2);
-  h.send(visible(h)[0],'workhub:conversation-missing',{sessionId:'other-reader',environment:'local'});
+  h.callbacks.get(visible(h)[0]).onMissing({sessionId:'other-reader',environment:'local'});
   assert.equal(h.w.document.querySelectorAll('.right-panel-tab').length,2);
   await new Promise(resolve=>setTimeout(resolve,270));
   const saved=JSON.parse(h.w.localStorage.getItem('workhub:pane-layout:v1:default'));
   assert.deepEqual(saved.rightPanel.tabs.map(tab=>tab.kind),['project','issue-list']);
   assert.equal(saved.rightPanel.tabs[0].pinned,true);
   const restored=harness(t,'#/sessions',{desktop,savedLayout:JSON.stringify(saved)});
-  assert.equal(restored.w.document.querySelectorAll('.resource-page-frame').length,2);
+  assert.equal(restored.w.document.querySelectorAll('.resource-view').length,2);
+  assert.equal(restored.w.document.querySelectorAll('.resource-direct-host').length,2);
+  assert.equal(restored.w.document.querySelectorAll('[data-resource-direct="issues"]').length,1);
 });
 
 test('task workspace opens parallel conversations beside the docked task and hides companion panel on management views', t => {
   const h = harness(t, '#/tasks/task-1', {desktop:true, width:1800});
-  assert.equal(visible(h)[0], h.workspace);
-  h.send(h.workspace, 'workhub:conversations-open', {
+  assert.equal(h.workspace, h.mainView);
+  assert.equal(h.mainView.hidden, false);
+  h.mainWorkspaces.at(-1).props.onConversationsOpen({
+    type: 'workhub:conversations-open',
     snapshots: [conversation('task-chat-1'), conversation('task-chat-2')],
     dockResource: {route:'/tasks/task-1', environment:'local', title:'Order refactor'},
   });
-  if (h.nav() && !h.messages.has(h.nav())) h.ready(h.nav());
-  for (const frame of h.frames()) if (!h.messages.has(frame)) h.ready(frame);
+  if (h.nav() && !h.readySet.has(h.nav())) h.ready(h.nav());
+  for (const frame of h.pages()) if (!h.readySet.has(frame)) h.ready(frame);
   assert.equal(visible(h).length, 2, 'task conversations open side by side in split panes');
   assert.equal(h.w.document.getElementById('workspaceRightPanel').hidden, false, 'owning task docks beside conversations');
   assert.equal(h.w.document.querySelector('[data-resource-kind="task"] .right-panel-tab-title')?.textContent, 'Order refactor');
   assert.equal(h.rightPanels.at(-1).state.docked, true);
   // Switching to a primary management page hides the companion panel without losing its tabs.
   h.chrome.at(-1).props.navigate('issues');
-  assert.equal(visible(h)[0], h.workspace);
+  assert.equal(h.mainView.hidden, false);
+  assert.equal(h.mainWorkspaces.at(-1).props.snapshot.route, '/issues');
   assert.equal(h.w.document.getElementById('workspaceRightPanel').hidden, true);
   // Returning to Conversations restores both the split conversations and docked task console.
   h.chrome.at(-1).props.navigate('sessions');
@@ -1319,16 +1340,16 @@ test('resizing a nested split only prepares the readers whose width changes', t 
   const h = harness(t);
   open(h, conversation('first'));
   const first = visible(h)[0];
-  h.send(first,'workhub:page-pane-command',{command:'split-down'});
+  h.callbacks.get(first).onPaneCommand('split-down');
   const second = visible(h).find(frame => frame !== first);
   h.ready(second);
-  h.send(second,'workhub:page-pane-command',{command:'split-right'});
+  h.callbacks.get(second).onPaneCommand('split-right');
   const third = visible(h).find(frame => frame !== first && frame !== second);
   h.ready(third);
   const phases = new Map();
   for (const frame of [first,second,third]) {
     phases.set(frame,[]);
-    frame.contentWindow.addEventListener('workhub:reader-resize',event => phases.get(frame).push(event.detail));
+    frame.addEventListener('workhub:reader-resize',event => phases.get(frame).push(event.detail));
   }
   const props = h.layouts.at(-1), outer = props.layout.root, nested = outer.children[1];
   assert.equal(outer.direction,'vertical');

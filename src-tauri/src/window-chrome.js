@@ -2,8 +2,7 @@
 (function initializeWindowChrome(platform) {
   'use strict';
   const overlay = platform === 'macos' || platform === 'windows';
-  // Business pages live in same-origin page iframes. Invoke through the host
-  // frame so a child frame never needs a separate native bridge or capability.
+  // Only the top-level shell owns native controls and the Tauri bridge.
   let host;
   try {
     host = window.top;
@@ -164,9 +163,9 @@
       if (!geometry) continue;
       const viewport = intersect(geometry.box, {left:0, top:0, right:innerWidth, bottom:innerHeight});
       if (!viewport) continue;
-      const root = document.documentElement;
+      const root = header.closest(".workspace-page") || document.documentElement;
       const pane = conversationSurface && (header.matches('.pane-layout-header[data-draggable]') ||
-        (header.matches('.conversation-surface-header') && window !== host && root.hasAttribute('data-workspace-pane') &&
+        (header.matches('.conversation-surface-header') && root.hasAttribute('data-workspace-pane') &&
           !root.hasAttribute('data-workspace-zoomed') && !root.hasAttribute('data-workspace-compact')));
       const xs = new Set([viewport.left, viewport.right]), ys = new Set([viewport.top, viewport.bottom]);
       if (geometry.window) {
@@ -196,6 +195,7 @@
       for (const rect of rects) {
         const node = document.createElement('span');
         node.dataset.dragKind = rect.kind;
+        if (conversationSurface && root.id) node.dataset.paneId = root.id;
         Object.assign(node.style, {left:`${rect.left}px`, top:`${rect.top}px`, width:`${rect.right - rect.left}px`, height:`${rect.bottom - rect.top}px`});
         layer.append(node);
       }

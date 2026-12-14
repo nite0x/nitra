@@ -22,10 +22,14 @@ import (
 )
 
 type Service struct {
+	composerMu     sync.Mutex
+	composerExpiry time.Time
+	methods        map[string]bool
 	chatRuntime
 	controlCoordinator
 	Execution         *execution.Service
 	AssistantMCP      []string
+	TrackBackground   func(context.Context, BackgroundLaunch) string
 	Memory            *memory.Service
 	InstructionStore  *store.Store
 	PromptInspector   agentprompt.Inspector

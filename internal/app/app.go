@@ -57,6 +57,9 @@ func openAppForExecution(dataDir, root string, remote *execution.Client) (*App, 
 	a.Issues = issue.New(env.Store, env.DataDir)
 	a.Tasks = task.New(env.Store)
 	if remote == nil {
+		if canTrackProcesses {
+			sessions.TrackBackground = a.trackAgentBackground
+		}
 		if runtime.GOOS == "darwin" {
 			a.openWorkspaceFile = platform.OpenMacFile
 		}

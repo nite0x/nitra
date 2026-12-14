@@ -18,14 +18,14 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
   }
   const page = await context.newPage();
   await page.goto(app.url);
-  const nav = page.frameLocator('.workspace-navigation-frame');
+  const nav = page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  const reader = page.locator('iframe.workspace-page:visible');
-  const editor = reader.contentFrame().locator('textarea.aui-composer-input');
+  const reader = page.locator('.workspace-page:visible');
+  const editor = reader.locator('textarea.aui-composer-input');
   await editor.fill('Retain my conversation while configuring issue sources');
   const retained = await reader.elementHandle();
   await page.locator('.window-destinations [data-view="issues"]').click();
-  const issues = page.locator('#page-workspace').contentFrame();
+  const issues = page.locator('#workspaceMainView');
   await expect(issues.locator('#issueListSearch')).toBeVisible();
   assert(await issues.locator('#issueListSearch').evaluate(input => {
     const bounds = input.getBoundingClientRect();
@@ -33,19 +33,19 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
     return bounds.left + Number.parseFloat(getComputedStyle(input).paddingLeft) >= icon.right + 6;
   }), 'Issue search text must clear its search icon');
   await issues.getByRole('button',{name:'来源设置',exact:true}).click();
-  const settings = page.locator('#page-workspace').contentFrame();
+  const settings = page.locator('#workspaceMainView');
   const checkSection = async id => {
     const heading = settings.locator(`#${id}-title`);
     await expect(heading).toBeInViewport();
     await expect(settings.getByRole('heading',{name:'设置',exact:true})).toBeInViewport();
     await expect(settings.locator(`[data-settings-section="${id}"]`)).toBeInViewport();
-    const geometry = await settings.locator('body').evaluate(() => ({
+    const geometry = await page.evaluate(() => ({
       rootScroll:[scrollX,scrollY],
-      clippedScroll:['body','.shell','main','#settingsPage','.settings-shell','.settings-layout'].map(selector => {
+      clippedScroll:['body','#workspaceMainView','#settingsPage','.settings-shell','.settings-layout'].map(selector => {
         const node = document.querySelector(selector);
         return [node.scrollLeft,node.scrollTop];
       }),
-      header:document.querySelector('.desktop-pane-header').getBoundingClientRect().top,
+      header:document.querySelector('#settingsPage .desktop-pane-header').getBoundingClientRect().top,
       overflow:document.documentElement.scrollWidth > innerWidth,
     }));
     assert.deepEqual(geometry.rootScroll,[0,0]);
@@ -122,10 +122,13 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
     assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height);
     await usage.press('Escape');
     await expect(popup).toBeHidden();
-    for (const id of ['settings-general','settings-conversation','settings-issue-sources','settings-diagnostics','settings-general']) {
+    for (const id of ['settings-general','settings-conversation','settings-defaults','settings-instructions','settings-environment','settings-access','settings-issue-sources','settings-diagnostics','settings-general']) {
       await settings.locator(`[data-settings-section="${id}"]`).click();
       await checkSection(id);
+      await expect(settings.locator(`[data-settings-section="${id}"]`)).toHaveAttribute('aria-current','location');
     }
+    const padding = await settings.locator('#settings-general .settings-card').first().evaluate(card => parseFloat(getComputedStyle(card).paddingTop));
+    assert(padding > 0, 'Settings controls should have space inside their group');
     const directory = process.env.YOLU_TEST_ARTIFACT_DIR;
     if (directory) {
       await mkdir(directory,{recursive:true});
@@ -135,6 +138,20 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
   await page.locator('.window-sidebar-footer [data-view="settings"]').click();
   await expect(editor).toHaveValue('Retain my conversation while configuring issue sources');
   assert(await retained.evaluate(node => node.isConnected && !node.hidden));
+  await page.setViewportSize({width:1440,height:900});
   await page.locator('.window-sidebar-footer [data-view="settings"]').click();
   await expect(settings.getByRole('heading',{name:'设置',exact:true})).toBeInViewport();
+  await settings.locator('[data-settings-section="settings-general"]').click();
+  const sidebarList = nav.locator('#sessionBrowserList');
+  await expect(nav.locator('#sessionBrowserScopeBar')).toBeHidden();
+  await expect(settings.locator('#sidebarProjectDisplayOptions')).toBeVisible();
+  await settings.locator('#sidebarProjectDisplayOptions input[name="counts"]').click();
+  await expect(sidebarList).not.toHaveAttribute('data-hide-project-counts');
+  await settings.locator('#sidebarProjectDisplayOptions input[name="recent"]').click();
+  await expect(nav.locator('[data-collection="recent"]')).toHaveCount(0);
+  await settings.locator('#sidebarListModeGroup label', {hasText:'按时间'}).click();
+  await expect(settings.locator('#sidebarProjectDisplayOptions')).toHaveCount(0);
+  await expect(nav.locator('.session-browser-items-flat')).toBeVisible();
+  await settings.locator('#sidebarListModeGroup label', {hasText:'分组'}).click();
+  await expect(settings.locator('#sidebarProjectDisplayOptions')).toBeVisible();
 });

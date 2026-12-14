@@ -1,0 +1,101 @@
+import type {
+  SidebarGroupState,
+  SidebarNavigationHandle,
+  SidebarNavigationHost,
+} from "@/features/conversations/list/sidebar-controller"
+
+interface SidebarNavModule {
+  mountSidebarNavigation: (
+    container: HTMLElement,
+    host: SidebarNavigationHost,
+  ) => SidebarNavigationHandle
+}
+
+let loading: Promise<SidebarNavModule> | undefined
+
+function load() {
+  if (!loading) {
+    const path = "/ui/sidebar-nav.js"
+    loading = import(/* @vite-ignore */ path).catch((error) => {
+      loading = undefined
+      throw error
+    }) as Promise<SidebarNavModule>
+  }
+  return loading
+}
+
+export function createSidebarNavigation(
+  container: HTMLElement,
+  host: SidebarNavigationHost,
+): SidebarNavigationHandle {
+  let instance: SidebarNavigationHandle | undefined
+  let disposed = false
+  let pendingVisible = true
+  let pendingGroup: SidebarGroupState | undefined
+  let pendingRoute: string | undefined
+  const readOnly =
+    document.querySelector<HTMLMetaElement>('meta[name="session-mode"]')?.content === "read-only"
+
+  void load()
+    .then((module) => {
+      if (disposed) return
+      instance = module.mountSidebarNavigation(container, host)
+      instance.setVisible(pendingVisible)
+      if (pendingRoute) instance.setRoute(pendingRoute)
+      if (pendingGroup) instance.setGroupState(pendingGroup)
+    })
+    .catch(() => {})
+
+  return {
+    get canCreateConversation() {
+      return instance ? instance.canCreateConversation : !readOnly
+    },
+    setVisible(visible) {
+      pendingVisible = visible
+      instance?.setVisible(visible)
+    },
+    setGroupState(detail) {
+      pendingGroup = detail
+      instance?.setGroupState(detail)
+    },
+    setRoute(route) {
+      pendingRoute = route
+      instance?.setRoute(route)
+    },
+    createConversation(placement, environment) {
+      if (instance) {
+        instance.createConversation(placement, environment)
+        return
+      }
+      if (readOnly) return
+      host.onOpenPage({
+        create: true,
+        placement,
+        snapshot: {
+          route: "/sessions",
+          environment: environment || "local",
+          title: "",
+          conversation: {
+            scope: {kind: "all"},
+            selected: null,
+            creating: true,
+            pane: "detail",
+          },
+        },
+      })
+    },
+    recentConversations(limit) {
+      return instance?.recentConversations(limit) || []
+    },
+    refresh(force) {
+      return instance ? instance.refresh(force) : Promise.resolve("updated")
+    },
+    refreshTerminals(force) {
+      return instance ? instance.refreshTerminals(force) : Promise.resolve()
+    },
+    dispose() {
+      disposed = true
+      instance?.dispose()
+    },
+  }
+}

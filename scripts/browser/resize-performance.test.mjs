@@ -20,21 +20,21 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the nav
   await app.request(base+'/chat','POST',{text:passage,request_id:'wrap-drag',allow_shared:true});
   await expect.poll(async()=>(await app.request(base+'/chat')).busy).toBe(false);
   await page.goto(app.url);
-  const nav=page.frameLocator('.workspace-navigation-frame');
+  const nav=page.locator('#workspaceSharedList');
   const row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
   await row(app.sessions[0].id).click();
-  const readers=page.locator('iframe.workspace-page:visible');
-  const draft=readers.first().contentFrame().locator('textarea.aui-composer-input');
+  const readers=page.locator('.workspace-page:visible');
+  const draft=readers.first().locator('textarea.aui-composer-input');
   await draft.fill('Retain this draft across the drag');
   const drag=async (handle,label) => {
     const reader=await readers.first().elementHandle();
-    const current=()=>reader.evaluate(el=>el.contentWindow.innerWidth);
+    const current=()=>reader.evaluate(el=>el.clientWidth);
     const before=await current();
-    const navWidth=()=>nav.locator('.sidebar').evaluate(el=>el.getBoundingClientRect().width);
+    const navWidth=()=>nav.evaluate(el=>el.getBoundingClientRect().width);
     const sidebarStart=label==='sidebar'?await navWidth():0;
     const box=await handle.boundingBox(), x=box.x+box.width/2, y=box.y+box.height/2;
     await page.mouse.move(x,y);await page.mouse.down();
-    const text=readers.first().contentFrame().locator('[data-role=user]').getByText(passage.trim(),{exact:true});
+    const text=readers.first().locator('[data-role=user]').getByText(passage.trim(),{exact:true});
     const lineCount=()=>text.evaluate(el=>{
       const range=el.ownerDocument.createRange();range.selectNodeContents(el);
       return new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size;
@@ -55,7 +55,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the nav
     return sizes.size;
   };
   const sidebar=await drag(page.locator('.workspace-shared-list-resize'),'sidebar');
-  await readers.first().contentFrame().locator('[data-pane-action=split-right]').first().click();
+  await readers.first().locator('[data-pane-action=split-right]').first().click();
   await expect(readers).toHaveCount(2);
   // In an odd-width stage the extra pixel belongs to exactly one reader.
   await page.setViewportSize({width:1441,height:900});
@@ -85,31 +85,30 @@ for(const entry of ['browser','desktop-chrome']) test(`${entry} long conversatio
     await route.fulfill({json:{...body,entries:resizeEntries,next_cursor:null,has_user_message:true}});
   });
   await page.goto(app.url);
-  const nav=page.frameLocator('.workspace-navigation-frame'), row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
+  const nav=page.locator('#workspaceSharedList'), row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
   await row(app.sessions[0].id).click();
-  const readers=page.locator('iframe.workspace-page:visible');
-  await expect.poll(()=>readers.first().contentFrame().locator('[data-chat-message-id]').count()).toBeGreaterThanOrEqual(96);
-  await row(app.sessions[1].id).hover();
-  await nav.locator(`[data-conversation-parallel="${app.sessions[1].id}"]`).first().click();
+  const readers=page.locator('.workspace-page:visible');
+  await expect.poll(()=>readers.first().locator('[data-chat-message-id]').count()).toBeGreaterThanOrEqual(96);
+  await row(app.sessions[1].id).click({modifiers:['ControlOrMeta']});
   await expect(readers).toHaveCount(2);
-  await expect.poll(()=>readers.nth(1).contentFrame().locator('[data-chat-message-id]').count()).toBeGreaterThanOrEqual(96);
-  await page.evaluate(async()=>{await Promise.all([...document.querySelectorAll('iframe.workspace-page:not([hidden])')].map(f=>f.contentDocument.fonts.ready));});
+  await expect.poll(()=>readers.nth(1).locator('[data-chat-message-id]').count()).toBeGreaterThanOrEqual(96);
+  await page.evaluate(async()=>{await Promise.all([...document.querySelectorAll('.workspace-page:not([hidden])')].map(f=>document.fonts.ready));});
   for(const [label,selector] of [['sidebar','.workspace-shared-list-resize'],['split','.pane-layout-divider']]){
     const handle=page.locator(selector);
     const box=await handle.boundingBox(), x=box.x+box.width/2,y=box.y+box.height/2;
     await page.mouse.move(x,y);await page.mouse.down();
-    await expect.poll(()=>readers.first().contentFrame().locator('[data-chat-resize-held]').count()).toBeGreaterThan(0);
-    assert.equal(await readers.first().contentFrame().locator('[data-chat-resize-held]').first().evaluate(node=>getComputedStyle(node).contentVisibility),'hidden');
+    await expect.poll(()=>readers.first().locator('[data-chat-resize-held]').count()).toBeGreaterThan(0);
+    assert.equal(await readers.first().locator('[data-chat-resize-held]').first().evaluate(node=>getComputedStyle(node).contentVisibility),'hidden');
     const metrics=await page.evaluate(measureResize,{selector,x,y});
     await page.mouse.up();
-    await expect(readers.first().contentFrame().locator('[data-chat-resize-held]')).toHaveCount(0);
+    await expect(readers.first().locator('[data-chat-resize-held]')).toHaveCount(0);
     t.diagnostic(`${label}: median ${metrics.p50.toFixed(1)} ms, p95 ${metrics.p95.toFixed(1)} ms, ${metrics.long}/120 over 50 ms, ${metrics.positions} distinct live widths`);
     assert.ok(metrics.updates>=72 && metrics.range >= (label==='sidebar'?40:80),'reader tracks both sweeps of the drag');
     assert.ok(metrics.p95<=35 && metrics.long<=3,'drag frame budget exceeded');
   }
   // Historical content above a reader can change height as it is restored.
   // Check a mid-thread anchor throughout that work at a new, committed width.
-  const reading=readers.first().contentFrame().locator('[data-slot="aui_thread-viewport"]');
+  const reading=readers.first().locator('[data-slot="aui_thread-viewport"]');
   const saved=await reading.evaluate(async viewport=>{
     const rows=[...viewport.querySelectorAll('[data-chat-message-id]')];
     const edge=()=>viewport.getBoundingClientRect().top+parseFloat(getComputedStyle(viewport).scrollPaddingTop||0);

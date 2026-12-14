@@ -8,7 +8,7 @@
 .task-list-filters>select {max-width:150px;flex:0 1 150px}
 .task-search {display:flex;align-items:center;position:relative;flex:1 1 200px;min-width:150px}
 .task-search>svg {position:absolute;left:10px;width:14px;height:14px;color:var(--muted-foreground);pointer-events:none}
-.task-search input {padding-left:32px}
+.shadcn-scope .task-search input,.task-search input {padding-left:32px}
 .task-check {display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--muted-foreground);line-height:1.6;cursor:pointer}
 .task-check input {margin:3px 0 0;flex:none;accent-color:var(--primary)}
 .task-resource-list {list-style:none;padding:0;margin:0}

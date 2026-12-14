@@ -27,14 +27,16 @@ func DiscoverCatalog(ctx context.Context, open func(context.Context, ...string) 
 		return acp.OptionCatalog{}, err
 	}
 	defer client.Close()
-	var setup acp.SessionSetupResult
-	if err := client.Call(ctx, "session/new", map[string]any{"cwd": dir, "mcpServers": []any{}}, &setup); err != nil {
+	setup, commands, err := acp.DiscoverOptions(ctx, client, dir)
+	if err != nil {
 		return acp.OptionCatalog{}, err
 	}
 	if setup.SessionID == "" {
 		return acp.OptionCatalog{}, fmt.Errorf("Cursor 未返回选项会话标识")
 	}
-	return acp.CatalogFromSetup(setup), nil
+	catalog := acp.CatalogFromSetup(setup)
+	catalog.Commands = commands
+	return catalog, nil
 }
 
 // Option discovery may leave an empty native record on agents without a delete

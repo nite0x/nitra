@@ -2,19 +2,28 @@ import {uiText} from "../i18n"
 import {useEffect, useRef, useState, type ComponentProps, type ReactNode} from "react"
 import {ChevronDown, Columns2, ListTree, Maximize2, Minimize2, X} from "lucide-react"
 
-export function ConversationKindSwitch({kind, id, uiID, terminalID, cloudID, cloudHidden}: {kind: "ui" | "terminal"; id?: string; uiID?: string; terminalID?: string; cloudID?: string; cloudHidden?: boolean}) {
+interface CreationModeProps {
+  kind: "ui" | "terminal" | "cloud"
+  uiID?: string
+  cloudID?: string
+  cloudHidden?: boolean
+  disabled?: boolean
+  onKindChange?: (kind: "ui" | "terminal" | "cloud") => void
+}
+
+export function ConversationKindSwitch({kind, id, uiID, terminalID, cloudID, cloudHidden, disabled, onKindChange}: CreationModeProps & {id?: string; terminalID?: string}) {
   // biome-ignore lint/a11y/useSemanticElements: Mode actions navigate between conversation entry points; they are not form fields.
   return <div id={id} className="conversation-kind-switch" role="group" aria-label={uiText("对话形式")}>
-    <button id={uiID} type="button" aria-pressed={kind === "ui"}>{uiText("对话")}</button>
-    <button id={terminalID} type="button" data-conversation-kind={kind === "ui" ? "terminal" : undefined} aria-pressed={kind === "terminal"}>{uiText("终端")}</button>
-    {cloudID && <button id={cloudID} type="button" aria-pressed={false} hidden={cloudHidden}>Codex Cloud</button>}
+    <button id={uiID} type="button" disabled={disabled} onClick={() => onKindChange?.("ui")} aria-pressed={kind === "ui"}>{uiText("对话")}</button>
+    <button id={terminalID} type="button" disabled={disabled} onClick={() => onKindChange?.("terminal")} data-conversation-kind={kind !== "terminal" ? "terminal" : undefined} aria-pressed={kind === "terminal"}>{uiText("终端")}</button>
+    {(cloudID || onKindChange) && <button id={cloudID} type="button" disabled={disabled} onClick={() => onKindChange?.("cloud")} aria-pressed={kind === "cloud"} hidden={cloudHidden}>Codex Cloud</button>}
   </div>
 }
 
-export function ConversationCreationIntro({kind, switchID, uiID, switchHidden, cloudID, cloudHidden}: {kind: "ui" | "terminal"; switchID?: string; uiID?: string; switchHidden?: boolean; cloudID?: string; cloudHidden?: boolean}) {
+export function ConversationCreationIntro({switchID, switchHidden, ...props}: CreationModeProps & {switchID?: string; switchHidden?: boolean}) {
   return <div className="conversation-creation-intro">
-    <div id={switchID} hidden={switchHidden}><ConversationKindSwitch kind={kind} uiID={uiID} cloudID={cloudID} cloudHidden={cloudHidden} /></div>
-    <h1 className="conversation-welcome-title">{kind === "ui" ? uiText("想完成什么？") : uiText("选择终端工具")}</h1>
+    <div id={switchID} hidden={switchHidden}><ConversationKindSwitch {...props} /></div>
+    <h1 className="conversation-welcome-title">{uiText("想完成什么？")}</h1>
   </div>
 }
 
@@ -30,8 +39,9 @@ export function ConversationHeader({title, titleID, titleHint, context, actions,
   }, [])
 
   const startHeaderDrag = (downEvent: React.PointerEvent<HTMLElement>) => {
-    if (downEvent.button !== 0 || window.parent === window) return
-    const root = document.documentElement
+    if (downEvent.button !== 0) return
+    const pane = downEvent.currentTarget.closest(".workspace-page")
+    const root = pane || document.documentElement
     if (
       !root.hasAttribute("data-workspace-pane") ||
       root.hasAttribute("data-workspace-zoomed") ||
@@ -50,7 +60,7 @@ export function ConversationHeader({title, titleID, titleHint, context, actions,
     let started = false
 
     const dispatch = (phase: "start" | "move" | "end" | "cancel", clientX?: number, clientY?: number) => {
-      window.dispatchEvent(new CustomEvent("workhub:pane-drag", {detail: {phase, clientX, clientY}}))
+      ;(pane ? captureTarget : window).dispatchEvent(new CustomEvent("workhub:pane-drag", {bubbles:true, detail: {phase, clientX, clientY}}))
     }
 
     const cleanup = () => {

@@ -16,7 +16,6 @@ const creationDirectoryRenderKeys = new WeakMap();
 const conversationHost = $('#sessionBrowser');
 const conversationListModeKey = 'workhub:conversation-list-mode:v1';
 const conversationProjectDisplayKey = 'workhub:conversation-project-display:v1';
-const conversationProjectDisplay = $('#sessionSidebarProjectDisplay');
 const conversationProjectDisplayDefaults = {icons: true, counts: false, recent: true};
 let conversationProjectDisplayState = {...conversationProjectDisplayDefaults};
 let conversationListMode = 'grouped';
@@ -378,13 +377,6 @@ function renderConversationList() {
   const sidebarMode = window.WorkHubPage?.navigationOnly ? conversationListMode : undefined;
   const recent = sidebarMode === 'recent';
   syncConversationSearchBar();
-  const modeSwitcher = $('#sessionSidebarModes');
-  modeSwitcher.hidden = !sidebarMode;
-  $('#sessionSidebarRefresh').hidden = !sidebarMode;
-  conversationProjectDisplay.hidden = sidebarMode !== 'grouped';
-  for (const button of modeSwitcher.querySelectorAll('[data-conversation-list-mode]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.conversationListMode === sidebarMode));
-  }
   const text = view.search.trim().toLowerCase();
   const annotatedItems = items.map(session => {
     const overview = conversationOverview(session.environment_id || activeEnvironment);
@@ -424,16 +416,8 @@ function renderConversationList() {
     const opened = new Set(view.listRows.filter(row => row.kind === 'group' && !row.group.collapsed).map(row => row.group.key));
     groupState.collapsedGroups = groupState.collapsedGroups.filter(key => !opened.has(key));
   }
-  const groupToggle = $('#sessionToggleAllGroups');
   const groups = sidebarMode === 'grouped' ? view.listRows.filter(row => row.kind === 'group') : [];
   view.projectGroups = groups.filter(row => row.group.collection === 'project').map(row => row.group);
-  const sections = groups.filter(row => row.group.sectionLabel || row.group.collection === 'recent');
-  const expand = sections.length > 0 && sections.every(row => row.group.collapsed);
-  const toggleLabel = expand ? uiText("全部展开") : uiText("全部收起");
-  groupToggle.hidden = !sections.length;
-  groupToggle.dataset.expand = String(expand);
-  groupToggle.setAttribute('aria-label', toggleLabel);
-  groupToggle.title = toggleLabel;
   const {loaded, start, end, before, after, scrollTarget} = conversationList.range(view);
   for (const button of document.querySelectorAll('[data-conversation-status]')) {
     const status = button.dataset.conversationStatus;
@@ -531,42 +515,25 @@ function setConversationListMode(mode) {
   renderConversationList();
   rememberConversationView();
 }
-$('#sessionSidebarModes').addEventListener('click', event => {
-  const mode = event.target.closest('[data-conversation-list-mode]')?.dataset.conversationListMode;
-  if (!mode || !window.WorkHubPage?.navigationOnly) return;
-  try { localStorage.setItem(conversationListModeKey, mode); } catch { /* Keep the current window preference. */ }
-  setConversationListMode(mode);
-  const picker = $('#sessionScopePicker');
-  picker.open = false;
-  picker.querySelector('summary').focus({preventScroll:true});
-});
-function syncConversationSearchBar(forceOpen) {
+function syncConversationSearchBar() {
   const scopeBar = $('#sessionBrowserScopeBar');
-  const toggle = $('#sessionSearchToggle');
   const newChat = $('#sessionSidebarNewChat');
-  const input = $('#sessionBrowserSearch');
-  if (!scopeBar || !toggle || !input) return;
+  if (!scopeBar) return;
   const navMode = !!window.WorkHubPage?.navigationOnly;
-  const hasValue = !!input.value.trim();
-  const open = !navMode || forceOpen === true || hasValue || (forceOpen !== false && document.activeElement === input);
-  scopeBar.toggleAttribute('data-search-open', open);
-  scopeBar.dataset.sidebarLabel = uiText("对话");
-  toggle.hidden = !navMode || open;
+  scopeBar.hidden = navMode;
   // Retain native action IDs while the shared header owns global creation.
   if (newChat) newChat.hidden = true;
-  toggle.setAttribute('aria-expanded', String(open));
 }
 function applyConversationProjectDisplay(saved = null, rerender = false) {
   let preferences;
-  try { preferences = JSON.parse(saved); } catch { /* Use defaults for malformed preferences. */ }
+  try { preferences = typeof saved === 'string' ? JSON.parse(saved) : saved; } catch { /* Use defaults for malformed preferences. */ }
   const previousRecent = conversationProjectDisplayState.recent;
-  const nextState = {...conversationProjectDisplayDefaults};
-  for (const option of conversationProjectDisplay.querySelectorAll('input')) {
-    const defaultValue = conversationProjectDisplayDefaults[option.name] !== false;
-    option.checked = typeof preferences?.[option.name] === 'boolean' ? preferences[option.name] : defaultValue;
-    nextState[option.name] = option.checked;
-    if (option.name === 'icons' || option.name === 'counts') {
-      $('#sessionBrowserList').toggleAttribute(`data-hide-project-${option.name}`, !option.checked);
+  const nextState = {};
+  for (const [name, defaultValue] of Object.entries(conversationProjectDisplayDefaults)) {
+    const enabled = typeof preferences?.[name] === 'boolean' ? preferences[name] : defaultValue;
+    nextState[name] = enabled;
+    if (name === 'icons' || name === 'counts') {
+      $('#sessionBrowserList').toggleAttribute(`data-hide-project-${name}`, !enabled);
     }
   }
   conversationProjectDisplayState = nextState;
@@ -576,15 +543,14 @@ function applyConversationProjectDisplay(saved = null, rerender = false) {
   }
 }
 try { applyConversationProjectDisplay(localStorage.getItem(conversationProjectDisplayKey)); } catch { /* Keep defaults without storage. */ }
-conversationProjectDisplay.addEventListener('change', () => {
-  const preferences = Object.fromEntries([...conversationProjectDisplay.querySelectorAll('input')].map(option => [option.name, option.checked]));
-  const saved = JSON.stringify(preferences);
-  applyConversationProjectDisplay(saved, true);
-  try { localStorage.setItem(conversationProjectDisplayKey, saved); } catch { /* Keep the current window preference. */ }
-});
 window.addEventListener('storage', event => {
   if (event.key === conversationListModeKey || event.key === null) setConversationListMode(event.newValue === 'recent' ? 'recent' : 'grouped');
   if (event.key === conversationProjectDisplayKey || event.key === null) applyConversationProjectDisplay(event.newValue, true);
+});
+window.addEventListener('workhub:sidebar-display', event => {
+  const detail = event.detail || {};
+  if ('mode' in detail) setConversationListMode(detail.mode === 'recent' ? 'recent' : 'grouped');
+  if ('projectDisplay' in detail) applyConversationProjectDisplay(detail.projectDisplay, true);
 });
 function renderConversationBrowser() {
   const view = conversationState.current;
@@ -999,23 +965,6 @@ function revealConversationCreationGroup(control) {
   renderConversationList();
   rememberConversationView();
 }
-$('#sessionToggleAllGroups').addEventListener('click', event => {
-  const control = event.currentTarget;
-  const view = conversationState.current;
-  if (!view || control.hidden) return;
-  view.locateSelection = null;
-  const keys = new Set(view.listRows.filter(row => row.kind === 'group' && (row.group.sectionLabel || row.group.collection === 'recent')).map(row => row.group.key));
-  const groupState = view.filteredGroupState || view;
-  if (control.dataset.expand === 'true') {
-    groupState.collapsedGroups = groupState.collapsedGroups.filter(key => !keys.has(key));
-  } else {
-    groupState.collapsedGroups = [...new Set([...groupState.collapsedGroups, ...keys])];
-    if (!view.filteredGroupState) for (const key of keys) delete view.groupLimits[key];
-  }
-  resetConversationListWindow(view);
-  renderConversationList();
-  rememberConversationView();
-});
 document.addEventListener('click', event => {
   const entry = event.target.closest('[data-action="project-conversations"], [data-action="project-conversation-new"]');
   if (entry) {
@@ -1139,15 +1088,7 @@ function setConversationDirectory(directory) {
   conversationState.current.requestKey = null; conversationState.current.loading = false;
   renderConversationBrowser(); refreshConversations(true); showConversationSelection();
 }
-$('#sessionSearchToggle')?.addEventListener('click', () => {
-  syncConversationSearchBar(true);
-  $('#sessionBrowserSearch').focus();
-});
-$('#sessionBrowserSearch').addEventListener('focus', () => syncConversationSearchBar(true));
-$('#sessionBrowserSearch').addEventListener('blur', () => {
-  if (!$('#sessionBrowserSearch').value.trim()) syncConversationSearchBar(false);
-});
-$('#sessionBrowserSearch').addEventListener('input', event => { if (conversationState.current) { conversationState.current.search = event.target.value; syncConversationSearchBar(); resetConversationListWindow(); $('#sessionBrowserList').scrollTop = 0; renderConversationList(); } });
+$('#sessionBrowserSearch').addEventListener('input', event => { if (conversationState.current) { conversationState.current.search = event.target.value; resetConversationListWindow(); $('#sessionBrowserList').scrollTop = 0; renderConversationList(); } });
 $('#sessionsEnvironment').addEventListener('change', event => {
   if (!conversationState.current) return;
   conversationState.current.environmentFilter = event.target.value;
@@ -1174,18 +1115,9 @@ document.addEventListener('keydown', event => {
   const itemMenu = document.activeElement?.closest('.session-item-menu[open]');
   if (event.key === 'Escape' && itemMenu) { itemMenu.open = false; itemMenu.querySelector('summary').focus(); event.preventDefault(); event.stopPropagation(); return; }
   if (event.key === 'Escape' && $('#sessionScopePicker').open) { $('#sessionScopePicker').open = false; $('#sessionScopePicker summary').focus(); event.preventDefault(); event.stopPropagation(); return; }
-  if (event.key === 'Escape' && event.target.id === 'sessionBrowserSearch') {
-    if (conversationState.current?.search) {
-      conversationState.current.search = ''; resetConversationListWindow(); event.target.value = ''; $('#sessionBrowserList').scrollTop = 0; renderConversationList();
-      syncConversationSearchBar(false);
-      if (window.WorkHubPage?.navigationOnly) $('#sessionSearchToggle')?.focus();
-      event.preventDefault(); event.stopPropagation(); return;
-    }
-    if (window.WorkHubPage?.navigationOnly && $('#sessionBrowserScopeBar')?.hasAttribute('data-search-open')) {
-      syncConversationSearchBar(false);
-      $('#sessionSearchToggle')?.focus();
-      event.preventDefault(); event.stopPropagation(); return;
-    }
+  if (event.key === 'Escape' && event.target.id === 'sessionBrowserSearch' && conversationState.current?.search) {
+    conversationState.current.search = ''; resetConversationListWindow(); event.target.value = ''; $('#sessionBrowserList').scrollTop = 0; renderConversationList();
+    event.preventDefault(); event.stopPropagation(); return;
   }
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key) || event.metaKey || event.ctrlKey || event.altKey) return;
   const grouped = window.WorkHubPage?.navigationOnly && conversationListMode === 'grouped';

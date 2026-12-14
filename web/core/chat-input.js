@@ -13,13 +13,7 @@
   }
   function apply(value) {
     if (!valid(value)) return;
-    const visit = page => {
-      try {
-        page.YoluChatInput?.update(value);
-        for (const frame of page.document.querySelectorAll('iframe')) if (frame.contentWindow) visit(frame.contentWindow);
-      } catch { /* A navigating frame receives saved preferences on load. */ }
-    };
-    visit(window.top);
+    update(value);
     try { localStorage.setItem(signalKey, JSON.stringify({sendShortcut:value, changedAt:Date.now()})); } catch { /* Live application works without browser storage. */ }
   }
   window.YoluChatInput = {current:() => shortcut, update, apply};

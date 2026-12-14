@@ -46,20 +46,19 @@ normalized. Mutations invalidate before and after delivery, explicit refreshes
 invalidate immediately, and abortable requests retain their own cancellation.
 Page-specific query generations and list caches still belong to their views.
 
-## Pane protocol
+## Workspace rendering
 
-`frontend/core/page-protocol.ts` defines message payloads for the host, ordinary
-readers and terminal readers. Both receiving boundaries verify the origin, known source window and message
-payload before acting on a message. Unsupported or
-malformed messages are ignored; outgoing messages are checked too. Keep the
-existing `workhub:` wire names for compatibility. Optional layout fields retain
-their existing false/default semantics.
+The browser and desktop shell use one document. The page host positions retained
+React roots for the main workspace, sidebar, resources, conversations and terminals.
+The chat bundle loads on demand. Each conversation pane owns its controller, draft,
+history and streams. The host passes snapshots, layout capabilities and callbacks
+directly. Scope visibility, resize, file and drag events to their owning pane.
+Use document events only for application-wide actions.
 
-The host can request restoration and visibility changes without owning a
-reader's draft or cancelling its provider turn. Closing a reader disposes its
-observers and streams; the backend remains responsible for the run. Retain the
-same-origin iframe isolation until measured performance justifies another
-rendering arrangement.
+Closing a reader releases its listeners and streams. The backend remains
+responsible for the run. The compatibility entry points still use the message
+formats in `frontend/core/page-protocol.ts`. Untrusted visualization previews
+remain in sandboxed frames.
 
 ## Backend ownership
 

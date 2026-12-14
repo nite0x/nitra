@@ -253,11 +253,11 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     assert.equal(doc.querySelector('.window-search-trigger'), null);
     assert.equal(doc.querySelector('.window-utilities'), null);
     assert.equal(doc.querySelector('.codex-quota-trigger'), null);
-    assert.equal(controls.querySelector('img[src="/yolu.svg"]'), null);
+    assert(controls.querySelector('[data-view="assistant"] img[src="/yolu.svg"]'));
     const navigation = controls.querySelector('.window-destinations');
     const destinations = [...navigation.querySelectorAll('button')];
-    assert.deepEqual(destinations.map(button => button.dataset.view), ['sessions','projects','issues','tasks']);
-    assert(destinations.every(button => button.querySelector('svg') && button.getAttribute('aria-label') && button.querySelector('.window-nav-label')?.textContent));
+    assert.deepEqual(destinations.map(button => button.dataset.view), ['assistant','projects','issues','tasks']);
+    assert(destinations.every(button => button.querySelector('svg,img') && button.getAttribute('aria-label') && button.querySelector('.window-nav-label')?.textContent));
     assert.equal(navigation.querySelector('[aria-current="page"]').dataset.view, 'projects');
     destinations[2].click();
     assert.deepEqual(navigated, ['issues']);

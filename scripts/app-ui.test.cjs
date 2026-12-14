@@ -94,6 +94,13 @@ async function harness(t, readOnly = true, {origin = 'http://localhost:4317', pi
       if (options.method === 'PUT') data.title_settings = body;
       result = {settings: data.title_settings || {model: ''}, models: [{model:'body-model',displayName:'正文模型'}, {model:'title-model',displayName:'标题模型'}]};
     }
+    else if (/^\/api\/projects\/[^/]+\/files\?/.test(url)) {
+      const query = new URL(url, origin).searchParams;
+      result = query.has('file')
+        ? {path:query.get('file'),text:'# Fixture project'}
+        : {entries:[{name:'README.md',path:'README.md',directory:false}],truncated:false};
+    }
+    else if (/^\/api\/projects\/[^/]+\/changes\?/.test(url)) result = {branch:'master',files:[]};
     else if (url.endsWith('/history/events') || url.includes('/chat/events?')) return { ok: true, headers: { get: () => 'text/event-stream' }, body: new ReadableStream({ start(controller) { controller.close(); } }) };
     else if (url.includes('/history')) result = { session: sessions[0], entries: url.includes('cursor=') ? [{ id: 'older', turn_id: 'old-turn', kind: 'assistant', text: '更早的记录' }] : history, next_cursor: url.includes('cursor=') ? null : 'older-page' };
     else if (url.endsWith('/chat/approval') || url.endsWith('/chat')) result = { id: body?.request_id || 'run-1', status: 'idle', busy: false, entries: [], approvals: [] };
@@ -125,9 +132,10 @@ async function harness(t, readOnly = true, {origin = 'http://localhost:4317', pi
   return { window, document, $, change, input, data, environments, sessions, history, requests, currentSession: () => vm.runInContext('sessionHistoryState', dom.getInternalVMContext()), setIntercept(fn) { intercept = fn; }, click(selector) { $(selector).click(); }, async navigate(route) { const changed = window.location.hash === '#' + route ? Promise.resolve() : new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true })); window.navigate(route); await changed; await settle(); }, async openConversations(kind) { if (window.location.hash !== '#/sessions') conversationReturnRoute = window.location.hash.slice(1); const changed = window.location.hash === '#/sessions' ? Promise.resolve() : new Promise(resolve => window.addEventListener('hashchange', resolve, {once:true})); $(`[data-action="${kind}-conversations"]`).click(); await changed; await settle(); }, async leaveConversations() { await this.navigate(conversationReturnRoute); }, async submit(selector) { $(selector).dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); await settle(); } };
 }
 
-for (const readOnly of [true, false]) test(`the production project and conversation UI mounts in ${readOnly ? 'read-only' : 'interactive'} mode`, async t => {
-  const h = await harness(t, readOnly);
-  assert(h.$('#content .project-master-detail'));
+for (const desktop of [false, true]) for (const readOnly of [true, false]) test(`the production project and conversation UI mounts in ${readOnly ? 'read-only' : 'interactive'} mode (${desktop ? 'desktop chrome' : 'browser'})`, async t => {
+  const h = await harness(t, readOnly, {desktop, width:1024});
+  assert(h.$('#content .project-studio-layout'));
+  assert(h.$('#projectFilesMount .browser-tree [data-change-file="README.md"]'));
   assert.equal(h.document.querySelectorAll('#projectDetail [data-directory-path]').length, 1);
   assert(h.$('#projectForm [data-slot="input"]'));
   const ids = [...h.document.querySelectorAll('[id]')].map(node => node.id);
@@ -952,7 +960,7 @@ test('conversation scope menu uses the top layer, fits the viewport and closes o
   h.window.innerWidth = 800; h.window.innerHeight = 600;
   picker.querySelector('summary').getBoundingClientRect = () => ({left:650, right:780, top:500, bottom:530});
   h.$('#sessionBrowserScopeBar').getBoundingClientRect = () => ({left:300, width:280});
-  picker.open = true; await settle();
+  picker.open = true; await new Promise(resolve=>h.window.setTimeout(resolve,0)); await settle();
   assert.equal(visible, true);
   assert.equal(panel.style.top, 'auto');
   assert.equal(panel.style.bottom, '106px');
@@ -966,12 +974,12 @@ test('conversation scope menu uses the top layer, fits the viewport and closes o
   await settle();
   assert.equal(visible, false);
   assert.match(h.$('#sessionScopeLabel').textContent, /项目 · Backend/);
-  picker.open = true; await settle();
+  picker.open = true; await new Promise(resolve=>h.window.setTimeout(resolve,0)); await settle();
   h.$('#sessionScopeSearch').dispatchEvent(new h.window.KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}));
   await settle();
   assert.equal(visible, false);
   assert.equal(h.document.activeElement, picker.querySelector('summary'));
-  picker.open = true; await settle();
+  picker.open = true; await new Promise(resolve=>h.window.setTimeout(resolve,0)); await settle();
   await h.navigate('/projects');
   assert.equal(visible, false);
   assert.equal(picker.open, false);
@@ -1111,6 +1119,7 @@ test('conversation columns resize without reopening chat and retain their width 
   pointer('pointermove', 400, 2); // Another pointer cannot move this split.
   assert.equal(browser.style.getPropertyValue('--conversation-list-width'), '');
   pointer('pointermove', 400);
+  await new Promise(resolve=>h.window.requestAnimationFrame(resolve));
   assert.equal(handle.getAttribute('aria-valuenow'), '400');
   assert.equal(captured, 1);
   pointer('pointerup', 400);
@@ -1122,14 +1131,18 @@ test('conversation columns resize without reopening chat and retain their width 
   assert.equal(h.$('#assistantChatRoot'), panel);
   assert.equal(h.currentSession().session, session.session);
   available = 720;
+  h.window.dispatchEvent(new h.window.Event("resize"));
   pointer('pointerdown', 392); pointer('pointermove', 900);
+  await new Promise(resolve=>h.window.requestAnimationFrame(resolve));
   assert.equal(handle.getAttribute('aria-valuenow'), '392'); // Leave room for the conversation.
   pointer('pointermove', -900);
+  await new Promise(resolve=>h.window.requestAnimationFrame(resolve));
   assert.equal(handle.getAttribute('aria-valuenow'), '220');
   pointer('pointercancel', -900);
   assert(!browser.hasAttribute('data-resizing'));
   pointer('pointermove', 400);
-  assert.equal(handle.getAttribute('aria-valuenow'), '220');
+  await new Promise(resolve=>h.window.requestAnimationFrame(resolve));
+  assert.equal(handle.getAttribute('aria-valuenow'), '392'); // Cancelling restores the starting width.
   assert(!h.requests.some(r => r.url.endsWith('/chat/stop')));
 });
 
@@ -1469,11 +1482,8 @@ test('project directory controls retain the exact worktree and compact zero-valu
   const row = h.$('[data-action="git-open"][data-path="/workspace/workspace/app"]').closest('article');
   assert.equal(row.querySelector('.directory-sync-summary').textContent, 'origin/feature/workspace↑0↓0');
   assert.equal(row.querySelector('.directory-sync-counts').getAttribute('aria-label'), '待推送 0 个提交，待拉取 0 个提交');
-  assert.match(row.querySelector('.directory-identity-main').textContent, /无未提交改动/);
-  assert.equal(row.querySelector('.directory-card-expanded').hidden, false);
-  const rowSelector = '[data-directory-path="/workspace/workspace/app"]';
-  h.click(rowSelector + ' [data-section="git"]');
-  assert.match(h.$(rowSelector + ' .directory-detail-content').textContent, /与基线一致/);
+  assert.match(row.querySelector('.directory-changes-row').textContent, /无未提交改动/);
+  assert.match(row.querySelector('.directory-baseline').textContent, /与基线一致/);
   h.click('[data-action="git-open"][data-path="/workspace/workspace/app"]'); await settle();
   assert.equal(h.$('#gitWorktree').value, '/workspace/workspace/app');
   h.$('#gitDialog').close();
@@ -1488,13 +1498,14 @@ test('project directory controls retain the exact worktree and compact zero-valu
   assert.equal(updatedRow().querySelector('.project-linked-workspaces'),null);
   tree.dirty = 1;
   await h.window.refresh();
-  assert.match(updatedRow().querySelector('.directory-identity-main').textContent, /1 项改动/);
-  assert.equal(updatedRow().querySelector('[data-action="changes-open"]').dataset.path, tree.path);
+  assert.match(updatedRow().querySelector('.directory-changes-row').textContent, /1 项改动/);
+  assert.equal(updatedRow().dataset.directoryPath, tree.path);
+  assert(updatedRow().querySelector('[data-action="project-directory-files-expand"]'));
   tree.sync_available = false;
   await h.window.refresh();
   assert.equal(updatedRow().querySelector('.directory-sync-counts'), null);
   assert.match(updatedRow().querySelector('.directory-sync-summary').textContent, /暂不可用/);
-  assert.match(updatedRow().querySelector('.directory-identity-main').textContent, /1 项改动/);
+  assert.match(updatedRow().querySelector('.directory-changes-row').textContent, /1 项改动/);
 });
 
 test('project master detail retains selection and isolate Git and conversation activity by path', async t => {
@@ -1518,12 +1529,11 @@ test('project master detail retains selection and isolate Git and conversation a
   h.change('[data-project-directory-filter]', 'dirty');
   assert.deepEqual(entries(), [awaitingPush.path]);
   h.click('[data-action="project-directory-select"][data-path="' + awaitingPush.path + '"]'); await settle();
-  h.click(card(awaitingPush.path) + ' [data-section="changes"]');
   assert.deepEqual([...h.document.querySelectorAll('.directory-change-legend span')].map(label => label.textContent), ['修改 1', '新增 2', '删除 1']);
   h.change('[data-project-directory-filter]', 'active');
   assert(!entries().includes(awaitingPush.path));
   h.click('[data-action="project-directory-select"][data-path="' + detached.path + '"]'); await settle();
-  assert.equal(h.$(card(detached.path) + ' .project-conversation-row').dataset.session, 'secondary');
+  assert.equal(h.$('#projectDetail [data-action="project-conversations"][data-session="secondary"]').dataset.session, 'secondary');
   await h.navigate('/projects/app?directory=' + encodeURIComponent(awaitingPush.path));
   assert.deepEqual(cards(), [awaitingPush.path]);
   assert.equal(h.document.activeElement.dataset.directoryPath, awaitingPush.path);
@@ -1562,8 +1572,7 @@ test('project detail disambiguates duplicate worktree names, shows all conversat
   await select(reviewAgent.path);
   assert.equal(card(reviewAgent.path).querySelector('h4').textContent, 'noah-review/agent');
   await select(main.path);
-  assert.equal(card(main.path).querySelector('.directory-sections [data-section="sessions"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(card(main.path).querySelectorAll('.directory-section-content .project-conversation-row').length, 6);
+  assert.equal(h.document.querySelectorAll('#projectDetail [data-action="project-conversations"][data-session^="main-extra-"]').length, 6);
   h.change('[data-project-directory-filter]', 'dirty');
   assert.deepEqual([...h.document.querySelectorAll('[data-action="project-directory-select"]')].map(node => node.dataset.path), [worktree.path]);
   h.change('[data-project-directory-filter]', 'all');
@@ -1912,7 +1921,7 @@ test('read-only changes show working and staged files as inert text and reject l
     if(params.get('file')==='new.txt')return new Promise(resolve=>{release=resolve;});
     return {ok:true,json:async()=>({text:params.get('mode')==='index'?'+staged':'<script>inert</script>',truncated:false})};
   });
-  h.click('.directory-sections [data-section="changes"]'); h.click('.directory-summary-actions [data-action="changes-open"]');await settle();
+  h.change('#projectFilesMode','working'); h.click('#projectFilesRefresh');await settle();
   assert.equal(h.$('#changesDialog').open,false);
   assert.equal(h.$('#projectFilesPane').hidden,false);
   assert.equal(h.$('#projectFilesText script'),null);
@@ -1994,13 +2003,10 @@ test('sidebar refresh failures leave cached rows usable without exposing provide
   }
   h.setIntercept(() => undefined);
   const before = h.requests.length;
-  h.$('#sessionScopePicker').open = true;
-  await new Promise(resolve => h.$('#sessionScopePicker').addEventListener('toggle',resolve,{once:true}));
-  assert.equal(h.$('#sessionSidebarRefresh').hidden,false);
-  h.click('#sessionSidebarRefresh'); await settle();
-  h.$('#sessionScopePicker').open = false;
-  await new Promise(resolve => h.$('#sessionScopePicker').addEventListener('toggle',resolve,{once:true}));
-  assert(h.requests.slice(before).some(r => r.url.startsWith('/api/sessions?') && r.url.includes('refresh=1')));
+  assert.equal(h.$('#sessionBrowserScopeBar').hidden,true);
+  now += 11000;
+  await h.window.refresh(); await settle();
+  assert(h.requests.slice(before).some(r => r.url.startsWith('/api/sessions?')));
   assert(h.$('[data-conversation-session="session-1"]'));
 });
 
@@ -2070,7 +2076,7 @@ test('file browser lazily expands directories, renders unchanged source and disp
     }
     return {ok:true,json:async()=>({entries:query.get('dir') === 'src' ? [{name:'clean.ts',path:'src/clean.ts',directory:false}] : [{name:'src',path:'src',directory:true},{name:'late.txt',path:'late.txt',directory:false},{name:'link',path:'link',symlink:true,directory:false}],truncated:false})};
   });
-  h.click('.directory-sections [data-section="changes"]'); h.click('.directory-summary-actions [data-action="changes-open"]'); await settle();
+  h.change('#projectFilesMode','working'); h.click('#projectFilesRefresh'); await settle();
   h.change('#projectFilesMode', 'all'); await settle();
   assert.equal(h.requests.filter(r=>r.url.includes('/files?') && r.url.includes('dir=src')).length,0);
   h.click('#projectFilesFiles button[aria-expanded="false"]'); await settle();
@@ -2082,10 +2088,10 @@ test('file browser lazily expands directories, renders unchanged source and disp
   assert.equal(h.$('#projectFilesLayout').disabled,true);
   h.click('[data-change-file="late.txt"]'); await settle();
   assert.equal(disposed,1);
-  h.click('[data-action="project-directory-files-close"]'); await settle();
+  await h.navigate('/projects'); await settle();
   assert.equal(lateSignal.aborted,true);
   resolveLate({ok:true,json:async()=>({text:'late content'})}); await settle();
-  assert.equal(h.$('#projectFilesMount').childElementCount,0);
+  assert(!h.$('#projectFilesMount')?.childElementCount);
 });
 
 test('file browser switches Pierre diff layouts without refetching and falls back safely for partial patches', async t => {
@@ -2098,7 +2104,7 @@ test('file browser switches Pierre diff layouts without refetching and falls bac
     const query = new URL(url,'http://localhost').searchParams;
     return {ok:true,json:async()=>query.has('file') ? {name:'file.ts',format:'patch',text:'<script>plain patch</script>',truncated} : {branch:'main',files:[{path:'file.ts',index:'M',working:'M'}]}};
   });
-  h.click('.directory-sections [data-section="changes"]'); h.click('.directory-summary-actions [data-action="changes-open"]'); await settle();
+  h.change('#projectFilesMode','working'); h.click('#projectFilesRefresh'); await settle();
   assert.deepEqual(layouts,[true]);
   const before=h.requests.filter(r=>r.url.includes('/changes?')).length;
   h.change('#projectFilesLayout','unified'); await settle();
@@ -2123,7 +2129,7 @@ for (const desktop of [false, true]) test(`project file dock preserves reading t
     if (query.get('file') === 'late.ts') {signal = options.signal; return new Promise(resolve => {release = resolve;});}
     return {ok:true,json:async()=>({text:query.get('path') + '/read.ts'})};
   });
-  const open = async path => {h.click(`[data-action="project-directory-select"][data-path="${path}"]`); await settle(); h.click(`[data-directory-path="${path}"] [data-detail-focus="files"]`);};
+  const open = async path => {h.click(`[data-action="project-directory-select"][data-path="${path}"]`); await settle(); h.change('#projectFilesMode','all'); h.click('#projectFilesRefresh');};
   await open('/repo/app'); await settle();
   assert.equal(h.$('#projectFilesMode').value, 'all');
   assert.equal(h.$('#changesDialog').open, false);
@@ -2155,11 +2161,9 @@ for (const desktop of [false, true]) test(`project file dock preserves reading t
   assert.equal(h.$('#projectFilesText').textContent.includes('stale main checkout'), false);
   h.click('#projectFilesFiles [data-change-file="read.ts"]'); await settle();
   assert.equal(h.$('#projectFilesText').textContent, '/workspace/workspace/app/read.ts');
-  h.click('[data-action="project-directory-files-close"]'); await settle();
-  assert.equal(h.$('#projectFilesPane').hidden, true);
-  assert.equal(h.$('#projectFilesMount').childElementCount, 0);
-  assert.equal(h.document.activeElement.dataset.path, '/workspace/workspace/app');
-  assert.equal(h.$('.project-activity'), null);
+  await h.navigate('/projects'); await settle();
+  assert(!h.$('#projectFilesMount')?.childElementCount);
+  assert.equal(h.$('#projectListPane').hidden, false);
 });
 
 test('conversation files remain beside the same chat and fullscreen retains the mounted file and reading position', async t => {
@@ -2504,7 +2508,6 @@ test('page bridge delegates sidebar conversation navigation before changing the 
   assert.equal(draft.create,true);
   assert.equal(draft.snapshot.conversation.scope.id,'app');
   assert.equal(draft.snapshot.conversation.creationDirectory,'/workspace/workspace/app');
-  h.click('[data-directory-path="/workspace/workspace/app"] [data-section="sessions"]');
   h.click('[data-action="project-conversations"][data-session="session-1"]');
   assert.equal(host.messages.findLast(message=>message.type==='workhub:page-open').snapshot.conversation.selected, 'session-1');
   h.window.dispatchEvent(new h.window.MessageEvent('message',{source:host.window,origin:'http://localhost:4317',data:{type:'workhub:page-active',active:false}}));
@@ -2644,34 +2647,19 @@ test('shared conversation list browses scopes without reading hidden history and
  post({type:'workhub:conversation-group',sessions:['session-1'],selected:'session-1',full:false,listWidth:280});
  assert.equal(h.window.WorkHubPage.navigationOnly,true);
  assert.equal(historyRequests(),before,'a shared list must not load or mark the hidden chat as read');
- assert.match(h.$('[data-parallel-open]').title,/已并列/);
- assert(h.$('[data-parallel-open] svg'));
+ assert.equal(h.$('.parallel-list-add'),null);
+ assert.equal(h.$('#sessionBrowserScopeBar').hidden,true);
  assert.equal(h.$('[data-conversation-session="session-1"]').dataset.parallelMember,'true');
- const picker = h.$('#sessionScopePicker');
- const modes = h.$('#sessionSidebarModes');
- assert(picker.contains(modes));
- assert.equal(modes.hidden,false);
  for (const mode of ['recent','grouped']) {
-   picker.open = true; await settle();
-   const option = modes.querySelector(`[data-conversation-list-mode="${mode}"]`);
-   option.focus();
-   option.click();
-   assert.equal(option.getAttribute('aria-pressed'),'true');
-   assert.equal(h.window.localStorage.getItem('workhub:conversation-list-mode:v1'),mode);
-   assert.equal(h.$('#sessionSidebarProjectDisplay').hidden, mode === 'recent');
-   assert.equal(picker.open,false);
-   assert.equal(h.document.activeElement,picker.querySelector('summary'));
+   h.window.localStorage.setItem('workhub:conversation-list-mode:v1',mode);
+   h.window.dispatchEvent(new h.window.StorageEvent('storage',{key:'workhub:conversation-list-mode:v1',newValue:mode}));
    assert.equal(h.$('[data-conversation-session="session-1"]').dataset.parallelMember,'true');
  }
  h.click('[data-conversation-session="session-1"]'); await settle();
  assert.equal(host.messages.findLast(message=>message.type==='workhub:conversation-select').snapshot.conversation.selected,'session-1');
- h.click('[data-conversation-parallel="session-1"]'); await settle();
+ h.$('[data-conversation-session="session-1"]').dispatchEvent(new h.window.MouseEvent('click',{bubbles:true,cancelable:true,metaKey:true})); await settle();
  assert.equal(host.messages.findLast(message=>message.type==='workhub:conversation-add').snapshot.conversation.scope.id,'app');
- h.$('#sessionScopePicker').open = true; await settle();
- h.click('#sessionScopeAll'); await settle(); await settle();
- assert.equal(h.window.WorkHubPage.snapshot().conversation.scope.kind,'all');
  post({type:'workhub:conversation-group',sessions:['session-1'],selected:'session-1',split:false,full:false,listWidth:400,targetTitle:'当前对话'});
- assert.equal(h.$('[data-parallel-open]'),null,'single conversations do not claim to be parallel');
  assert.equal(h.$('[data-conversation-session="session-1"]').hasAttribute('data-parallel-member'),false);
  assert.equal(h.$('#sharedConversationTarget'),null);
  assert.equal(h.$('#sessionBrowserListPane').getAttribute('aria-description'),'当前对话：当前对话');
@@ -2730,24 +2718,31 @@ test('grouped navigation expands by project name, saves display preferences and 
   assert(projectHeading().closest('section').querySelector('[data-conversation-session]'));
   assert.equal(host.messages.some(message=>message.type==='workhub:page-open'),false);
   const displayKey = 'workhub:conversation-project-display:v1';
-  const options = '#sessionSidebarProjectDisplay';
   const list = nav.$('#sessionBrowserList');
-  assert.equal(nav.$(`${options} input[name="icons"]`).checked,true);
-  assert.equal(nav.$(`${options} input[name="counts"]`).checked,false);
-  assert.equal(nav.$(`${options} input[name="recent"]`).checked,true);
   assert.equal(list.hasAttribute('data-hide-project-icons'),false);
   assert.equal(list.hasAttribute('data-hide-project-counts'),true);
   assert(nav.$('[data-collection="recent"]'));
-  nav.click(`${options} input[name="icons"]`);
+  const savedDisplay = JSON.stringify({icons:false,counts:true,recent:false});
+  const settings = await harness(t, true, {route:'/settings'});
+  assert(settings.$('#sidebarListModeGroup'));
+  assert(settings.$('#sidebarProjectDisplayOptions'));
+  assert.equal(settings.$('#sidebarProjectDisplayOptions input[name="icons"]').checked, true);
+  assert.equal(settings.$('#sidebarProjectDisplayOptions input[name="counts"]').checked, false);
+  assert.equal(settings.$('#sidebarProjectDisplayOptions input[name="recent"]').checked, true);
+  settings.click('#sidebarProjectDisplayOptions input[name="icons"]');
+  settings.click('#sidebarProjectDisplayOptions input[name="counts"]');
+  settings.click('#sidebarProjectDisplayOptions input[name="recent"]');
+  assert.deepEqual(JSON.parse(settings.window.localStorage.getItem(displayKey)), {icons:false,counts:true,recent:false});
+  settings.click('#sidebarListModeGroup input[value="recent"]');
+  assert.equal(settings.window.localStorage.getItem('workhub:conversation-list-mode:v1'), 'recent');
+  assert.equal(settings.$('#sidebarProjectDisplayOptions'), null);
+  settings.click('#sidebarListModeGroup input[value="grouped"]');
+  assert(settings.$('#sidebarProjectDisplayOptions'));
+  nav.window.dispatchEvent(new nav.window.StorageEvent('storage',{key:displayKey,newValue:savedDisplay}));
   assert.equal(list.hasAttribute('data-hide-project-icons'),true);
-  assert.equal(list.hasAttribute('data-hide-project-counts'),true);
-  nav.click(`${options} input[name="counts"]`);
   assert.equal(list.hasAttribute('data-hide-project-counts'),false);
-  nav.click(`${options} input[name="recent"]`);
   assert.equal(nav.$('[data-collection="recent"]'),null);
-  const savedDisplay = nav.window.localStorage.getItem(displayKey);
-  assert.deepEqual(JSON.parse(savedDisplay),{icons:false,counts:true,recent:false});
-  nav.window.dispatchEvent(new nav.window.StorageEvent('storage',{key:displayKey,newValue:'{"icons":true,"counts":false,"recent":true}'}));
+  nav.window.dispatchEvent(new nav.window.CustomEvent('workhub:sidebar-display',{detail:{projectDisplay:{icons:true,counts:false,recent:true}}}));
   assert.equal(list.hasAttribute('data-hide-project-icons'),false);
   assert.equal(list.hasAttribute('data-hide-project-counts'),true);
   assert(nav.$('[data-collection="recent"]'));
@@ -2824,7 +2819,7 @@ test('Cloud conversations appear in Cloud environments below recent and projects
   nav.click('[data-conversation-group-toggle="codex-cloud"]');
   group().querySelector(row).click(); await settle();
   assert.equal(host.messages.findLast(message=>message.type==='workhub:conversation-select').snapshot.conversation.selected,'cloud-task');
-  nav.click('[data-conversation-list-mode="recent"]');
+  nav.window.dispatchEvent(new nav.window.CustomEvent('workhub:sidebar-display',{detail:{mode:'recent'}}));
   assert.match(nav.$(row).textContent,/Codex Cloud · apix/);
 });
 
@@ -2978,29 +2973,14 @@ test('search group overrides preserve saved expansion, explain matches and suppo
   const session = () => nav.$('[data-conversation-session="session-1"]');
   const search = query => nav.input('#sessionBrowserSearch',query);
   const move = key => nav.document.activeElement.dispatchEvent(new nav.window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-  const toggleAll = nav.$('#sessionToggleAllGroups');
-  toggleAll.focus();
-  toggleAll.click();
-  assert.equal(nav.document.activeElement,toggleAll);
-  assert.equal(toggleAll.getAttribute('aria-label'),'全部展开');
-  assert.equal(group('App'),null);
-  assert.equal(nav.$('[data-sidebar-section="projects"]').getAttribute('aria-expanded'),'false');
-  assert.equal(nav.$('[data-collection="recent"] [data-conversation-session]'),null);
-  nav.click('#sessionSearchToggle');
-  assert.equal(nav.$('#sessionBrowserScopeBar').hasAttribute('data-search-open'),true);
-  assert.equal(nav.document.activeElement,nav.$('#sessionBrowserSearch'));
-  move('Escape');
-  assert.equal(nav.$('#sessionBrowserScopeBar').hasAttribute('data-search-open'),false);
-  assert.equal(nav.document.activeElement,nav.$('#sessionSearchToggle'));
-  toggleAll.click();
+  assert.equal(nav.$('#sessionBrowserScopeBar').hidden,true);
+  assert.equal(nav.$('#sessionSearchToggle'),null);
+  assert.equal(nav.$('#sessionToggleAllGroups'),null);
   assert.equal(group('App').getAttribute('aria-expanded'),'true');
   assert.equal(group('Backend').getAttribute('aria-expanded'),'true');
   group('Backend').click();
   search('feature/workspace');
   assert.equal(session().querySelector('.session-browser-item-search-match').textContent,'分支 · feature/workspace');
-  toggleAll.click();
-  assert.equal(group('App'),null);
-  toggleAll.click();
   group('App').click();
   assert.match(group('App').getAttribute('aria-description'),/^当前对话所在项目 · \d+ 个对话 · 拖动标题排序或拖到面板新建对话；Alt 加上、下方向键排序$/);
   assert.equal(session(),null);
@@ -3070,7 +3050,7 @@ test('live terminals share the conversation list without chat activity and recon
  h.click('[data-conversation-status="running"]');assert.equal(terminal(),null);
  h.click('[data-conversation-status="waiting"]');assert.equal(terminal(),null);
  h.click('[data-conversation-status="all"]');
- const add=h.$('[data-conversation-parallel][data-conversation-terminal="session-1"]');add.click();
+ terminal().dispatchEvent(new h.window.MouseEvent('click',{bubbles:true,cancelable:true,metaKey:true}));
  assert.equal(host.messages.findLast(m=>m.type==='workhub:page-open').placement,'split');
  for (const [scope,expected] of [
   [{kind:'project',id:'backend',environment:'local'},'other'],

@@ -17,8 +17,11 @@ test('LAN HTTP pages generate RFC 4122 UUIDs and mount the application without n
   for (const id of ids) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   w.eval(fs.readFileSync('web/ui/page-layout.js', 'utf8') + '\nwindow.WorkHubLayout = WorkHubLayout;');
   const realLayout = w.WorkHubLayout;
+  let sidebar, reader;
   w.WorkHubLayout = {
     ...realLayout,
+    createSidebarNavigation(element,props){sidebar=props;return {setVisible(){},setGroupState(){},setRoute(){}}},
+    conversationPane:{render(el,props){reader=props;}},
     renderChrome(){},
     setupSplitResize(){},
     createGlobalSearch(){return {open(){},remember(){},preload(){},recentConversations(){return [];}};},
@@ -26,16 +29,12 @@ test('LAN HTTP pages generate RFC 4122 UUIDs and mount the application without n
   };
   for (const file of ['web/ui/browser-runtime.js','web/core/conversation-list-width.js','web/core/page-host.js']) w.eval(fs.readFileSync(file,'utf8'));
   assert.equal(w.document.querySelectorAll('iframe.workspace-page').length, 0);
-  const navigator = w.document.querySelector('.workspace-navigation-frame');
-  assert(navigator);
-  for (const type of ['workhub:page-ready','workhub:page-restored']) {
-    w.dispatchEvent(new w.MessageEvent('message',{source:navigator.contentWindow,origin:w.location.origin,data:{type}}));
-  }
-  assert.equal(w.document.querySelectorAll('iframe.workspace-page').length, 1);
-  const page = new URL(w.document.querySelector('iframe.workspace-page').src);
-  assert.equal(page.hash, '#/sessions');
-  assert.equal(page.searchParams.get('app-desktop'), '1');
-  assert.equal(page.searchParams.has('app-sidebar-width'), false);
+  assert(w.document.getElementById('workspaceSharedList'));
+  sidebar.onReady();
+  reader.onRestored();
+  assert.equal(w.document.querySelectorAll('iframe').length,0);
+  assert.equal(reader.snapshot.route,'/sessions');
+  assert(w.document.querySelector('.workspace-conversation-pane:not([hidden])'));
   assert.equal(w.__TAURI_INTERNALS__, undefined);
 });
 

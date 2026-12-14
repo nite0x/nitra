@@ -3,6 +3,7 @@ import {flushSync} from "react-dom"
 import {uiText} from "@/shared/i18n"
 import {Feedback} from "@/shared/ui/feedback/message"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
+import {Check} from "@/shared/ui/forms/check"
 import {Field} from "@/shared/ui/forms/field"
 import {HelpTip} from "@/shared/ui/help-tip"
 import {SectionHeading} from "@/shared/ui/layout/section-heading"
@@ -313,6 +314,78 @@ function ResourcePanelPreference({
   )
 }
 
+function SidebarListPreference({
+  adapter,
+}: {
+  adapter: NonNullable<SettingsHost["preferences"]["sidebarList"]>
+}) {
+  const value = useSyncExternalStore(adapter.subscribe, adapter.current)
+  const grouped = value.mode !== "recent"
+  return (
+    <>
+      <div className="settings-row">
+        <div className="settings-row-info">
+          <div className="settings-label">
+            <h3 id="sidebarListTitle">{uiText("侧栏对话列表")}</h3>
+            <HelpTip id="sidebarListHelp" label={uiText("侧栏对话列表")}>
+              {uiText("按项目分组展示对话，或按最近活动时间平铺显示。")}
+            </HelpTip>
+          </div>
+        </div>
+        <div className="settings-row-control">
+          <fieldset
+            id="sidebarListModeGroup"
+            className="settings-segments settings-compact-segments"
+            aria-labelledby="sidebarListTitle"
+          >
+            {(["grouped", "recent"] as const).map((mode) => (
+              <label key={mode}>
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name="sidebar_list_mode"
+                  value={mode}
+                  checked={value.mode === mode}
+                  onChange={() => adapter.apply({...value, mode})}
+                />
+                <span>{mode === "grouped" ? uiText("分组") : uiText("按时间")}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
+      </div>
+      {grouped && (
+        // biome-ignore lint/a11y/useSemanticElements: Preserves the shared settings subpanel layout for display checkboxes.
+        <div
+          id="sidebarProjectDisplayOptions"
+          className="settings-subpanel settings-checkbox-group"
+          role="group"
+          aria-label={uiText("项目分组显示")}
+        >
+          <Check
+            name="icons"
+            checked={value.icons}
+            label={uiText("显示项目图标")}
+            onChange={(event) => adapter.apply({...value, icons: event.currentTarget.checked})}
+          />
+          <Check
+            name="counts"
+            checked={value.counts}
+            label={uiText("显示项目对话数量")}
+            onChange={(event) => adapter.apply({...value, counts: event.currentTarget.checked})}
+          />
+          <Check
+            name="recent"
+            checked={value.recent}
+            label={uiText("显示最近对话")}
+            onChange={(event) => adapter.apply({...value, recent: event.currentTarget.checked})}
+          />
+        </div>
+      )}
+    </>
+  )
+}
+
 function LanguagePreference({host}: Props) {
   const saved = host.preferences.language
   const [value, setValue] = useState(saved)
@@ -371,6 +444,12 @@ export function mountPreferences(host: SettingsHost, saves: Queue) {
       "#resourcePanelPreferenceMount",
       host.preferences.resourcePanel && (
         <ResourcePanelPreference key="resource-panel" adapter={host.preferences.resourcePanel} />
+      ),
+    ],
+    [
+      "#sidebarListPreferenceMount",
+      host.preferences.sidebarList && (
+        <SidebarListPreference key="sidebar-list" adapter={host.preferences.sidebarList} />
       ),
     ],
     ["#appearanceForm", <Preference key="appearance" host={host} saves={saves} kind="appearance" />],

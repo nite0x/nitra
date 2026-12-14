@@ -26,7 +26,6 @@
 .session-browser-resize:hover::after, .session-browser-resize:focus-visible::after, .session-browser[data-resizing] .session-browser-resize::after { left: 2px; width: 3px; background: var(--primary); }
 .session-browser[data-resizing], .session-browser[data-resizing] * { cursor: col-resize !important; user-select: none; }
 .session-browser-list-tools { padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; border-bottom: 1px solid var(--border); }
-html[data-workspace-navigation] .session-sidebar-group-control { inline-size: 28px; flex: none; }
 .session-active-filter-label { display: flex; align-items: center; gap: 4px; font-size: 12px; margin: 0; padding: 2px 4px 2px 8px; border-radius: 6px; color: var(--yolu-primary-ink); background: var(--yolu-selected); }
 .session-active-filter-label>span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .session-active-filter-label>button { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 6px; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
@@ -123,12 +122,10 @@ html[data-workspace-navigation] .session-browser-item[data-dragging-row] { opaci
 .session-browser-item[aria-pressed="true"] .session-browser-item-title { font-weight: 600; color: var(--yolu-primary-ink,#3e478f); }
 .session-browser-unread-dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--primary); }
 .session-browser-item-meta { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; overflow: hidden; margin-top: 2px; color: var(--muted-foreground); font-size: 11px; line-height: 1.5; }
-.session-browser-item-time { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 10px; line-height: 1.6; font-weight: 400; font-variant-numeric: tabular-nums; opacity: var(--parallel-time-opacity, var(--session-time-muted-opacity, 1)); }
+.session-browser-item-time { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 10px; line-height: 1.6; font-weight: 400; font-variant-numeric: tabular-nums; opacity: var(--session-time-muted-opacity, 1); }
 .session-browser-item-time:empty { display: none; }
 .session-browser-item-status { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex-shrink: 0; color: var(--muted-foreground); }
 .session-browser-item-status[hidden] { display: none; }
-#sessionToggleAllGroups[data-expand="true"] .lucide-chevrons-down-up,
-#sessionToggleAllGroups:not([data-expand="true"]) .lucide-chevrons-up-down { display: none; }
 .session-browser-item-status svg { width: 14px; height: 14px; }
 .session-browser-item-status[data-state="running"], .session-browser-item-status[data-state="starting"], .session-browser-item-status[data-state="attached"] { color: var(--yolu-success,#287555); }
 .session-browser-item-status[data-state="waiting"], .session-browser-item-status[data-state="handoff"] { color: var(--yolu-warning,#9a5a12); }
@@ -265,7 +262,6 @@ html[data-workspace-conversation] .session-browser[data-pane="detail"] .session-
   --session-row-end-width: 54px;
 }
 .parallel-list-item {
-  --parallel-action-visibility: hidden;
   --session-row-block-inset: 6px;
   --session-row-heading-height: 18px;
 }
@@ -276,31 +272,6 @@ html[data-workspace-conversation] .session-browser[data-pane="detail"] .session-
   justify-content: flex-start;
   padding-block: var(--session-row-block-inset);
 }
-.session-browser-item-end { flex: none; min-inline-size: var(--session-row-action-size); max-inline-size: var(--session-row-end-width); text-align: end; }
-.parallel-list-item .session-browser-item-time { pointer-events: var(--parallel-time-events, auto); }
-.parallel-list-add[data-slot] {
-  position: absolute;
-  inset-inline-end: var(--session-row-action-inset);
-  inset-block-start: max(0px, calc(var(--session-row-block-inset) + (var(--session-row-heading-height) - var(--session-row-action-size)) / 2));
-  inline-size: var(--session-row-action-size);
-  block-size: var(--session-row-action-size);
-  padding: 0;
-  border-radius: 7px;
-  color: var(--muted-foreground);
-  visibility: var(--parallel-action-visibility);
-}
-.parallel-list-add[data-parallel-open] { color: var(--primary); }
-.parallel-list-item:has(> .parallel-list-add:enabled):is(:hover, :focus-within) {
-  --parallel-action-visibility: visible;
-  --parallel-time-opacity: 0;
-  --parallel-time-events: none;
-}
-html[data-workspace-navigation][data-workspace-single] .parallel-list-item:has(> .session-browser-item[aria-pressed="true"]) {
-  --parallel-action-visibility: hidden;
-  --parallel-time-opacity: initial;
-  --parallel-time-events: auto;
-}
-.parallel-list-add svg { width: 14px; height: 14px; }
 
 /* A host-managed conversation never renders another list, even during mode changes. */
 html[data-workspace-conversation] .session-browser-list,
@@ -361,17 +332,10 @@ html[data-workspace-conversation] .ui-narrow-list{display:none!important}
   .session-collection-heading:has(> .session-collection-actions):is(:hover, :focus-within) .session-collection-trailing { visibility: hidden; }
 }
 @media (hover: none) {
-  .parallel-list-item:has(> .parallel-list-add:enabled) { --parallel-action-visibility: visible; }
   .session-browser-item { min-height: 44px; }
-  .parallel-list-item .session-browser-item { min-height: 54px; }
-  .parallel-list-item .session-browser-item-time {
-    position: absolute; inset-inline-end: var(--session-row-inset); inset-block-end: 6px;
-    max-inline-size: var(--session-row-end-width); opacity: var(--session-time-muted-opacity, 1); pointer-events: auto;
-  }
-  .parallel-list-item .session-browser-item-meta { padding-inline-end: var(--session-row-end-width); }
 }
 @media (hover: none) and (pointer: coarse) {
   .session-browser-groups, .session-browser-items-flat { --session-row-action-size: 44px; }
-  .session-sidebar-section-label, .session-browser-workspaces .session-recent-heading > .session-recent-toggle, .session-browser-workspaces .session-workspace-heading > button, .session-workspace-preview button, .parallel-list-add[data-slot] { min-height: 44px; }
+  .session-sidebar-section-label, .session-browser-workspaces .session-recent-heading > .session-recent-toggle, .session-browser-workspaces .session-workspace-heading > button, .session-workspace-preview button { min-height: 44px; }
   .session-collection-actions :is(a, button) { min-inline-size: 44px; }
 }

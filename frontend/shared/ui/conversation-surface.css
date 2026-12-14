@@ -8,7 +8,7 @@
 .conversation-surface-header .chat-panel-title{flex:1;max-width:100%;margin:0;min-width:0;font-size:var(--yolu-font-size-compact,13px);line-height:20px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .conversation-surface-header .chat-panel-actions{flex-shrink:0}
 .conversation-pane-divider{display:none;flex-shrink:0;width:1px;height:14px;margin:0 2px;background:var(--border)}
-:is(html[data-workspace-pane],html[data-workspace-conversation]) .chat-panel-actions>:not([hidden]):not(:empty)~.conversation-pane-divider:not([hidden]){display:inline-block}
+:is([data-workspace-pane],[data-workspace-conversation]) .chat-panel-actions>:not([hidden]):not(:empty)~.conversation-pane-divider:not([hidden]){display:inline-block}
 .conversation-pane-menu-anchor{position:relative;display:inline-flex;align-items:center}
 .conversation-pane-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:60;min-width:144px;padding:4px;border:1px solid var(--border);border-radius:10px;background:var(--background);color:var(--foreground);box-shadow:var(--yolu-elevation-float,0 10px 30px rgb(0 0 0 / 0.12));display:flex;flex-direction:column;gap:1px}
 .conversation-pane-menu button{display:flex;align-items:center;width:100%;padding:6px 10px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;white-space:nowrap}
@@ -17,8 +17,8 @@
 .conversation-pane-menu button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 .conversation-icon-button:disabled{opacity:.38;cursor:default}
 .conversation-icon-button:disabled:hover{background:transparent}
-html[data-workspace-pane]:not([data-workspace-zoomed]):not([data-workspace-compact]) .conversation-surface-header .chat-panel-heading{cursor:grab}
-html[data-workspace-pane]:not([data-workspace-zoomed]):not([data-workspace-compact]) .conversation-surface-header .chat-panel-heading:active{cursor:grabbing}
+[data-workspace-pane]:not([data-workspace-zoomed]):not([data-workspace-compact]) .conversation-surface-header .chat-panel-heading{cursor:grab}
+[data-workspace-pane]:not([data-workspace-zoomed]):not([data-workspace-compact]) .conversation-surface-header .chat-panel-heading:active{cursor:grabbing}
 .conversation-header-context{display:flex;align-items:center;flex:0 1 auto;min-width:0;max-width:34ch;font-size:12px;line-height:20px;color:var(--muted-foreground)}
 .conversation-surface-header :is(.conversation-header-context,.chat-workspace-context) .chat-workspace-project{max-width:14ch;color:inherit;font-weight:400}
 .conversation-surface-header :is(.conversation-header-context,.chat-workspace-context) .chat-workspace-branch{max-width:18ch}
@@ -77,9 +77,9 @@ html[data-workspace-pane]:not([data-workspace-zoomed]):not([data-workspace-compa
 .conversation-icon-button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .conversation-icon-button:active{transform:scale(.9)}
 .conversation-icon-button[data-zoomed=true] .conversation-zoom-in,.conversation-icon-button:not([data-zoomed=true]) .conversation-zoom-out{display:none}
-html[data-workspace-pane][data-workspace-focused] .conversation-surface-header.chat-panel-header{--conversation-header-tint:color-mix(in srgb,var(--yolu-primary,var(--primary)) 10%,var(--background));background:var(--conversation-header-background,linear-gradient(to bottom,var(--conversation-header-tint),var(--background)))}
-html[data-workspace-pane]:not([data-workspace-focused]) .conversation-surface-header .chat-panel-actions{opacity:.62;transition:opacity .15s}
-html[data-workspace-pane]:not([data-workspace-focused]) .conversation-surface-header:is(:hover,:focus-within,:has(.chat-panel-actions>.chat-workspace-context[open])) .chat-panel-actions{opacity:1}
+[data-workspace-pane][data-workspace-focused] .conversation-surface-header.chat-panel-header{--conversation-header-tint:color-mix(in srgb,var(--yolu-primary,var(--primary)) 10%,var(--background));background:var(--conversation-header-background,linear-gradient(to bottom,var(--conversation-header-tint),var(--background)))}
+[data-workspace-pane]:not([data-workspace-focused]) .conversation-surface-header .chat-panel-actions{opacity:.62;transition:opacity .15s}
+[data-workspace-pane]:not([data-workspace-focused]) .conversation-surface-header:is(:hover,:focus-within,:has(.chat-panel-actions>.chat-workspace-context[open])) .chat-panel-actions{opacity:1}
 @container (max-width:480px){
   .conversation-surface-header .chat-panel-heading:has(.conversation-header-context) .chat-panel-title{max-width:100%}
   .conversation-header-context{max-width:none;flex:none}
@@ -107,13 +107,14 @@ html[data-workspace-pane]:not([data-workspace-focused]) .conversation-surface-he
 }
 
 /* New UI and terminal conversations share the content column and start area. */
-:root { --conversation-content-width: 820px; }
+:root { --conversation-content-width: 820px; --conversation-content-gutter: 16px; }
 .conversation-start { padding-block-start: clamp(24px, 8dvh, 96px); }
 .conversation-welcome-title { margin: 0; font-size: 24px; line-height: 1.35; font-weight: 600; letter-spacing: -.025em; }
 .conversation-creation-intro { display: grid; justify-items: start; gap: 16px; }
 .conversation-creation-setup { display: grid; gap: 16px; min-width: 0; }
 .conversation-creation-setup .session-browser-new-directory { padding: 0; border: 0; grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: var(--yolu-font-size-label); }
-.conversation-creation-setup .session-browser-new-directory>span { color: var(--muted-foreground); }
+.conversation-creation-setup .session-browser-new-directory>span,
+.conversation-creation-setup .terminal-field-label { color: var(--muted-foreground); font-size: var(--yolu-font-size-label); font-weight: 400; line-height: 18px; }
 .conversation-kind-switch { display: inline-flex; flex-wrap: wrap; gap: 0 clamp(12px, 3vw, 24px); }
 .conversation-kind-switch button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; padding: 6px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; font: inherit; font-size: var(--yolu-font-size-row); font-weight: 500; color: var(--muted-foreground); background: transparent; cursor: pointer; white-space: nowrap; }
 .conversation-kind-switch button[hidden] { display: none; }

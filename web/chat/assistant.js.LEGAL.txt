@@ -74,6 +74,7 @@ lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs:
 lucide-react/dist/esm/context.mjs:
 lucide-react/dist/esm/Icon.mjs:
 lucide-react/dist/esm/createLucideIcon.mjs:
+lucide-react/dist/esm/icons/activity.mjs:
 lucide-react/dist/esm/icons/archive-restore.mjs:
 lucide-react/dist/esm/icons/archive.mjs:
 lucide-react/dist/esm/icons/arrow-down.mjs:
@@ -82,6 +83,7 @@ lucide-react/dist/esm/icons/arrow-up.mjs:
 lucide-react/dist/esm/icons/atom.mjs:
 lucide-react/dist/esm/icons/audio-lines.mjs:
 lucide-react/dist/esm/icons/book-open.mjs:
+lucide-react/dist/esm/icons/bot.mjs:
 lucide-react/dist/esm/icons/braces.mjs:
 lucide-react/dist/esm/icons/brain.mjs:
 lucide-react/dist/esm/icons/chart-no-axes-combined.mjs:
@@ -106,6 +108,7 @@ lucide-react/dist/esm/icons/file-cog.mjs:
 lucide-react/dist/esm/icons/file-image.mjs:
 lucide-react/dist/esm/icons/file-pen-line.mjs:
 lucide-react/dist/esm/icons/file-text.mjs:
+lucide-react/dist/esm/icons/files.mjs:
 lucide-react/dist/esm/icons/file.mjs:
 lucide-react/dist/esm/icons/folder-open.mjs:
 lucide-react/dist/esm/icons/folder-search.mjs:
@@ -147,6 +150,7 @@ lucide-react/dist/esm/icons/text-wrap.mjs:
 lucide-react/dist/esm/icons/thumbs-down.mjs:
 lucide-react/dist/esm/icons/thumbs-up.mjs:
 lucide-react/dist/esm/icons/video.mjs:
+lucide-react/dist/esm/icons/volume-2.mjs:
 lucide-react/dist/esm/icons/wrench.mjs:
 lucide-react/dist/esm/icons/x.mjs:
 lucide-react/dist/esm/icons/zap.mjs:

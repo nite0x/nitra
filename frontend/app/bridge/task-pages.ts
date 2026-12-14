@@ -2,8 +2,16 @@ import type {TaskPageContext} from "@/entities/tasks/model"
 import {uiText} from "@/shared/i18n"
 
 interface TaskPagesModule {
-  taskUI: {renderTaskPage: (container: HTMLElement, context: TaskPageContext) => void; disposeTaskPages: () => void}
-  issueUI: {renderIssuePage: (container: HTMLElement, context: TaskPageContext) => void; disposeIssuePages: () => void}
+  taskUI: {
+    renderTaskPage: (container: HTMLElement, context: TaskPageContext) => void
+    unmountTaskPage?: (container: HTMLElement) => void
+    disposeTaskPages: () => void
+  }
+  issueUI: {
+    renderIssuePage: (container: HTMLElement, context: TaskPageContext) => void
+    unmountIssuePage?: (container: HTMLElement) => void
+    disposeIssuePages: () => void
+  }
 }
 let loading: Promise<TaskPagesModule> | undefined
 let loaded: TaskPagesModule | undefined
@@ -44,4 +52,12 @@ if (typeof window !== "undefined") window.addEventListener("pagehide", () => {di
 export const taskPagesUI = {
   renderTaskPage: (container: HTMLElement, context: TaskPageContext) => render(container, context, "tasks"),
   renderIssuePage: (container: HTMLElement, context: TaskPageContext) => render(container, context, "issues"),
+  unmountTaskPage: (container: HTMLElement) => {
+    pending.delete(container)
+    loaded?.taskUI.unmountTaskPage?.(container)
+  },
+  unmountIssuePage: (container: HTMLElement) => {
+    pending.delete(container)
+    loaded?.issueUI.unmountIssuePage?.(container)
+  },
 }

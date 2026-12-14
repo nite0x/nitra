@@ -8,7 +8,6 @@ import {conversationPathKey} from "@/shared/lib/workspace-identity"
 import type {ChangedFile} from "@/features/files/model/changes"
 import type {GitOverview} from "@/entities/projects/model"
 import type {ChatController} from "../runtime/controller"
-import {useChatState} from "../runtime/use-chat-state"
 import type {BindingInput, SessionTarget} from "@/entities/conversations/bindings"
 import type {Entry, Session} from "../model/messages"
 
@@ -42,10 +41,6 @@ function rememberProject(environment: string, project?: string) {
   if (!project) return
   try { localStorage.setItem(recentKey + ":" + environment, JSON.stringify([project, ...recentProjects(environment).filter(id => id !== project)].slice(0, 8))) }
   catch { /* Recency is optional when storage is unavailable. */ }
-}
-
-export function projectMention(draft: string) {
-  return draft.match(/(?:^|\s)@([^\s@]*)$/u)?.[1]
 }
 
 function namedProject(text: string, projects: ProjectOption[]) {
@@ -104,7 +99,6 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   const [createWorktree, setCreateWorktree] = useState(false)
   const [preparing, setPreparing] = useState(false)
   const worktreeRequest = useRef<{project: string; slug: string; path?: string} | undefined>(undefined)
-  const [dismissed, setDismissed] = useState("")
   const plannedRef = useRef(planned)
   const revision = useRef(0)
   const base = session ? `/api/sessions/${encodeURIComponent(session.id)}/bindings` : ""
@@ -118,24 +112,25 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   useEffect(() => {
     if (!sessionID) return
     const directories = (JSON.parse(bindingVersion) as [string,string,string | null,boolean,string][]).map(([id,path,project,git,role]) => ({id,path,project,git,primary:role === "primary"}))
-    window.dispatchEvent(new CustomEvent("workhub:session-bindings-changed", {detail:{session:sessionID, environment, directories}}))
-  }, [bindingVersion,environment,sessionID])
+    ;(controller.options.pane?.host || window).dispatchEvent(new CustomEvent("workhub:session-bindings-changed", {detail:{session:sessionID, environment, directories}}))
+  }, [bindingVersion,environment,sessionID,controller])
   const excluded = new Set([target.project_id || "", ...bindings.map(binding => binding.project_id || ""), ...planned.map(binding => binding.project_id || "")])
   const addDirectory = () => setPrompt({purpose:uiText("为此对话添加参考或开发目录。")})
 
   useEffect(() => {
     if (session || assistantDraft || readOnly || busy) return
     const onAddDirectory = () => setPrompt({purpose:uiText("为此对话添加参考或开发目录。")})
-    document.addEventListener("workhub:creation-add-directory", onAddDirectory)
-    return () => document.removeEventListener("workhub:creation-add-directory", onAddDirectory)
-  }, [session, assistantDraft, readOnly, busy])
+    const events = controller.options.pane?.host || document
+    events.addEventListener("workhub:creation-add-directory", onAddDirectory)
+    return () => events.removeEventListener("workhub:creation-add-directory", onAddDirectory)
+  }, [session, assistantDraft, readOnly, busy, controller])
 
   useEffect(() => {
     if (!base) return
     const abort = new AbortController()
     let loading = false
     async function refresh() {
-      if (loading || abort.signal.aborted || document.hidden || document.documentElement.hasAttribute("data-workspace-inactive")) return
+      if (loading || abort.signal.aborted || document.hidden || controller.options.pane?.host.hidden || document.documentElement.hasAttribute("data-workspace-inactive")) return
       loading = true
       const version = revision.current
       try {
@@ -149,18 +144,17 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
     const timer = setInterval(refresh, busy ? 1800 : 5000)
     const refreshWhenShown = () => { void refresh() }
     document.addEventListener("visibilitychange", refreshWhenShown)
-    window.addEventListener("workhub:page-visibility", refreshWhenShown)
+    ;(controller.options.pane?.host || window).addEventListener("workhub:page-visibility", refreshWhenShown)
     return () => {
       abort.abort()
       clearInterval(timer)
       document.removeEventListener("visibilitychange", refreshWhenShown)
-      window.removeEventListener("workhub:page-visibility", refreshWhenShown)
+      ;(controller.options.pane?.host || window).removeEventListener("workhub:page-visibility", refreshWhenShown)
     }
-  }, [base, busy, request])
+  }, [base, busy, request, controller])
 
-  function closePrompt(saved = false) {
+  function closePrompt() {
     setPrompt(undefined)
-    if (!saved) setDismissed(controller.getSnapshot().draft)
   }
   function updatePlanned(next: BindingInput[]) {
     plannedRef.current = next
@@ -182,7 +176,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
       updatePlanned([...plannedRef.current.filter(binding => conversationPathKey(binding.directory || "") !== key), input])
     }
     rememberProject(environment, input.project_id)
-    closePrompt(true)
+    closePrompt()
   }
   async function remove(binding: Binding) {
     if (!base) return
@@ -204,9 +198,10 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
       : defaultMode === "working"
         ? (hasWorking ? "working" : hasIndex ? "index" : "all")
         : defaultMode
-    window.dispatchEvent(new CustomEvent("workhub:binding-files", {detail:{session:session?.id, environment, id:binding.id, path:binding.directory, project:binding.project_id, git:!!binding.git, file:path,mode}}))
+    ;(controller.options.pane?.host || window).dispatchEvent(new CustomEvent("workhub:binding-files", {detail:{session:session?.id, environment, id:binding.id, path:binding.directory, project:binding.project_id, git:!!binding.git, file:path,mode}}))
   }
-  async function send(text: string, images: string[]) {
+  async function send(text: string, images: string[], queued=false) {
+    if(controller.nativeCommand(text)) return controller.send(text,images,false)
     let runtimeTarget = target
     if (!session && createWorktree && target.project_id) {
       if (preparing) throw new Error(uiText("正在准备工作目录…"))
@@ -230,8 +225,10 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
       } finally {setPreparing(false)}
     }
     let payload: SessionTarget = session ? {} : {...runtimeTarget, bindings:plannedRef.current}
-    const mentions = mentionedProjects(text, projects)
-    const natural = !mentions.explicit && !busy ? namedProject(text, projects) : undefined
+    // Quoted conversation excerpts and literal file paths are reference data.
+    const prose = text.replace(/\[@[^\]]+\]\(plugin:\/\/[^)]+\)/gu,"").replace(/^> .*$/gmu, "").replace(/`[^`\n]+`/gu, "")
+    const mentions = mentionedProjects(prose, projects)
+    const natural = !mentions.explicit && !busy ? namedProject(prose, projects) : undefined
     const matches = natural ? [natural] : mentions.projects
     if (!readOnly && !session?.archived && matches.length) {
       const saved = base ? await request<BindingSet>(base) : undefined
@@ -270,6 +267,11 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
         }
         for (const input of inputs) rememberProject(environment, input.project_id)
       }
+    }
+    // Project lookup can yield while the user starts another draft or turn.
+    if(queued){
+      const now=controller.getSnapshot()
+      if(now.draft||now.chat.busy||now.chat.external||now.submitting||now.session?.id!==session?.id||controller.draftQuote||controller.draftAttachments.length) throw new Error(uiText("排队消息已暂停"))
     }
     await controller.send(text, images, false, payload)
   }
@@ -356,8 +358,14 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
       projects={projects} hasPrimary={!!controller.options.updateDraftBindings || !!target.project_id || !!target.cwd || [...bindings,...planned].some(binding => binding.role === "primary")} save={save} cancel={() => closePrompt()} />,
     cwd: data?.cwd,
     managed: !session || !!data?.native_resume_requires_confirmation || !data && session.source === "workbench",
-    composer: !readOnly && !session?.archived && <DraftProjectSuggestions controller={controller} projects={projects}
-      excluded={excluded} dismissed={dismissed} dismiss={setDismissed} configure={assistantDraft ? undefined : setPrompt} />,
+    suggestions: {
+      projects: projects.filter(project => !excluded.has(project.id)),
+      recent: () => recentProjects(environment),
+      add: !assistantDraft && !busy && !preparing && data?.capabilities?.multiple_directories !== false ?
+        (initial?:BindingInput) => setPrompt({initial,purpose:uiText("为此对话添加参考或开发目录。")}) : undefined,
+      worktree: !session && target.project_id && !busy && !preparing && !createWorktree ? () => setCreateWorktree(true) : undefined,
+      roots: bindings.map(binding => ({...binding, open: () => showFiles(binding, undefined, "all"), diff: () => showFiles(binding, undefined, "working")})),
+    },
     preparing,
     creation: !session && !readOnly && <>
       {target.project_id && <label className="session-worktree-choice">
@@ -370,24 +378,6 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
       </div>}
     </>,
   }
-}
-
-function DraftProjectSuggestions({controller, projects, excluded, dismissed, dismiss, configure}: {
-  controller: ChatController; projects:ProjectOption[]; excluded:Set<string>; dismissed:string;
-  dismiss:(draft:string) => void; configure?:(prompt:Prompt) => void;
-}) {
-  const draft = useChatState(controller, snapshot => snapshot.draft)
-  if (draft === dismissed) return null
-  const mention = projectMention(draft)
-  if (mention !== undefined) return <section className="session-context-suggestion" aria-label={uiText("选择要引用的项目")}>
-    {projects.filter(project => !excluded.has(project.id) && project.name.toLowerCase().includes(mention.toLowerCase())).slice(0, 6).map(project =>
-      <Button key={project.id} type="button" size="sm" variant="outline" onClick={() =>
-        controller.setDraft(draft.replace(/@[^\s@]*$/u, () => "@" + project.name + " "))
-      }>@{project.name}</Button>)}
-    {configure && <Button type="button" size="sm" variant="ghost" onClick={() => configure({initial:{access:"read"},purpose:uiText("选择消息所引用的本地目录。")})}><FolderOpen aria-hidden="true" />{uiText("选择本地目录…")}</Button>}
-    <Button type="button" size="icon-sm" variant="ghost" aria-label={uiText("关闭项目选择器")} onClick={() => dismiss(draft)}><X aria-hidden="true" /></Button>
-  </section>
-  return null
 }
 
 function BindingDetails({binding, close, edit, remove, showFiles, openProject, openTerminal}: {

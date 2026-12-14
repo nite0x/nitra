@@ -4,6 +4,7 @@ import {uiText} from "@/shared/i18n"
 interface AssistantPageModule {
   assistantUI: {
     renderAssistantPage: (container: HTMLElement, context: AssistantPageContext) => void
+    unmountAssistantPage?: (container: HTMLElement) => void
     disposeAssistantPages: () => void
   }
 }
@@ -77,4 +78,8 @@ if (typeof window !== "undefined") {
 
 export const assistantPageUI = {
   renderAssistantPage: (container: HTMLElement, context: AssistantPageContext) => render(container, context),
+  unmountAssistantPage: (container: HTMLElement) => {
+    pending.delete(container)
+    loaded?.assistantUI.unmountAssistantPage?.(container)
+  },
 }

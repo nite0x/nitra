@@ -88,12 +88,10 @@ test("compact conversation rows omit empty metadata and keep directory and envir
     const row = dom.window.document.querySelector(`[data-conversation-session="${id}"]`)!
     assert.equal(row.getAttribute('data-parallel-member'), 'true')
     assert.equal(row.getAttribute('aria-description'), uiText('已并列'))
-    const button = dom.window.document.querySelector(`[data-conversation-parallel="${id}"]`)!
-    assert.equal(button.getAttribute('data-parallel-open'), 'true')
-    assert(button.querySelector('svg'))
-    assert(button.getAttribute('title')!.includes(uiText('已并列')))
+    assert(row.getAttribute('title')!.includes(uiText('已并列')))
   }
-  assert.equal(dom.window.document.querySelector('[data-conversation-parallel="context"]')?.hasAttribute('data-parallel-open'), false)
+  assert.equal(dom.window.document.querySelector('.parallel-list-add'), null)
+  assert.equal(dom.window.document.querySelector('[data-conversation-session="context"]')?.hasAttribute('data-parallel-member'), false)
   const metadata = dom.window.document.querySelector('[data-conversation-session="context"] .session-browser-item-meta')!
   assert(metadata.querySelector('.session-browser-item-project'))
   assert(metadata.querySelector('.session-browser-item-branch'))

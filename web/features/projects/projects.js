@@ -230,7 +230,12 @@ function selectedProjectWorktree(project, view) {
 function syncProjectFiles() {
   const workspace = $('#projectDetailWorkspace');
   const mount = $('#projectFilesMount');
-  if (!workspace || !mount) return;
+  if (!workspace || !mount) {
+    if (projectFilesMount) window.WorkHubUI.mountFileBrowser(projectFilesMount);
+    projectFilesMount = undefined;
+    projectFilesIdentity = '';
+    return;
+  }
   const view = projectDetailView(state.selectedProject);
   const project = state.projects.find(item => item.id === state.selectedProject);
   const tree = selectedProjectWorktree(project, view);

@@ -39,7 +39,6 @@
 
 .session-context-empty { display: block; padding: 8px; font-size: var(--yolu-font-size-label); color: var(--muted-foreground); }
 .session-context-error { color: var(--destructive); font-size: var(--yolu-font-size-label); margin: 4px 8px; }
-.session-context-suggestion { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
 
 .session-binding-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 2px 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--yolu-subtle, var(--muted)); font-size: var(--yolu-font-size-label); }
 .session-binding-details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; }
@@ -71,3 +70,24 @@
 .session-worktree-choice:has(input:disabled) { opacity:.5; cursor:default; }
 .session-creation-bindings { display:grid; justify-items:start; gap:4px; width:100%; max-width:400px; margin-top:6px; }
 .session-creation-bindings .session-dir-item { width:100%; }
+.session-context-suggestion {
+  position: absolute; inset: auto 0 calc(100% + 5px); z-index: 20;
+  max-height: min(38vh, 320px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px; border-radius: 14px; border: 1px solid var(--border);
+  color: var(--foreground); background: var(--background); box-shadow: var(--yolu-shadow-float);
+}
+.session-context-suggestion[data-mention] { width: min(100%, 440px); right: auto; box-sizing: border-box; }
+.session-context-suggestion .mention-hint { display: flex; align-items: center; gap: 8px; padding: 7px 10px; }
+.session-context-suggestion button[data-slot="button"] { justify-content: flex-start; text-align: left; }
+.session-context-suggestion button svg { color: var(--muted-foreground); }
+.session-context-suggestion button .mention-source { margin-left: auto; flex: none; font-size: var(--yolu-font-size-label); }
+.session-context-suggestion[data-mention] button span { flex-shrink: 0; max-width: 65%; }
+.composer-menu-group { color: var(--muted-foreground); padding: 4px 9px; font-size: var(--yolu-font-size-label); }
+.session-context-suggestion button { width: 100%; gap: 10px; font-size: var(--yolu-font-size-compact); }
+.session-context-suggestion button[aria-selected=true] { background: var(--accent); }
+.session-context-suggestion button :is(span,small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.session-context-suggestion small { color: var(--muted-foreground); font-size: var(--yolu-font-size-label); font-weight: 400; }
+.mcp-content { min-width: 0; max-height: 42vh; overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: var(--radius); background: var(--muted); }
+.mcp-content small { color: var(--muted-foreground); }
+.mcp-content pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--yolu-font-size-compact); }
+.mcp-content img { max-width: 100%; max-height: 38vh; object-fit: contain; }

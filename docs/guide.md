@@ -18,7 +18,7 @@ Codex compatibility depends on the installed CLI protocol. Check the CLI version
 
 ### Cursor Agent conversations
 
-Install and authenticate Cursor Agent in the environment containing your repository (`cursor-agent login`). In **Settings → Conversations**, select **Cursor** as the default agent or configure its model and permissions separately. You can also select Cursor in a new conversation's settings. **Settings → Diagnostics → Cursor Agent** checks the executable, ACP handshake, authentication and session list without sending a model prompt. Set `CURSOR_AGENT_PATH` if the executable is outside the usual search paths.
+Install and authenticate Cursor Agent in the environment containing your repository (`cursor-agent login`). In **Settings → Models and permissions**, select **Cursor** as the default agent or configure its model and permissions separately. You can also select Cursor in a new conversation's settings. **Settings → Diagnostics → Cursor Agent** checks the executable, ACP handshake, authentication and session list without sending a model prompt. Set `CURSOR_AGENT_PATH` if the executable is outside the usual search paths.
 
 Yolu uses the credentials Cursor Agent loads at startup. Background discovery, model discovery and diagnostics never start browser login. If Cursor is signed out, run `cursor-agent login` explicitly in a terminal, then refresh Yolu.
 
@@ -35,7 +35,7 @@ Use `--root` to choose where Yolu creates new worktrees. The default is `~/works
 
 ## Connect an agent over MCP
 
-In the desktop app or local browser, open **Settings → Execution environment → MCP setup**. Install for Codex or Claude Code with one click. Yolu checks for the agent's CLI and registers the server for the current user and Yolu profile. Use **Refresh status** after installing an agent CLI. If a different server already uses the name `yolu`, review that entry in the agent before retrying. Reopen the agent session to load the server and keep Yolu running while you use it.
+In the desktop app or local browser, open **Settings → Connections and access → MCP setup**. Install for Codex or Claude Code with one click. Yolu checks for the agent's CLI and registers the server for the current user and Yolu profile. Use **Refresh status** after installing an agent CLI. If a different server already uses the name `yolu`, review that entry in the agent before retrying. Reopen the agent session to load the server and keep Yolu running while you use it.
 
 To register manually, configure the agent on the same host to launch Yolu's Go backend in stdio mode:
 
@@ -70,6 +70,20 @@ Project actions open the selected working directory in a terminal, VS Code or In
 In Projects, select the worktree and review **Remove worktree**. Removal requires explicit confirmation. Yolu checks saved conversation bindings, active agents and terminals, uncommitted or ignored files, locks and commit retention again before invoking Git. Branches and history remain available. Use the retained branch to create another worktree if needed.
 
 ## Conversations
+
+Type `/` at the start of a message to choose an agent mode, insert a command advertised by the connected agent, or open a Yolu action. Selecting a mode updates the next turn. Selecting a native command inserts editable text for you to send. Available items depend on the agent, execution environment and current conversation.
+
+In an idle, saved Codex conversation, the installed CLI protocol determines which native actions are available. Select an action, optionally edit its arguments, then send it without attachments.
+
+- `/compact` asks Codex to compact the current thread.
+- `/review` reviews uncommitted changes inline. Supply instructions after the command for a custom review.
+- `/goal` shows the current goal. Use `/goal <objective>` to set an active goal, `/goal pause` to pause it, `/goal resume` to continue, or `/goal clear` to remove it. Setting or resuming a goal can start work immediately.
+
+Type `@` at the start of a word to browse projects, worktrees, files and available Codex skills. Type two or more characters to search nested files and indexed messages in the current environment. Selecting a message quotes the displayed excerpt. When supported, Codex also lists enabled installed plugins and MCP resources or URI templates. A plugin inserts its Codex mention. Selecting a file inserts its path, and selecting a worktree opens the directory binding dialog. Use the arrow keys to navigate, Enter or Tab to choose, and Escape to dismiss.
+
+For agents that advertise MCP resource reads, selecting a resource opens a preview dialog. Enter a value for each URI template parameter you want to supply. Blank fields are omitted. Select **Read and preview** to request the resource from the selected server in the current execution environment. Editing a parameter clears the preview. If the agent only advertises resource discovery, selecting an item inserts its reference directly.
+
+Choose **Insert reference only** to add the server and URI, or **Insert preview text** to include the displayed text as a quotation. Neither action sends the message. Escape cancels without changing the draft. The preview shows up to 16 parts, 16 KiB of text and 2 MiB of PNG, JPEG, GIF or WebP images. Binary data stays out of the message. Review the URI and text for sensitive information before sending.
 
 Use **New conversation** in the global navigator to open a draft with **Default directory (no project)** selected. Yolu gives that conversation its own writable directory when you send the first message. The directory picker also lists available project checkouts and worktrees, including projects with no conversations. Select a project name in the grouped navigator to expand or collapse its conversations. Hover over or focus the project row to show **Open project details** and **New conversation**. Use the navigator's filter menu to show or hide project icons and conversation counts independently. In project details, start a conversation from a directory row to select that directory. A saved conversation can have one primary directory and additional projects or ordinary local directories. Project views list conversations associated through bindings or discovered in their worktrees. The global list can combine execution environments.
 
@@ -109,13 +123,13 @@ Dictation uses the locally installed Codex daemon's V3 WebRTC support and its ex
 
 ### Messages, permissions and questions
 
-New conversations inherit the selected environment’s Codex model and reasoning effort by default. In Settings, use **New conversation defaults** to choose a model for future conversations or restore **Use Codex default**. These preferences are stored for each execution environment. Explicit model, effort and working-mode choices apply to the next turn.
+New conversations inherit the selected environment’s Codex model and reasoning effort by default. In Settings, use **Models and permissions** to choose a model for future conversations or restore **Use Codex default**. These preferences are stored for each execution environment. Explicit model, effort and working-mode choices apply to the next turn.
 
 For a Yolu-managed Codex conversation, the directory bindings define filesystem access. The Codex app-server must confirm the generated permissions profile before Yolu sends a message. The profile grants read or write access to selected directories and read access to required runtime files. It disables network access and unscoped MCP tools for the managed thread. The provider can request a separately approved directory during a turn. With an older app-server, a setup error keeps the binding available for retry after updating the CLI.
 
 Selecting full access bypasses the managed directory profile and uses Codex's unrestricted filesystem mode without approval prompts. Yolu does not add instructions requiring separate directory approval.
 
-In **Settings → Conversation → Agent instructions**, save one application-wide user instruction shared across projects and execution environments. It starts disabled and empty. Disabled or blank instructions add no user guidance. Save changes explicitly; they apply when the next managed Codex turn starts. Clearing and saving removes the user text from the next resumed turn. Active turns, including steering, retain their starting instructions. Native/unmanaged Codex, ACP, Cloud and external terminal entry points do not apply this preference; their native configuration remains in charge. Background title generation, message prediction and voice dictation use their own fixed instructions.
+In **Settings → Instructions and enhancements → Agent instructions**, save one application-wide user instruction shared across projects and execution environments. It starts disabled and empty. Disabled or blank instructions add no user guidance. Save changes explicitly; they apply when the next managed Codex turn starts. Clearing and saving removes the user text from the next resumed turn. Active turns, including steering, retain their starting instructions. Native/unmanaged Codex, ACP, Cloud and external terminal entry points do not apply this preference; their native configuration remains in charge. Background title generation, message prediction and voice dictation use their own fixed instructions.
 
 The same settings surface lists all **Yolu enhancements** as read-only full templates with activation conditions. Working habits such as reading `AGENTS.md`, choosing tests or deciding how often to ask are not supplied as default user instructions. Agent-native instructions and repository guidance remain independent.
 
@@ -150,6 +164,22 @@ Use the shared conversation navigator to open Projects, Issues, Tasks or Setting
 The new-conversation entry also offers a terminal mode. Choose an available directory and an installed shell or CLI, such as Codex, Claude Code, Gemini CLI or OpenCode, or supply a custom executable and JSON argument array. These tools use their own authentication and permission prompts. When resuming a managed conversation in the native Codex terminal, confirm that native Codex will control access. The selected directory and conversation history remain available.
 
 Switching pages or closing a terminal view leaves its process running. Reconnect from the existing-terminal list, or explicitly end the process to stop it and its children. The backend owns terminal processes and retains a bounded output buffer; stopping or restarting the backend ends those processes and does not restore them afterward.
+
+### Run center
+
+Open **Run center** beside Agent usage in the sidebar footer. It shows the local runtime's latest active or recently cached turn per conversation, active task runs, terminals and tracked processes. Choose a pending item to return to its conversation for approval or input. Status notifications reflect changes observed while the app is open. **While away** compares snapshots when this tab becomes visible again. Short runs between refreshes can be missed.
+
+Use the tree or map to inspect reported child agents, tool steps and listening ports. The activity bars show seconds with conversation updates over the past minute. Compare up to six existing runs by duration, commands, failures and reported file edits. Edit totals count reported operations and can differ from the final Git diff.
+
+Select a run to search and filter its latest available output (up to 32 KiB), pause following or copy filtered lines. On macOS and Linux the service filter uses TCP listeners in known process trees. Port links try HTTP on localhost. A listener alone does not establish protocol or service health.
+
+### Background tasks
+
+On macOS and Linux, managed local Codex turns receive instructions to report the PID when starting a long-running background service or job. A successful live shell command ending in `& echo "YOLU_BACKGROUND_PID=$!"` can register the process directly in its conversation. The same detection works for local ACP agents that report the command and result, including `& echo $!` with just the PID on stdout. Yolu checks the process owner, start time and working directory against the conversation before saving it. History replay never registers processes. If the agent does not report a PID, or the process changes directories outside the conversation, use manual tracking.
+
+Expand **Background tasks** above the composer in a local conversation to see its running terminals. Open a disconnected terminal to reconnect. On macOS and Linux, enter the PID of an existing process owned by your user and optionally give it a name. Choose **Track process** to save a read-only reference in that conversation. Untracking leaves the process running. Yolu checks the PID, start time and executable on refresh. Exited entries stay visible until you untrack them.
+
+If stdout or stderr is redirected to a user-owned regular `.log` file at registration, **Logs** shows the latest 32 KiB. When the final line is JSON with integer `advanced` and `batch_size` fields, the tray also shows batch progress. If the file is replaced, untrack and register the running process again to detect its new output. The tray refreshes every three seconds while expanded and every fifteen seconds while collapsed.
 
 Project collections retain their execution environment. Edit a project icon or color from its detail header.
 
@@ -197,7 +227,7 @@ Disconnected environments retain their locally stored project registrations. Rec
 
 ### Color palette
 
-In Settings, choose **Appearance → Color palette** and select **Yolu Mint**, **Classic indigo**, **Light**, **Dark** or **Follow system**. Selection immediately updates the colors of open pages, conversations and terminals and saves automatically. A failed save restores the last saved palette. This does not reload pages or stop running work. The palette is stored in the local application database, shared across execution environments and retained when the backend port changes. Existing installations keep Classic indigo until a different palette is selected.
+In Settings, choose **General → Appearance** and select **Yolu Mint**, **Classic indigo**, **Light**, **Dark** or **Follow system**. Selection immediately updates the colors of open pages, conversations and terminals and saves automatically. A failed save restores the last saved palette. This does not reload pages or stop running work. The palette is stored in the local application database, shared across execution environments and retained when the backend port changes. Existing installations keep Classic indigo until a different palette is selected.
 
 Yolu Mint uses a warm white background, deep teal text and mint accents. Light is a neutral white and gray palette with blue accents, and Dark is its charcoal counterpart with sky blue accents. Follow system switches between Light and Dark with the operating system appearance, including while Yolu is open. Status colors and code syntax colors retain their separate meanings.
 
@@ -213,11 +243,11 @@ Application labels, conversation controls, accessibility labels, date formatting
 
 Settings manages execution environments, agent preferences, terminal tools and the optional daily default-branch update configuration. Terminal actions share the configured tool. macOS defaults to Terminal; other options depend on the execution platform and installed tools.
 
-In **Settings → Conversation → New-conversation defaults**, select the execution environment and agent before changing the model, response speed, reasoning effort or permissions. Changes save automatically and apply only to new conversations. Existing conversations can override their own settings. Larger reasoning-effort catalogs use a dropdown. Failed default changes retain your choices and offer **Retry save**, including after switching agents or environments. Automatic title settings also apply to new conversations in the selected environment; the send shortcut applies throughout the application, including open conversations.
+In **Settings → Models and permissions**, select the execution environment and agent before changing the model, response speed, reasoning effort or permissions. Changes save automatically and apply only to new conversations. Existing conversations can override their own settings. Larger reasoning-effort catalogs use a dropdown. Failed default changes retain your choices and offer **Retry save**, including after switching agents or environments. Under **Settings → Conversations**, automatic title settings apply to new conversations in the selected environment; the send shortcut applies throughout the application, including open conversations.
 
 In **Settings → Codex installation diagnostics**, check the local host or a registered WSL user. Choose **Install Codex CLI** to install the latest stable release with the OpenAI installer. **Upgrade Codex CLI** uses the detected standalone installation, npm package or Homebrew cask. Use the original installation method for other distributions.
 
-After installation or upgrade, Yolu verifies the CLI version, starts the shared daemon in the same environment and checks that it can read the conversation list. The diagnostic report refreshes after the operation and shows authentication configuration, session-list access and shared daemon status. If conversations still use an older backend after upgrading, finish active work, quit and stop the backend, then reopen Yolu. See the [official Codex CLI installation guide](https://developers.openai.com/codex/cli).
+After installation or upgrade, Yolu verifies the CLI version, starts the shared daemon in the same environment and checks that it can read the conversation list. The diagnostic report refreshes after the operation and shows authentication configuration, session-list access and shared daemon status. Yolu detects changes to the selected CLI installation on the next model or history query and automatically replaces its metadata query process. This also applies to CLI upgrades performed outside Yolu. Reopen the conversation settings to refresh the model list; restarting Yolu is unnecessary. Queries already in progress finish on their original process before it exits. Active conversations and terminals keep their independent shared-daemon connections; Yolu does not force-restart that daemon. See the [official Codex CLI installation guide](https://developers.openai.com/codex/cli).
 
 The check buttons run read-only diagnostics and do not start or restart the shared daemon. A missing or refused control socket is reported as a warning with startup guidance, including when a stale socket symlink remains after its temporary target disappears. The first message attempts to start the daemon. To inspect a startup failure directly, run `codex app-server daemon start` in that execution environment; upgrading the CLI is not required solely because the daemon is stopped.
 
@@ -227,7 +257,7 @@ The installed desktop application and browser share one backend, project registr
 
 For a browser on the same computer, run `yolu --backend-info` and open the returned `url`. On Windows use the installed `yolu.exe`; on macOS use the executable inside `Yolu.app`. The desktop endpoint uses a dynamically selected local port.
 
-To connect from another device on your LAN, open **Settings → Browser access** in Yolu on the host. Enable **LAN access**, choose a free port (default `4318`) and save. Copy an address containing the host's LAN IP, such as `http://192.168.1.20:4318`, and open it on the other device. Enter the pairing code displayed in Settings. Allow inbound TCP traffic for the chosen port in the host firewall if needed.
+To connect from another device on your LAN, open **Settings → Connections and access → Browser access** in Yolu on the host. Enable **LAN access**, choose a free port (default `4318`) and save. Copy an address containing the host's LAN IP, such as `http://192.168.1.20:4318`, and open it on the other device. Enter the pairing code displayed in Settings. Allow inbound TCP traffic for the chosen port in the host firewall if needed.
 
 Connections use HTTP and are intended for a trusted LAN. A paired browser can read and modify the host's projects and conversations and use its development tools. Keep the pairing code private. Browser sessions last up to 24 hours. Use **Change pairing code** to disconnect existing browser sessions, or disable LAN access to close the listener and its terminal connections. **Sign out of browser** clears that browser's login cookie.
 

@@ -60,12 +60,12 @@ func (a *Service) ChatOptionsHandler(w http.ResponseWriter, r *http.Request) {
 	modeNames := []string{}
 	if c.Call("collaborationMode/list", map[string]any{}, &modes) == nil {
 		for _, m := range modes.Data {
-			if m.Mode == "plan" || m.Mode == "default" {
+			if m.Mode != "" {
 				modeNames = append(modeNames, m.Mode)
 			}
 		}
 	}
-	httpx.WriteJSON(w, 200, map[string]any{"provider": provider, "models": models, "modes": modeNames, "defaults": defaults, "capabilities": model.CapabilitiesForProvider(provider)})
+	httpx.WriteJSON(w, 200, map[string]any{"provider": provider, "models": models, "modes": modeNames, "composer": codexComposer(a.composerMethods(r.Context()), modeNames), "defaults": defaults, "capabilities": model.CapabilitiesForProvider(provider)})
 }
 func (a *Service) ChatContextHandler(w http.ResponseWriter, r *http.Request) {
 	record, ok := a.requestSession(w, r)

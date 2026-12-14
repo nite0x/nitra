@@ -40,8 +40,8 @@ func DiscoverCatalog(ctx context.Context, open func(context.Context, ...string) 
 		return OptionCatalog{}, err
 	}
 	defer client.Close()
-	var setup acp.SessionSetupResult
-	if err := client.Call(ctx, "session/new", map[string]any{"cwd": dir, "mcpServers": []any{}}, &setup); err != nil {
+	setup, commands, err := acp.DiscoverOptions(ctx, client, dir)
+	if err != nil {
 		return OptionCatalog{}, err
 	}
 	if setup.SessionID == "" {
@@ -53,6 +53,7 @@ func DiscoverCatalog(ctx context.Context, open func(context.Context, ...string) 
 		_ = client.Call(closeCtx, "session/close", map[string]any{"sessionId": setup.SessionID}, nil)
 	}()
 	catalog := CatalogFromSetup(setup)
+	catalog.Commands = commands
 	if catalog.ModelConfigID == "" || catalog.EffortConfigID == "" {
 		return catalog, nil
 	}

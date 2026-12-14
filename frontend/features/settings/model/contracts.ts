@@ -111,6 +111,12 @@ export interface SettingsContext {
   terminal: TerminalAvailability
   readOnly: boolean
 }
+export interface SidebarListDisplay {
+  mode: "grouped" | "recent"
+  icons: boolean
+  counts: boolean
+  recent: boolean
+}
 export interface SettingsHost {
   context(): SettingsContext
   request<T>(path: string, options?: APIOptions): Promise<T>
@@ -120,11 +126,16 @@ export interface SettingsHost {
   copy(text: string): unknown
   setTerminal(value: TerminalAvailability): void
   mutation(message: string, operation: () => Promise<void>, errorTarget: HTMLElement): Promise<unknown>
-  broadcastDefaults(environment: string, provider: string): void
+  broadcastDefaults(environment: string, provider?: string): void
   preferences: {
     resourcePanel?: {
       current(): boolean
       apply(docked: boolean): void
+      subscribe(listener: () => void): () => void
+    }
+    sidebarList?: {
+      current(): SidebarListDisplay
+      apply(value: SidebarListDisplay): void
       subscribe(listener: () => void): () => void
     }
     theme: {current(): string; apply(value: string): void}

@@ -10,25 +10,25 @@ import {startBrowserApp} from '../fixtures/browser-app.mjs';
 import {measureResize,resizeEntries} from '../fixtures/resize-history.mjs';
 
 async function exerciseNativeReaders(ids, measure) {
-  const nav=()=>document.querySelector('iframe.workspace-navigation-frame')?.contentDocument;
-  const readers=()=>[...document.querySelectorAll('iframe.workspace-page:not([hidden])')];
+  const nav=()=>document.querySelector('#workspaceSharedList');
+  const readers=()=>[...document.querySelectorAll('.workspace-page:not([hidden])')];
   const wait=async check=>{
     for(let i=0;i<150;i++){
       const value=check(); if(value)return value;
       await new Promise(r=>setTimeout(r,100));
     }
-    throw Error('Timed out waiting for '+check);
+    throw Error('Timed out waiting for '+check+' on '+location.hash);
   };
   (await wait(()=>nav()?.querySelector(`[data-conversation-session="${ids[0]}"]`))).click();
-  await wait(()=>readers()[0]?.contentDocument?.querySelectorAll('[data-chat-message-id]').length>=96);
-  (await wait(()=>nav()?.querySelector(`[data-conversation-parallel="${ids[1]}"]`))).click();
-  await wait(()=>readers().length===2 && readers().every(f=>f.contentDocument?.querySelectorAll('[data-chat-message-id]').length>=96));
-  await Promise.all(readers().map(f=>f.contentDocument.fonts.ready));
+  await wait(()=>readers()[0]?.querySelectorAll('[data-chat-message-id]').length>=96);
+  (await wait(()=>nav()?.querySelector(`[data-conversation-session="${ids[1]}"]`))).dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,metaKey:true}));
+  await wait(()=>readers().length===2 && readers().every(f=>f.querySelectorAll('[data-chat-message-id]').length>=96));
+  await document.fonts.ready;
   await new Promise(r=>setTimeout(r,1200));
   const results=[];
   for(const selector of ['.workspace-shared-list-resize','.pane-layout-divider']){
     const el=document.querySelector(selector), box=el.getBoundingClientRect(), x=box.x+box.width/2, y=box.y+box.height/2;
-    const reader=readers()[0].contentWindow, before=reader.innerWidth;
+    const reader=readers()[0], before=reader.clientWidth;
     // Synthetic input has no OS pointer to capture. The real splitter and
     // WebKit event loop handle all movement, layout, painting and release.
     el.setPointerCapture=()=>{};el.hasPointerCapture=()=>true;el.releasePointerCapture=()=>{};
@@ -36,7 +36,7 @@ async function exerciseNativeReaders(ids, measure) {
     const down=performance.now();
     send('pointerdown',1);
     const startMs=performance.now()-down;
-    await wait(()=>readers().every(f=>f.contentDocument.querySelector('[data-chat-resize-held]')));
+    await wait(()=>readers().every(f=>f.querySelector('[data-chat-resize-held]')));
     const metrics=await measure({selector,x,y});
     const up=performance.now();
     send('pointerup',0);
@@ -45,22 +45,22 @@ async function exerciseNativeReaders(ids, measure) {
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const releaseFramesMs=performance.now()-up;
     results.push({...metrics,startMs,releaseMs,releaseFramesMs});
-    await wait(()=>Math.abs(reader.innerWidth-before)<=1 && readers().every(f=>!f.contentDocument.querySelector('[data-chat-resize-held]')));
+    await wait(()=>Math.abs(reader.clientWidth-before)<=1 && readers().every(f=>!f.querySelector('[data-chat-resize-held]')));
   }
   const nextFrame=()=>new Promise(r=>requestAnimationFrame(r));
   // Check real text geometry outside the timed sweeps so forcing a DOM Range
   // measurement cannot affect the measured frame intervals.
   for(const selector of ['.workspace-shared-list-resize','.pane-layout-divider']){
     const probes=readers().map(f=>{
-      const d=f.contentDocument, viewport=d.querySelector('[data-slot="aui_thread-viewport"]');
+      const d=f, viewport=d.querySelector('[data-slot="aui_thread-viewport"]');
       const row=viewport.querySelectorAll('[data-role="assistant"]')[24];
-      const edge=()=>viewport.getBoundingClientRect().top+(parseFloat(f.contentWindow.getComputedStyle(viewport).scrollPaddingTop)||0);
+      const edge=()=>viewport.getBoundingClientRect().top+(parseFloat(getComputedStyle(viewport).scrollPaddingTop)||0);
       viewport.scrollTop+=row.getBoundingClientRect().top-edge()+12;
       const offset=()=>row.getBoundingClientRect().top-edge();
       const lines=()=>{
         const p=[...row.querySelectorAll('p')].find(p=>p.textContent.length>100);
         if(!p)throw Error('Missing visible Markdown paragraph');
-        const range=d.createRange();range.selectNodeContents(p);
+        const range=document.createRange();range.selectNodeContents(p);
         return new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size;
       };
       return {viewport,offset,lines};
@@ -87,6 +87,18 @@ async function exerciseNativeReaders(ids, measure) {
     }
     results[selector==='.workspace-shared-list-resize'?0:1].readingDrift=drift;
   }
+  const retained = readers();
+  const visible = selector => document.querySelector(selector)?.getClientRects().length;
+  document.querySelector('.window-nav-item[data-view="projects"]').click();
+  await wait(()=>visible('#workspaceMainView [data-action="select-project"]'));
+  document.querySelector('.window-sidebar-settings').click();
+  await wait(()=>visible('#workspaceMainView #appearanceTitle'));
+  document.querySelector('.window-nav-item[data-view="projects"]').click();
+  await wait(()=>visible('#workspaceMainView [data-action="new-project"]'));
+  nav().querySelector(`[data-conversation-session="${ids[1]}"]`).click();
+  await wait(()=>readers().length===2 && retained.every(pane=>pane.isConnected && !pane.hidden));
+  if (document.querySelector('iframe.workspace-page, iframe.workspace-navigation-frame'))
+    throw Error('The shared workspace mounted a nested page');
   return results;
 }
 

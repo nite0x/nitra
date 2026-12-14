@@ -12,6 +12,7 @@
   background: var(--yolu-surface);
 }
 .settings-shell {
+  container: settings / inline-size;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -22,7 +23,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 192px minmax(0, 1fr);
+  grid-template-columns: 208px minmax(0, 1fr);
   overflow: hidden;
 }
 .settings-index {
@@ -34,6 +35,13 @@
   background: var(--yolu-rail-canvas, var(--yolu-subtle));
   overflow: auto;
 }
+.settings-category {
+  margin: 18px 10px 4px;
+  color: var(--yolu-muted-ink);
+  font-size: var(--yolu-font-size-label);
+  font-weight: 600;
+}
+.settings-category:first-child { margin-top: 2px; }
 .settings-index button {
   display: flex;
   align-items: center;
@@ -62,6 +70,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  container-type: size;
   scroll-behavior: smooth;
   padding: 24px 36px 88px;
   scrollbar-gutter: stable;
@@ -71,10 +80,12 @@
 }
 .settings-sections-inner {
   display: grid;
-  gap: 36px;
-  width: min(100%, 720px);
+  gap: 28px;
+  margin-inline: auto;
+  width: min(100%, 800px);
 }
 .settings-section { display: grid; gap: 12px; min-width: 0; }
+.settings-section:last-child { min-height: 100cqh; align-content: start; }
 .settings-section-header {
   display: flex;
   align-items: center;
@@ -138,8 +149,6 @@
 .settings-card { min-width: 0; }
 .settings-card fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .settings-card fieldset:disabled { opacity: .6; }
-.settings-group > .settings-card { padding-block: 18px !important; border-bottom: 0 !important; }
-.settings-group > .settings-card + .settings-card { border-top: 1px solid var(--yolu-border) !important; }
 .settings-card-heading {
   display: flex;
   align-items: flex-start;
@@ -367,6 +376,12 @@
   border-radius: 8px;
   background: var(--yolu-subtle);
 }
+.settings-checkbox-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding: 6px 14px;
+}
 
 .settings-field-grid {
   display: grid;
@@ -422,18 +437,22 @@
 .codex-diagnostic-facts { margin-top: 10px; }
 .codex-report-copy { width: 100%; min-height: 160px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--yolu-border); border-radius: 8px; background: var(--yolu-subtle); font: 12px/1.6 var(--font-mono, monospace); }
 
-@media (max-width: 760px) {
+@container settings (max-width: 800px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .settings-category { display: none; }
+  .settings-index button { justify-content: center; padding: 5px 4px; text-align: center; }
   .settings-index {
-    flex-direction: row;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 8px 12px;
     border-inline-end: 0;
     border-bottom: 1px solid var(--yolu-border);
   }
   .settings-sections { padding: 16px 16px 56px; }
   .settings-group { padding: 0 14px; }
-  .settings-theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container settings (max-width: 620px) {
+  .settings-theme-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
   .settings-row { flex-direction: column; gap: 10px; }
   .settings-row-info { flex: 0 1 auto; width: 100%; }
   .settings-row-control { width: 100%; justify-content: flex-start; }
@@ -445,6 +464,12 @@
   .settings-context-grid { grid-template-columns: minmax(0, 1fr); }
   .settings-card .field { max-width: none; }
   .settings-facts > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+}
+
+@container settings (max-width: 520px) {
+  .settings-index button svg { display: none; }
+  .settings-index { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px 8px; max-height: 30vh; }
+  .settings-index button { min-height: 28px; }
 }
 
 /* Static form help is shared by browser and desktop, including keyboard/touch access. */

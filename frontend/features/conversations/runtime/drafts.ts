@@ -3,6 +3,8 @@ import type {AgentProvider, TurnSettings, QuestionDraft} from "../model/messages
 import type {AssistantTurnSettings} from "../model/settings"
 
 export interface DraftRecord {
+ queued?:string[];
+ quote?: import("@assistant-ui/react").QuoteInfo;
  text: string; images: {id:string;name:string;contentType:string;url:string}[];
  files?: {id:string;name:string;contentType:string;text:string}[];
  provider?: AgentProvider;
@@ -21,7 +23,7 @@ export function validDraft(value: unknown): value is DraftRecord {
  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
  const d = value as Partial<DraftRecord>;
  const reading = d.reading;
- return typeof d.text === "string" && Number.isFinite(d.updated) && typeof d.project === "string"
+ return (!d.queued || Array.isArray(d.queued)&&d.queued.length<=12&&d.queued.every(t=>typeof t==="string"&&t.length<=32000)) && (!d.quote || typeof d.quote.text==="string" && typeof d.quote.messageId==="string") && typeof d.text === "string" && Number.isFinite(d.updated) && typeof d.project === "string"
    && !!d.settings && typeof d.settings === "object" && !Array.isArray(d.settings)
    && !!reading && Number.isFinite(reading.top) && typeof reading.bottom === "boolean"
    && typeof reading.anchor === "string" && Number.isFinite(reading.offset)

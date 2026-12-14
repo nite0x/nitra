@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="ui-color-theme" content="__UI_COLOR_THEME__">
+  <meta name="conversation-project-order" content="__CONVERSATION_PROJECT_ORDER__">
   <meta name="ui-send-shortcut" content="__UI_SEND_SHORTCUT__">
   <script src="/core/chat-input.js"></script>
   <script src="/core/browser-compat.js"></script>
@@ -12,6 +13,7 @@
   <script src="/ui/i18n.js" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="__CSRF_TOKEN__">
+  <meta name="style-nonce" content="__STYLE_NONCE__">
   <meta name="host-file-actions" content="__HOST_FILE_ACTIONS__">
   <meta name="pane-layout" content="__PANE_LAYOUT__">
   <meta name="session-mode" content="__SESSION_MODE__">
@@ -20,8 +22,17 @@
   <link rel="icon" href="/yolu.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/core/page-host.css">
   <link rel="stylesheet" href="/core/window-chrome.css">
+  <link rel="stylesheet" href="/core/list-search.css">
+  <link rel="stylesheet" href="/core/resource-pages.css">
+  <link rel="stylesheet" href="/features/projects/projects.css">
+  <link rel="stylesheet" href="/features/projects/git.css">
+  <link rel="stylesheet" href="/features/sessions/conversations.css">
+  <link rel="stylesheet" href="/features/settings/settings.css">
   <link rel="stylesheet" href="/ui/ui.css">
+  <link rel="stylesheet" href="/chat/assistant.css">
   <link rel="stylesheet" href="/ui/page-layout.css">
+  <link rel="stylesheet" href="/ui/run-center.css">
+  <link rel="modulepreload" href="/ui/sidebar-nav.js">
   <script src="/ui/page-layout.js" defer></script>
   <script src="/core/conversation-list-width.js" defer></script>
   <script src="/core/page-host.js" defer></script>

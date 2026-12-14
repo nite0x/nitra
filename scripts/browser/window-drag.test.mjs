@@ -43,28 +43,28 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   await page.goto(app.url);
-  const nav = page.frameLocator('.workspace-navigation-frame');
+  const nav = page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  const readers = page.locator('iframe.workspace-page:visible');
+  const readers = page.locator('.workspace-page:visible');
   await expect(readers).toHaveCount(1);
-  await readers.first().contentFrame().getByRole('button', {name:'分栏',exact:true}).click();
+  await readers.first().getByRole('button', {name:'分栏',exact:true}).click();
   await expect(readers).toHaveCount(2);
-  const newDraftComposer = readers.nth(1).contentFrame().locator('textarea.aui-composer-input');
+  const newDraftComposer = readers.nth(1).locator('textarea.aui-composer-input');
   await expect(newDraftComposer).toBeVisible();
   await expect(newDraftComposer).toBeFocused();
-  const first = readers.first().contentFrame();
-  await expect(first.locator('html')).toHaveAttribute('data-workspace-pane', '');
+  const first = readers.first();
+  await expect(first).toHaveAttribute('data-workspace-pane', '');
   const beforeFocus = await page.evaluate(() => window.windowCommands?.filter(command => command === 'plugin:window|start_dragging').length || 0);
   const focusHit = await clickTitleText(first.locator('.chat-panel-title'));
   assert.equal(await page.evaluate(() => window.windowCommands?.filter(command => command === 'plugin:window|start_dragging').length || 0), beforeFocus, 'A click on actual title text never starts native dragging');
-  await expect(first.locator('html')).toHaveAttribute('data-workspace-focused', '');
+  await expect(first).toHaveAttribute('data-workspace-focused', '');
   await expect(page.locator('.workhub-drag-hotspots')).toHaveCount(0);
   if (platform !== 'browser') {
     await page.keyboard.press(platform === 'macos' ? 'Meta+Alt+h' : 'Control+Alt+h');
     await expect(page.locator('.workhub-drag-hotspots-legend')).toBeVisible();
-    await expect(first.locator('.workhub-drag-hotspots [data-drag-kind="pane"]')).not.toHaveCount(0);
-    await expect(first.locator('.workhub-drag-hotspots [data-drag-kind="window"]')).not.toHaveCount(0);
-    await expect(first.locator('.workhub-drag-hotspots')).toHaveCSS('pointer-events', 'none');
+    await expect(page.locator('.workhub-drag-hotspots [data-drag-kind="pane"]')).not.toHaveCount(0);
+    await expect(page.locator('.workhub-drag-hotspots [data-drag-kind="window"]')).not.toHaveCount(0);
+    await expect(page.locator('.workhub-drag-hotspots')).toHaveCSS('pointer-events', 'none');
     await page.screenshot({path:path.resolve(`bin/drag-hotspots-${platform}.png`)});
   }
   const commands = () => page.evaluate(() => window.windowCommands?.filter(command => command === 'plugin:window|start_dragging').length || 0);
@@ -91,7 +91,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
       const range = document.createRange(); range.selectNodeContents(title);
       return range.getBoundingClientRect().right;
     });
-    const textRight = localTextRight + (await readers.first().boundingBox()).x;
+    const textRight = localTextRight;
     assert(textRight < title.x + title.width - 12, 'Fixture title leaves real blank space within its element');
     const beforeEmptyTitle = await commands();
     await page.mouse.move((textRight + title.x + title.width) / 2, title.y + 6);
@@ -122,7 +122,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
 
   for (const width of [1440, 760]) {
     await page.setViewportSize({width,height:900});
-    const active = readers.last().contentFrame();
+    const active = readers.last();
     const heading = await active.locator('.chat-panel-heading').boundingBox();
     const actions = await active.locator('.chat-panel-actions').boundingBox();
     const header = await active.locator('.conversation-surface-header').boundingBox();
@@ -168,7 +168,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
     }
     // Resource header blank space uses the same top-20px rule. Tabs retain
     // their controls, and no additional strip changes their position.
-    const companionSource = readers.first().contentFrame();
+    const companionSource = readers.first();
     const details = companionSource.locator('.chat-workspace-context');
     if ((await details.getAttribute('open')) === null) {
       await details.locator('> summary').click();
@@ -188,10 +188,10 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
     await page.locator('.right-panel-tab-trigger').first().click();
     if (platform !== 'browser' && width === 1440) {
       await page.evaluate(() => window.YoluTheme.apply('dark'));
-      await expect(active.locator('html')).toHaveAttribute('data-color-scheme', 'dark');
+      await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'dark');
       await page.screenshot({path:path.resolve(`bin/drag-hotspots-${platform}-dark.png`)});
       await page.evaluate(() => window.YoluTheme.apply('mint'));
-      await expect(active.locator('html')).toHaveAttribute('data-color-scheme', 'light');
+      await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'light');
     }
     await page.screenshot({path:path.resolve(`bin/window-drag-${platform}-${width}.png`)});
     await page.getByRole('button', {name:'收起右侧面板',exact:true}).click();
@@ -220,35 +220,37 @@ for (const platform of ['macos', 'windows']) test(`${platform} lower panes never
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   await page.goto(app.url);
-  await page.frameLocator('.workspace-navigation-frame').locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  const readers = page.locator('iframe.workspace-page:visible');
+  await page.locator('#workspaceSharedList').locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
+  const readers = page.locator('.workspace-page:visible');
   await expect(readers).toHaveCount(1);
-  await readers.first().contentFrame().getByRole('button', {name:'分栏',exact:true}).click();
+  await readers.first().getByRole('button', {name:'分栏',exact:true}).click();
   await expect(readers).toHaveCount(2);
-  const newDraftComposer = readers.nth(1).contentFrame().locator('textarea.aui-composer-input');
+  const newDraftComposer = readers.nth(1).locator('textarea.aui-composer-input');
   await expect(newDraftComposer).toBeVisible();
   await expect(newDraftComposer).toBeFocused();
-  const first = readers.first().contentFrame();
+  const first = readers.first();
   const beforeFocus = await page.evaluate(() => window.windowCommands?.filter(command => command === 'plugin:window|start_dragging').length || 0);
   const focusHit = await clickTitleText(first.locator('.chat-panel-title'));
   assert.equal(await page.evaluate(() => window.windowCommands?.filter(command => command === 'plugin:window|start_dragging').length || 0), beforeFocus, 'A click on actual title text never starts native dragging');
-  await expect(first.locator('html')).toHaveAttribute('data-workspace-focused', '');
+  await expect(first).toHaveAttribute('data-workspace-focused', '');
   await first.getByRole('button', {name:'分栏方向',exact:true}).click();
   await first.getByRole('menuitem', {name:'向下分屏',exact:true}).click();
   await expect(readers).toHaveCount(3);
   let lowerIndex = -1;
   for (let index = 0; index < 3; index++) if ((await readers.nth(index).boundingBox()).y > 100) lowerIndex = index;
   assert(lowerIndex >= 0, 'Fixture has a real lower pane');
-  const lower = readers.nth(lowerIndex).contentFrame();
+  const lower = readers.nth(lowerIndex);
   await lower.locator('.chat-panel-title').hover();
   await expect(lower.locator('.chat-panel-title')).toHaveCSS('cursor', 'grab');
   await expect(lower.locator('[data-workhub-window-drag-hover]')).toHaveCount(0);
   await clickTitleText(lower.locator('.chat-panel-title'));
-  await expect(lower.locator('html')).toHaveAttribute('data-workspace-focused', '');
+  await expect(lower).toHaveAttribute('data-workspace-focused', '');
   await page.keyboard.press(platform === 'macos' ? 'Meta+Alt+h' : 'Control+Alt+h');
-  await expect(lower.locator('.workhub-drag-hotspots > [data-drag-kind="pane"]')).not.toHaveCount(0);
-  await expect(lower.locator('.workhub-drag-hotspots > [data-drag-kind="window"]')).toHaveCount(0);
-  await expect(first.locator('.workhub-drag-hotspots > [data-drag-kind="window"]')).not.toHaveCount(0);
+  const lowerId = await lower.getAttribute('id');
+  await expect(page.locator(`.workhub-drag-hotspots > [data-drag-kind="pane"][data-pane-id="${lowerId}"]`)).not.toHaveCount(0);
+  const lowerTop = (await lower.boundingBox()).y;
+  assert(await page.locator('.workhub-drag-hotspots > [data-drag-kind="window"]').evaluateAll((nodes, top) => nodes.every(node => node.getBoundingClientRect().bottom <= top), lowerTop));
+  await expect(page.locator('.workhub-drag-hotspots > [data-drag-kind="window"]')).not.toHaveCount(0);
   await page.screenshot({path:path.resolve(`bin/global-drag-${platform}-three-panes.png`)});
   const commands = () => page.evaluate(() => window.windowCommands.filter(command => command === 'plugin:window|start_dragging').length);
   const before = await commands();

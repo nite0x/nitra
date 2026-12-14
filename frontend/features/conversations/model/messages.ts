@@ -24,7 +24,8 @@ export function pendingAsyncQuestion(entries: Entry[], resolved: ReadonlySet<str
   return entry ? {id: entry.id, turn_id: entry.turn_id, kind: "questions", title: uiText("Codex 需要你的回答"), details: "", can_accept: true, questions: entry.questions, delivery: "async", question_status: entry.question_status} : undefined;
 }
 export interface ChatPrediction { source_turn_id: string; text: string }
-export interface ChatState { prediction?: ChatPrediction; prediction_pending?: boolean; id?: string; revision?: number; turn_id?: string; status: string; busy: boolean; external?: boolean; entries: Entry[]; approvals: Approval[]; error?: string; retrying?: string; blocked?: string; can_handoff?: boolean; notice?: string; accepted_inputs?: string[]; context?: ChatContext; session_name?: string }
+export interface AgentCommand {name:string;description?:string}
+export interface ChatState { background_id?: string; commands?: AgentCommand[]; prediction?: ChatPrediction; prediction_pending?: boolean; id?: string; revision?: number; turn_id?: string; status: string; busy: boolean; external?: boolean; entries: Entry[]; approvals: Approval[]; error?: string; retrying?: string; blocked?: string; can_handoff?: boolean; notice?: string; accepted_inputs?: string[]; context?: ChatContext; session_name?: string }
 export interface HistoryPush { connected: boolean; entries: Entry[]; sync: number; message?: string; waiting?: boolean; confirmations?: {id: string; title: string; details?: string; questions?: Question[]}[] }
 export interface Session { id: string; provider?: import("./settings").AgentProvider | "codex-cloud"; name: string; cwd: string; source?: string; cloud_environment?: string; yolu_assistant?: boolean; primary_project_id?: string; additional_directories?: string[]; available?: boolean; pinned?: boolean; archived?: boolean; model?: string; reasoningEffort?: string }
 export const isCloudSession = (session?: Session | null) => session?.provider === "codex-cloud" || !!session?.cloud_environment;
@@ -66,6 +67,8 @@ export function convertEntry(entry: Entry): ThreadMessageLike {
   const images = (entry.images || []).filter(image=>/^data:image\/(png|jpeg|gif|webp);base64,/.test(image) || !!entry.local_images?.[image]).map(image=>({type:"image" as const,image}));
   if (entry.kind === "user") {
     const text = userInputText(cleanText(entry.text), images.map(part => part.image));
+    const quote=/^((?:> [^\n]*\n)+)\n([\s\S]+)$/.exec(text);
+    if(quote) return {id,role:"user",content:[{type:"text",text:quote[2]},...images],metadata:{custom:{quote:{text:quote[1].slice(0,-1).replace(/^> /gm,""),messageId:""}}}};
     const replies = readQuestionReplies(text)?.map(reply => ({question: cleanText(reply.question), answer: cleanText(reply.answer)}));
     return {id, role: "user", content: [{type: "text", text: replies ? replies.map(reply => `${reply.question}\n${reply.answer}`).join("\n\n") : text}, ...images],
       ...(replies ? {metadata: {custom: {questionReplies: replies}}} : {})};

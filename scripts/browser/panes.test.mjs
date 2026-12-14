@@ -20,11 +20,11 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.setDefaultTimeout(12000);
-  const nav=page.frameLocator('iframe.workspace-navigation-frame');
+  const nav=page.locator('#workspaceSharedList');
   await page.goto(app.url);
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy','false');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  const frames=page.locator('iframe.workspace-page:visible');
+  const frames=page.locator('.workspace-page:visible');
   await expect(frames).toHaveCount(1);
   const initialFrame=await frames.first().elementHandle();
   const drag=async(zone,{cancel=false}={})=>{
@@ -50,7 +50,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   await expect(frames).toHaveCount(1);
   await drag('right');
   await expect(frames).toHaveCount(2);
-  const draft=frames.nth(1).contentFrame();
+  const draft=frames.nth(1);
   const editor=draft.locator('textarea.aui-composer-input');
   await expect(editor).toBeVisible();
   await editor.fill('preserved project draft');
@@ -59,7 +59,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   await expect(frames).toHaveCount(2);
   assert(await initialFrame.evaluate(node=>node.isConnected));
   assert(await draftElement.evaluate(node=>node.isConnected&&node.hidden));
-  const newDraft=frames.nth(1).contentFrame();
+  const newDraft=frames.nth(1);
   const newEditor=newDraft.locator('textarea.aui-composer-input');
   await expect(newEditor).toHaveValue('');
   const created=page.waitForResponse(response=>response.url().endsWith('/api/sessions/new'));
@@ -86,7 +86,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   await page.mouse.up();
   const paneBoxes=await frames.evaluateAll(list=>list.map(el=>el.getBoundingClientRect()).sort((a,b)=>a.x-b.x));
   assert(paneBoxes[0].width<600 && paneBoxes[1].width>850,`expected unequal split widths, got ${paneBoxes.map(b=>b.width).join(', ')}`);
-  const composers=await Promise.all([0,1].map(i=>frames.nth(i).contentFrame().locator('[data-slot="aui_composer-shell"]').boundingBox()));
+  const composers=await Promise.all([0,1].map(i=>frames.nth(i).locator('[data-slot="aui_composer-shell"]').boundingBox()));
   assert(composers[0] && composers[1]);
   assert(Math.abs(composers[0].y-composers[1].y)<=1,`composer top misaligned: ${composers[0].y} vs ${composers[1].y}`);
   assert(Math.abs(composers[0].height-composers[1].height)<=1,`composer height mismatch: ${composers[0].height} vs ${composers[1].height}`);

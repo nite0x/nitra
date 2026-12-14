@@ -238,9 +238,11 @@ func executeRequestWithSessions(ctx context.Context, r Request, openSessions fun
 		}
 		a := &Service{DataDir: platform.DefaultDataDir()}
 		return nil, a.StartTerminal(r.Settings, p, nil)
+	case "codex-composer-methods":
+		return codex.ComposerMethods(ctx)
 	case "session":
 		switch r.Method {
-		case "thread/list", "thread/read", "thread/items/list", "thread/turns/list", "model/list", "collaborationMode/list":
+		case "thread/list", "thread/read", "thread/items/list", "thread/turns/list", "model/list", "collaborationMode/list", "skills/list", "plugin/installed", "plugin/list", "mcpServerStatus/list", "mcpServer/resource/read":
 		default:
 			return nil, fmt.Errorf("辅助程序只支持读取对话、可用模型和工作模式")
 		}

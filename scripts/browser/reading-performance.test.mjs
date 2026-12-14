@@ -29,11 +29,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} keeps long-thr
   }
   const page = await context.newPage();
   await page.goto(app.url);
-  const nav = page.frameLocator('iframe.workspace-navigation-frame');
+  const nav = page.locator('#workspaceSharedList');
   const row = id => nav.locator(`[data-collection="project"] [data-conversation-session="${id}"]`);
   await row(first).click();
-  const frameElement = page.locator('iframe.workspace-page:visible');
-  const reader = frameElement.contentFrame();
+  const frameElement = page.locator('.workspace-page:visible');
+  const reader = frameElement;
   await expect.poll(() => reader.locator('[data-chat-message-id]').count()).toBeGreaterThan(200);
   const editor = reader.locator('textarea.aui-composer-input');
   await editor.fill('Keep this draft while navigating');
@@ -85,11 +85,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} keeps long-thr
     return {id:anchor.dataset.chatMessageId, offset:anchor.getBoundingClientRect().top - top};
   });
   const savedPosition = await readingPosition();
-  await page.getByRole('button', {name:'项目', exact:true}).click();
-  const resource = page.locator('.resource-view:not([hidden]) iframe').contentFrame();
+  await page.locator('.window-nav-item[data-view="projects"]').click();
+  const resource = page.locator('#workspaceMainView');
   await expect(resource.getByText('Browser fixture', {exact:true}).first()).toBeVisible();
   await row(second).click();
-  await expect(reader.locator('#assistantChatTitle')).toHaveText('Second conversation');
+  await expect(reader.locator('.chat-panel-title')).toHaveText('Second conversation');
   await row(first).click();
   await expect(editor).toHaveValue('Keep this draft while navigating');
   assert(await retainedPanel.evaluate(node => node.isConnected && node === node.ownerDocument.querySelector('[data-slot="conversation-panel"]')));
@@ -99,8 +99,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} keeps long-thr
   // Scroll positions are rounded by the browser as the resource pane changes
   // the available width. Preserve the same text within two CSS pixels.
   await expect.poll(async () => Math.abs((await readingPosition()).offset - savedPosition.offset)).toBeLessThanOrEqual(2);
-  await page.getByRole('button', {name:'收起右侧面板', exact:true}).click();
+  await expect(resource).toBeHidden();
   await expect(reader.getByRole('button', {name:'分栏', exact:true})).toBeEnabled();
   await reader.getByRole('button', {name:'分栏', exact:true}).click();
-  await expect(page.locator('iframe.workspace-page:visible')).toHaveCount(2);
+  await expect(page.locator('.workspace-page:visible')).toHaveCount(2);
 });

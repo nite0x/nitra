@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sync"
 	"time"
+	"worktree-hub/internal/acp"
 
 	"worktree-hub/internal/codex"
 	"worktree-hub/internal/httpx"
@@ -40,6 +41,8 @@ type ChatQuestion struct {
 	} `json:"options"`
 }
 type ChatState struct {
+	BackgroundID      string          `json:"background_id,omitempty"`
+	Commands          *[]acp.Command  `json:"commands,omitempty"`
 	Prediction        *ChatPrediction `json:"prediction,omitempty"`
 	PredictionPending bool            `json:"prediction_pending,omitempty"`
 	SessionName       string          `json:"session_name,omitempty"`
@@ -64,6 +67,10 @@ type approvalConnection interface {
 }
 
 type ChatRun struct {
+	admittedAt             int64
+	activityTimes          []int64
+	children               map[string]RunChild
+	observeBackground      func(HistoryEntry)
 	mu                     sync.Mutex
 	provider               string
 	cloudInterrupt         func(context.Context, string) error
@@ -115,6 +122,13 @@ func (run *ChatRun) change(fn func(*ChatState)) {
 
 func (run *ChatRun) publishChangeLocked() {
 	run.state.Revision++
+	now := time.Now().Unix()
+	if n := len(run.activityTimes); n == 0 || now != run.activityTimes[n-1] {
+		run.activityTimes = append(run.activityTimes, now)
+		if len(run.activityTimes) > 60 {
+			run.activityTimes = run.activityTimes[1:]
+		}
+	}
 	if run.changed != nil {
 		close(run.changed)
 		run.changed = nil

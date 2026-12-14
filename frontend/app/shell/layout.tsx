@@ -1,3 +1,5 @@
+import {useEffect, useRef} from "react"
+import type {PageSnapshot} from "@/core/page-protocol"
 import {AgentUsage} from "@/features/conversations/usage/agent-usage"
 import {uiText} from "@/shared/i18n"
 import type {Root} from "react-dom/client"
@@ -18,12 +20,15 @@ import {createPaneLayoutPersistence} from "@/app/pane-layout/persistence/seriali
 import {createPaneLayoutStore} from "@/app/pane-layout/state/layout-store"
 import {computeLayoutView, getPaneCapabilities} from "@/app/pane-layout/state/selectors"
 import {RightPanel, type RightPanelProps} from "@/app/right-panel/right-panel"
+import {isDirectMainRoute, MainWorkspace, type MainWorkspaceProps} from "@/app/shell/main-workspace"
 import {resourceFromSnapshot, resourceSnapshot as rightResourceSnapshot} from "@/app/right-panel/registry"
 import {createInitialRightPanelState, createRightPanelStore} from "@/app/right-panel/store"
 import {DEFAULT_RIGHT_PANEL_WIDTH, MAX_RIGHT_PANEL_WIDTH, MIN_RIGHT_PANEL_WIDTH} from "@/app/right-panel/types"
 
 export { setupSplitResize }
 export { createGlobalSearch } from "./search-loader"
+export { createSidebarNavigation } from "@/app/bridge/sidebar-nav"
+export { terminalPane } from "@/app/bridge/terminal-pane"
 
 const roots = new WeakMap<HTMLElement, Root>()
 const destinations = [
@@ -54,9 +59,27 @@ interface WindowChromeProps {
   rightPanelOpen?: boolean
   rightPanelTabCount?: number
   toggleRightPanel?: () => void
+  openRunResource?: (snapshot: PageSnapshot) => void
   activeTaskCount?: number
   assistantUnreadCount?: number
 }
+function RunDock({open}: {open: (snapshot: PageSnapshot) => void}) {
+  const host = useRef<HTMLDivElement>(null)
+  const latest = useRef(open)
+  latest.current = open
+  useEffect(() => {
+    const node = host.current
+    let disposed = false
+    let cleanup: (() => void) | undefined
+    const path = "/ui/run-center.js"
+    void import(/* @vite-ignore */ path).then(module => {
+      if (!disposed && node) cleanup = module.mount(node, (target: PageSnapshot) => latest.current(target))
+    }).catch(() => { if (!disposed && node) node.title = uiText("运行中心加载失败") })
+    return () => { disposed = true; queueMicrotask(() => cleanup?.()) }
+  }, [])
+  return <div ref={host} className="run-dock" />
+}
+
 function WindowChrome(props: WindowChromeProps) {
   const sidebarLabel = props.sidebarExpanded ? uiText("收起侧栏") : uiText("展开侧栏")
   const settingsActive = props.activeView === "settings"
@@ -127,6 +150,7 @@ function WindowChrome(props: WindowChromeProps) {
         <TooltipTrigger asChild>{settingsButton}</TooltipTrigger>
         <TooltipContent side="right" className="window-header-tooltip">{settingsLabel}</TooltipContent>
       </Tooltip>}
+      {props.openRunResource && props.environment === "local" && <RunDock open={props.openRunResource} />}
       {companionButton}
       <AgentUsage key={JSON.stringify([props.environment, props.activeView])} environment={props.environment || "local"} expanded={!!props.sidebarExpanded} />
     </div>
@@ -149,6 +173,14 @@ export function renderRightPanel(container: HTMLElement, props: RightPanelProps 
   if (!root) { root = createRoot(container); roots.set(container, root) }
   flushSync(() => root.render(props ? <RightPanel {...props} /> : null))
 }
+
+export function renderMainWorkspace(container: HTMLElement, props: MainWorkspaceProps | null) {
+  let root = roots.get(container)
+  if (!root) { root = createRoot(container); roots.set(container, root) }
+  flushSync(() => root.render(props ? <MainWorkspace {...props} /> : null))
+}
+
+export { isDirectMainRoute }
 
 export const paneLayout = {
   constraints: DEFAULT_LAYOUT_CONSTRAINTS,

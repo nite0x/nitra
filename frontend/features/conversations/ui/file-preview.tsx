@@ -12,7 +12,7 @@ export function ChatFileProvider({controller, children}: PropsWithChildren<{cont
   const open = useCallback((ref: FileReference) => {
     const session = controller.getSnapshot().session?.id;
     const event = new CustomEvent("workhub:open-file", {cancelable: true, detail: {...ref, session, environment: controller.options.environment}});
-    if (window.dispatchEvent(event)) controller.setError(uiText("无法打开文件：请确认当前对话和文件路径有效"));
+    if ((controller.options.pane?.host || window).dispatchEvent(event)) controller.setError(uiText("无法打开文件：请确认当前对话和文件路径有效"));
   }, [controller]);
   const links = useMemo(() => ({controller, open}), [controller, open]);
   return <LinkContext.Provider value={links}>{children}</LinkContext.Provider>;

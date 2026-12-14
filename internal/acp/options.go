@@ -7,6 +7,8 @@ import (
 )
 
 type OptionCatalog struct {
+	ReportedModes    []string
+	Commands         []Command
 	Models           []model.ChatModel
 	Modes            []string
 	CurrentModel     string
@@ -127,5 +129,6 @@ func CatalogFromSetup(setup SessionSetupResult) OptionCatalog {
 			}
 		}
 	}
+	cat.ReportedModes = cat.Modes
 	return cat
 }

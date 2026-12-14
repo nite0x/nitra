@@ -75,3 +75,21 @@ Registry sources belong to the conversations feature, while generic shadcn contr
 belong to `frontend/shared/ui/primitives`. When updating registry files, choose
 this feature directory as the destination and retain imports from shared controls;
 do not generate another assistant-ui tree under the shared component alias.
+
+## Composer integrations
+
+Use `TriggerPopoverRoot` for both trigger characters. The mention and command
+adapters supply the lists. Live completions are scoped by environment, agent,
+session, project and path. The input history hook yields to an open popover.
+Keep the experimental adapter hooks inside the conversation feature.
+
+Selected excerpts use the selection toolbar and composer quote primitives.
+Persist quotes with drafts, then send them as Markdown blockquotes. Quoted
+project names do not grant access. Codex dictation supplies cumulative
+transcripts to the runtime. Read-aloud uses the host speech synthesis API.
+
+The explicit text queue shares the conversation draft store. A scoped
+external-store runtime renders the queue while the main composer retains
+native steering. Prioritizing a message changes the pending order without
+interrupting the active turn. A successful turn releases one queued message
+when the composer is clear. Restored idle queues require an explicit send.

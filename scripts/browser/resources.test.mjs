@@ -29,10 +29,10 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
    await route.fulfill({json:{ok:true}});
   });
   await page.goto(app.url+'#/projects/'+app.project.id);
-  const f=page.frameLocator('iframe.workspace-page:visible');
+  const f=page.locator('.workspace-page:visible');
   const card=f.locator(`[data-directory-path="${app.repository}"]`);
-  await f.locator('meta[name="host-file-actions"]').evaluate(meta => {meta.content = 'finder';});
-  await card.locator('[data-action="changes-open"][data-mode="all"]').click();
+  await page.locator('meta[name="host-file-actions"]').evaluate(meta => {meta.content = 'finder';});
+  await f.locator('#projectFilesMode').selectOption('all');
   await f.locator('[data-change-file="README.md"]').click();
   const content = f.locator('#projectFilesText');
   const markdown = f.getByRole('group',{name:'Markdown 显示方式'});
@@ -44,7 +44,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
   await expect(content.getByRole('heading',{name:'Raw HTML heading'})).toHaveCount(0);
   const actionRow = f.getByRole('button',{name:'open example.txt',exact:true});
   await actionRow.click({button:'right'});
-  const fileMenu = f.getByRole('menu',{name:'文件操作'});
+  const fileMenu = page.getByRole('menu',{name:'文件操作'});
   await fileMenu.getByRole('menuitem',{name:'在访达中显示'}).click();
   await expect.poll(() => fileActions.length).toBe(1);
   await expect(actionRow).toHaveAttribute('aria-pressed','false');
@@ -82,7 +82,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
   await expect(content).toContainText('Updated **fixture** content');
   await expect(viewer.locator('pre')).toHaveAttribute('data-diff-type', 'single');
   await page.evaluate(()=>window.YoluTheme.apply('dark'));
-  await expect(f.locator('html')).toHaveAttribute('data-color-scheme','dark');
+  await expect(page.locator('html')).toHaveAttribute('data-color-scheme','dark');
   await expect(viewer).toHaveCSS('color-scheme', 'dark');
   await expect(content).toContainText('Updated **fixture** content');
   await f.locator('#projectFilesMode').selectOption('all');
@@ -92,17 +92,15 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
   for(const width of [1440,760]) {
    await page.setViewportSize({width,height:900});
    await expect(heading).toBeVisible();
-   await f.locator('[data-action="project-directory-files-expand"]').click();
+   await f.locator('.working-directory-card [data-action="project-directory-files-expand"]').click();
    await expect(heading).toBeVisible();
-   await f.locator('[data-action="project-directory-files-expand"]').click();
+   await f.locator('#projectFilesPane [data-action="project-directory-files-expand"]').click();
    const rect=await f.locator('#projectFilesPane').boundingBox();assert(rect&&rect.width>200&&rect.height>150, JSON.stringify(rect));
   }
-  await f.locator('[data-action="project-directory-files-close"]').click();
-  await expect(f.locator('#projectFilesPane')).toBeHidden();
+  await expect(f.locator('[data-files-expanded]')).toHaveCount(0);
+  await expect(f.locator('#projectFilesPane')).toBeVisible();
   await page.setViewportSize({width:1440,height:900});
-  await card.hover();
-  await card.getByRole('button',{name:'主工作目录 更多操作',exact:true}).click();
-  await f.getByRole('menuitem',{name:'Git 操作',exact:true}).click();
+  await card.locator('.directory-git-row [data-action="git-open"]').click();
   await expect(f.locator('#gitWorktree')).toHaveValue(app.repository);
   await expect(f.locator('#gitContext')).toContainText('main');
   await expect(f.locator('#gitError')).toBeHidden();

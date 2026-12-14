@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -331,8 +332,12 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 	if run.settings.ServiceTier != "" {
 		resumed.ChatContext.ServiceTier = run.settings.ServiceTier
 	}
+	run.observeBackground = a.backgroundObserver(ctx, run, plan)
 	if plan.ManagedBindings {
 		addCodexDirectoryContext(params, plan.Bindings, effectivePermission)
+		if run.observeBackground != nil {
+			addBackgroundContext(params)
+		}
 		params["runtimeWorkspaceRoots"] = uniqueDirectories(append([]string{plan.Cwd}, plan.AdditionalDirectories...))
 		if effectivePermission == "full" {
 			setTurnPermissions(params, "full", writableRoots(plan))
@@ -366,11 +371,7 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 		resumed.ChatContext.Effort = s.Effort
 	}
 	run.change(func(state *ChatState) { state.Context = &resumed.ChatContext })
-	var started struct {
-		Turn struct {
-			ID string `json:"id"`
-		} `json:"turn"`
-	}
+	var started nativeResult
 	if err := ctx.Err(); err != nil {
 		run.fail(err.Error())
 		return
@@ -421,9 +422,45 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 		memoryGrant.Activate(run.session, operation)
 		addCodexMemoryContext(params)
 	}
-	if err := call("turn/start", params, &started); err != nil {
+	method := "turn/start"
+	if prompt.nativeCommand != "" {
+		method, params, err = nativeRequest(run.session, prompt.nativeCommand, prompt.text)
+		if err != nil {
+			run.fail(err.Error())
+			return
+		}
+	}
+	if err := call(method, params, &started); err != nil {
+		if prompt.nativeCommand != "" {
+			run.fail(err.Error())
+			return
+		}
 		configurationFailure(err)
 		return
+	}
+	activeGoal := method == "thread/goal/set" && params["status"] == "active" && started.Goal != nil && started.Goal.Status == "active"
+	if activeGoal {
+		run.change(func(s *ChatState) { s.Notice = started.goalNotice() })
+	}
+	if prompt.nativeCommand == "goal" && !activeGoal {
+		notice := started.goalNotice()
+		if err := a.Execution.Store.AcceptInput(context.WithoutCancel(ctx), run.session, prompt.receipt); err != nil {
+			notice += " · 回执保存失败"
+		}
+		run.change(func(s *ChatState) {
+			run.turnSubmitting = false
+			s.Status = "completed"
+			s.Busy = false
+			s.Notice = notice
+		})
+		return
+	}
+	if prompt.nativeCommand == "compact" || activeGoal {
+		started.Turn.ID, err = run.nativeTurn(ctx, c, 30*time.Second)
+		if err != nil {
+			run.fail(err.Error())
+			return
+		}
 	}
 	if started.Turn.ID == "" {
 		run.fail("Codex 未返回运行标识，请刷新历史检查进展")
@@ -431,7 +468,11 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 	}
 	// Freeze the completed turn's directory state before waiting for an
 	// optional prediction; suggestions must never keep the turn busy.
-	defer run.predictNextPrompt(ctx, c)
+	if prompt.nativeCommand == "" {
+		defer run.predictNextPrompt(ctx, c)
+	} else {
+		defer run.change(func(s *ChatState) { s.PredictionPending = false })
+	}
 	defer a.freezeRunDirectories(run)
 	defer memoryGrant.Close()
 	run.mu.Lock()
@@ -493,6 +534,31 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 			}
 			if a.handleDirectoryPermission(ctx, run, event) {
 				continue
+			}
+			if activeGoal {
+				if active, handled := run.goalEvent(event); handled {
+					activeGoal = active
+					continue
+				}
+			}
+			if activeGoal && event.Method == "turn/completed" {
+				var done struct {
+					ThreadID string
+					Turn     struct{ ID, Status string }
+				}
+				if json.Unmarshal(event.Params, &done) == nil && done.ThreadID == run.session && done.Turn.ID == started.Turn.ID && done.Turn.Status == "completed" {
+					// Codex can continue the same goal across multiple turns. Never start
+					// an extra turn ourselves or keep a finished run busy indefinitely.
+					next, _ := run.nativeTurn(ctx, c, 2*time.Second)
+					if next != "" {
+						started.Turn.ID = next
+						run.change(func(s *ChatState) { s.TurnID = next; s.Retrying = "" })
+						if run.snapshot().Status == "stopping" {
+							_ = run.interrupt()
+						}
+						continue
+					}
+				}
 			}
 			if run.handle(event) {
 				return

@@ -4,8 +4,10 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -162,5 +164,164 @@ func TestSessionPoolReconnectsAfterProcessExitWithoutHotRetry(t *testing.T) {
 	raw, err = os.ReadFile(starts)
 	if err != nil || strings.Count(string(raw), "start\n") != 2 {
 		t.Fatalf("expected one replacement process: %q %v", raw, err)
+	}
+}
+
+func TestSessionPoolReloadsCLIAndDrainsExistingLeases(t *testing.T) {
+	for _, mode := range []string{"symlink", "atomic", "in-place", "PATH"} {
+		t.Run(mode, func(t *testing.T) {
+			starts := poolHelper(t)
+			path := filepath.Join(filepath.Dir(starts), "codex")
+			script, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode == "symlink" {
+				target := path + "-old"
+				if err := os.Rename(path, target); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(target, path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			pool := codex.NewSessionPool()
+			defer pool.Close()
+			old, err := pool.Open(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer old.Close()
+			pid := func(c codex.SessionClient) int {
+				t.Helper()
+				var r struct{ PID int }
+				if err := c.Call("thread/list", nil, &r); err != nil {
+					t.Fatal(err)
+				}
+				return r.PID
+			}
+			original := pid(old)
+			updated := append([]byte("#!/bin/sh\n# upgraded runtime\n"), script[len("#!/bin/sh\n"):]...)
+			switch mode {
+			case "symlink":
+				target := path + "-new"
+				if err := os.WriteFile(target, updated, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(target, path+".next"); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Rename(path+".next", path); err != nil {
+					t.Fatal(err)
+				}
+			case "atomic":
+				if err := os.WriteFile(path+".next", updated, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Rename(path+".next", path); err != nil {
+					t.Fatal(err)
+				}
+			case "in-place":
+				if err := os.WriteFile(path, updated, 0700); err != nil {
+					t.Fatal(err)
+				}
+			case "PATH":
+				dir := t.TempDir()
+				if err := os.WriteFile(filepath.Join(dir, "codex"), updated, 0700); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			}
+			// Concurrent requests must converge on one new process, while an old
+			// request can still finish successfully on its original process.
+			var wg sync.WaitGroup
+			ids := make(chan int, 12)
+			for i := 0; i < cap(ids); i++ {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					c, err := pool.Open(context.Background())
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					defer c.Close()
+					var r struct{ PID int }
+					if err := c.Call("model/list", nil, &r); err != nil {
+						t.Error(err)
+						return
+					}
+					ids <- r.PID
+				}()
+			}
+			wg.Wait()
+			close(ids)
+			replacement := 0
+			for id := range ids {
+				if id == original || replacement != 0 && id != replacement {
+					t.Fatalf("unexpected replacement pid %d (old %d, new %d)", id, original, replacement)
+				}
+				replacement = id
+			}
+			if pid(old) != original {
+				t.Fatal("upgrade interrupted an existing lease")
+			}
+			old.Close()
+			if runtime.GOOS != "windows" {
+				process, err := os.FindProcess(original)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer process.Release()
+				deadline := time.Now().Add(3 * time.Second)
+				for process.Signal(syscall.Signal(0)) == nil {
+					if time.Now().After(deadline) {
+						t.Fatal("retired process was not reaped after its last lease closed")
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+			}
+			raw, err := os.ReadFile(starts)
+			if err != nil || strings.Count(string(raw), "start\n") != 2 {
+				t.Fatalf("expected two generations: %q %v", raw, err)
+			}
+		})
+	}
+}
+
+func TestSessionPoolReloadFailureKeepsExistingLeasesAndBacksOff(t *testing.T) {
+	starts := poolHelper(t)
+	pool := codex.NewSessionPool()
+	defer pool.Close()
+	old, err := pool.Open(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	// Simulate an upgraded runtime that cannot initialize.
+	path := filepath.Join(filepath.Dir(starts), "codex")
+	script, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(script, []byte("\n# upgraded\n")...), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WORKTREE_HUB_CODEX_FAIL", "1")
+	for i := 0; i < 5; i++ {
+		if _, err := pool.Open(context.Background()); err == nil {
+			t.Fatal("failed replacement unexpectedly opened")
+		}
+	}
+	if err := old.Call("thread/list", nil, nil); err != nil {
+		t.Fatal("replacement failure cancelled an existing lease:", err)
+	}
+	raw, err := os.ReadFile(starts)
+	if err != nil || strings.Count(string(raw), "start\n") != 2 {
+		t.Fatalf("replacement did not back off: %q %v", raw, err)
+	}
+	pool.Close()
+	if err := old.Call("thread/list", nil, nil); err == nil {
+		t.Fatal("shutdown left retired runtime available")
 	}
 }

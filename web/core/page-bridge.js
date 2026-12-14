@@ -178,9 +178,9 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
       const row = conversationTerminals.find(row => row.id === terminalButton.dataset.conversationTerminal);
       return row ? conversationTerminalSnapshot(row) : null;
     }
-    const sessionButton = target.closest('[data-conversation-session], [data-conversation-parallel]');
+    const sessionButton = target.closest('[data-conversation-session]');
     if (sessionButton && window.WorkHubConversations.current) {
-      const key = sessionButton.dataset.conversationSession || sessionButton.dataset.conversationParallel;
+      const key = sessionButton.dataset.conversationSession;
       const session = window.WorkHubConversations.current.sessions.find(item => conversationSessionKey(item) === key);
       const env = session?.environment_id || activeEnvironment;
       const context = session ? window.WorkHubUI.conversationContext(session.cwd, conversationOverview(env), session.primary_project_id) : null;
@@ -310,13 +310,16 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
       return;
     }
     const terminalButton = event.target.closest('[data-conversation-terminal]');
-    if (terminalButton && !terminalButton.disabled && event.button === 0 && !(event.metaKey || event.ctrlKey)) {
-      const saved = destination(event.target);
-      if (saved) {event.preventDefault(); event.stopImmediatePropagation(); post('workhub:page-open',{snapshot:saved,placement:terminalButton.dataset.conversationParallel ? 'split' : undefined});}
-      return;
+    if (terminalButton && !terminalButton.disabled && event.button === 0) {
+      const split = navigationOnly && (event.metaKey || event.ctrlKey);
+      if (split || !(event.metaKey || event.ctrlKey)) {
+        const saved = destination(event.target);
+        if (saved) {event.preventDefault(); event.stopImmediatePropagation(); post('workhub:page-open',{snapshot:saved,placement:split ? 'split' : undefined});}
+        return;
+      }
     }
     const formKind = event.target.closest('[data-conversation-kind="terminal"]');
-    if (formKind && !formKind.disabled && window.WorkHubConversations.current?.creating && !sessionHistoryState?.submitting) {
+    if (formKind && !formKind.disabled && !formKind.closest('[data-inline-terminal-launcher]') && window.WorkHubConversations.current?.creating && !sessionHistoryState?.submitting) {
       event.preventDefault(); event.stopImmediatePropagation();
       const current = snapshot(), target = window.WorkHubConversations.current.target;
       const terminal = {...creationHint,projectID:target?.project_id,cwd:target?.cwd};
@@ -347,14 +350,18 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
         event.preventDefault(); event.stopImmediatePropagation(); open(saved); return;
       }
     }
-    if (navigationOnly && event.button === 0 && !(event.metaKey || event.ctrlKey)) {
-      const saved = destination(event.target);
-      if (saved) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        if (saved.conversation?.selected) post(event.target.closest('[data-conversation-parallel]') ? 'workhub:conversation-add' : 'workhub:conversation-select',{snapshot:saved});
-        else if (saved.route === '/sessions' && saved.conversation?.scope) selectConversationScope(saved.conversation.scope);
-        else if (saved.route !== '/sessions') open(saved);
-        return;
+    if (navigationOnly && event.button === 0) {
+      const split = event.metaKey || event.ctrlKey;
+      const sessionTrigger = event.target.closest('[data-conversation-session]');
+      if (!split || sessionTrigger) {
+        const saved = destination(event.target);
+        if (saved) {
+          event.preventDefault(); event.stopImmediatePropagation();
+          if (saved.conversation?.selected) post(split ? 'workhub:conversation-add' : 'workhub:conversation-select',{snapshot:saved});
+          else if (!split && saved.route === '/sessions' && saved.conversation?.scope) selectConversationScope(saved.conversation.scope);
+          else if (!split && saved.route !== '/sessions') open(saved);
+          return;
+        }
       }
     }
     if ((parallelPane || document.documentElement.hasAttribute('data-workspace-conversation')) && event.button === 0 && !(event.metaKey || event.ctrlKey)) {
@@ -383,6 +390,19 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
   window.addEventListener('workhub:app-refreshed', schedule);
   window.addEventListener('workhub:session-loaded', schedule);
   window.addEventListener('workhub:chat-draft', schedule);
+  window.addEventListener('workhub:open-terminal', event => {
+    const detail = event.detail;
+    if (!detail?.id) return;
+    post('workhub:page-open', {
+      placement: 'current',
+      snapshot: {
+        route: '/terminals',
+        environment: 'local',
+        title: detail.name || uiText('终端'),
+        terminal: {id: detail.id, projectID: detail.projectID, cwd: detail.cwd},
+      },
+    });
+  });
   window.addEventListener('workhub:parallel-command', event => {
     const command = event.detail;
     if (['split-left', 'split-right', 'split-up', 'split-down'].includes(command)) {

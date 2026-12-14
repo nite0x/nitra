@@ -1,4 +1,14 @@
-import {Activity, MessageSquare, RefreshCw, SlidersHorizontal, Terminal, Ticket} from "lucide-react"
+import {
+  Activity,
+  Bot,
+  MessageSquare,
+  Plug,
+  RefreshCw,
+  SlidersHorizontal,
+  Terminal,
+  TextQuote,
+  Ticket,
+} from "lucide-react"
 import {Fragment, type ReactNode} from "react"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {uiText} from "@/shared/i18n"
@@ -18,20 +28,28 @@ export function SettingsPage() {
     id: string
     label: string
     Icon: typeof SlidersHorizontal
-    cards: string[]
-    headerMeta?: ReactNode
+    cards: (keyof typeof cards)[]
+    category?: string
     headerAction?: ReactNode
   }[] = [
     {
+      category: uiText("使用偏好"),
       id: "settings-general",
       label: uiText("通用"),
       Icon: SlidersHorizontal,
-      cards: ["appearanceTitle", "resourcePanelTitle", "languageTitle"],
+      cards: ["appearanceTitle", "languageTitle", "resourcePanelTitle", "sidebarListTitle"],
     },
     {
       id: "settings-conversation",
       label: uiText("对话"),
       Icon: MessageSquare,
+      cards: ["chatInputHeading", "sessionTitleHeading"],
+    },
+    {
+      category: uiText("Agent"),
+      id: "settings-defaults",
+      label: uiText("模型与权限"),
+      Icon: Bot,
       headerAction: (
         <Button
           type="button"
@@ -45,19 +63,26 @@ export function SettingsPage() {
           <span>{uiText("刷新可用模型")}</span>
         </Button>
       ),
-      cards: [
-        "defaultAgentHeading",
-        "conversationDefaultsHeading",
-        "agentPromptsHeading",
-        "chatInputHeading",
-        "sessionTitleHeading",
-      ],
+      cards: ["defaultAgentHeading", "conversationDefaultsHeading"],
     },
     {
+      id: "settings-instructions",
+      label: uiText("提示词与增强"),
+      Icon: TextQuote,
+      cards: ["agentPromptsHeading"],
+    },
+    {
+      category: uiText("环境与集成"),
       id: "settings-environment",
       label: uiText("执行环境"),
       Icon: Terminal,
-      cards: ["environmentSettingsTitle", "terminalTitle", "mcpSettingsTitle", "browserAccessTitle"],
+      cards: ["environmentSettingsTitle", "terminalTitle"],
+    },
+    {
+      id: "settings-access",
+      label: uiText("连接与访问"),
+      Icon: Plug,
+      cards: ["mcpSettingsTitle", "browserAccessTitle"],
     },
     {
       id: "settings-issue-sources",
@@ -66,257 +91,203 @@ export function SettingsPage() {
       cards: ["issueSourcesHeading"],
     },
     {
+      category: uiText("故障排查"),
       id: "settings-diagnostics",
       label: uiText("诊断"),
       Icon: Activity,
       cards: ["codexDiagnosticsTitle", "agyDiagnosticsTitle", "cursorDiagnosticsTitle"],
     },
   ]
-  const cards: Record<string, ReactNode> = {
-    issueSourcesHeading: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="issueSourcesHeading"
-      >
-        <div id="issueSourcesMount" />
-      </Card>
-    ),
-    agentPromptsHeading: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="agentPromptsHeading"
-      >
-        <div id="agentInstructionsMount" />
-      </Card>
-    ),
+  const cards = {
+    issueSourcesHeading: <div id="issueSourcesMount" />,
+    agentPromptsHeading: <div id="agentInstructionsMount" />,
     appearanceTitle: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="appearanceTitle"
-      >
-        <form id="appearanceForm">
-          <AppearanceFields />
-        </form>
-      </Card>
+      <form id="appearanceForm">
+        <AppearanceFields />
+      </form>
     ),
-    resourcePanelTitle: (
-      <Card
-        className="settings-card settings-row-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="resourcePanelTitle"
-      >
-        <div id="resourcePanelPreferenceMount" />
-      </Card>
-    ),
+    resourcePanelTitle: <div id="resourcePanelPreferenceMount" />,
+    sidebarListTitle: <div id="sidebarListPreferenceMount" />,
     languageTitle: (
-      <Card
-        className="settings-card settings-row-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="languageTitle"
-      >
-        <form id="languageForm">
-          <LanguageFields />
-        </form>
-      </Card>
+      <form id="languageForm">
+        <LanguageFields />
+      </form>
     ),
     defaultAgentHeading: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="defaultAgentHeading"
-      >
-        <form id="defaultAgentForm">
-          <SectionHeading
-            className="settings-card-heading"
-            id="defaultAgentHeading"
-            title={uiText("新对话")}
-            actions={<span id="defaultAgentStatus" role="status" className="settings-inline-status" />}
-          />
-          <div className="settings-context-grid">
-            <Field id="environmentSelect" label={uiText("执行环境")} className="settings-environment-field">
-              <NativeSelect id="environmentSelect" size="sm">
-                <Option value="local">{uiText("本机")}</Option>
-              </NativeSelect>
-              <small id="environmentStatus" role="status" className="sr-only" />
-            </Field>
-            <Field id="defaultAgentSelect" label={uiText("默认 Agent")}>
-              <NativeSelect id="defaultAgentSelect" size="sm" disabled>
-                <Option value="codex">Codex</Option>
-                <Option value="agy">Antigravity (AGY)</Option>
-                <Option value="cursor">Cursor</Option>
-              </NativeSelect>
-            </Field>
-          </div>
-          <Feedback id="defaultAgentError" tone="error" className="mt-3" hidden />
-          <Button type="button" id="defaultAgentRetry" variant="outline" size="sm" className="mt-2" hidden>
-            {uiText("重试保存")}
-          </Button>
-        </form>
-      </Card>
+      <form id="defaultAgentForm">
+        <SectionHeading
+          className="settings-card-heading"
+          id="defaultAgentHeading"
+          title={uiText("新对话")}
+          actions={<span id="defaultAgentStatus" role="status" className="settings-inline-status" />}
+        />
+        <div className="settings-context-grid">
+          <Field id="environmentSelect" label={uiText("执行环境")} className="settings-environment-field">
+            <NativeSelect id="environmentSelect" size="sm">
+              <Option value="local">{uiText("本机")}</Option>
+            </NativeSelect>
+            <small id="environmentStatus" role="status" className="sr-only" />
+          </Field>
+          <Field id="defaultAgentSelect" label={uiText("默认 Agent")}>
+            <NativeSelect id="defaultAgentSelect" size="sm" disabled>
+              <Option value="codex">Codex</Option>
+              <Option value="agy">Antigravity (AGY)</Option>
+              <Option value="cursor">Cursor</Option>
+            </NativeSelect>
+          </Field>
+        </div>
+        <Feedback id="defaultAgentError" tone="error" className="mt-3" hidden />
+        <Button type="button" id="defaultAgentRetry" variant="outline" size="sm" className="mt-2" hidden>
+          {uiText("重试保存")}
+        </Button>
+      </form>
     ),
     conversationDefaultsHeading: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="conversationDefaultsHeading"
-      >
-        <form id="conversationDefaultsForm">
-          <SectionHeading
-            className="settings-card-heading"
-            id="conversationDefaultsHeading"
-            title={uiText("Agent 默认配置")}
-            actions={
-              <span id="conversationDefaultsStatus" role="status" className="settings-inline-status" />
-            }
+      <form id="conversationDefaultsForm">
+        <SectionHeading
+          className="settings-card-heading"
+          id="conversationDefaultsHeading"
+          title={uiText("Agent 默认配置")}
+          actions={<span id="conversationDefaultsStatus" role="status" className="settings-inline-status" />}
+        >
+          {uiText("按执行环境和引擎分别保存，仅用于新建对话。已有对话可单独调整。")}
+        </SectionHeading>
+        <div className="settings-agent-field">
+          <span id="conversationDefaultProvider-label" className="settings-field-label">
+            {uiText("配置 Agent")}
+          </span>
+          <fieldset
+            id="conversationDefaultProviderGroup"
+            className="settings-segments settings-provider-tabs"
+            aria-label={uiText("配置 Agent")}
+            disabled
           >
-            {uiText("按执行环境和引擎分别保存，仅用于新建对话。已有对话可单独调整。")}
-          </SectionHeading>
-          <div className="settings-agent-field">
-            <span id="conversationDefaultProvider-label" className="settings-field-label">
-              {uiText("配置 Agent")}
-            </span>
-            <fieldset
-              id="conversationDefaultProviderGroup"
-              className="settings-segments settings-provider-tabs"
-              aria-label={uiText("配置 Agent")}
-              disabled
-            >
-              <label>
-                <input
-                  type="radio"
-                  className="sr-only"
-                  name="conversation_default_provider"
-                  value="codex"
-                  defaultChecked
-                />
-                <AgentIcon agent="codex" decorative />
-                <span>Codex</span>
-              </label>
-              <label>
-                <input type="radio" className="sr-only" name="conversation_default_provider" value="agy" />
-                <AgentIcon agent="agy" decorative />
-                <span>Antigravity (AGY)</span>
-              </label>
-              <label>
-                <input type="radio" className="sr-only" name="conversation_default_provider" value="cursor" />
-                <AgentIcon agent="cursor" decorative />
-                <span>Cursor</span>
-              </label>
-            </fieldset>
-          </div>
-          <fieldset id="conversationDefaultsFields" disabled>
-            <div className="settings-field-grid settings-model-fields">
-              <Field id="conversationDefaultModel" label={uiText("默认模型")}>
-                <NativeSelect id="conversationDefaultModel" size="sm">
-                  <Option value="">{uiText("沿用 Codex 默认模型")}</Option>
-                </NativeSelect>
-              </Field>
-              <Field id="conversationDefaultSpeed" label={uiText("默认响应速度")}>
-                <NativeSelect id="conversationDefaultSpeed" size="sm">
-                  <Option value="">{uiText("沿用 Codex 默认速度")}</Option>
-                </NativeSelect>
-              </Field>
-            </div>
-            <div className="field grid gap-2 settings-segment-field">
-              <div className="settings-label">
-                <span id="conversationDefaultEffort-label" className="settings-field-label">
-                  {uiText("默认思考强度")}
-                </span>
-                <HelpTip id="conversationDefaultEffortHelp" label={uiText("默认思考强度")}>
-                  {uiText("更高的思考强度通常需要更多时间。默认值由所选模型决定。")}
-                </HelpTip>
-              </div>
-              <div
-                id="conversationDefaultEffort"
-                className="settings-segments"
-                role="radiogroup"
-                aria-labelledby="conversationDefaultEffort-label"
+            <label>
+              <input
+                type="radio"
+                className="sr-only"
+                name="conversation_default_provider"
+                value="codex"
+                defaultChecked
               />
-              <div id="conversationDefaultEffortDropdown" hidden>
-                <NativeSelect
-                  id="conversationDefaultEffortSelect"
-                  size="sm"
-                  aria-labelledby="conversationDefaultEffort-label"
-                  aria-describedby="conversationDefaultEffortHelp"
-                />
-              </div>
-            </div>
-            <div className="field grid gap-2 settings-segment-field">
-              <div className="settings-label">
-                <span id="conversationDefaultPermission-label" className="settings-field-label">
-                  {uiText("默认权限")}
-                </span>
-                <HelpTip id="conversationDefaultPermissionHelp" label={uiText("默认权限")}>
-                  <span />
-                </HelpTip>
-              </div>
-              <div
-                id="conversationDefaultPermission"
-                className="settings-segments"
-                role="radiogroup"
-                aria-labelledby="conversationDefaultPermission-label"
-                aria-describedby="conversationDefaultPermissionHelp"
-              />
-            </div>
+              <AgentIcon agent="codex" decorative />
+              <span>Codex</span>
+            </label>
+            <label>
+              <input type="radio" className="sr-only" name="conversation_default_provider" value="agy" />
+              <AgentIcon agent="agy" decorative />
+              <span>Antigravity (AGY)</span>
+            </label>
+            <label>
+              <input type="radio" className="sr-only" name="conversation_default_provider" value="cursor" />
+              <AgentIcon agent="cursor" decorative />
+              <span>Cursor</span>
+            </label>
           </fieldset>
-          <Feedback id="conversationDefaultsError" tone="error" className="mt-3" hidden />
-          <Button
-            type="button"
-            id="conversationDefaultsRetry"
-            variant="outline"
-            size="sm"
-            className="mt-2"
-            hidden
-          >
-            {uiText("重试保存")}
-          </Button>
-        </form>
-      </Card>
+        </div>
+        <fieldset id="conversationDefaultsFields" disabled>
+          <div className="settings-field-grid settings-model-fields">
+            <Field id="conversationDefaultModel" label={uiText("默认模型")}>
+              <NativeSelect id="conversationDefaultModel" size="sm">
+                <Option value="">{uiText("沿用 Codex 默认模型")}</Option>
+              </NativeSelect>
+            </Field>
+            <Field id="conversationDefaultSpeed" label={uiText("默认响应速度")}>
+              <NativeSelect id="conversationDefaultSpeed" size="sm">
+                <Option value="">{uiText("沿用 Codex 默认速度")}</Option>
+              </NativeSelect>
+            </Field>
+          </div>
+          <div className="field grid gap-2 settings-segment-field">
+            <div className="settings-label">
+              <span id="conversationDefaultEffort-label" className="settings-field-label">
+                {uiText("默认思考强度")}
+              </span>
+              <HelpTip id="conversationDefaultEffortHelp" label={uiText("默认思考强度")}>
+                {uiText("更高的思考强度通常需要更多时间。默认值由所选模型决定。")}
+              </HelpTip>
+            </div>
+            <div
+              id="conversationDefaultEffort"
+              className="settings-segments"
+              role="radiogroup"
+              aria-labelledby="conversationDefaultEffort-label"
+            />
+            <div id="conversationDefaultEffortDropdown" hidden>
+              <NativeSelect
+                id="conversationDefaultEffortSelect"
+                size="sm"
+                aria-labelledby="conversationDefaultEffort-label"
+                aria-describedby="conversationDefaultEffortHelp"
+              />
+            </div>
+          </div>
+          <div className="field grid gap-2 settings-segment-field">
+            <div className="settings-label">
+              <span id="conversationDefaultPermission-label" className="settings-field-label">
+                {uiText("默认权限")}
+              </span>
+              <HelpTip id="conversationDefaultPermissionHelp" label={uiText("默认权限")}>
+                <span />
+              </HelpTip>
+            </div>
+            <div
+              id="conversationDefaultPermission"
+              className="settings-segments"
+              role="radiogroup"
+              aria-labelledby="conversationDefaultPermission-label"
+              aria-describedby="conversationDefaultPermissionHelp"
+            />
+          </div>
+        </fieldset>
+        <Feedback id="conversationDefaultsError" tone="error" className="mt-3" hidden />
+        <Button
+          type="button"
+          id="conversationDefaultsRetry"
+          variant="outline"
+          size="sm"
+          className="mt-2"
+          hidden
+        >
+          {uiText("重试保存")}
+        </Button>
+      </form>
     ),
     chatInputHeading: (
-      <Card
-        className="settings-card settings-row-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="chatInputHeading"
-      >
-        <form id="chatInputForm">
-          <ShortcutFields />
-        </form>
-      </Card>
+      <form id="chatInputForm">
+        <ShortcutFields />
+      </form>
     ),
     sessionTitleHeading: (
-      <Card
-        className="settings-card settings-row-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="sessionTitleHeading"
-      >
-        <form id="sessionTitleForm">
-          <div className="settings-row">
-            <div className="settings-row-info">
-              <div className="settings-label">
-                <h3 id="sessionTitleHeading">{uiText("自动生成标题")}</h3>
-                <HelpTip id="sessionTitleHelp" label={uiText("自动生成标题")}>
-                  <span id="settingsTitleEnv" /> {uiText("首条消息发送后生成标题，保留手动名称。")}{" "}
-                  {uiText(
-                    "仅影响当前环境的新对话标题。沿用 Codex 登录，额外消耗一次模型请求；生成失败时使用首条消息作为备用标题。",
-                  )}
-                </HelpTip>
-              </div>
-            </div>
-            <div className="settings-row-control">
-              <fieldset id="sessionTitleFields" className="settings-inline-fieldset" disabled>
-                <Field id="sessionTitleModel" label={uiText("标题模型")} className="settings-inline-field">
-                  <NativeSelect id="sessionTitleModel" size="sm">
-                    <Option value="">{uiText("跟随正文模型")}</Option>
-                  </NativeSelect>
-                </Field>
-              </fieldset>
+      <form id="sessionTitleForm">
+        <div className="settings-row">
+          <div className="settings-row-info">
+            <div className="settings-label">
+              <h3 id="sessionTitleHeading">{uiText("自动生成标题")}</h3>
+              <HelpTip id="sessionTitleHelp" label={uiText("自动生成标题")}>
+                <span id="settingsTitleEnv" /> {uiText("首条消息发送后生成标题，保留手动名称。")}{" "}
+                {uiText(
+                  "仅影响当前环境的新对话标题。沿用 Codex 登录，额外消耗一次模型请求；生成失败时使用首条消息作为备用标题。",
+                )}
+              </HelpTip>
             </div>
           </div>
-          <p id="sessionTitleStatus" role="status" className="settings-help" />
-          <Feedback id="sessionTitleError" tone="error" className="mt-3" hidden />
-        </form>
-      </Card>
+          <div className="settings-row-control">
+            <fieldset id="sessionTitleFields" className="settings-inline-fieldset" disabled>
+              <Field id="sessionTitleModel" label={uiText("标题模型")} className="settings-inline-field">
+                <NativeSelect id="sessionTitleModel" size="sm">
+                  <Option value="">{uiText("跟随正文模型")}</Option>
+                </NativeSelect>
+              </Field>
+            </fieldset>
+          </div>
+        </div>
+        <p id="sessionTitleStatus" role="status" className="settings-help" />
+        <Feedback id="sessionTitleError" tone="error" className="mt-3" hidden />
+      </form>
     ),
     environmentSettingsTitle: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="environmentSettingsTitle"
-      >
+      <>
         <SectionHeading
           className="settings-card-heading"
           id="environmentSettingsTitle"
@@ -348,69 +319,61 @@ export function SettingsPage() {
             </dd>
           </div>
         </dl>
-      </Card>
+      </>
     ),
     terminalTitle: (
-      <Card
-        className="settings-card settings-row-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="terminalTitle"
-      >
-        <form id="terminalForm">
-          <fieldset id="terminalSettingsFields" disabled>
-            <div className="settings-row">
-              <div className="settings-row-info">
-                <div className="settings-label">
-                  <h3 id="terminalTitle">{uiText("终端工具")}</h3>
-                  <HelpTip id="terminalHelp" label={uiText("终端工具")}>
-                    <span id="terminalHint" />
-                  </HelpTip>
-                </div>
-              </div>
-              <div className="settings-row-control">
-                <Field id="terminalKind" label={uiText("终端工具")} className="settings-inline-field">
-                  <NativeSelect id="terminalKind" name="kind" size="sm">
-                    <Option value="auto">{uiText("系统终端")}</Option>
-                  </NativeSelect>
-                </Field>
+      <form id="terminalForm">
+        <fieldset id="terminalSettingsFields" disabled>
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <div className="settings-label">
+                <h3 id="terminalTitle">{uiText("终端工具")}</h3>
+                <HelpTip id="terminalHelp" label={uiText("终端工具")}>
+                  <span id="terminalHint" />
+                </HelpTip>
               </div>
             </div>
-            <div id="terminalCustomFields" className="settings-subpanel" hidden>
-              <div className="settings-field-grid">
-                <Field
-                  id="terminalPath"
-                  label={uiText("终端程序路径")}
-                  required
-                  help={uiText("填写终端可执行文件的完整路径，无需引号或参数。")}
-                  helpDisplay="tooltip"
-                >
-                  <Input id="terminalPath" name="path" autoComplete="off" spellCheck={false} />
-                </Field>
-                <Field id="terminalStyle" label={uiText("启动方式")}>
-                  <NativeSelect id="terminalStyle" name="style" size="sm">
-                    <Option value="otty">Otty</Option>
-                    <Option value="windows-terminal">Windows Terminal</Option>
-                    <Option value="command">{uiText("其他终端（支持 -e 程序 参数）")}</Option>
-                  </NativeSelect>
-                </Field>
-              </div>
-              <div className="settings-actions">
-                <Button type="submit" variant="default" size="sm" id="saveTerminal">
-                  {uiText("保存终端设置")}
-                </Button>
-              </div>
+            <div className="settings-row-control">
+              <Field id="terminalKind" label={uiText("终端工具")} className="settings-inline-field">
+                <NativeSelect id="terminalKind" name="kind" size="sm">
+                  <Option value="auto">{uiText("系统终端")}</Option>
+                </NativeSelect>
+              </Field>
             </div>
-            <p id="terminalSaveStatus" role="status" className="settings-help" />
-            <Feedback id="terminalStatus" role="status" className="mt-3 bg-muted text-muted-foreground" />
-            <Feedback id="terminalError" tone="error" className="mt-3" hidden />
-          </fieldset>
-        </form>
-      </Card>
+          </div>
+          <div id="terminalCustomFields" className="settings-subpanel" hidden>
+            <div className="settings-field-grid">
+              <Field
+                id="terminalPath"
+                label={uiText("终端程序路径")}
+                required
+                help={uiText("填写终端可执行文件的完整路径，无需引号或参数。")}
+                helpDisplay="tooltip"
+              >
+                <Input id="terminalPath" name="path" autoComplete="off" spellCheck={false} />
+              </Field>
+              <Field id="terminalStyle" label={uiText("启动方式")}>
+                <NativeSelect id="terminalStyle" name="style" size="sm">
+                  <Option value="otty">Otty</Option>
+                  <Option value="windows-terminal">Windows Terminal</Option>
+                  <Option value="command">{uiText("其他终端（支持 -e 程序 参数）")}</Option>
+                </NativeSelect>
+              </Field>
+            </div>
+            <div className="settings-actions">
+              <Button type="submit" variant="default" size="sm" id="saveTerminal">
+                {uiText("保存终端设置")}
+              </Button>
+            </div>
+          </div>
+          <p id="terminalSaveStatus" role="status" className="settings-help" />
+          <Feedback id="terminalStatus" role="status" className="mt-3 bg-muted text-muted-foreground" />
+          <Feedback id="terminalError" tone="error" className="mt-3" hidden />
+        </fieldset>
+      </form>
     ),
     mcpSettingsTitle: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="mcpSettingsTitle"
-      >
+      <>
         <SectionHeading
           className="settings-card-heading"
           id="mcpSettingsTitle"
@@ -456,13 +419,10 @@ export function SettingsPage() {
         </ul>
         <Feedback id="mcpSettingsError" tone="error" className="mt-3" hidden />
         <p id="mcpSettingsStatus" className="settings-help" role="status" />
-      </Card>
+      </>
     ),
     browserAccessTitle: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="browserAccessTitle"
-      >
+      <>
         <form id="browserAccessForm">
           <SectionHeading
             className="settings-card-heading"
@@ -518,13 +478,10 @@ export function SettingsPage() {
             {uiText("退出浏览器登录")}
           </Button>
         </form>
-      </Card>
+      </>
     ),
     codexDiagnosticsTitle: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="codexDiagnosticsTitle"
-      >
+      <>
         <SectionHeading
           className="settings-card-heading"
           id="codexDiagnosticsTitle"
@@ -557,13 +514,10 @@ export function SettingsPage() {
           readOnly
           hidden
         />
-      </Card>
+      </>
     ),
     agyDiagnosticsTitle: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="agyDiagnosticsTitle"
-      >
+      <>
         <SectionHeading
           className="settings-card-heading"
           id="agyDiagnosticsTitle"
@@ -582,13 +536,10 @@ export function SettingsPage() {
           {uiText("尚未检测")}
         </p>
         <div id="agyDiagnosticsResults" />
-      </Card>
+      </>
     ),
     cursorDiagnosticsTitle: (
-      <Card
-        className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none"
-        aria-labelledby="cursorDiagnosticsTitle"
-      >
+      <>
         <SectionHeading
           className="settings-card-heading"
           id="cursorDiagnosticsTitle"
@@ -607,7 +558,7 @@ export function SettingsPage() {
           {uiText("尚未检测")}
         </p>
         <div id="cursorDiagnosticsResults" />
-      </Card>
+      </>
     ),
   }
   return (
@@ -618,16 +569,18 @@ export function SettingsPage() {
       <div className="settings-layout">
         <nav className="settings-index" aria-label={uiText("设置分类")}>
           {groups.map((group, index) => (
-            <button
-              key={group.id}
-              type="button"
-              aria-controls={group.id}
-              aria-current={index === 0 ? "location" : undefined}
-              data-settings-section={group.id}
-            >
-              <group.Icon aria-hidden="true" />
-              <span>{group.label}</span>
-            </button>
+            <Fragment key={group.id}>
+              {group.category && <span className="settings-category">{group.category}</span>}
+              <button
+                type="button"
+                aria-controls={group.id}
+                aria-current={index === 0 ? "location" : undefined}
+                data-settings-section={group.id}
+              >
+                <group.Icon aria-hidden="true" />
+                <span>{group.label}</span>
+              </button>
+            </Fragment>
           ))}
         </nav>
         <div className="settings-sections">
@@ -644,13 +597,18 @@ export function SettingsPage() {
                     <h2 id={`${group.id}-title`} tabIndex={-1}>
                       {group.label}
                     </h2>
-                    {group.headerMeta}
                   </div>
                   {group.headerAction}
                 </div>
                 <div className="settings-group">
                   {group.cards.map((id) => (
-                    <Fragment key={id}>{cards[id]}</Fragment>
+                    <Card
+                      key={id}
+                      aria-labelledby={id}
+                      className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none last:border-b-0"
+                    >
+                      {cards[id]}
+                    </Card>
                   ))}
                 </div>
               </section>

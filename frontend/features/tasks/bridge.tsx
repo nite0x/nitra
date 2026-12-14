@@ -6,6 +6,12 @@ import {TasksPage} from "./ui/page"
 const roots = new Map<HTMLElement, Root>()
 export const taskUI = {
   disposeTaskPages() {for (const root of roots.values()) root.unmount(); roots.clear()},
+  unmountTaskPage(container: HTMLElement) {
+    const root = roots.get(container)
+    if (!root) return
+    roots.delete(container)
+    root.unmount()
+  },
   renderTaskPage(container: HTMLElement, context: TaskPageContext) {
     let root = roots.get(container)
     if (!root && !context.active) return

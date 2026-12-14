@@ -133,6 +133,9 @@ func (a *Service) AgentPromptPreviewHandler(w http.ResponseWriter, r *http.Reque
 	plan := agentprompt.Plan{UserRevision: user.Revision, Fragments: []agentprompt.Fragment{}}
 	if supported {
 		plan = agentprompt.Conversation(user, input.Assistant)
+		if a.TrackBackground != nil && a.Execution.Remote == nil && !a.Execution.ReadOnlySessions {
+			plan.Fragments = append(plan.Fragments, agentprompt.Fragment{Owner: "yolu", Feature: "background", Version: 1, Text: agentprompt.Background, Destination: "additionalContext.yolu-background"})
+		}
 		bindings := input.Bindings
 		if input.Session == "" && input.Cwd != "" {
 			access := input.Access

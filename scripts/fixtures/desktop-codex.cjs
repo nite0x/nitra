@@ -39,6 +39,24 @@ function protocol(fixtureFile) {
     switch (request.method) {
       case 'initialize': result = { userAgent: 'Yolu isolated verification' }; break;
       case 'config/read': result = { config: {} }; break;
+      case 'thread/goal/get': result = {goal:null}; break;
+      case 'plugin/installed': result = {marketplaces:[{name:'Demo',plugins:[{name:'DemoPlugin',id:'demo@local',enabled:true,installed:true}]}]}; break;
+      case 'mcpServerStatus/list': result = {data:[{name:'docs',resources:[{name:'DemoResource',uri:'docs://guide'}],resourceTemplates:[{name:'DemoTemplate',uriTemplate:'docs://guide/{page}{?lang}'}]}]}; break;
+      case 'mcpServer/resource/read': {
+        if(params.uri.endsWith('/fail')) {send({id:request.id,error:{code:-32000,message:'missing'}});return}
+        result={contents:[{uri:params.uri,mimeType:'text/plain',text:'Example content\n<script>example</script>'}]}
+        break
+      }
+      case 'thread/compact/start':
+      case 'review/start': {
+        const threadId=params.threadId,turn={id:'native-'+ ++nextTurn,status:'inProgress',items:[]};
+        result=request.method==='review/start'?{turn,reviewThreadId:threadId}:{};
+        setTimeout(()=>{
+          send({method:'turn/started',params:{threadId,turn}});
+          send({method:'turn/completed',params:{threadId,turn:{...turn,status:'completed'}}});
+        },40);
+        break;
+      }
       case 'model/list': result = { data: [], nextCursor: null }; break;
       case 'collaborationMode/list': result = { data: [] }; break;
       case 'account/read': result = { account: null, requiresOpenaiAuth: false }; break;
@@ -98,7 +116,19 @@ function protocol(fixtureFile) {
         };
         setTimeout(() => {
           send({ method: 'turn/started', params: { threadId, turn } });
-          if (!titleRequest && text.includes('[request-directory]')) {
+          if (!titleRequest && text.includes('[run-center]')) {
+            for (const item of [
+              { id: 'worker', type: 'subAgentActivity', kind: 'completed', agentThreadId: 'child1', agentPath: 'reviewer', model: 'fixture' },
+              { id: 'file', type: 'fileChange', status: 'completed', changes: [{ path: 'README.md', diff: '@@ -1 +1 @@\n-old\n+new' }] },
+            ]) send({ method: 'item/completed', params: { threadId, turnId: id, item } });
+          }
+          const background = text.match(/^\[background-pid:(\d+)\]$/);
+          if (!titleRequest && background && params.additionalContext?.['yolu-background']?.value?.includes('YOLU_BACKGROUND_PID=$!')) {
+            const item = {id:id+'-command',type:'commandExecution',command:'sleep 90 >test.log 2>&1 & echo "YOLU_BACKGROUND_PID=$!"',status:'inProgress'};
+            send({method:'item/started',params:{threadId,turnId:id,item}});
+            send({method:'item/completed',params:{threadId,turnId:id,item:{...item,status:'completed',exitCode:0,aggregatedOutput:'YOLU_BACKGROUND_PID='+background[1]+'\n'}}});
+            complete();
+          } else if (!titleRequest && text.includes('[request-directory]')) {
             const approvalID = 'directory-' + id;
             requests.set(approvalID, { threadId, complete });
             send({ id: approvalID, method: 'item/permissions/requestApproval', params: {
@@ -130,6 +160,11 @@ if (require.main === module) {
   const args = process.argv.slice(3);
   if (args[0] === '--version') {
     console.log('codex-cli 0.171.0');
+  } else if (args[0] === 'app-server' && args[1] === 'generate-json-schema') {
+    const methods=['thread/compact/start','review/start','thread/goal/get','thread/goal/set','thread/goal/clear','plugin/installed','mcpServerStatus/list','mcpServer/resource/read'];
+    fs.writeFileSync(require('node:path').join(args[args.indexOf('--out')+1],'ClientRequest.json'),JSON.stringify({
+      oneOf:methods.map(method=>({properties:{method:{enum:[method]}}}))
+    }));
   } else if (args[0] === 'app-server' && args[1] === 'daemon') {
     console.log(JSON.stringify({ socketPath: JSON.parse(fs.readFileSync(fixtureFile, 'utf8')).socket }));
   } else if (args[0] === 'app-server') {

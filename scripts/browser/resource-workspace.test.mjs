@@ -17,12 +17,12 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retai
   const page=await context.newPage();page.setDefaultTimeout(15000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(app.url);
-  const nav=page.frameLocator('iframe.workspace-navigation-frame');
+  const nav=page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  const conversation=page.locator('iframe.workspace-page:visible').contentFrame();
+  const conversation=page.locator('.workspace-page:visible');
   const editor=conversation.locator('textarea.aui-composer-input');
   await editor.fill('Keep this unsent resource workspace draft');
-  const original=await page.locator('iframe.workspace-page:visible').elementHandle();
+  const original=await page.locator('.workspace-page:visible').elementHandle();
   const openCompanionFiles = async () => {
     const details = conversation.locator('.chat-workspace-context');
     if ((await details.getAttribute('open')) === null) {
@@ -99,13 +99,13 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retai
   await nav.locator(`[data-conversation-session="${app.sessions[1].id}"]`).first().click();
   await expect(tabs).toHaveCount(2);
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
-  await expect(page.locator('iframe.workspace-page:visible').contentFrame().locator('textarea.aui-composer-input')).toHaveValue('Keep this unsent resource workspace draft');
+  await expect(page.locator('.workspace-page:visible').locator('textarea.aui-composer-input')).toHaveValue('Keep this unsent resource workspace draft');
   await expect.poll(async()=> (await app.request('/api/settings/pane-layout')).rightPanel?.tabs.length).toBe(2);
   // Switching to primary Projects hides the companion panel without discarding tabs; returning to Conversations restores it.
   await page.locator('.window-destinations [data-view="projects"]').click();
   await expect(resource).toBeHidden();
-  await expect(page.locator('#page-workspace').contentFrame().locator(`[data-action="select-project"][data-id="${app.project.id}"]`)).toBeVisible();
-  await page.locator('.window-destinations [data-view="sessions"]').click();
+  await expect(page.locator('#workspaceMainView').locator(`[data-action="select-project"][data-id="${app.project.id}"]`)).toBeVisible();
+  await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   await expect(resource).toBeVisible();
   await expect(tabs).toHaveCount(2);
   await page.reload();
@@ -120,13 +120,13 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retai
   await resource.getByRole('button',{name:'关闭全部标签页',exact:true}).click();
   await expect(resource).toBeHidden();
   await page.locator('.window-sidebar-footer [data-view="settings"]').click();
-  const settings=page.locator('iframe.workspace-page:visible').contentFrame();
+  const settings=page.locator('#workspaceMainView');
   await expect(settings.getByRole('radio',{name:'固定在右侧',exact:true})).toBeChecked();
   await settings.getByText('抽屉',{exact:true}).click();
   await expect.poll(async()=> (await app.request('/api/settings/pane-layout')).rightPanel?.docked ?? false).toBe(false);
   await page.setViewportSize({width:1440,height:900});
   await page.reload();
-  await page.locator('.window-destinations [data-view="sessions"]').click();
+  await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   await openCompanionFiles();
   await expect(body).toHaveAttribute('data-right-panel-overlay','');
   await expect(resource.getByRole('button',{name:'固定在右侧',exact:true})).toBeVisible();

@@ -111,7 +111,6 @@ export function AgentUsage({environment, expanded}: {environment: string; expand
     const observer = new ResizeObserver(position)
     if (anchor.parentElement) observer.observe(anchor.parentElement)
     window.addEventListener("resize", position)
-    // Workspace readers are iframes, so their pointer events stay inside the reader.
     const blur = () => setMode("closed")
     window.addEventListener("blur", blur)
     const outside = (event: PointerEvent) => {

@@ -10,6 +10,12 @@ export const assistantUI = {
     for (const root of roots.values()) root.unmount()
     roots.clear()
   },
+  unmountAssistantPage(container: HTMLElement) {
+    const root = roots.get(container)
+    if (!root) return
+    roots.delete(container)
+    root.unmount()
+  },
   renderAssistantPage(container: HTMLElement, context: AssistantPageContext) {
     let root = roots.get(container)
     if (!root && !context.active) return

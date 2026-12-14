@@ -1,4 +1,4 @@
-import type {PropsWithChildren} from "react"
+import {useEffect, useState, type PropsWithChildren} from "react"
 import {useAuiState, type ToolCallMessagePartComponent} from "@assistant-ui/react"
 import {BookOpenIcon, FilePenLineIcon, FolderSearchIcon, ImageIcon, LoaderCircleIcon, SearchIcon, TerminalIcon, WrenchIcon, XCircleIcon} from "lucide-react"
 import {ToolFallback} from "../components/assistant-ui/elements/tool-fallback.aui"
@@ -27,8 +27,18 @@ export function ChatToolGroup({group, children}: PropsWithChildren<{group: Threa
   const content = useAuiState(state => state.message.content);
   const parts = group.indices.flatMap(index => content[index]?.type === "tool-call" ? [content[index]] : []);
   const images = [...new Set(parts.flatMap(part => toolPresentation(part).images))];
-  return <ToolGroupRoot variant="ghost">
-    <ToolGroupTrigger count={parts.length} active={group.status.type === "running"} label={toolGroupSummary(parts)} />
+  const active = group.status.type === "running"
+  const [expand, setExpand] = useState<boolean>()
+  const [start] = useState(Date.now)
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    if (!active) return
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [active, start])
+  const elapsed = seconds ? ` · ${seconds}s` : ""
+  return <ToolGroupRoot variant="ghost" open={expand ?? active} onOpenChange={setExpand}>
+    <ToolGroupTrigger count={parts.length} active={group.status.type === "running"} label={toolGroupSummary(parts) + elapsed} />
     <ToolGroupContent>{children}</ToolGroupContent>
     {images.length > 0 && <section className="chat-tool-images" aria-label={uiText("已查看的图片")}>{images.map(source => <ChatToolImage key={source} source={source} />)}</section>}
   </ToolGroupRoot>;

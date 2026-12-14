@@ -77,6 +77,14 @@ func historyFileChange(path, diff string) HistoryFileChange {
 }
 
 type codexHistoryItem struct {
+	AgentThreadID string   `json:"agentThreadId"`
+	AgentPath     string   `json:"agentPath"`
+	AgentKind     string   `json:"kind"`
+	AgentModel    string   `json:"model"`
+	ReceiverIDs   []string `json:"receiverThreadIds"`
+	AgentStates   map[string]struct {
+		Status string `json:"status"`
+	} `json:"agentsStates"`
 	ID               string                   `json:"id"`
 	Type             string                   `json:"type"`
 	Content          json.RawMessage          `json:"content"`

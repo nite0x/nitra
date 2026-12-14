@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -179,7 +180,8 @@ func (a *App) localTerminals(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// Resolve a saved binding or a worktree registered with the selected project.
+// Resolve a saved binding, a registered project worktree, a chosen local
+// directory, or the user's home directory for a standalone terminal.
 func (a *App) terminalDirectory(ctx context.Context, input terminal.Start) (string, error) {
 	if input.SessionID != "" && input.BindingID != "" && input.ProjectID == "" {
 		if input.Cwd != "" {
@@ -187,8 +189,30 @@ func (a *App) terminalDirectory(ctx context.Context, input terminal.Start) (stri
 		}
 		return a.Sessions.BindingDirectory(ctx, input.SessionID, input.BindingID)
 	}
-	if input.ProjectID == "" || input.SessionID != "" || input.BindingID != "" {
+	if input.SessionID != "" || input.BindingID != "" {
 		return "", fmt.Errorf("请选择一个项目 Worktree 或对话目录")
+	}
+	if input.ProjectID == "" {
+		target := strings.TrimSpace(input.Cwd)
+		if target == "" {
+			home, err := os.UserHomeDir()
+			if err != nil || strings.TrimSpace(home) == "" {
+				return "", fmt.Errorf("无法确定默认终端目录")
+			}
+			target = home
+		}
+		if !filepath.IsAbs(target) {
+			return "", fmt.Errorf("终端工作目录必须是绝对路径")
+		}
+		resolved, err := filepath.EvalSymlinks(target)
+		if err != nil {
+			return "", fmt.Errorf("无法访问终端目录：%w", err)
+		}
+		info, err := os.Stat(resolved)
+		if err != nil || !info.IsDir() {
+			return "", fmt.Errorf("终端工作目录不存在或不是目录")
+		}
+		return resolved, nil
 	}
 	p, err := a.Projects.RegisteredProject(ctx, input.ProjectID)
 	if err != nil {

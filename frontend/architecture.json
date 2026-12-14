@@ -17,6 +17,7 @@
     "projects": {"conversations": ["list/browser.tsx"]},
     "issues": {},
     "tasks": {},
+    "runs": {},
     "settings": {},
     "terminal": {}
   },

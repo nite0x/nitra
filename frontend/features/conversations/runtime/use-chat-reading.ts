@@ -159,12 +159,11 @@ export function useChatReading(controller: ConversationReadingController, thread
     const findOrSelect = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && ['f', 'g', 'a'].includes(event.key.toLowerCase())) flushHeld();
     };
-    let parent: Window | undefined;
-    try { if (window.parent !== window && window.parent.document) parent = window.parent; } catch { /* The host may be cross-origin. */ }
     window.addEventListener('keydown', findOrSelect, true);
-    parent?.addEventListener('keydown', findOrSelect, true);
+
     window.addEventListener('beforeprint', flushHeld);
-    window.addEventListener('workhub:reader-resize', resizeHistory);
+    const resizeTarget = viewport.closest('.workspace-conversation-pane') || window;
+    resizeTarget.addEventListener('workhub:reader-resize', resizeHistory);
     window.addEventListener('workhub:chat-layout', layout);
     let previous = controller.getReadingSnapshot();
     let opening = controller.opening;
@@ -177,9 +176,8 @@ export function useChatReading(controller: ConversationReadingController, thread
     return () => {
       held?.flush(); held = undefined;
       window.removeEventListener('keydown', findOrSelect, true);
-      parent?.removeEventListener('keydown', findOrSelect, true);
       window.removeEventListener('beforeprint', flushHeld);
-      window.removeEventListener('workhub:reader-resize', resizeHistory);
+      resizeTarget.removeEventListener('workhub:reader-resize', resizeHistory);
       record(); disposed = true; cancelAnimationFrame(frame); observer.disconnect(); resize?.disconnect();
       disposeScrollbar();
       reader.style.removeProperty('--chat-header-height');

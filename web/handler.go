@@ -65,17 +65,23 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
 		}
 		styleNonce := ""
-		if r.URL.Query().Get("app-page") != "" && r.URL.Query().Get("app-terminal") == "1" {
-			pageName = "terminal.html"
+		if pageName == "app.html" || (r.URL.Query().Get("app-page") != "" && r.URL.Query().Get("app-terminal") == "1") {
+			if r.URL.Query().Get("app-page") != "" && r.URL.Query().Get("app-terminal") == "1" {
+				pageName = "terminal.html"
+			}
 			var random [18]byte
 			if _, err := rand.Read(random[:]); err != nil {
-				http.Error(w, "无法创建终端页面", 500)
+				http.Error(w, "无法创建页面", 500)
 				return
 			}
 			styleNonce = base64.StdEncoding.EncodeToString(random[:])
+			ancestors := "'none'"
+			if pageName == "terminal.html" {
+				ancestors = "'self'"
+			}
 			// WKWebView does not consistently match ws: URLs with connect-src
 			// 'self'. Allow only this loopback host explicitly for terminal I/O.
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-"+styleNonce+"'; img-src 'self' data:; connect-src 'self' ws://"+r.Host+"; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-"+styleNonce+"'; img-src 'self' data:; connect-src 'self' ws://"+r.Host+"; frame-ancestors "+ancestors+"; base-uri 'none'; form-action 'self'")
 		}
 		b, _ := Assets.ReadFile(pageName)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -115,7 +121,7 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 			page = strings.ReplaceAll(page, `<script src="/features/sessions/session-create.js" defer></script>`, "")
 		}
 		page = strings.ReplaceAll(page, "__SESSION_MODE__", mode)
-		if pageName == "index.html" {
+		if pageName == "index.html" || pageName == "app.html" {
 			order, _ := json.Marshal(projectOrder)
 			page = strings.ReplaceAll(page, "__CONVERSATION_PROJECT_ORDER__", html.EscapeString(string(order)))
 		}

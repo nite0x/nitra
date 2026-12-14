@@ -16,9 +16,9 @@ import {TooltipIconButton} from "./tooltip-icon-button"
 import {Button} from "@/shared/ui/primitives/button"
 import {Skeleton} from "@/shared/ui/primitives/skeleton"
 import {cn} from "@/shared/lib/utils"
-import {ActionBarMorePrimitive, ActionBarPrimitive, AuiIf, type AssistantState, BranchPickerPrimitive, ComposerPrimitive, ErrorPrimitive, groupPartByType, MessagePrimitive, SuggestionPrimitive, ThreadPrimitive, type FileMessagePartComponent, type ImageMessagePartComponent, type TextMessagePartComponent, type ToolCallMessagePartComponent, useAuiState, useAui} from "@assistant-ui/react"
-import {ArrowDownIcon, ArrowRightIcon, AudioLinesIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, MicIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PhoneIcon, RefreshCwIcon, SquareIcon, PlayIcon, ThumbsDownIcon, ThumbsUpIcon} from "lucide-react"
-import {createContext, useContext, useRef, type ComponentType, type FC, type PropsWithChildren, type ReactNode} from "react"
+import {SelectionToolbarPrimitive, ChainOfThoughtPrimitive, unstable_useComposerInputHistory as useInputHistory, ActionBarMorePrimitive, ActionBarPrimitive, AuiIf, type AssistantState, BranchPickerPrimitive, ComposerPrimitive, ErrorPrimitive, groupPartByType, MessagePrimitive, SuggestionPrimitive, ThreadPrimitive, type FileMessagePartComponent, type ImageMessagePartComponent, type TextMessagePartComponent, type ToolCallMessagePartComponent, useAuiState, useAui} from "@assistant-ui/react"
+import {Volume2Icon, XIcon, ArrowDownIcon, ArrowRightIcon, AudioLinesIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, MicIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PhoneIcon, RefreshCwIcon, SquareIcon, PlayIcon, ThumbsDownIcon, ThumbsUpIcon} from "lucide-react"
+import {useId, createContext, useContext, useRef, type ComponentType, type FC, type PropsWithChildren, type ReactNode} from "react"
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 
@@ -172,6 +172,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
   emptyState,
 }) => {
   const { Welcome = ThreadWelcome } = useContext(ThreadComponentsContext);
+  const quoteTarget=useId();
   const docked = !isEmpty || dockComposer;
   const showComposer = !readOnly && composer !== null;
 
@@ -186,6 +187,11 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
         ["--composer-padding" as string]: "8px",
       }}
     >
+      {showComposer && <SelectionToolbarPrimitive.Root className="yolu-quote-toolbar">
+        <SelectionToolbarPrimitive.Quote onClick={()=>requestAnimationFrame(()=>document.getElementById(quoteTarget)?.querySelector("textarea")?.focus())}>
+          {uiText("引用")}
+        </SelectionToolbarPrimitive.Quote>
+      </SelectionToolbarPrimitive.Root>}
       <ThreadPrimitive.Viewport
         turnAnchor={managedScroll ? "bottom" : "top"}
         {...(managedScroll ? {autoScroll: false, scrollToBottomOnInitialize: false, scrollToBottomOnRunStart: false, scrollToBottomOnThreadSwitch: false} : {})}
@@ -194,7 +200,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
       >
         <div
           className={cn(
-            "mx-auto flex w-full max-w-(--thread-max-width) flex-1 flex-col px-4 pt-4",
+            "mx-auto flex w-full max-w-(--thread-max-width) flex-1 flex-col px-(--conversation-content-gutter,16px) pt-(--conversation-content-gutter,16px)",
             !docked && "justify-center",
           )}
         >
@@ -219,6 +225,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
           </div>
 
           <ThreadPrimitive.ViewportFooter
+            id={quoteTarget}
             className={cn(
               "aui-thread-viewport-footer relative bg-background flex flex-col gap-2 overflow-visible pb-6",
               docked &&
@@ -226,9 +233,11 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
             )}
           >
             <ThreadScrollToBottom behavior={managedScroll ? "instant" : undefined} />
-            {composerStatus}
-            {showComposer && !composer && <ThreadFollowupSuggestions />}
-            {showComposer && (composer ?? <Composer autoFocus={autoFocus} controls={composerControls} leadingControls={composerLeadingControls} />)}
+            <ComposerPrimitive.TriggerPopoverRoot>
+              {composerStatus}
+              {showComposer && !composer && <ThreadFollowupSuggestions />}
+              {showComposer && (composer ?? <Composer autoFocus={autoFocus} controls={composerControls} leadingControls={composerLeadingControls} />)}
+            </ComposerPrimitive.TriggerPopoverRoot>
             {/* An empty suggestions wrapper still adds a footer gap and shifts
                 the centered composer when the first character removes it. */}
             <AuiIf condition={(s) => showComposer && !composer && isNewChatView(s) && s.composer.isEmpty && s.thread.suggestions.length > 0}>
@@ -367,9 +376,9 @@ const ThreadLoadEarlier: FC = () => {
       data-slot="aui_thread-load-earlier"
       className="aui-thread-load-earlier text-muted-foreground mb-6 self-center text-xs"
     >
-      <span className={cn(loading && "shimmer motion-reduce:animate-none")}>
+      <ThreadPrimitive.LoadEarlier className={cn(loading && "shimmer motion-reduce:animate-none")}>
         {loading ? uiText("正在加载更早记录…") : uiText("向上滚动自动加载更早记录")}
-      </span>
+      </ThreadPrimitive.LoadEarlier>
     </div>
   ) : null;
 };
@@ -442,7 +451,8 @@ export const Composer: FC<{
   const empty = useAuiState(s => s.composer.text.length === 0 && s.composer.attachments.length === 0);
   const shortcut = useSendShortcut();
   const root = useRef<HTMLFormElement>(null);
-  const voice = useVoiceInput(root, input?.maxLength ?? 32000);
+  const voice = useVoiceInput();
+  const history = useInputHistory();
   const suggestion = empty && !voice.active ? prediction?.text : undefined;
   const acceptPrediction = () => {
     if (!suggestion) return;
@@ -462,9 +472,14 @@ export const Composer: FC<{
           data-slot="aui_composer-shell"
           className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
         >
+          <ComposerPrimitive.Quote className="yolu-composer-quote">
+            <ComposerPrimitive.QuoteText/>
+            <ComposerPrimitive.QuoteDismiss aria-label={uiText("取消引用")}><XIcon size={14}/></ComposerPrimitive.QuoteDismiss>
+          </ComposerPrimitive.Quote>
           <ComposerAttachments />
           <ComposerPrimitive.Input
             {...input}
+            {...history}
             placeholder={suggestion || input?.placeholder || uiText("补充说明、询问进展，或交代下一步…")}
             submitMode={shortcut}
             title={shortcut === "enter" ? uiText("Enter 发送；Shift+Enter 换行") : uiText("Ctrl+Enter 或 ⌘+Enter 发送；Enter 换行")}
@@ -490,6 +505,7 @@ export const Composer: FC<{
 const ComposerAction: FC<{ controls?: ReactNode; leadingControls?: ReactNode; voice: ReturnType<typeof useVoiceInput> }> = ({ controls, leadingControls, voice }) => {
   const aui=useAui();
   const canSend=useAuiState(s=>s.composer.canSend);
+  const DictationButton=voice.active?ComposerPrimitive.StopDictation:ComposerPrimitive.Dictate;
   const inputDisabled = useAuiState(s => s.thread.isDisabled || s.composer.submission !== undefined);
   // The stop control only cancels the send while no run it could stop is going.
   const isSending = useAuiState(
@@ -508,17 +524,16 @@ const ComposerAction: FC<{ controls?: ReactNode; leadingControls?: ReactNode; vo
       </div>
       <div className="chat-composer-trailing flex min-w-0 items-center gap-1.5">
         {controls}
-        <TooltipIconButton
+        <DictationButton asChild><TooltipIconButton
           tooltip={voice.active ? uiText("停止听写") : uiText("语音输入（Codex）")}
           aria-label={voice.active ? uiText("停止听写") : uiText("语音输入（Codex）")}
           aria-pressed={voice.active}
           type="button" side="bottom" size="icon" variant="ghost"
           className={cn("aui-composer-dictate size-7 rounded-full", voice.active ? "text-destructive" : "text-muted-foreground hover:text-foreground")}
           disabled={voice.state === "finishing" || !voice.active && inputDisabled}
-          onClick={voice.active ? voice.stop : voice.start}
         >
           {voice.state === "connecting" || voice.state === "finishing" ? <LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" /> : voice.active ? <SquareIcon className="size-3.5 fill-current" /> : <MicIcon className="size-4" />}
-        </TooltipIconButton>
+        </TooltipIconButton></DictationButton>
         <AuiIf
           condition={(s) =>
             !s.thread.isRunning && (!s.composer.canCancel || !s.composer.isEmpty ||
@@ -535,7 +550,7 @@ const ComposerAction: FC<{ controls?: ReactNode; leadingControls?: ReactNode; vo
               size="icon"
               className="aui-composer-send size-7 rounded-md hover:bg-muted hover:text-foreground dark:hover:bg-muted"
               aria-label={uiText("发送消息")}
-              disabled={voice.active}
+              disabled={!canSend || voice.active}
             >
               <ArrowRightIcon aria-hidden="true" className="aui-composer-send-icon size-4" />
             </TooltipIconButton>
@@ -635,7 +650,7 @@ const AssistantMessage: FC = () => {
           {({ part, children }) => {
             switch (part.type) {
               case "group-chainOfThought":
-                return <div data-slot="aui_chain-of-thought">{children}</div>;
+                return <ChainOfThoughtPrimitive.Root data-slot="aui_chain-of-thought">{children}</ChainOfThoughtPrimitive.Root>;
               case "group-task":
                 return TaskGroupComponent ? (
                   <TaskGroupComponent group={part} />
@@ -742,6 +757,12 @@ const AssistantActionBar: FC = () => {
           </AuiIf>
         </TooltipIconButton>
       </ActionBarPrimitive.Copy>
+      <AuiIf condition={s=>s.thread.capabilities.speech && !s.message.speech}>
+        <ActionBarPrimitive.Speak asChild><TooltipIconButton tooltip={uiText("朗读回答")}><Volume2Icon/></TooltipIconButton></ActionBarPrimitive.Speak>
+      </AuiIf>
+      <AuiIf condition={s=>!!s.message.speech}>
+        <ActionBarPrimitive.StopSpeaking asChild><TooltipIconButton tooltip={uiText("停止朗读")}><SquareIcon/></TooltipIconButton></ActionBarPrimitive.StopSpeaking>
+      </AuiIf>
       <AuiIf condition={(s) => s.thread.capabilities.feedback}>
         <ActionBarPrimitive.FeedbackPositive asChild>
           <TooltipIconButton
@@ -834,6 +855,7 @@ const UserMessage: FC = () => {
 
       <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0">
         <div className="aui-user-message-content peer bg-muted text-foreground rounded-(--composer-radius) px-4 py-2 wrap-break-word empty:hidden">
+          <MessagePrimitive.Quote>{quote=><blockquote className="yolu-message-quote">{quote.text}</blockquote>}</MessagePrimitive.Quote>
           <MessagePrimitive.Parts
             components={{ Text: UserText, File: UserFilePart, Image: UserImagePart }}
           />

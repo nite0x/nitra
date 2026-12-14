@@ -228,23 +228,29 @@ type SessionUpdateEnvelope struct {
 	Update    SessionUpdate `json:"update"`
 }
 
+type Command struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
 type SessionUpdate struct {
-	SessionUpdate string             `json:"sessionUpdate"`
-	Type          string             `json:"type,omitempty"`
-	MessageID     string             `json:"messageId,omitempty"`
-	Content       json.RawMessage    `json:"content,omitempty"`
-	ToolCallID    string             `json:"toolCallId,omitempty"`
-	Title         string             `json:"title,omitempty"`
-	Name          string             `json:"name,omitempty"`
-	Kind          string             `json:"kind,omitempty"`
-	Status        string             `json:"status,omitempty"`
-	RawInput      json.RawMessage    `json:"rawInput,omitempty"`
-	RawOutput     json.RawMessage    `json:"rawOutput,omitempty"`
-	Locations     []ToolCallLocation `json:"locations,omitempty"`
-	Entries       []PlanEntry        `json:"entries,omitempty"`
-	CurrentModeID string             `json:"currentModeId,omitempty"`
-	ConfigOptions []ConfigOption     `json:"configOptions,omitempty"`
-	UpdatedAt     json.RawMessage    `json:"updatedAt,omitempty"`
+	AvailableCommands []Command          `json:"availableCommands,omitempty"`
+	SessionUpdate     string             `json:"sessionUpdate"`
+	Type              string             `json:"type,omitempty"`
+	MessageID         string             `json:"messageId,omitempty"`
+	Content           json.RawMessage    `json:"content,omitempty"`
+	ToolCallID        string             `json:"toolCallId,omitempty"`
+	Title             string             `json:"title,omitempty"`
+	Name              string             `json:"name,omitempty"`
+	Kind              string             `json:"kind,omitempty"`
+	Status            string             `json:"status,omitempty"`
+	RawInput          json.RawMessage    `json:"rawInput,omitempty"`
+	RawOutput         json.RawMessage    `json:"rawOutput,omitempty"`
+	Locations         []ToolCallLocation `json:"locations,omitempty"`
+	Entries           []PlanEntry        `json:"entries,omitempty"`
+	CurrentModeID     string             `json:"currentModeId,omitempty"`
+	ConfigOptions     []ConfigOption     `json:"configOptions,omitempty"`
+	UpdatedAt         json.RawMessage    `json:"updatedAt,omitempty"`
 }
 
 func (u SessionUpdate) KindName() string {

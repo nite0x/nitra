@@ -57,7 +57,8 @@ export function mountTerminalTools(launch: (id: string) => void) {
     render(profiles: TerminalProfile[], disabled: boolean, starting?: string) {
       const available = profiles.filter(profile => profile.available)
       const unavailable = profiles.filter(profile => !profile.available)
-      root.render(<>
+      root.render(<div className="terminal-tools-section">
+        <span className="terminal-field-label">{uiText("终端工具")}</span>
         <div className="terminal-tool-list">
           {available.map(profile => {
             const Icon = profile.id === "shell" ? Terminal : Bot
@@ -73,7 +74,7 @@ export function mountTerminalTools(launch: (id: string) => void) {
           <summary>{uiText("未找到命令 · {0}", unavailable.length)}</summary>
           <ul>{unavailable.map(profile => <li key={profile.id}><span>{profile.name}</span><code>{profile.executable}</code></li>)}</ul>
         </details>}
-      </>)
+      </div>)
     },
     unmount: () => root.unmount(),
   }

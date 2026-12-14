@@ -2,10 +2,10 @@
   "assets": [
     {"path": "web/chat/assistant.css", "bytes": 44000, "gzip_bytes": 8500},
     {"path": "web/ui/ui.js", "bytes": 940000, "gzip_bytes": 285000},
-    {"path": "web/chat/assistant.js", "bytes": 1260000, "gzip_bytes": 380000},
+    {"path": "web/chat/assistant.js", "bytes": 1325000, "gzip_bytes": 404000},
     {"path": "web/ui/page-layout.js", "bytes": 470000, "gzip_bytes": 150000},
     {"path": "web/chat/mermaid.js", "bytes": 40000, "gzip_bytes": 16000}
   ],
   "critical": ["web/ui/ui.js", "web/chat/assistant.js", "web/ui/page-layout.js"],
-  "critical_gzip_bytes": 800000
+  "critical_gzip_bytes": 830000
 }

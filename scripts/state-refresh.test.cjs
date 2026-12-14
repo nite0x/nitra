@@ -49,7 +49,7 @@ function harness({ readOnly = false } = {}) {
       documentElement: element('html'),
       querySelector: element,
       getElementById: id => element("#" + id),
-      querySelectorAll: selector => selector === '#content time[data-status-path]' ? times : [],
+      querySelectorAll: selector => selector === '#content .directory-git-row [data-action="project-refresh"]' ? times : [],
       addEventListener() {}
     },
     window: { WorkHubUI: workspaceUI, dispatchEvent() {}, addEventListener(event, handler) { if (event === 'DOMContentLoaded') ready.push(handler); } }, Headers, Response, URL, location: { hash: '#/projects/app', search: '' }, URLSearchParams, DOMException, CustomEvent: class {},
@@ -100,13 +100,8 @@ test('background refresh keeps the worktree cards and only updates the open Git 
   await h.context.refreshProjectConversations();
   const content = h.element('#content');
   const writes = content.writes;
-  assert.match(content.innerHTML, /上次检查 <time/);
-  let datetime = '2026-10-22T05:23:13Z';
-  const time = {
-    dataset: { statusPath: '/workspace/app' },
-    textContent: new Date(datetime).toLocaleTimeString('zh-CN', { hour12: false }),
-    getAttribute() { return datetime; }, setAttribute(name, value) { datetime = value; }
-  };
+  const time = markup(content.innerHTML).querySelector('.directory-git-row [data-action="project-refresh"]');
+  assert.match(time.title, /上次检查/);
   h.times.push(time);
   // The backend returns its previous result while a scan is running.
   await h.refresh(snapshot('2026-10-22T05:23:13Z', true));
@@ -117,8 +112,7 @@ test('background refresh keeps the worktree cards and only updates the open Git 
   await h.refresh(snapshot('2026-10-22T05:23:24Z'));
   assert.equal(content.writes, writes);
   assert.equal(h.times[0], time);
-  assert.equal(datetime, '2026-10-22T05:23:24Z');
-  assert.equal(time.textContent, new Date(datetime).toLocaleTimeString('zh-CN', { hour12: false }));
+  assert(time.title.endsWith(new Date('2026-10-22T05:23:24Z').toLocaleTimeString('zh-CN', { hour12: false })));
   assert.equal(h.timers.at(-1), 10000);
   await h.refresh(snapshot('2026-10-22T05:23:24Z', true), true);
   assert.equal(content.writes, writes);
@@ -134,7 +128,7 @@ test('the first completed check enables project actions even with no Git changes
   await h.refresh(snapshot());
   assert.equal(h.element('#content').writes, writes + 1);
   assert.equal(markup(h.element('#content').innerHTML).querySelector('[data-project-open-primary]').disabled, false);
-  assert.equal(markup(h.element('#content').innerHTML).querySelector('.directory-identity-main').textContent.includes('无未提交改动'), true);
+  assert.equal(markup(h.element('#content').innerHTML).querySelector('.directory-changes-row').textContent.includes('无未提交改动'), true);
 });
 
 test('real status changes are rendered, including errors and branch drift', async () => {

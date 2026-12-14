@@ -16,7 +16,7 @@ export function ConversationTaskReference({controller}: {controller: ChatControl
     let timer: ReturnType<typeof setTimeout> | undefined
     const load = () => {
       clearTimeout(timer)
-      if (disposed || document.hidden || document.documentElement.hasAttribute("data-workspace-inactive")) return
+      if (disposed || document.hidden || controller.options.pane?.host.hidden || document.documentElement.hasAttribute("data-workspace-inactive")) return
       abort?.abort(); abort = new AbortController()
       const current = abort
       void controller.options.request<{tasks: {id: string; title: string; status: string}[]}>(`/api/sessions/${encodeURIComponent(session)}/tasks`, {signal: current.signal}).then(result => {
@@ -25,11 +25,11 @@ export function ConversationTaskReference({controller}: {controller: ChatControl
         if (!disposed && !current.signal.aborted) timer = setTimeout(load, 10000)
       })
     }
-    const visibility = () => {if (document.hidden || document.documentElement.hasAttribute("data-workspace-inactive")) {clearTimeout(timer); abort?.abort()} else load()}
+    const visibility = () => {if (document.hidden || controller.options.pane?.host.hidden || document.documentElement.hasAttribute("data-workspace-inactive")) {clearTimeout(timer); abort?.abort()} else load()}
     load()
     document.addEventListener("visibilitychange", visibility)
-    window.addEventListener("workhub:page-visibility", visibility)
-    return () => {disposed = true; abort?.abort(); clearTimeout(timer); document.removeEventListener("visibilitychange", visibility); window.removeEventListener("workhub:page-visibility", visibility)}
+    ;(controller.options.pane?.host || window).addEventListener("workhub:page-visibility", visibility)
+    return () => {disposed = true; abort?.abort(); clearTimeout(timer); document.removeEventListener("visibilitychange", visibility); (controller.options.pane?.host || window).removeEventListener("workhub:page-visibility", visibility)}
   }, [controller, session])
   if (!tasks.length) return null
   return <nav className="chat-task-references" aria-label={uiText("关联任务")}>{tasks.map(task => <Button type="button" key={task.id} size="xs" variant="ghost" title={task.title} onClick={() => controller.options.openTask?.(task.id)}><ListTodo aria-hidden="true" /><span>{task.title}</span></Button>)}</nav>

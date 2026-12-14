@@ -30,6 +30,10 @@ CREATE TABLE IF NOT EXISTS sessions (
  permission TEXT NOT NULL DEFAULT '',
  yolu_assistant INTEGER NOT NULL DEFAULT 0 CHECK(yolu_assistant IN (0,1)));
 CREATE INDEX IF NOT EXISTS sessions_cwd ON sessions(cwd);
+CREATE TABLE IF NOT EXISTS background_tracks (
+ id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+ pid INTEGER NOT NULL, started INTEGER NOT NULL, executable TEXT NOT NULL, title TEXT NOT NULL,
+ log_path TEXT NOT NULL, file_key TEXT NOT NULL, UNIQUE(session_id,pid,started));
 CREATE TABLE IF NOT EXISTS session_organization (session_id TEXT PRIMARY KEY REFERENCES sessions(id), pinned INTEGER NOT NULL DEFAULT 0, archived INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS conversation_drafts (key TEXT PRIMARY KEY,payload TEXT NOT NULL,updated_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS conversation_input_requests (session_id TEXT NOT NULL,request_id TEXT NOT NULL,fingerprint TEXT NOT NULL,status TEXT NOT NULL,PRIMARY KEY(session_id,request_id));

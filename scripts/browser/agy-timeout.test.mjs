@@ -22,17 +22,15 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} recovers the ag
   page.setDefaultTimeout(15000);
   await page.goto(app.url);
   await page.getByRole('button',{name:'新建对话',exact:true}).click();
-  const draft = page.frameLocator('iframe.workspace-page:visible');
+  const draft = page.locator('.workspace-page:visible');
   const editor = draft.locator('textarea.aui-composer-input');
-  await draft.locator('#sessionCreationSetup').getByRole('button',{name:/Browser fixture/}).click();
-  await draft.getByRole('button',{name:'上下文与设置',exact:true}).click();
+  await draft.locator('.conversation-creation-setup').getByRole('button',{name:/Browser fixture/}).click();
   const provider = draft.getByRole('radio',{name:'Antigravity',exact:true});
   await Promise.all([
     page.waitForResponse(r => r.url().includes('/api/agents/chat-options?provider=agy') && r.ok()),
     draft.getByRole('group',{name:'对话引擎',exact:true}).getByText('Antigravity',{exact:true}).click(),
   ]);
   await expect(provider).toBeChecked();
-  await draft.getByRole('button',{name:'关闭设置',exact:true}).click();
   const keys = [];
   let posts = 0;
   await page.route('**/api/sessions/new', async route => {
