@@ -236,21 +236,8 @@ html[data-workhub-platform=windows] #workspaceNarrowPanes { right: 146px; }
   display: flex;
   overflow: hidden;
 }
-.direct-projects-page > #panelToolbar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  min-height: 44px;
-  padding: 6px 16px;
-  border-bottom: 1px solid color-mix(in srgb, var(--yolu-border) 70%, transparent);
-}
-.direct-projects-page #panelToolbar .toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.direct-projects-page > #panelToolbar { flex-shrink: 0; }
+.direct-projects-page #panelToolbar .toolbar-actions { min-width: 0; }
 .direct-projects-page #searchField {
   width: min(240px, 40vw);
 }

@@ -8,6 +8,12 @@ Import its module directly; there is no catch-all export barrel.
 | --- | --- | --- |
 | `primitives/` | `Button`, `Input`, `Textarea`, `NativeSelect`, `Card`, `Table`, Radix dialogs | Variants, sizes, focus and disabled styling |
 | `actions/button` | `Action`, `IconButton`, `PendingButton` | Controller attributes, required icon labels, controlled pending state |
+| `layout/resource-list` | `ResourceListHeader`, `ResourceFilters`, `ResourceRow` | Focusable list title, action slot and wrapping filter row |
+| `layout/workspace` | `WorkspaceLayout`, `ResourceListItem`, `DetailHeader` | Responsive queue and detail panes, controlled selection and action slots |
+| `layout/detail-tabs` | `DetailTabs` | Named tabs, scoped keyboard navigation and retained inert panels |
+| `forms/search-field` | `SearchField` | Controlled native search with a required accessible label and optional stable ID |
+| `actions/filter-group` | `FilterGroup` | Named single-selection buttons with optional counts, including zero |
+| `feedback/query-error` | `QueryError` | Error announcement with an optional retry action |
 | `forms/field` | `Field`, `FieldControlProps` | Stable labels, help, required state and validation errors |
 | `forms/check` | `Check` | Labeled native checkbox |
 | `feedback/message` | `Feedback` | Informational `status` and error `alert` announcements |

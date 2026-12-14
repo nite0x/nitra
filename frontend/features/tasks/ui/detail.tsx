@@ -1,3 +1,5 @@
+import {DetailTabs} from "@/shared/ui/layout/detail-tabs"
+import {QueryError} from "@/shared/ui/feedback/query-error"
 import {useEffect, useRef, useState} from "react"
 import {Archive, ArrowLeft, CheckCircle2, Columns2, Maximize2, MessageSquare, PanelRightOpen, Play, RefreshCw, Sparkles} from "lucide-react"
 import type {Task, TaskContext, TaskPageContext, TaskRun} from "@/entities/tasks/model"
@@ -10,7 +12,7 @@ import {Field} from "@/shared/ui/forms/field"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {EmptyState} from "@/shared/ui/feedback/empty-state"
 import {LoadingState} from "@/shared/ui/feedback/loading-state"
-import {TaskStatus, QueryError, ConsoleSection, InlineEmpty, stageLabel, timestamp} from "./parts"
+import {TaskStatus, ConsoleSection, InlineEmpty, stageLabel, timestamp} from "./parts"
 import {PlanView} from "./plan"
 import {ContextView} from "./context"
 import {ResultsView} from "./results"
@@ -99,7 +101,7 @@ export function TaskDetail({id, context}: {id: string; context: TaskPageContext}
   const surface = context.surface || "main"
   const taskRef = data ? {id: data.task.id, title: data.task.title} : undefined
   return <article className="task-resource-page task-detail workspace-pane" data-surface={surface}>
-    <header className="task-page-header">
+    <header className="task-page-header ui-resource-header">
       <Button size="sm" variant="ghost" onClick={() => context.navigate("/tasks")}><ArrowLeft aria-hidden="true" />{uiText("任务")}</Button>
       <div className="task-actions">
         {surface === "main" && context.dockInSidePanel && data && <Button size="sm" variant="ghost" onClick={() => context.dockInSidePanel?.(`/tasks/${data.task.id}`, data.task.title)}><PanelRightOpen aria-hidden="true" />{uiText("右侧伴随查看")}</Button>}
@@ -113,13 +115,10 @@ export function TaskDetail({id, context}: {id: string; context: TaskPageContext}
         <div className="task-actions">{data.conversations.length > 0 && <NativeSelect aria-label={uiText("执行对话")} value={conversation} onChange={event => setConversation(event.target.value)} disabled={busy || pendingRun}><Option value="">{uiText("新建执行对话")}</Option>{data.conversations.map(item => <Option key={item.conversation_id} value={item.conversation_id}>{item.name || item.conversation_id}</Option>)}</NativeSelect>}{["completed", "canceled"].includes(data.task.status) && <Button size="sm" variant="outline" disabled={busy || pendingRun} onClick={() => void mutate("", {status: "pending", revision: data.task.revision}, "PATCH").catch(() => {})}>{uiText("重新打开任务")}</Button>}<Button size="sm" onClick={() => void execute("execute")} disabled={busy || pendingRun || data.task.archived || ["completed", "canceled"].includes(data.task.status)}><Play aria-hidden="true" />{uiText(data.task.status === "failed" || data.runs.some(run => ["failed", "interrupted"].includes(run.status)) ? "重试执行" : "启动执行")}</Button><Button size="sm" variant="outline" onClick={() => void execute("plan")} disabled={busy || pendingRun || data.task.archived || ["completed", "canceled"].includes(data.task.status)}><Sparkles aria-hidden="true" />{uiText("Agent 分析规划")}</Button><Button size="sm" variant="ghost" disabled={busy || pendingRun} onClick={() => void mutate("/archive", {archived: !data.task.archived}).catch(() => {})}><Archive aria-hidden="true" />{uiText(data.task.archived ? "取消归档" : "归档")}</Button></div>
         {launched && <div className="task-launch-status" role="status"><span>{uiText("已启动 Agent 对话。")}</span><Button size="sm" variant="outline" onClick={() => context.openConversation(launched, surface === "main" && taskRef ? {dockTask: taskRef} : undefined)}>{uiText("打开对话")}</Button></div>}
       </div>
-      <div className="task-console-tabs" role="tablist" aria-label={uiText("任务执行控制台")} onKeyDown={event => {
-        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
-        event.preventDefault(); const index = views.findIndex(item => item.id === view)
-        const next = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + views.length) % views.length
-        setView(views[next].id); document.getElementById(`task-view-${views[next].id}`)?.focus()
-      }}>{views.map(item => <button key={item.id} id={`task-view-${item.id}`} type="button" role="tab" aria-selected={view === item.id} aria-controls={`task-panel-${item.id}`} tabIndex={view === item.id ? 0 : -1} onClick={() => setView(item.id)}>{uiText(item.label)}</button>)}</div>
-      {views.map(item => <div key={item.id} role="tabpanel" id={`task-panel-${item.id}`} aria-labelledby={`task-view-${item.id}`} className="task-console-content" hidden={view !== item.id} inert={view !== item.id}><RetainedTaskView view={item.id} {...props} context={{...context, active: context.active && view === item.id}} /></div>)}
+      <DetailTabs prefix="task" label={uiText("任务执行控制台")} className="task-console-tabs" panelClassName="task-console-content"
+        items={views.map(item => ({id: item.id, label: uiText(item.label)}))} value={view} onChange={setView}>
+        {id => <RetainedTaskView view={id} {...props} context={{...context, active: context.active && view === id}} />}
+      </DetailTabs>
     </>}
   </article>
 }

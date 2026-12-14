@@ -49,7 +49,7 @@
   padding: 7px 10px;
   min-height: 32px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--ui-row-radius, 8px);
   text-align: left;
   background: transparent;
   color: var(--yolu-muted-ink);
@@ -156,9 +156,9 @@
   gap: 14px;
   margin-bottom: 12px;
 }
-.settings-card :is(h2, h3) { font-size: 14px; font-weight: 600; color: var(--yolu-foreground); line-height: 1.4; margin: 0; }
+.settings-card :is(h2, h3) { font-size: var(--yolu-font-size-row); font-weight: 600; color: var(--yolu-foreground); line-height: 1.4; margin: 0; }
 .settings-help {
-  font-size: 12px;
+  font-size: var(--yolu-font-size-label);
   color: var(--muted-foreground, var(--yolu-muted-ink, #64748b));
   line-height: 1.6;
   margin: 3px 0 0;
@@ -167,7 +167,7 @@
 .settings-inline-status:empty { display: none; }
 .settings-inline-status {
   flex: none;
-  font-size: 12px;
+  font-size: var(--yolu-font-size-label);
   font-weight: 500;
   color: var(--yolu-primary-ink, var(--yolu-primary));
   line-height: 1.5;
@@ -226,7 +226,7 @@
   flex: none;
 }
 .settings-theme-name {
-  font-size: 12px;
+  font-size: var(--yolu-font-size-label);
   font-weight: 500;
   line-height: 1.3;
   color: var(--yolu-foreground);
@@ -398,8 +398,8 @@
   background: var(--yolu-subtle);
 }
 .settings-facts > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: baseline; gap: 10px; }
-.settings-facts dt { color: var(--muted-foreground, var(--yolu-muted-ink, #64748b)); font-size: 12px; font-weight: 500; }
-.settings-facts dd { margin: 0; color: var(--yolu-foreground); overflow-wrap: anywhere; font-size: 12px; }
+.settings-facts dt { color: var(--muted-foreground, var(--yolu-muted-ink, #64748b)); font-size: var(--yolu-font-size-label); font-weight: 500; }
+.settings-facts dd { margin: 0; color: var(--yolu-foreground); overflow-wrap: anywhere; font-size: var(--yolu-font-size-label); }
 .settings-facts code { font: 12px/1.6 var(--font-mono, monospace); }
 .settings-card .field { max-width: 340px; margin-bottom: 12px; }
 .settings-card .settings-field-grid .field { max-width: none; margin-bottom: 0; }
@@ -421,18 +421,18 @@
 
 .browser-access-addresses { display: grid; gap: 6px; list-style: none; padding: 0; margin: 8px 0 0; }
 .browser-access-addresses li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.browser-access-addresses code { overflow-wrap: anywhere; font-family: var(--font-mono, monospace); font-size: 12px; }
-.browser-access-addresses button { border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.browser-access-addresses code { overflow-wrap: anywhere; font-family: var(--font-mono, monospace); font-size: var(--yolu-font-size-label); }
+.browser-access-addresses button { border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--yolu-font-size-label); cursor: pointer; }
 
 .codex-diagnostic-actions { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
 .codex-diagnostic-result { border-top: 1px solid var(--yolu-border); margin-top: 14px; padding-top: 12px; min-width: 0; }
 .codex-diagnostic-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.codex-diagnostic-heading h3 { font-size: 13px; font-weight: 600; margin: 0; }
+.codex-diagnostic-heading h3 { font-size: var(--yolu-font-size-compact); font-weight: 600; margin: 0; }
 .codex-diagnostic-checks { list-style: none; padding: 0; display: grid; gap: 6px; margin: 10px 0; }
 .codex-diagnostic-checks li { padding: 9px 12px; border: 0; border-radius: 8px; background: var(--yolu-subtle); }
 .codex-install-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .codex-install-actions .settings-help { margin: 0; font-size: var(--yolu-font-size-label); }
-.codex-diagnostic-checks p, .codex-diagnostic-error { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: var(--yolu-secondary-ink); }
+.codex-diagnostic-checks p, .codex-diagnostic-error { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; font-size: var(--yolu-font-size-label); line-height: 1.6; color: var(--yolu-secondary-ink); }
 .codex-diagnostic-error { color: var(--destructive); }
 .codex-diagnostic-facts { margin-top: 10px; }
 .codex-report-copy { width: 100%; min-height: 160px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--yolu-border); border-radius: 8px; background: var(--yolu-subtle); font: 12px/1.6 var(--font-mono, monospace); }

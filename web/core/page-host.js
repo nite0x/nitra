@@ -207,6 +207,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
   function defaultDirectTitle(route) {
     if (route.startsWith('/assistant')) return uiText("Yolu 助手");
     if (route.startsWith('/projects')) return uiText("项目");
+    if (route.startsWith('/runs')) return uiText("运行中心");
     if (route.startsWith('/tasks')) return uiText("任务");
     if (route.startsWith('/issues')) return 'Issues';
     if (route.startsWith('/settings')) return uiText("设置");
@@ -246,8 +247,8 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
 
   function normalize(value) {
     const snapshot = value && typeof value === 'object' ? value : {};
-    const route = typeof snapshot.route === 'string' && /^\/(assistant|projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|issues(?:\/[\w-]+)?|tasks(?:\/[\w-]+)?)(?:\?[^#]*)?$/.test(snapshot.route) ? snapshot.route : '/sessions';
-    return {...snapshot, route, environment:typeof snapshot.environment === 'string' ? snapshot.environment : 'local', title:typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : uiText("对话"), kind:route.split('/')[1].split('?')[0]};
+    const route = typeof snapshot.route === 'string' && /^\/(assistant|projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|runs|issues(?:\/[\w-]+)?|tasks(?:\/[\w-]+)?)(?:\?[^#]*)?$/.test(snapshot.route) ? snapshot.route : '/sessions';
+    return {...snapshot, route, environment:route.split('?')[0] === '/runs' ? 'local' : typeof snapshot.environment === 'string' ? snapshot.environment : 'local', title:typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : uiText("对话"), kind:route.split('/')[1].split('?')[0]};
   }
   const sharedLayout = () => innerWidth > 760;
   const sidebarExpanded = () => sharedLayout() ? !sidebarCollapsed : compactNavigationOpen;
@@ -621,7 +622,8 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
       back: () => travel(-1),
       forward: () => travel(1),
       navigate: view => openPage({route:'/' + view, environment:view === 'assistant' ? 'local' : page?.snapshot.environment || 'local'}, true),
-      openRunResource: snapshot => openPage(snapshot),
+      runTarget: activeView === 'runs' ? mainView.querySelector('#runsPage') : null,
+      openRunResource: snapshot => openPage(snapshot, snapshot.route === '/runs'),
       activeTaskCount,
       assistantUnreadCount,
       canCreateConversation: ready && !!navigator?.canCreateConversation,
@@ -885,7 +887,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
     const listWidth = renderedConversationListWidth();
     const expanded = sidebarExpanded();
     const toolbarWidth = expanded ? Math.min(listWidth, innerWidth) : navigationRailWidth();
-    const toolbarHeight = expanded ? 168 : 36;
+    const toolbarHeight = expanded ? (currentPage()?.snapshot.environment || 'local') === 'local' ? 198 : 168 : 36;
     const left = navigationWidth() + 'px';
     // Avoid invalidating inherited styles on the entire chat history per pointer move.
     if (navigation) {

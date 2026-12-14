@@ -1,0 +1,74 @@
+.ui-resource-header, .ui-resource-actions, .ui-resource-filters, .ui-query-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+.ui-resource-header {
+  justify-content: space-between;
+  min-height: var(--ui-header);
+  padding: 10px var(--ui-page-gutter);
+  border-bottom: 1px solid var(--border);
+}
+.ui-resource-header h1 { margin: 0; font-size: var(--yolu-font-size-list-title); font-weight: 600; outline-offset: 4px; }
+.ui-resource-header svg { width: 14px; height: 14px; }
+.ui-resource-filters { gap: 10px; padding: 12px var(--ui-page-gutter); }
+.ui-resource-filters > select { max-width: 150px; flex: 0 1 150px; }
+.ui-resource-filters > .ui-search-field { flex: 1 1 200px; }
+.ui-search-field { position: relative; min-width: 0; display: flex; align-items: center; }
+.ui-search-field > svg {
+  position: absolute;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.ui-query-error { justify-content: space-between; margin: 12px var(--ui-page-gutter); }
+.ui-query-error > span { min-width: 0; overflow-wrap: anywhere; }
+.ui-query-error > button { flex: none; }
+.ui-filter-group {
+  display: flex;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  overflow-x: auto;
+  gap: 2px;
+  background: var(--muted);
+  color: color-mix(in srgb, var(--foreground) 78%, var(--muted-foreground));
+  font-size: var(--yolu-font-size-label);
+}
+.ui-filter-group > button {
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-height: var(--ui-control);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+}
+.ui-filter-group > button:hover { color: var(--foreground); }
+.ui-filter-group > button[aria-pressed=true] {
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: 0 1px 3px #0001;
+}
+.ui-filter-group > button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.ui-filter-group span { font-variant-numeric: tabular-nums; font-weight: 400; }
+@media (max-width: 500px) {
+  .ui-resource-header, .ui-resource-filters { padding-inline: 14px; }
+  .ui-resource-filters > .ui-search-field { flex-basis: 100%; }
+  .ui-resource-filters > select { flex: 1; max-width: none; }
+}
+@media (pointer: coarse) {
+  .ui-filter-group > button { min-height: 40px; }
+}

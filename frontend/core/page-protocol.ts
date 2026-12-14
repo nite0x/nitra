@@ -91,7 +91,7 @@ const optional = (value: unknown, test: (value: unknown) => boolean) => value ==
 const string = (value: unknown): value is string => typeof value === 'string'
 const bool = (value: unknown) => typeof value === 'boolean'
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
-const route = (value: unknown) => string(value) && /^\/(assistant|projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|issues(?:\/[\w-]+)?|tasks(?:\/[\w-]+)?)(?:\?[^#]*)?$/.test(value)
+const route = (value: unknown) => string(value) && /^\/(assistant|projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|runs|issues(?:\/[\w-]+)?|tasks(?:\/[\w-]+)?)(?:\?[^#]*)?$/.test(value)
 
 export function isPageSnapshot(value: unknown): value is PageSnapshot {
   if (!record(value) || !route(value.route) || !optional(value.environment, string) || !optional(value.title, string)) return false

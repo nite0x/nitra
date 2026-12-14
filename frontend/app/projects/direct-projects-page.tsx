@@ -1,4 +1,3 @@
-import {Search, X} from "lucide-react"
 import {useCallback, useEffect, useMemo, useRef, useState} from "react"
 import {createPortal, flushSync} from "react-dom"
 import {renderToStaticMarkup} from "react-dom/server"
@@ -26,8 +25,8 @@ import {uiText} from "@/shared/i18n"
 import {createResourceIcons} from "@/shared/lib/resource-icons"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
-import {ListCreateButton} from "@/shared/ui/list-controls"
-import {Input} from "@/shared/ui/primitives/input"
+import {ListCreateButton, ListSearch} from "@/shared/ui/list-controls"
+import {ResourceListHeader} from "@/shared/ui/layout/resource-list"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {ShortcutBadge} from "@/shared/ui/resource-icons"
 
@@ -1093,11 +1092,8 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   return (
     <div ref={rootRef} className="projects-page direct-projects-page shadcn-scope">
       {!parsed.detailOpen && (
-        <header id="panelToolbar" className="panel-toolbar desktop-pane-header">
-          <strong id="panelTitle" className="panel-title">
-            {uiText("项目")}
-          </strong>
-          <div className="toolbar-actions">
+        <ResourceListHeader headerId="panelToolbar" id="panelTitle" title={uiText("项目")}
+          className="panel-toolbar desktop-pane-header" actionsClass="toolbar-actions">
             {environments.length > 1 && (
               <NativeSelect
                 aria-label={uiText("项目环境")}
@@ -1113,38 +1109,14 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
               </NativeSelect>
             )}
             <div id="searchField">
-              <div className="list-search">
-                <div className="list-search-field">
-                  <Search aria-hidden="true" />
-                  <Input
-                    id="search"
-                    aria-label={uiText("搜索")}
-                    type="search"
-                    placeholder={uiText("搜索项目名称、目录…")}
-                    autoComplete="off"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="h-[32px] rounded-none border-0 px-[28px] text-xs shadow-none focus-visible:ring-0 md:text-xs"
-                  />
-                  <button
-                    id="clearListSearch"
-                    type="button"
-                    className="list-search-clear"
-                    aria-label={uiText("清除搜索")}
-                    title={uiText("清除搜索")}
-                    hidden={!search}
-                    onClick={() => setSearch("")}
-                  >
-                    <X aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
+              <ListSearch input="search" label={uiText("搜索")} placeholder={uiText("搜索项目名称、目录…")}
+                value={search} onChange={setSearch} filter={null}
+                clear={{id:"clearListSearch", onClick:()=>setSearch("")}} />
             </div>
             <div id="projectAddButton">
               <ListCreateButton data-action="new-project" showLabel label={uiText("添加项目")} />
             </div>
-          </div>
-        </header>
+        </ResourceListHeader>
       )}
 
       <div id="content" className="direct-projects-content">

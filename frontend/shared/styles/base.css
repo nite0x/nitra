@@ -4,6 +4,8 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none) important;
 @import "../ui/conversation-surface.css";
+@import "../ui/workspace.css";
+@import "../ui/resource-controls.css";
 @import "../ui/data-display/markdown-table.css";
 @source "../../";
 @source not "../../dev";

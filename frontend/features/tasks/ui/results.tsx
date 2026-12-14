@@ -1,3 +1,4 @@
+import {QueryError} from "@/shared/ui/feedback/query-error"
 import {useEffect, useRef, useState} from "react"
 import {ExternalLink, Send} from "lucide-react"
 import {uiText} from "@/shared/i18n"
@@ -7,7 +8,7 @@ import {Input} from "@/shared/ui/primitives/input"
 import {Textarea} from "@/shared/ui/primitives/textarea"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {Field} from "@/shared/ui/forms/field"
-import {ConsoleSection, InlineEmpty, QueryError, timestamp} from "./parts"
+import {ConsoleSection, InlineEmpty, timestamp} from "./parts"
 import type {TaskViewProps} from "./view-types"
 
 function safeURL(value: string) {try {const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.href : undefined} catch {return undefined}}

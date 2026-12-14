@@ -11,16 +11,17 @@ export function ListCreateButton({ label, showLabel, icon, ...props }: Component
   </Button>
 }
 
-export function ListSearch({ id, className = "", input, label, placeholder, clear, filter, variant = "default", leading, actions }: {
+export function ListSearch({ id, className = "", input, label, placeholder, clear, filter, value, onChange, variant = "default", leading, actions }: {
   id?: string; className?: string; variant?: "default" | "plain"; leading?: ReactNode; actions?: ReactNode; input: string; label: string; placeholder: string;
+  value?: string; onChange?: (value: string) => void;
   clear: ButtonHTMLAttributes<HTMLButtonElement> & { [attribute: `data-${string}`]: string | undefined }; filter: ReactNode;
 }) {
   return <div id={id} className={`list-search ${variant === "plain" ? "list-search-plain" : ""} ${className}`}>
     {leading}
     <div className="list-search-field">
       <Search aria-hidden="true" />
-      <Input id={input} aria-label={label} type="search" placeholder={placeholder} autoComplete="off" className="h-[32px] rounded-none border-0 px-[28px] text-xs shadow-none focus-visible:ring-0 md:text-xs" />
-      <button {...clear} type="button" className="list-search-clear" aria-label={uiText("清除搜索")} title={uiText("清除搜索")} hidden><X aria-hidden="true" /></button>
+      <Input value={value} onChange={onChange && (event => onChange(event.currentTarget.value))} id={input} aria-label={label} type="search" placeholder={placeholder} autoComplete="off" className="h-[32px] rounded-none border-0 px-[28px] text-xs shadow-none focus-visible:ring-0 md:text-xs" />
+      <button {...clear} type="button" className="list-search-clear" aria-label={uiText("清除搜索")} title={uiText("清除搜索")} hidden={!value}><X aria-hidden="true" /></button>
     </div>
     {filter}
     {actions && <div className="list-search-actions">{actions}</div>}

@@ -1,3 +1,4 @@
+import {QueryError} from "@/shared/ui/feedback/query-error"
 import {useRef, useState} from "react"
 import {ArrowDownToLine, Plus} from "lucide-react"
 import type {TaskAssignment} from "@/entities/tasks/model"
@@ -9,7 +10,7 @@ import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives
 import {Field} from "@/shared/ui/forms/field"
 import {parseReviewedPlan} from "../model/plan"
 import {TaskCreateForm} from "./create"
-import {ConsoleSection, InlineEmpty, QueryError, TaskStatus} from "./parts"
+import {ConsoleSection, InlineEmpty, TaskStatus} from "./parts"
 import type {TaskViewProps} from "./view-types"
 
 export function PlanView(props: TaskViewProps) {

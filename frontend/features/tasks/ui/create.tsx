@@ -1,3 +1,4 @@
+import {QueryError} from "@/shared/ui/feedback/query-error"
 import {useState} from "react"
 import type {Task, TaskPageContext} from "@/entities/tasks/model"
 import {uiText} from "@/shared/i18n"
@@ -6,7 +7,6 @@ import {Input} from "@/shared/ui/primitives/input"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {Textarea} from "@/shared/ui/primitives/textarea"
 import {Field} from "@/shared/ui/forms/field"
-import {QueryError} from "./parts"
 
 export function TaskCreateForm({context, parent, done, cancel, idPrefix = "taskCreate"}: {context: TaskPageContext; parent?: Task; done: (task: Task) => void; cancel: () => void; idPrefix?: string}) {
   const params = new URLSearchParams(context.route.split("?")[1])

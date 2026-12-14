@@ -2,7 +2,8 @@ import { Copy, Pause, Play, SquareTerminal } from "lucide-react"
 import { BatchProgress } from "@/entities/conversations/batch-progress"
 import { Fragment, useLayoutEffect, useRef, useState } from "react"
 import { uiText as t } from "@/shared/i18n"
-import { Input } from "@/shared/ui/primitives/input"
+import { SearchField } from "@/shared/ui/forms/search-field"
+import { FilterGroup } from "@/shared/ui/actions/filter-group"
 import { Button } from "@/shared/ui/primitives/button"
 import type { Run } from "./model"
 
@@ -69,20 +70,16 @@ export function RunLog({ row }: { row: Run }) {
           {copied || t("复制")}
         </Button>
       </div>
-      <Input
-        type="search"
-        placeholder={t("搜索日志")}
-        aria-label={t("搜索日志")}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
+      <SearchField className="rc-log-search" label={t("搜索日志")} value={text} onChange={setText} />
+      <FilterGroup
+        className="rc-log-level"
+        label={t("日志")}
+        value={level}
+        onChange={setLevel}
+        options={[t("全部"), t("警告"), t("错误")].map((label, value) => ({
+          label, value, count: value ? lines.filter((line) => line.level === value).length : lines.length,
+        }))}
       />
-      <div className="rc-modes">
-        {[t("全部"), t("警告"), t("错误")].map((name, i) => (
-          <button type="button" key={name} aria-pressed={i === level} onClick={() => setLevel(i)}>
-            {name} {i ? lines.filter((l) => l.level === i).length : lines.length}
-          </button>
-        ))}
-      </div>
       <div
         className="rc-lines"
         ref={area}

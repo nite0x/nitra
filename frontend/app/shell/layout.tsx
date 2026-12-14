@@ -59,25 +59,32 @@ interface WindowChromeProps {
   rightPanelOpen?: boolean
   rightPanelTabCount?: number
   toggleRightPanel?: () => void
+  runTarget?: HTMLElement | null
   openRunResource?: (snapshot: PageSnapshot) => void
   activeTaskCount?: number
   assistantUnreadCount?: number
 }
-function RunDock({open}: {open: (snapshot: PageSnapshot) => void}) {
+function RunDock({open, target}: {open: (snapshot: PageSnapshot) => void; target?: HTMLElement | null}) {
   const host = useRef<HTMLDivElement>(null)
-  const latest = useRef(open)
-  latest.current = open
+  const update = useRef<((target: HTMLElement | null) => void) | null>(null)
+  const latest = useRef({open, target})
+  latest.current = {open, target}
   useEffect(() => {
     const node = host.current
     let disposed = false
     let cleanup: (() => void) | undefined
     const path = "/ui/run-center.js"
     void import(/* @vite-ignore */ path).then(module => {
-      if (!disposed && node) cleanup = module.mount(node, (target: PageSnapshot) => latest.current(target))
-    }).catch(() => { if (!disposed && node) node.title = uiText("运行中心加载失败") })
-    return () => { disposed = true; queueMicrotask(() => cleanup?.()) }
+      if (disposed || !node) return
+      const dock = module.mount(node, (snapshot: PageSnapshot) => latest.current.open(snapshot))
+      update.current = dock.render
+      cleanup = dock.unmount
+      dock.render(latest.current.target ?? null)
+    }).catch(() => { if (!disposed && node) node.textContent = uiText("运行中心加载失败") })
+    return () => { disposed = true; update.current = null; queueMicrotask(() => cleanup?.()) }
   }, [])
-  return <div ref={host} className="run-dock" />
+  useEffect(() => update.current?.(target ?? null), [target])
+  return <div ref={host} className="window-nav-slot run-dock" />
 }
 
 function WindowChrome(props: WindowChromeProps) {
@@ -144,13 +151,13 @@ function WindowChrome(props: WindowChromeProps) {
           <TooltipContent side="right" className="window-header-tooltip">{count > 0 ? `${text} · ${count}` : text}</TooltipContent>
         </Tooltip>
       })}
+      {props.openRunResource && props.environment === "local" && <RunDock open={props.openRunResource} target={props.runTarget} />}
     </nav>
     <div className="window-sidebar-footer">
       {props.sidebarExpanded ? settingsButton : <Tooltip>
         <TooltipTrigger asChild>{settingsButton}</TooltipTrigger>
         <TooltipContent side="right" className="window-header-tooltip">{settingsLabel}</TooltipContent>
       </Tooltip>}
-      {props.openRunResource && props.environment === "local" && <RunDock open={props.openRunResource} />}
       {companionButton}
       <AgentUsage key={JSON.stringify([props.environment, props.activeView])} environment={props.environment || "local"} expanded={!!props.sidebarExpanded} />
     </div>

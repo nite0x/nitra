@@ -49,7 +49,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} sideba
   await expect(nav.locator('.brand')).toBeHidden();
   await page.locator('.workspace-shared-list-resize').press('Home');
   await expect(page.locator('.workhub-window-drag')).toHaveCSS('width', '240px');
-  await expect(page.locator('.workhub-window-drag')).toHaveCSS('height', '168px');
+  await expect(page.locator('.workhub-window-drag')).toHaveCSS('height', '198px');
   await checkGeometry();
   await toggle.click();
   await expect(page.locator('.workspace-shared-navigation')).toBeHidden();

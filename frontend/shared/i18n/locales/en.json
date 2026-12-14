@@ -1,4 +1,12 @@
 {
+  "加载中…": "Loading…",
+  "返回列表": "Back to list",
+  "查看日志": "View logs",
+  "运行详情": "Run details",
+  "耗时": "Duration",
+  "最近活动": "Recent activity",
+  "变更行数": "Lines changed",
+  "请选择 2 至 6 项进行对比": "Select 2 to 6 runs to compare",
   "修改文件": "Edit files",
   "关系图": "Map",
   "列表": "List",

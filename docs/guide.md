@@ -167,9 +167,9 @@ Switching pages or closing a terminal view leaves its process running. Reconnect
 
 ### Run center
 
-Open **Run center** beside Agent usage in the sidebar footer. It shows the local runtime's latest active or recently cached turn per conversation, active task runs, terminals and tracked processes. Choose a pending item to return to its conversation for approval or input. Status notifications reflect changes observed while the app is open. **While away** compares snapshots when this tab becomes visible again. Short runs between refreshes can be missed.
+Open **Run center** below Tasks in the local sidebar. The badge counts items awaiting your input. The list groups pending and failed items first. Select an item to inspect its overview, logs, execution steps or file changes where available. On narrow screens use **Back to list** to return to the selected row. It shows the local runtime's latest active or recently cached turn per conversation, active task runs, terminals and tracked processes. Choose a pending item to return to its conversation for approval or input. Status notifications reflect changes observed while the app is open. **While away** compares snapshots when this tab becomes visible again. Short runs between refreshes can be missed.
 
-Use the tree or map to inspect reported child agents, tool steps and listening ports. The activity bars show seconds with conversation updates over the past minute. Compare up to six existing runs by duration, commands, failures and reported file edits. Edit totals count reported operations and can differ from the final Git diff.
+Use the tree or map to inspect reported child agents, tool steps and listening ports. The activity bars show seconds with conversation updates over the past minute. Comparison starts with up to six visible agent runs selected. Use the checkboxes to compare two to six runs by duration, commands, failures and reported file edits. Select a column title to return to its details. Edit totals count reported operations and can differ from the final Git diff.
 
 Select a run to search and filter its latest available output (up to 32 KiB), pause following or copy filtered lines. On macOS and Linux the service filter uses TCP listeners in known process trees. Port links try HTTP on localhost. A listener alone does not establish protocol or service health.
 

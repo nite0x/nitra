@@ -3,9 +3,8 @@ import { createPortal } from "react-dom"
 import {
   Activity,
   Folder,
-  Search,
+  ArrowLeft,
   ArrowUpRight,
-  Bell,
   Check,
   CircleAlert,
   GitBranch,
@@ -19,8 +18,13 @@ import { createAPIClient } from "@/core/api-client"
 import type { PageSnapshot } from "@/core/page-protocol"
 import { AgentIcon } from "@/entities/conversations/agent-icon"
 import { uiText as t } from "@/shared/i18n"
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/shared/ui/primitives/dialog"
-import { Input } from "@/shared/ui/primitives/input"
+import { DetailHeader, ResourceListItem, WorkspaceLayout } from "@/shared/ui/layout/workspace"
+import { DetailTabs } from "@/shared/ui/layout/detail-tabs"
+import { ResourceListHeader, ResourceFilters } from "@/shared/ui/layout/resource-list"
+import { SearchField } from "@/shared/ui/forms/search-field"
+import { FilterGroup } from "@/shared/ui/actions/filter-group"
+import { StatusBadge, type StatusTone } from "@/shared/ui/data-display/status-badge"
+import { LoadingState } from "@/shared/ui/feedback/loading-state"
 import { Button } from "@/shared/ui/primitives/button"
 import {
   active,
@@ -48,10 +52,12 @@ const request = createAPIClient({
 
 function useRuns(open: boolean, tail: string) {
   const [rows, setRows] = useState<Run[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState("")
-  const [notice, setNotice] = useState("")
+  const [notice, setNotice] = useState<{ key: string; text: string } | null>(null)
   const [away, setAway] = useState<string[]>([])
   const prior = useRef<Map<string, string>>(new Map())
+  const initialized = useRef(false)
   const hidden = useRef<Map<string, string> | null>(null)
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
@@ -66,31 +72,42 @@ function useRuns(open: boolean, tail: string) {
       const current = new AbortController()
       abort = current
       try {
-        const next = await request<Run[]>(open ? `/api/runs?ports=1&${tail}` : "/api/runs", { signal: current.signal })
+        const next = await request<Run[]>(open ? `/api/runs?ports=1&${tail}` : "/api/runs", {
+          signal: current.signal,
+        })
         if (current.signal.aborted) return
         const alerts: string[] = []
+        let firstAlert = ""
         const digest: string[] = []
         next.sort(
           (a, b) =>
             Number(waiting(b)) - Number(waiting(a)) ||
+            Number(failed(b.status)) - Number(failed(a.status)) ||
             Number(done(a.status)) - Number(done(b.status)) ||
             b.started - a.started ||
             keyOf(a).localeCompare(keyOf(b)),
         )
         for (const row of next) {
           const key = keyOf(row)
-          const old = prior.current.get(key)?.split("|")[0]
+          const [old, attention] = prior.current.get(key)?.split("|") || []
           if (
-            (old && old !== row.status && (active(old) || old === "waiting") && (done(row.status) || waiting(row))) ||
-            (!old && prior.current.size && waiting(row))
-          )
+            (old &&
+              old !== row.status &&
+              (active(old) || old === "waiting") &&
+              (done(row.status) || waiting(row))) ||
+            (initialized.current && waiting(row) && (!old || (!Number(attention) && row.attention?.length)))
+          ) {
+            firstAlert ||= key
             alerts.push(`${row.title} · ${stateName(waiting(row) ? "waiting" : row.status)}`)
+          }
           if (hidden.current && hidden.current.get(key) !== summarize(row)) digest.push(key)
         }
-        if (alerts.length) setNotice(alerts.join(" · "))
+        if (alerts.length) setNotice({ key: firstAlert, text: alerts.join(" · ") })
         if (digest.length) setAway((prev) => Array.from(new Set([...prev, ...digest])))
         hidden.current = null
+        initialized.current = true
         prior.current = new Map(next.map((row) => [keyOf(row), summarize(row)]))
+        setLoaded(true)
         setRows(next)
         setError("")
       } catch (e) {
@@ -109,10 +126,10 @@ function useRuns(open: boolean, tail: string) {
   }, [open, tail])
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => setNotice(""), 8000)
+    const timer = setTimeout(() => setNotice(null), 8000)
     return () => clearTimeout(timer)
   }, [notice])
-  return { rows, error, notice, away, clear: () => setAway([]) }
+  return { rows, loaded, error, notice, away, clear: () => setAway([]) }
 }
 
 function State({ status }: { status: string }) {
@@ -137,7 +154,10 @@ function Mark({ row }: { row: Run }) {
       ) : row.kind === "process" ? (
         <Server />
       ) : (
-        <AgentIcon agent={row.provider === "agy" || row.provider === "cursor" ? row.provider : "codex"} size={18} />
+        <AgentIcon
+          agent={row.provider === "agy" || row.provider === "cursor" ? row.provider : "codex"}
+          size={18}
+        />
       )}
     </span>
   )
@@ -183,373 +203,429 @@ function Branches({ row }: { row: Run }) {
   )
 }
 
-function Inspector({ row, go, now }: { row: Run; go: Navigate; now: number }) {
+function runTone(status: string): StatusTone {
+  if (failed(status)) return "error"
+  if (active(status)) return "accent"
+  if (status === "completed" || status === "succeeded") return "success"
+  return done(status) ? "neutral" : "warning"
+}
+
+function Inspector({ row, go, now, back }: { row: Run; go: Navigate; now: number; back: () => void }) {
+  const [tab, setTab] = useState(row.has_log && row.kind !== "agent" ? "log" : "overview")
   const [problem, setProblem] = useState("")
+  const status = waiting(row) ? "waiting" : row.status
   const [add, del] = totals(row)
-  return (
-    <aside className="rc-inspector">
-      <div className="rc-heading">
-        <Mark row={row} />
-        <strong>{row.title}</strong>
-        <State status={waiting(row) ? "waiting" : row.status} />
-      </div>
-      {row.cwd && (
-        <p className="rc-dir" title={row.cwd}>
-          <Folder />
-          <span>{row.cwd}</span>
-        </p>
+  const steps = (row.steps?.length || 0) + (row.children?.length || 0)
+  const tabs = [
+    { id: "overview", label: t("概览") },
+    ...(row.has_log ? [{ id: "log", label: t("日志") }] : []),
+    ...(row.kind === "agent" ? [{ id: "steps", label: t("执行步骤") + " " + steps }] : []),
+    ...(row.files?.length ? [{ id: "files", label: t("文件变更") + " " + row.files.length }] : []),
+  ]
+  const selectedTab = tabs.some((item) => item.id === tab) ? tab : "overview"
+  const files = (limit?: number) =>
+    row.files?.slice(0, limit).map((f) => (
+      <button
+        className="rc-file"
+        type="button"
+        key={f.path}
+        title={f.path}
+        onClick={() => go({ route: "/files", file: { path: f.path, cwd: row.cwd, sessionId: row.session } })}
+      >
+        <span>{f.path}</span>
+        <small>
+          +{f.additions} −{f.deletions}
+        </small>
+      </button>
+    ))
+  const actions = (
+    <>
+      {row.session && (
+        <Button
+          size="xs"
+          onClick={() =>
+            go({
+              route: "/sessions",
+              conversation: { scope: { kind: "all" }, selected: row.session, pane: "detail" },
+            })
+          }
+        >
+          {waiting(row) ? t("前往处理") : t("打开对话")}
+          <ArrowUpRight />
+        </Button>
       )}
-      <div className="rc-meta">
-        {row.started > 0 && <time>{new Date(row.started * 1000).toLocaleString()}</time>}
-        {row.pid && <span>PID {row.pid}</span>}
-        {row.exit_code != null && <span>{t("退出码 {0}", row.exit_code)}</span>}
-        <Pulse row={row} now={now} />
-      </div>
-      {Array.from(new Set(row.attention)).map((title) => (
-        <p key={title} className="rc-alert">
-          {title || t("等待你的确认")}
-        </p>
-      ))}
-      <div className="rc-actions">
-        {row.session && (
+      {row.task && (
+        <Button size="xs" variant="outline" onClick={() => go({ route: `/tasks/${row.task}` })}>
+          {t("任务")}
+        </Button>
+      )}
+      {row.kind === "terminal" && !row.attached && (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => go({ route: "/terminals", terminal: { id: row.id } })}
+        >
+          {t("打开终端")}
+        </Button>
+      )}
+      {row.ports?.map((port) => {
+        const url = `http://localhost:${port}`
+        return row.session ? (
           <Button
+            key={port}
             size="xs"
+            variant="outline"
+            title={url}
             onClick={() =>
-              go({
-                route: "/sessions",
-                conversation: { scope: { kind: "all" }, selected: row.session, pane: "detail" },
-              })
+              void request(`/api/sessions/${encodeURIComponent(row.session)}/open-link`, {
+                method: "POST",
+                body: JSON.stringify({ url }),
+              }).catch((e) => setProblem(String(e)))
             }
           >
-            {waiting(row) ? t("前往处理") : t("打开对话")}
-            <ArrowUpRight />
+            localhost:{port} <ArrowUpRight />
           </Button>
-        )}
-        {row.task && (
-          <Button size="xs" variant="outline" onClick={() => go({ route: `/tasks/${row.task}` })}>
-            {t("任务")}
-          </Button>
-        )}
-        {row.kind === "terminal" && !row.attached && (
-          <Button size="xs" variant="outline" onClick={() => go({ route: "/terminals", terminal: { id: row.id } })}>
-            {t("打开终端")}
-          </Button>
-        )}
-        {row.ports?.map((port) => {
-          const url = `http://localhost:${port}`
-          return row.session ? (
-            <Button
-              key={port}
-              size="xs"
-              variant="outline"
-              title={url}
-              onClick={() =>
-                void request(`/api/sessions/${encodeURIComponent(row.session)}/open-link`, {
-                  method: "POST",
-                  body: JSON.stringify({ url }),
-                }).catch((e) => setProblem(String(e)))
-              }
-            >
-              localhost:{port} <ArrowUpRight />
-            </Button>
-          ) : (
-            <a key={port} href={url} target="_blank" rel="noreferrer">
-              {url} ↗
-            </a>
-          )
-        })}
+        ) : (
+          <a key={port} href={url} target="_blank" rel="noreferrer">
+            {url} ↗
+          </a>
+        )
+      })}
+    </>
+  )
+  return (
+    <aside className="rc-inspector">
+      <div className="ui-workspace-back">
+        <Button variant="ghost" size="sm" onClick={back}>
+          <ArrowLeft />
+          {t("返回列表")}
+        </Button>
       </div>
-      {problem && <p role="alert">{problem}</p>}
-      {row.has_log && <RunLog row={row} />}
-      {!!row.files?.length && (
-        <section>
-          <h3>
-            {t("文件变更")} · {row.files.length}　+{add} −{del}
-          </h3>
-          {row.files.map((f) => (
-            <button
-              className="rc-file"
-              type="button"
-              key={f.path}
-              title={f.path}
-              onClick={() => go({ route: "/files", file: { path: f.path, cwd: row.cwd, sessionId: row.session } })}
-            >
-              <span>{f.path}</span>
-              <small>
-                +{f.additions} −{f.deletions}
-              </small>
-            </button>
-          ))}
-        </section>
-      )}
-      {row.kind === "agent" && (
-        <details open>
-          <summary>
-            {t("执行步骤")} · {(row.steps?.length || 0) + (row.children?.length || 0)}
-          </summary>
-          <Branches row={row} />
-        </details>
-      )}
+      <DetailHeader
+        title={row.title}
+        icon={<Mark row={row} />}
+        status={<StatusBadge tone={runTone(status)}>{stateName(status)}</StatusBadge>}
+        metadata={
+          <>
+            {row.cwd && (
+              <span className="rc-dir" title={row.cwd}>
+                <Folder />
+                {row.cwd}
+              </span>
+            )}
+            {row.started > 0 && <time>{new Date(row.started * 1000).toLocaleString()}</time>}
+            {!!row.pid && <span>PID {row.pid}</span>}
+            {row.exit_code != null && <span>{t("退出码 {0}", row.exit_code)}</span>}
+            <Pulse row={row} now={now} />
+          </>
+        }
+        actions={actions}
+      >
+        {Array.from(new Set(row.attention)).map((title) => (
+          <p key={title} className="rc-alert">
+            <CircleAlert />
+            {title || t("等待你的确认")}
+          </p>
+        ))}
+        {failed(status) && (
+          <p className="rc-alert" data-error="true">
+            <CircleAlert />
+            {row.steps?.find((step) => failed(step.status))?.label || row.title} · {t("失败")}
+            {row.has_log && (
+              <Button size="xs" variant="outline" onClick={() => setTab("log")}>
+                {t("查看日志")}
+              </Button>
+            )}
+          </p>
+        )}
+        {problem && <p role="alert">{problem}</p>}
+      </DetailHeader>
+      <DetailTabs
+        prefix="run"
+        label={t("运行详情")}
+        items={tabs}
+        value={selectedTab}
+        onChange={setTab}
+        panelClassName="rc-panel"
+      >
+        {(id) =>
+          id === "log" ? (
+            <RunLog row={row} />
+          ) : id !== selectedTab ? null : id === "files" ? (
+            <>
+              {!!row.files?.length && (
+                <section>
+                  <h3>
+                    {t("文件变更")} · {row.files.length}　+{add} −{del}
+                  </h3>
+                  {files()}
+                </section>
+              )}
+            </>
+          ) : id === "steps" ? (
+            <Branches row={row} />
+          ) : (
+            <>
+              <dl className="rc-metrics">
+                <div>
+                  <dt>{t("耗时")}</dt>
+                  <dd>{elapsed(row, now) || "—"}</dd>
+                </div>
+                <div>
+                  <dt>{t("运行命令")}</dt>
+                  <dd>{row.commands}</dd>
+                </div>
+                <div>
+                  <dt>{t("失败")}</dt>
+                  <dd data-error={!!row.failures}>{row.failures}</dd>
+                </div>
+                <div>
+                  <dt>{t("文件变更")}</dt>
+                  <dd>{row.files?.length || 0}</dd>
+                </div>
+              </dl>
+              {steps > 0 && (
+                <section>
+                  <h3>{t("最近活动")}</h3>
+                  <Branches row={{ ...row, steps: row.steps?.slice(-5), children: row.children?.slice(-3) }} />
+                </section>
+              )}
+              {!!row.files?.length && (
+                <section>
+                  <h3>
+                    {t("文件变更")} · +{add} −{del}
+                  </h3>
+                  {files(3)}
+                </section>
+              )}
+              {!steps && !row.files?.length && <p className="rc-empty">{t("暂无子活动")}</p>}
+            </>
+          )
+        }
+      </DetailTabs>
     </aside>
   )
 }
 
-export function RunCenter({ navigate }: { navigate: Navigate }) {
-  const [open, setOpen] = useState(false)
+function Comparison({ rows, now, select }: { rows: Run[]; now: number; select: (row: Run) => void }) {
+  const fields: [string, (r: Run) => string | number][] = [
+    [t("状态"), (r) => stateName(waiting(r) ? "waiting" : r.status)],
+    [t("耗时"), (r) => elapsed(r, now) || "—"],
+    [t("运行命令"), (r) => r.commands],
+    [t("失败"), (r) => r.failures],
+    [t("文件变更"), (r) => r.files?.length || 0],
+    [
+      t("变更行数"),
+      (r) => {
+        const [add, del] = totals(r)
+        return `+${add} −${del}`
+      },
+    ],
+    [t("目录"), (r) => r.cwd],
+  ]
+  return (
+    <div className="rc-compare">
+      {rows.length < 2 ? (
+        <p className="rc-empty">{t("请选择 2 至 6 项进行对比")}</p>
+      ) : (
+        <table aria-label={t("并行对比")}>
+          <thead>
+            <tr>
+              <th>{t("并行对比")}</th>
+              {rows.map((r) => (
+                <th key={keyOf(r)} scope="col">
+                  <button type="button" onClick={() => select(r)}>
+                    {r.title} ↗
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {fields.map(([label, render]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                {rows.map((r) => (
+                  <td key={keyOf(r)}>{render(r)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
+function category(row: Run) {
+  return waiting(row) ? 0 : failed(row.status) ? 1 : active(row.status) ? 2 : done(row.status) ? 3 : 4
+}
+
+export function RunCenter({ navigate, target }: { navigate: Navigate; target: HTMLElement | null }) {
+  const open = !!target
   const [filter, setFilter] = useState(0)
   const [view, setView] = useState(0)
-  const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [selected, setSelected] = useState("")
-  const [compare, setCompare] = useState<string[]>([])
+  const [reading, setReading] = useState(false)
+  const [compare, setCompare] = useState<string[] | null>(null)
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const [tail, setTail] = useState("")
-  const { rows, error, notice, away, clear } = useRuns(open, tail)
+  const { rows, loaded, error, notice, away, clear } = useRuns(open, tail)
+  const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000)
     return () => clearInterval(timer)
   }, [open])
-  const running = rows.filter((r) => active(r.status))
-  const pending = rows.filter(waiting)
+  const [pending, errors, running, ended] = [0, 1, 2, 3].map((i) => rows.filter((r) => category(r) === i))
   const digest = rows.filter((r) => away.includes(keyOf(r)))
   const groups = [
-    rows,
-    running,
-    pending,
-    rows.filter((r) => r.ports?.length),
-    rows.filter((r) => done(r.status)),
-    digest,
+    { label: t("全部"), items: rows },
+    { label: t("待处理"), items: pending },
+    { label: t("失败"), items: errors },
+    { label: t("运行中"), items: running },
+    { label: t("服务"), items: rows.filter((r) => r.ports?.length) },
+    { label: t("已结束"), items: ended },
+    { label: t("离开期间"), items: digest },
   ]
-  const visible = groups[filter].filter((r) =>
+  const awayFilter = groups.length - 1
+  const visible = groups[filter].items.filter((r) =>
     [r.title, r.cwd, r.provider, r.pid, r.session, ...(r.ports || [])]
       .join(" ")
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   )
   const chosen = visible.find((r) => keyOf(r) === selected) || visible[0]
-  const logQuery = chosen?.has_log
-    ? new URLSearchParams({ [chosen.kind]: chosen.kind === "agent" ? chosen.session : chosen.id }).toString()
-    : ""
+  const chosenKey = chosen ? keyOf(chosen) : ""
+  useEffect(() => {
+    if (open && chosenKey && !selected) setSelected(chosenKey)
+  }, [open, chosenKey, selected])
+  const logQuery =
+    chosen?.has_log && view !== 3
+      ? new URLSearchParams({ [chosen.kind]: chosen.kind === "agent" ? chosen.session : chosen.id }).toString()
+      : ""
   useEffect(() => setTail(logQuery), [logQuery])
   const go = (snapshot: PageSnapshot) => {
-    setOpen(false)
+    setReading(false)
     navigate({ ...snapshot, environment: "local" })
   }
   const title = t("运行中心")
-  const count = pending.length || running.length
   const badge = t("{0} 个运行中", running.length) + " · " + t("待处理") + " " + pending.length
+  const choose = (r: Run) => {
+    setSelected(keyOf(r))
+    requestAnimationFrame(() => {
+      const detail = panel.current?.querySelector<HTMLElement>(".ui-workspace-detail")
+      if (detail) detail.scrollTop = 0
+      detail?.querySelector<HTMLButtonElement>(".ui-workspace-back button")?.focus({ preventScroll: true })
+    })
+    setReading(true)
+    if (view > 1) setView(0)
+  }
+  const back = () => {
+    setReading(false)
+    requestAnimationFrame(() =>
+      panel.current?.querySelector<HTMLButtonElement>(".rc-row[aria-pressed=true]")?.focus(),
+    )
+  }
+  const compareRows =
+    compare === null
+      ? visible.filter((r) => r.kind === "agent").slice(0, 6)
+      : visible.filter((r) => compare.includes(keyOf(r)))
+  const keys = compareRows.map(keyOf)
   const modes = [List, GitBranch, Network, Columns3]
   const modeNames = [t("列表"), t("执行树"), t("关系图"), t("并行对比")]
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className="window-utility-button rc-dock"
-          title={`${title} · ${badge}`}
-          aria-label={`${title} · ${badge}`}
-        >
-          {pending.length ? <Bell /> : <Activity />}
-          {count > 0 && <b data-wait={!!pending.length}>{count}</b>}
-        </button>
-      </DialogTrigger>
-      {!open &&
-        notice &&
-        createPortal(
-          <div role="status" className="rc-toast shadcn-scope">
-            <button
-              type="button"
-              onClick={() => {
-                setFilter(0)
-                setSearch("")
-                setOpen(true)
-              }}
-            >
-              {notice} ↗
-            </button>
-          </div>,
-          document.body,
-        )}
-      <DialogContent
-        className="rc-center shadcn-scope flex max-w-none w-[min(990px,96vw)] z-[2000] gap-0 p-0"
-        aria-describedby={undefined}
-      >
-        <div className="rc-digest">
-          {digest.length > 0 && (
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() => {
-                if (filter === 5) {
-                  clear()
-                  setFilter(0)
-                } else {
-                  setFilter(5)
-                  setSearch("")
-                }
-              }}
-            >
-              {filter === 5 ? t("标为已读") : t("离开期间有 {0} 项更新", digest.length)}
-            </Button>
-          )}
-        </div>
-        {error && <p role="alert">{error}</p>}
-        {notice && <div role="status">{notice}</div>}
-        <div className="rc-body" data-view={view}>
-          <div className="rc-items">
-            <div className="rc-tools">
-              <header>
-                <span className="rc-mark">
-                  <Activity />
-                </span>
-                <div>
-                  <DialogTitle>{title}</DialogTitle>
-                  <small>{badge}</small>
-                </div>
-                <div className="rc-modes">
-                  {modes.map((Icon, i) => (
-                    <button
-                      title={modeNames[i]}
-                      aria-label={modeNames[i]}
-                      key={modeNames[i]}
-                      type="button"
-                      aria-pressed={view === i}
-                      onClick={() => setView(i)}
-                    >
-                      <Icon />
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    title={t("搜索运行记录")}
-                    aria-label={t("搜索运行记录")}
-                    aria-pressed={searchOpen}
-                    onClick={() => {
-                      setSearchOpen(!searchOpen)
-                      setSearch("")
-                    }}
-                  >
-                    <Search />
-                  </button>
-                </div>
-              </header>
-              <div className="rc-bar">
-                <div className="rc-switch">
-                  {[t("全部"), t("运行中"), t("待处理"), t("服务"), t("已结束"), t("离开期间")].map((label, i) =>
-                    i !== 5 || digest.length || filter === 5 ? (
-                      <button type="button" key={label} aria-pressed={filter === i} onClick={() => setFilter(i)}>
-                        {label} <small>{groups[i].length}</small>
-                      </button>
-                    ) : null,
-                  )}
-                </div>
-                {searchOpen && (
-                  <div className="rc-query">
-                    <Search />
-                    <Input
-                      type="search"
-                      aria-label={t("搜索运行记录")}
-                      placeholder={t("搜索运行记录")}
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-            {!visible.length && <p className="rc-empty">{t("暂无匹配的运行记录")}</p>}
-            {view === 3 && visible.length > 0 && (
-              <div className="rc-compare">
-                {visible
-                  .filter((r) => (compare.length ? compare.includes(keyOf(r)) : r.kind === "agent"))
-                  .slice(0, 6)
-                  .map((r) => {
-                    const [add, del] = totals(r)
-                    return (
-                      <button type="button" key={keyOf(r)} onClick={() => setSelected(keyOf(r))}>
-                        <strong>{r.title}</strong>
-                        <small>{r.cwd}</small>
-                        <State status={r.status} />
-                        <span>
-                          {r.provider || labels()[r.kind]}　{elapsed(r, now)}
-                        </span>
-                        <span>
-                          {t("文件变更")} {r.files?.length || 0}　+{add} −{del}
-                        </span>
-                        {r.files?.slice(0, 4).map((f) => (
-                          <small key={f.path} title={f.path}>
-                            {f.path.split(/[\\/]/).at(-1)} +{f.additions} −{f.deletions}
-                          </small>
-                        ))}
-                        <span>
-                          {t("运行命令")} {r.commands}　{t("失败")} {r.failures}
-                        </span>
-                      </button>
-                    )
-                  })}
-              </div>
-            )}
-            {visible.map((r) => {
+  const headings = [t("待处理"), t("失败"), t("运行中"), t("已结束"), t("状态未知")]
+  const header = (
+    <ResourceListHeader id="runsHeading" title={title} className="rc-page-header">
+      <div className="rc-modes">
+        {modes.map((Icon, i) => (
+          <button
+            type="button"
+            key={modeNames[i]}
+            title={modeNames[i]}
+            aria-label={modeNames[i]}
+            aria-pressed={view === i}
+            onClick={() => {
+              setReading(false)
+              setView(i)
+            }}
+          >
+            <Icon aria-hidden="true" />
+            <span>{modeNames[i]}</span>
+          </button>
+        ))}
+      </div>
+    </ResourceListHeader>
+  )
+  const list = (
+    <div className="rc-items" data-view={view}>
+      {view === 3 && <Comparison rows={compareRows} now={now} select={choose} />}
+      {!loaded && !error && <LoadingState className="rc-empty">{t("加载中…")}</LoadingState>}
+      {loaded && !visible.length && <p className="rc-empty">{t("暂无匹配的运行记录")}</p>}
+      {headings.map((heading, i) => {
+        const items = visible.filter((r) => category(r) === i)
+        if (!items.length) return null
+        return (
+          <section key={heading}>
+            <h3 data-group={i}>
+              {heading}
+              <span>{items.length}</span>
+            </h3>
+            {items.map((r) => {
               const key = keyOf(r)
               const current = key === keyOf(chosen)
-              const line = (
-                <button
-                  type="button"
-                  className="rc-row"
-                  title={r.title}
-                  aria-pressed={current}
-                  onClick={() => setSelected(key)}
-                >
-                  <Mark row={r} />
-                  <span>
-                    <strong>{view === 2 && r.kind === "agent" ? r.provider : r.title}</strong>
-                    <small>
-                      {r.attention?.[0] ||
-                        [
-                          r.provider || labels()[r.kind],
-                          r.ports?.length
-                            ? r.ports.map((p) => `localhost:${p}`).join(" ")
-                            : r.cwd?.split(/[\\/]/).filter(Boolean).at(-1),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                    </small>
-                  </span>
-                  {view !== 2 && (
-                    <>
-                      <time>{elapsed(r, now)}</time>
-                      <State status={waiting(r) ? "waiting" : r.status} />
-                    </>
-                  )}
-                </button>
-              )
+              const count = (r.steps?.length || 0) + (r.children?.length || 0) + (r.ports?.length || 0)
               return (
                 <div className="rc-entry" key={key} data-current={current}>
                   {view === 3 && (
                     <input
                       type="checkbox"
+                      checked={keys.includes(key)}
+                      disabled={!keys.includes(key) && keys.length >= 6}
                       aria-label={t("对比 {0}", r.title)}
-                      checked={compare.includes(key)}
-                      disabled={!compare.includes(key) && compare.length >= 6}
-                      onChange={(e) =>
-                        setCompare(e.target.checked ? [...compare, key] : compare.filter((id) => id !== key))
+                      onChange={(event) =>
+                        setCompare(event.target.checked ? [...keys, key] : keys.filter((k) => k !== key))
                       }
                     />
                   )}
                   {view === 2 && (
                     <div className="rc-origin">
-                      {rows.find((x) => x.kind === "agent" && x.session === r.session)?.title ||
-                        r.session ||
-                        r.cwd ||
-                        labels()[r.kind]}
+                      {r.kind === "agent"
+                        ? r.cwd || labels()[r.kind]
+                        : rows.find((x) => x.kind === "agent" && x.session === r.session)?.title ||
+                          r.cwd ||
+                          labels()[r.kind]}
                     </div>
                   )}
-                  {line}
-                  {view === 1 && (
-                    <details>
+                  <ResourceListItem
+                    className="rc-row"
+                    title={r.title}
+                    selected={current && view !== 3}
+                    onSelect={() => choose(r)}
+                    icon={<Mark row={r} />}
+                    description={
+                      r.attention?.[0] ||
+                      [
+                        r.provider || labels()[r.kind],
+                        r.ports?.length
+                          ? r.ports.map((p) => "localhost:" + p).join(" ")
+                          : r.cwd?.split(/[\\/]/).filter(Boolean).at(-1),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    }
+                    trailing={
+                      <>
+                        <time>{elapsed(r, now)}</time>
+                        <State status={waiting(r) ? "waiting" : r.status} />
+                      </>
+                    }
+                  />
+                  {view === 1 && count > 0 && (
+                    <details open={current}>
                       <summary>
-                        {t("子活动")} · {(r.children?.length || 0) + (r.steps?.length || 0) + (r.ports?.length || 0)}
+                        {t("子活动")} · {count}
                       </summary>
                       <Branches row={r} />
                     </details>
@@ -558,10 +634,95 @@ export function RunCenter({ navigate }: { navigate: Navigate }) {
                 </div>
               )
             })}
-          </div>
-          {chosen && <Inspector key={keyOf(chosen)} row={chosen} now={now} go={go} />}
-        </div>
-      </DialogContent>
-    </Dialog>
+          </section>
+        )
+      })}
+    </div>
+  )
+  const detail =
+    view < 2 && chosen ? <Inspector key={keyOf(chosen)} row={chosen} go={go} now={now} back={back} /> : null
+  return (
+    <>
+      <button
+        type="button"
+        className="window-utility-button window-nav-item rc-dock"
+        aria-label={title + " · " + badge}
+        data-view="runs"
+        title={title + " · " + badge}
+        aria-current={open ? "page" : undefined}
+        onClick={() => {
+          go({ route: "/runs" })
+        }}
+      >
+        <Activity aria-hidden="true" />
+        <span className="window-nav-label">{title}</span>
+        {pending.length > 0 && <span className="window-nav-badge">{pending.length}</span>}
+      </button>
+      {!open &&
+        notice &&
+        createPortal(
+          <div role="status" className="rc-toast shadcn-scope">
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("")
+                setFilter(0)
+                setView(0)
+                setSelected(notice.key)
+                setReading(true)
+                navigate({ route: "/runs", environment: "local" })
+              }}
+            >
+              {notice.text} ↗
+            </button>
+          </div>,
+          document.body,
+        )}
+      {target &&
+        createPortal(
+          <div className="rc-center" ref={panel}>
+            <WorkspaceLayout header={header} list={list} detail={detail} showDetail={reading}>
+              <ResourceFilters>
+                <SearchField
+                  label={t("搜索运行记录")}
+                  value={search}
+                  onChange={(value) => {
+                    setReading(false)
+                    setSelected("")
+                    setSearch(value)
+                  }}
+                />
+                <FilterGroup
+                  label={title}
+                  value={filter}
+                  onChange={(value) => {
+                    setReading(false)
+                    setSelected("")
+                    setFilter(value)
+                  }}
+                  options={groups
+                    .map(({ label, items }, value) => ({ label, value, count: items.length }))
+                    .filter((o) => o.value !== awayFilter || o.count || filter === awayFilter)}
+                />
+                {filter === awayFilter && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      clear()
+                      setFilter(0)
+                    }}
+                  >
+                    {t("标为已读")}
+                  </Button>
+                )}
+              </ResourceFilters>
+              {notice && <div role="status">{notice.text}</div>}
+              {error && <div role="alert">{error}</div>}
+            </WorkspaceLayout>
+          </div>,
+          target,
+        )}
+    </>
   )
 }

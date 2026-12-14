@@ -10,11 +10,12 @@ import type {TaskPageContext} from "@/entities/tasks/model"
 import {uiText} from "@/shared/i18n"
 import {conversationEnvironmentKey} from "@/shared/lib/workspace-identity"
 
-export type DirectMainKind = "assistant" | "projects" | "tasks" | "issues" | "settings"
+export type DirectMainKind = "runs" | "assistant" | "projects" | "tasks" | "issues" | "settings"
 
 export function directMainKind(route?: string): DirectMainKind | null {
   if (typeof route !== "string") return null
   const [pathname] = route.split("?")
+  if (pathname === "/runs") return "runs"
   if (pathname === "/assistant") return "assistant"
   if (pathname === "/projects" || pathname.startsWith("/projects/")) return "projects"
   if (pathname === "/tasks" || pathname.startsWith("/tasks/")) return "tasks"
@@ -279,6 +280,7 @@ export function MainWorkspace(props: MainWorkspaceProps) {
 
   return (
     <div className="workspace-main-views">
+      <div id="runsPage" className="workspace-main-pane shadcn-scope" hidden={kind !== "runs"} />
       <div
         ref={assistantHost}
         id="assistantPage"

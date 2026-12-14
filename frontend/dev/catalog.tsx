@@ -1,18 +1,24 @@
-import {Copy, Plus} from "lucide-react"
+import {Activity, Copy, Plus} from "lucide-react"
 import {useEffect, useRef, useState} from "react"
 import {createRoot} from "react-dom/client"
 import {IconButton, PendingButton} from "@/shared/ui/actions/button"
+import {FilterGroup} from "@/shared/ui/actions/filter-group"
 import {Preview} from "@/shared/ui/data-display/code-preview"
 import {StatusBadge, type StatusTone} from "@/shared/ui/data-display/status-badge"
 import {DataTable} from "@/shared/ui/data-display/table"
 import {EmptyState} from "@/shared/ui/feedback/empty-state"
 import {LoadingState} from "@/shared/ui/feedback/loading-state"
 import {Feedback} from "@/shared/ui/feedback/message"
+import {QueryError} from "@/shared/ui/feedback/query-error"
 import {Check} from "@/shared/ui/forms/check"
 import {Field} from "@/shared/ui/forms/field"
+import {SearchField} from "@/shared/ui/forms/search-field"
 import {setupHelpTips} from "@/shared/ui/help-tip"
+import {DetailTabs} from "@/shared/ui/layout/detail-tabs"
 import {ModalFooter, ModalHeader} from "@/shared/ui/layout/dialog"
+import {ResourceFilters, ResourceListHeader} from "@/shared/ui/layout/resource-list"
 import {SectionHeading} from "@/shared/ui/layout/section-heading"
+import {DetailHeader, ResourceListItem, WorkspaceLayout} from "@/shared/ui/layout/workspace"
 import {Button} from "@/shared/ui/primitives/button"
 import {Input} from "@/shared/ui/primitives/input"
 import {NativeSelect, NativeSelectOption} from "@/shared/ui/primitives/native-select"
@@ -21,6 +27,115 @@ import "@/shared/styles/base.css"
 import "./catalog.css"
 
 const tones: StatusTone[] = ["neutral", "success", "warning", "error", "accent"]
+
+const resources = [
+  {name: "Review directory access", status: "Waiting", tone: "warning"},
+  {name: "Build preview", status: "Running", tone: "accent"},
+  {name: "Update search index", status: "Running", tone: "accent"},
+] as const
+
+function ResourceExample() {
+  const [query, setQuery] = useState("")
+  const [filter, setFilter] = useState("All")
+  const [error, setError] = useState(false)
+  const matches = resources.filter((row) => row.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const visible = matches.filter((row) => filter === "All" || row.status === filter)
+  return (
+    <section aria-labelledby="resource-example">
+      <ResourceListHeader id="resource-example" title="Workspace activity">
+        <Button variant="outline" size="sm" onClick={() => setError(true)}>
+          Simulate error
+        </Button>
+      </ResourceListHeader>
+      <ResourceFilters>
+        <SearchField label="Search activity" value={query} onChange={setQuery} />
+        <FilterGroup
+          label="Activity status"
+          value={filter}
+          onChange={setFilter}
+          options={["All", "Waiting", "Running"].map((value) => ({
+            value,
+            label: value,
+            count: matches.filter((row) => value === "All" || row.status === value).length,
+          }))}
+        />
+      </ResourceFilters>
+      <QueryError error={error ? "Unable to refresh activity." : ""} retry={() => setError(false)} />
+      <ul className="catalog-activity">
+        {visible.map((row) => (
+          <li key={row.name}>
+            {row.name}
+            <StatusBadge tone={row.tone}>{row.status}</StatusBadge>
+          </li>
+        ))}
+      </ul>
+      {!visible.length && <p role="status">No matching activity</p>}
+    </section>
+  )
+}
+
+function WorkspaceExample() {
+  const [current, setCurrent] = useState<(typeof resources)[number]>(resources[0])
+  const [reading, setReading] = useState(false)
+  const [tab, setTab] = useState("overview")
+  return (
+    <section aria-labelledby="split-example" className="catalog-workspace">
+      <WorkspaceLayout
+        showDetail={reading}
+        header={
+          <ResourceListHeader id="split-example" title="List and detail">
+            <span>Responsive workspace</span>
+          </ResourceListHeader>
+        }
+        list={resources.map((row) => (
+          <ResourceListItem
+            key={row.name}
+            icon={<Activity size={16} aria-hidden="true" />}
+            title={row.name}
+            description={row.status}
+            selected={row === current}
+            onSelect={() => {
+              setCurrent(row)
+              setReading(true)
+            }}
+          />
+        ))}
+        detail={
+          <>
+            <div className="ui-workspace-back">
+              <Button variant="ghost" onClick={() => setReading(false)}>
+                Back to list
+              </Button>
+            </div>
+            <DetailHeader
+              title={current.name}
+              status={<StatusBadge tone={current.tone}>{current.status}</StatusBadge>}
+            />
+            <DetailTabs
+              prefix="example"
+              label="Details"
+              items={[
+                {id: "overview", label: "Overview"},
+                {id: "output", label: "Output"},
+              ]}
+              value={tab}
+              onChange={setTab}
+              panelClassName="catalog-panel"
+            >
+              {(id) =>
+                id === "output"
+                  ? "No output yet"
+                  : current.status === "Waiting"
+                    ? "Review the access request in the conversation."
+                    : "This job is running in the local workspace."
+              }
+            </DetailTabs>
+          </>
+        }
+      />
+    </section>
+  )
+}
 
 function Catalog() {
   const [dark, setDark] = useState(false)
@@ -51,6 +166,8 @@ function Catalog() {
           Dark appearance
         </Button>
       </header>
+      <WorkspaceExample />
+      <ResourceExample />
       <section aria-labelledby="actions-title">
         <SectionHeading id="actions-title" title="Actions" level={2} />
         <div className="catalog-row">

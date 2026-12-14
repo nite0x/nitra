@@ -1,0 +1,74 @@
+:root {
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-page-gutter: clamp(14px, 2vw, 24px);
+  --ui-row-radius: 8px;
+  --ui-control: 28px;
+  --ui-header: 48px;
+  --ui-inspector-list: clamp(310px, 33%, 392px);
+}
+@media (pointer: coarse) { :root { --ui-control: 40px; } }
+.ui-workspace {
+  container: workspace / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: var(--yolu-font-size-compact)/1.5 var(--font-sans);
+}
+.ui-workspace-body { display: grid; grid-template-columns: minmax(0,1fr); flex: 1; min-height: 0; }
+.ui-workspace-body[data-detail=true] { grid-template-columns: var(--ui-inspector-list) minmax(0,1fr); }
+.ui-workspace-list,.ui-workspace-detail { min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.ui-workspace-detail { border-inline-start: 1px solid var(--border); }
+.ui-workspace-back { display: none; }
+@container workspace (max-width: 780px) {
+  .ui-workspace-body[data-detail=true] { grid-template-columns: minmax(0,1fr); }
+  .ui-workspace-body[data-reading=false] .ui-workspace-detail,
+  .ui-workspace-body[data-reading=true] .ui-workspace-list { display: none; }
+  .ui-workspace-detail { border: 0; }
+  .ui-workspace-back { display: flex; }
+}
+.ui-detail-header { display: grid; gap: var(--ui-space-3); padding: var(--ui-page-gutter); overflow-wrap: anywhere; }
+.ui-detail-title,.ui-detail-meta { display: flex; gap: var(--ui-space-2); align-items: center; flex-wrap: wrap; }
+.ui-detail-title h2 { margin: 0; font-size: var(--yolu-font-size-detail-title); font-weight: var(--yolu-font-weight-title); flex:1; min-width: 120px; letter-spacing: -.015em; }
+.ui-detail-meta { color: var(--muted-foreground); font-size: var(--yolu-font-size-label); column-gap: var(--ui-space-4); }
+.ui-detail-tabs { display:flex; overflow-x:auto; gap:var(--ui-space-1); padding-inline:var(--ui-page-gutter); border-bottom:1px solid var(--border); background:var(--background); position:sticky; top:0; z-index:1; }
+.ui-detail-tabs button { padding:10px 12px; font:inherit; font-size:var(--yolu-font-size-compact); border:0; border-bottom:2px solid transparent; background:none; color:var(--muted-foreground); cursor:pointer; white-space:nowrap; }
+.ui-detail-tabs button:hover { color:var(--foreground); }
+.ui-detail-tabs button[aria-selected=true] { color:var(--primary); font-weight:600; border-color:currentColor; }
+.ui-detail-tabs button:focus-visible,.ui-resource-item:focus-visible { outline:2px solid var(--ring); outline-offset:-3px; }
+.ui-resource-item { width:100%; display:flex; align-items:center; gap:var(--ui-space-3); padding:var(--ui-space-3); border:0; border-radius:var(--ui-row-radius); background:transparent; text-align:start; color:var(--foreground); cursor:pointer; font:inherit; }
+.ui-resource-item:hover { background:var(--muted); }
+.ui-resource-item[aria-pressed=true] { background:color-mix(in srgb,var(--primary) 9%,var(--background)); box-shadow:inset 3px 0 var(--primary); }
+.ui-resource-copy { flex:1; min-width:0; }
+.ui-resource-copy strong,.ui-resource-copy small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ui-resource-copy strong { font-size:var(--yolu-font-size-row); font-weight:var(--yolu-font-weight-row); }
+.ui-resource-copy small { font-size:var(--yolu-font-size-label); color:var(--muted-foreground); margin-top:3px; }
+.ui-resource-row {
+  display: grid;
+  gap: var(--ui-space-2);
+  width: 100%;
+  padding: var(--ui-space-4) var(--ui-page-gutter);
+  text-align: start;
+  background: transparent;
+  border: 0;
+  color: var(--foreground);
+  cursor: pointer;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.ui-resource-row:hover,.ui-resource-row:focus-visible {background:var(--accent)}
+.ui-resource-row:focus-visible {outline:2px solid var(--ring);outline-offset:-2px}
+.ui-resource-title {display:flex;align-items:flex-start;justify-content:space-between;gap:var(--ui-space-3)}
+.ui-resource-title strong {font-size:var(--yolu-font-size-row);font-weight:var(--yolu-font-weight-row)}
+.ui-resource-description {color:var(--muted-foreground);font-size:var(--yolu-font-size-compact);line-height:1.6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ui-resource-item:is(:hover,[aria-pressed=true]) :is(.ui-resource-copy small,time) {
+  color: color-mix(in srgb, var(--foreground) 56%, var(--muted-foreground));
+}
