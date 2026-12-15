@@ -52,12 +52,13 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
         const node = document.querySelector(selector);
         return [node.scrollLeft,node.scrollTop];
       }),
+      cardTop:document.querySelector('#workspaceMainView').getBoundingClientRect().top + document.querySelector('#workspaceMainView').clientTop,
       header:document.querySelector('#settingsPage .desktop-pane-header').getBoundingClientRect().top,
       overflow:document.documentElement.scrollWidth > innerWidth,
     }));
     assert.deepEqual(geometry.rootScroll,[0,0]);
     assert(geometry.clippedScroll.every(([left,top]) => left === 0 && top === 0),JSON.stringify(geometry));
-    assert.equal(geometry.header,0);
+    assert.equal(geometry.header,geometry.cardTop);
     assert.equal(geometry.overflow,false);
     assert.equal(await page.evaluate(() => scrollX || scrollY),0);
   };
@@ -121,7 +122,6 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
   await checkSection('settings-issue-sources');
   for (const viewport of [{width:2293,height:1262},{width:1440,height:900},{width:760,height:900}]) {
     await page.setViewportSize(viewport);
-    if (viewport.width === 760) await page.locator('[data-floating] [data-expand=true]').click();
     await usage.focus();
     await usage.press('Enter');
     await expect(popup).toBeInViewport();

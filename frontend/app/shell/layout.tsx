@@ -1,14 +1,13 @@
-import {useFloatingToolbar} from "./floating-toolbar"
 import {loadSidebarNavigation} from "@/app/bridge/sidebar-nav"
 import type {FunctionsMenuProps, MenuDestination, mountFunctionsMenu} from "./functions-menu"
-import {useEffect, useRef, useState} from "react"
+import {useEffect, useRef} from "react"
 import type {PageSnapshot} from "@/core/page-protocol"
 import {AgentUsage} from "@/features/conversations/usage/agent-usage"
 import {uiText} from "@/shared/i18n"
 import type {Root} from "react-dom/client"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
 import {flushSync} from "react-dom"
-import {GripHorizontal, ChevronsDownUp, PanelLeftClose, PanelLeftOpen, PanelRight, Search, Settings, SquarePen} from "lucide-react"
+import {ChevronsDownUp, PanelRight, Search, Settings, SquarePen} from "lucide-react"
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/shared/ui/primitives/tooltip"
 import {setupSplitResize} from "@/shared/lib/split-resize"
 import {LayoutRoot, type LayoutRootProps} from "@/app/pane-layout/components/layout-root"
@@ -16,7 +15,7 @@ import {resolveDropTarget} from "@/app/pane-layout/interactions/drag-and-drop"
 import {matchPaneShortcut} from "@/app/pane-layout/interactions/shortcuts"
 import {findGroupForConversation, isMultiPaneLayout} from "@/app/pane-layout/model/groups"
 import {createInitialLayout, movePane, resizeSplit} from "@/app/pane-layout/model/operations"
-import {canSplitPaneInDirection, countPanes, findNode, findPane, findPaneByConversationId, listPanes, layoutFitsViewport} from "@/app/pane-layout/model/tree"
+import {computeMinSubtreeSize, canSplitPaneInDirection, countPanes, findNode, findPane, findPaneByConversationId, listPanes, layoutFitsViewport} from "@/app/pane-layout/model/tree"
 import {resourceContent, resourceSnapshot, resourceIdentity} from "@/app/pane-layout/model/content"
 import {DEFAULT_LAYOUT_CONSTRAINTS} from "@/app/pane-layout/model/types"
 import {createPaneLayoutPersistence} from "@/app/pane-layout/persistence/serializer"
@@ -39,10 +38,7 @@ type RefreshResult = "updated" | "pending" | "failed" | "cancelled"
 interface WindowChromeProps {
   ready: boolean
   sidebarExpanded?: boolean
-  sidebarDocked?: boolean
   railStyle?: React.CSSProperties
-  setSidebarMode?: (mode: "docked" | "floating") => void
-  toggleSidebar?: () => void
   environment?: string
   activeView?: string
   canGoBack?: boolean
@@ -117,7 +113,6 @@ function WindowChrome(props: WindowChromeProps) {
   const unread = props.assistantUnreadCount ?? 0
   const assistant = uiText("Nitra 助手")
   const assistantLabel = unread > 0 ? `${assistant} · ${uiText("{0} 条未读", unread)}` : assistant
-  const sidebarLabel = props.sidebarExpanded ? uiText("收起侧栏") : uiText("展开侧栏")
   const settingsActive = props.activeView === "settings"
   const settingsLabel = uiText("设置")
   const searchLabel = uiText("搜索")
@@ -136,23 +131,10 @@ function WindowChrome(props: WindowChromeProps) {
     </button></TooltipTrigger>
     <TooltipContent side="top" className="window-header-tooltip">{companionLabel}</TooltipContent>
   </Tooltip> : null
-  const docked = !!props.sidebarDocked
-  const floating = !props.sidebarExpanded && !docked
+  const docked = !props.sidebarExpanded
   const local = !!props.openRunResource && props.environment === "local"
-  const [usage,setUsage] = useState<HTMLButtonElement | null>(null)
-  const {ref, preview, ghost, grip, docking, side, align, onContextMenu,onKeyDown,control,variant,horizontal,reverse,mini} = useFloatingToolbar(floating || docked,local,docked,props.setSidebarMode)
-  const compact = floating && variant === "compact"
-  useEffect(() => { if (!compact) setUsage(null) },[compact])
-  const tooltipSide = docked ? "right" : floating ? side : "bottom"
-  const toggle = props.toggleSidebar && <Tooltip>
-    <TooltipTrigger asChild><button type="button" className="window-utility-button window-sidebar-toggle"
-      aria-label={sidebarLabel} aria-expanded={!!props.sidebarExpanded} aria-controls="workspaceSharedList"
-      onClick={props.toggleSidebar}>
-      {props.sidebarExpanded ? <PanelLeftClose aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}
-    </button></TooltipTrigger>
-    <TooltipContent side={floating ? side : "right"} className="window-header-tooltip">{sidebarLabel}</TooltipContent>
-  </Tooltip>
-  const functions = <FunctionsSlot docking={docking && {...docking,expand:props.toggleSidebar,usage:setUsage}} side={tooltipSide} align={floating ? align : "start"} ready={props.ready} navigate={props.navigate} activeView={props.activeView} activeTaskCount={props.activeTaskCount} />
+  const tooltipSide = docked ? "right" : "bottom"
+  const functions = <FunctionsSlot side={tooltipSide} align="start" ready={props.ready} navigate={props.navigate} activeView={props.activeView} activeTaskCount={props.activeTaskCount} />
   const actions = <div className="window-conversation-actions" role="group" aria-label={uiText("快捷操作")}>
     {props.search && <Tooltip>
       <TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={searchLabel} aria-controls={docked ? "globalSearch" : undefined}
@@ -176,64 +158,38 @@ function WindowChrome(props: WindowChromeProps) {
         disabled={!props.ready} onClick={() => props.navigate("assistant")}>
         <img src="/nitra.svg" alt="" className="window-nav-brand-icon" />
         <span className="window-nav-label">{assistant}</span>
-        {!(floating && mini) && unread > 0 && <span className="window-nav-badge" aria-hidden="true">{unread}</span>}
+        {unread > 0 && <span className="window-nav-badge" aria-hidden="true">{unread}</span>}
       </button>
     </TooltipTrigger>
-    {!props.sidebarExpanded && <TooltipContent side={side} className="window-header-tooltip">{assistantLabel}</TooltipContent>}
+    {!props.sidebarExpanded && <TooltipContent side={tooltipSide} className="window-header-tooltip">{assistantLabel}</TooltipContent>}
   </Tooltip>
   return <TooltipProvider delayDuration={450}>
-    {(floating || docked) && <div ref={preview} hidden className="toolbar-preview" aria-hidden="true">
-      <span>{uiText("松开以固定到左侧")}</span>
-    </div>}
-    {docked && <div ref={ghost} hidden className="toolbar-detach-ghost" aria-hidden="true">
-      <GripHorizontal size={16} />
-      <img src="/nitra.svg" width="20" height="20" alt="" />
-    </div>}
-    <div ref={ref} role="group" aria-label={uiText("主导航")} className="window-header-row" data-floating={floating ? "" : undefined}
+    <div role="group" aria-label={uiText("主导航")} className="window-header-row"
       data-panel={docked ? "sidebar" : undefined} style={docked ? props.railStyle : undefined}
-      data-docked={docked ? "" : undefined} data-no-window-drag={floating ? "" : undefined} data-variant={floating ? variant : undefined} data-horizontal={floating && horizontal ? "" : undefined}
-      data-reverse={floating && reverse ? "" : undefined} onKeyDown={onKeyDown} onContextMenu={onContextMenu}>
-      {docked && <>
-        {toggle}
+      data-docked={docked ? "" : undefined}>
+      <div className="window-header-leading">
         {functions}
+        {props.openRunResource && local && <RunDock side={tooltipSide} open={props.openRunResource} target={props.runTarget} />}
         {actions}
-        {assistantButton}
-        {props.openRunResource && local && <RunDock side="right" open={props.openRunResource} target={props.runTarget} />}
-        {grip}
-      </>}
-      {!docked && <>
-        {floating && grip}
-        {floating && !mini && control(false)}
-        <div className="window-header-leading">
-          {floating ? !mini && toggle : functions}
-          {floating && !mini && actions}
-          {floating && !mini && <div className="toolbar-divider" />}
-          {floating && assistantButton}
-          {props.openRunResource && local && <RunDock side={tooltipSide} open={props.openRunResource} target={props.runTarget} />}
-          {floating ? functions : actions}
-        </div>
-        {floating && variant !== "full" && control(true)}
-        {floating ? variant === "full" && <div className="toolbar-divider" /> : <nav className="window-destinations" aria-label={uiText("主导航")}>
+        <nav className="window-destinations" aria-label={uiText("主导航")}>
           {assistantButton}
-            {props.canCollapseGroups && props.collapseAllGroups && <Tooltip>
-              <TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={uiText("全部收起")}
-                onClick={props.collapseAllGroups}>
-                <ChevronsDownUp aria-hidden="true" />
-              </button></TooltipTrigger>
-              <TooltipContent side="bottom" className="window-header-tooltip">{uiText("全部收起")}</TooltipContent>
-            </Tooltip>}
-          {toggle}
-        </nav>}
-      </>}
-      {compact && usage && <AgentUsage load={loadSidebarNavigation} expanded={false} side={side} align={align} anchorButton={usage} dismiss={setUsage} environment={props.environment || "local"} />}
-      {(!floating || variant === "full") && <div className="window-sidebar-footer">
+          {!docked && props.canCollapseGroups && props.collapseAllGroups && <Tooltip>
+            <TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={uiText("全部收起")}
+              onClick={props.collapseAllGroups}>
+              <ChevronsDownUp aria-hidden="true" />
+            </button></TooltipTrigger>
+            <TooltipContent side="bottom" className="window-header-tooltip">{uiText("全部收起")}</TooltipContent>
+          </Tooltip>}
+        </nav>
+      </div>
+      <div className="window-sidebar-footer">
         {props.sidebarExpanded ? settingsButton : <Tooltip>
           <TooltipTrigger asChild>{settingsButton}</TooltipTrigger>
-          <TooltipContent side={side} className="window-header-tooltip">{settingsLabel}</TooltipContent>
+          <TooltipContent side={tooltipSide} className="window-header-tooltip">{settingsLabel}</TooltipContent>
         </Tooltip>}
-        {!floating && companionButton}
-        <AgentUsage load={loadSidebarNavigation} side={side} align={align} key={JSON.stringify([props.environment, props.activeView])} environment={props.environment || "local"} expanded={!!props.sidebarExpanded} />
-      </div>}
+        {companionButton}
+        <AgentUsage load={loadSidebarNavigation} side={tooltipSide} align="start" key={JSON.stringify([props.environment, props.activeView])} environment={props.environment || "local"} expanded={!!props.sidebarExpanded} />
+      </div>
     </div>
   </TooltipProvider>
 }
@@ -272,6 +228,7 @@ export const paneLayout = {
   movePane,
   resizeSplit,
   layoutFitsViewport,
+  computeMinSubtreeSize,
   createStore: createPaneLayoutStore,
   createPersistence: createPaneLayoutPersistence,
   computeLayoutView,

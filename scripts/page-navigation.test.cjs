@@ -228,18 +228,18 @@ test('desktop conversation list leaves space for detail on resize and restores t
   const h = harness(t, '#/projects', {desktop:true, listWidth:520});
   open(h, conversation('one'));
   const current = () => h.w.document.body.style.getPropertyValue('--workspace-conversation-list-width');
-  assert.equal(current(), '520px');
-  Object.defineProperty(h.w,'innerWidth',{value:780});
+  assert.equal(current(), '360px');
+  Object.defineProperty(h.w,'innerWidth',{value:660});
   h.w.dispatchEvent(new h.w.Event('resize'));
-  assert.equal(current(), '412px');
+  assert.equal(current(), '300px');
   assert.equal(h.w.localStorage.getItem('workhub:conversation-list-width:v1'), '520');
   Object.defineProperty(h.w,'innerWidth',{value:1400});
   h.w.dispatchEvent(new h.w.Event('resize'));
-  assert.equal(current(), '520px');
-  h.splitters[0].resize(390);
+  assert.equal(current(), '360px');
+  h.splitters[0].resize(330);
   h.splitters[0].commit();
-  assert.equal(h.w.WorkHubListWidth.current(),390);
-  assert.equal(h.w.localStorage.getItem('workhub:desktop-list-width:v1'),'390');
+  assert.equal(h.w.WorkHubListWidth.current(),330);
+  assert.equal(h.w.localStorage.getItem('workhub:desktop-list-width:v1'),'330');
 });
 
 for (const first of ['navigation','reader']) test(`projects remain visible until both conversation documents restore (${first} first)`, t => {
@@ -289,13 +289,14 @@ test('loading an additional pane keeps the existing conversation on screen', t =
   assert.equal(h.nav().hidden,false);
 });
 
-test('compact navigation isolates the workspace and Escape restores input',t=>{
-  const h=harness(t,'#/projects',{width:680});
+test('floating navigation leaves the workspace interactive on narrow screens',t=>{
+  const h=harness(t,'#/projects',{width:540});
   open(h,conversation('one'));
   const pages=h.w.document.getElementById('workspacePages');
-  h.w.document.getElementById('workspaceNavigationToggle').click();
-  assert(pages.hasAttribute('inert'));
+  assert(h.nav().hasAttribute('data-floating'));
+  assert(!pages.hasAttribute('inert'));
   h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert(h.nav().hasAttribute('data-floating'));
   assert(!pages.hasAttribute('inert'));
 });
 
@@ -482,22 +483,18 @@ test('page navigation from a single reader preserves its conversation and opens 
   assert.deepEqual(visible(h),[reader]);
 });
 
-test('narrow navigation uses the retained navigator and dismisses on chat selection', t => {
+test('narrow navigation keeps the same non-modal list after chat selection', t => {
   const h = harness(t);
-  Object.defineProperty(h.w,'innerWidth',{value:640});
+  Object.defineProperty(h.w,'innerWidth',{value:540});
   open(h,conversation('one'));
   const reader = visible(h)[0], nav = h.nav();
-  const button = h.w.document.getElementById('workspaceNavigationToggle');
-  assert.equal(nav.hidden,true);
-  assert.equal(h.w.document.body.hasAttribute('data-workspace-navigation-visible'),false);
+  assert(nav.hasAttribute('data-floating'));
   assert.equal(h.last(reader).active,true);
-  button.click();
-  assert.equal(nav.hidden,false);
-  assert.equal(button.getAttribute('aria-expanded'),'true');
   h.callbacks.get(nav).onSelectConversation(conversation('one'));
   assert.deepEqual(visible(h),[reader]);
-  assert.equal(nav.hidden,true);
-  assert.equal(button.getAttribute('aria-expanded'),'false');
+  assert.equal(h.nav(),nav);
+  assert.equal(nav.hidden,false);
+  assert(!h.w.document.getElementById('workspacePages').hasAttribute('inert'));
 });
 
 for (const width of [1800, 760]) test(`sidebar collapse retains navigation, readers and saved list width (${width}px)`, t => {
@@ -505,15 +502,13 @@ for (const width of [1800, 760]) test(`sidebar collapse retains navigation, read
   open(h, conversation('retained'));
   const nav = h.nav(), reader = visible(h)[0];
   const originalWidth = h.w.document.body.style.getPropertyValue('--workspace-conversation-list-width');
-  if (width > 760) {
-    assert.equal(nav.hidden, false);
-    h.chrome.at(-1).props.toggleSidebar();
-    assert.equal(h.w.localStorage.getItem('workhub:sidebar-collapsed:v1'), 'true');
-  }
+  assert.equal(nav.hidden, false);
+  h.chrome.at(-1).props.toggleSidebar();
+  assert.equal(h.w.localStorage.getItem('workhub:sidebar-collapsed:v1'), 'true');
   assert.equal(h.chrome.at(-1).props.sidebarExpanded, false);
   assert.equal(nav.hidden, true);
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), width > 760 ? '52px' : '0px');
-  assert.equal(h.w.document.querySelector('.workspace-shared-list-resize').hidden, width <= 760);
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '74px');
+  assert.equal(h.w.document.querySelector('.workspace-shared-list-resize').hidden, false);
   assert(reader.isConnected && !reader.hidden);
   h.chrome.at(-1).props.toggleSidebar();
   assert.equal(h.chrome.at(-1).props.sidebarExpanded, true);
@@ -544,11 +539,10 @@ test('macOS reserves its native buttons when the sidebar narrows or collapses', 
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '36px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '0px');
   h.chrome.at(-1).props.toggleSidebar();
-  Object.defineProperty(h.w, 'innerWidth', {value: 220, configurable: true});
+  Object.defineProperty(h.w, 'innerWidth', {value: 450, configurable: true});
   h.w.dispatchEvent(new h.w.Event('resize'));
-  h.chrome.at(-1).props.toggleSidebar();
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '72px');
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '40px');
+  assert(h.nav().hasAttribute('data-floating'));
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '76px');
 });
 
 for (const desktop of [false,true]) test(`Bot opens via route and Alt+Shift+Y (desktop=${desktop})`, t => {
@@ -601,7 +595,7 @@ for (const desktop of [false,true]) test(`header destinations, search and refres
   Object.defineProperty(h.w,'innerWidth',{value:760,configurable:true});
   h.w.dispatchEvent(new h.w.Event('resize'));
   h.chrome.at(-1).props.navigate('settings');
-  assert(h.nav().hidden);
+  assert(!h.nav().hidden);
   assert(h.chrome.at(-1).props.canCreateConversation);
   h.chrome.at(-1).props.createConversation('current');
   h.chrome.at(-1).props.createConversation('split');
@@ -740,6 +734,7 @@ test('a deep-linked conversation starts restoring alongside the shared list', t 
 
 test('a narrow conversation launch restores its reader while the navigator is closed', t => {
   const h = harness(t,'#/sessions',{width:760});
+  h.chrome.at(-1).props.toggleSidebar();
   assert.equal(h.workspace,null);
   assert.equal(h.nav().hidden,true);
   assert.equal(h.pages().length,1);
@@ -1278,7 +1273,6 @@ test('internal moves reject a candidate that squeezes another branch below its m
 test('a working-details popover keeps Escape ahead of the compact navigator', t => {
   const h = harness(t, '#/sessions', {width:760});
   h.ready(h.nav());
-  h.w.document.getElementById('workspaceNavigationToggle').click();
   const details = h.w.document.createElement('details');
   details.className = 'chat-workspace-context';
   details.open = true;

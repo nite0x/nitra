@@ -256,7 +256,7 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     assert.equal(doc.querySelector('.codex-quota-trigger'), null);
     assert(controls.querySelector('[data-view="assistant"] img[src="/nitra.svg"]'));
     const navigation = controls.querySelector('.window-destinations');
-    assert.equal(navigation.querySelectorAll('button').length, 2);
+    assert.equal(navigation.querySelectorAll('button').length, 1);
     assert(controls.querySelector('.window-header-leading .window-functions-slot'));
     const assistant = navigation.querySelector('[data-view="assistant"]');
     assert.equal(assistant.getAttribute('aria-label'), 'Nitra 助手');
@@ -273,13 +273,11 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     render(true, 'projects');
     doc.querySelector('.window-conversation-actions button[aria-label="新建对话"]').click();
     assert.deepEqual(drafts,['current']);
-    const toggle = doc.querySelector('.window-sidebar-toggle');
-    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-    toggle.click();
+    assert.equal(doc.querySelector('.window-sidebar-toggle'), null);
     render(false);
-    assert.equal(doc.querySelector('.window-sidebar-toggle').getAttribute('aria-label'), '展开侧栏');
-    doc.querySelector('.window-sidebar-toggle').click();
-    assert.deepEqual(toggles,[false,true]);
+    assert(controls.querySelector('[data-docked] .window-functions-slot'));
+    assert.equal(doc.querySelector('.window-sidebar-toggle,.toolbar-grip'), null);
+    assert.deepEqual(toggles,[]);
     assert.equal(doc.querySelector('.workhub-window-actions'), actions);
     assert.equal(actions.children.length, 3);
     // The native menu capability remains callable without a toolbar entry.

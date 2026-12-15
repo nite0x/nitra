@@ -120,8 +120,6 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retai
   }
   await resource.getByRole('button',{name:'关闭全部标签页',exact:true}).click();
   await expect(resource).toBeHidden();
-  // At 760px the footer is available after opening compact navigation.
-  await page.locator('.window-sidebar-toggle').click();
   await page.locator('.window-sidebar-footer [data-view="settings"]').click();
   const settings=page.locator('#workspaceMainView');
   await expect(settings.getByRole('radio',{name:'固定在右侧',exact:true})).toBeChecked();

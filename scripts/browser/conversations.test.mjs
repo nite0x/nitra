@@ -542,17 +542,17 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
     const toolbar = await page.locator('.workhub-window-drag').boundingBox();
     const canvas = await page.locator('#workspacePages').boundingBox();
     assert(toolbar && canvas);
-    assert.equal(toolbar.x, 0);
     assert.equal(canvas.y, 0);
-    if (width > 760) {
-      const navigator = await page.locator('.workspace-shared-navigation').boundingBox();
-      assert(navigator && toolbar.width <= navigator.width);
-      assert.equal(navigator.y, toolbar.y + toolbar.height);
+    const navigator = page.locator('#workspaceSharedList');
+    if (await navigator.getAttribute('data-floating') !== null) {
+      const rail = await page.locator('.window-header-row[data-docked]').boundingBox();
+      assert.equal(canvas.x,rail.width);
+      await expect(page.locator('#workspacePages')).not.toHaveAttribute('inert','');
     } else {
-      await expect(page.locator('.workspace-shared-navigation')).toBeHidden();
-      assert.equal(toolbar.width, 0);
-      await expect(page.locator(".window-header-row[data-floating]")).toHaveCSS("width","44px");
-      assert.equal(canvas.x, toolbar.width);
+      const card = await navigator.boundingBox();
+      assert.equal(toolbar.x,card.x+1);
+      assert.equal(toolbar.y,card.y);
+      assert.equal(canvas.x,card.width);
     }
     await page.locator('.window-functions').click();
     await page.locator('.window-functions-menu [data-view="projects"]').click();

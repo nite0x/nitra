@@ -205,7 +205,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
     await page.keyboard.press(platform === 'macos' ? 'Meta+Alt+h' : 'Control+Alt+h');
     await expect(page.locator('.workhub-drag-hotspots-legend')).toBeVisible();
     await page.reload();
-    await expect(page.locator('.window-sidebar-toggle')).toBeVisible();
+    await expect(page.locator('.workspace-shared-list-resize')).toBeVisible();
     await expect(page.locator('.workhub-drag-hotspots')).toHaveCount(0);
   }
 });

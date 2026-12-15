@@ -62,9 +62,15 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the nav
   await expect.poll(()=>readers.evaluateAll(frames=>{
     const stage=frames[0].parentElement.getBoundingClientRect();
     const boxes=frames.map(f=>f.getBoundingClientRect()).sort((a,b)=>a.x-b.x);
+    const sidebar=document.querySelector('#workspaceSharedList').getBoundingClientRect();
+    const gap=parseFloat(getComputedStyle(document.body).getPropertyValue('--layout-gap'));
     return stage.width%2===1 && boxes.every(r=>Number.isInteger(r.width)) &&
-      boxes[0].left===stage.left && boxes[0].right===boxes[1].left && boxes[1].right===stage.right;
+      boxes[0].left===sidebar.right+gap && boxes[0].right+gap===boxes[1].left &&
+      boxes[1].right===stage.right-sidebar.left && Math.abs(boxes[0].right+gap/2-stage.left-stage.width/2)===0.5;
   })).toBe(true);
+  // Measure exact pointer deltas on a whole-pixel divider after checking the odd-width seam.
+  await page.setViewportSize({width:1440,height:900});
+  await expect.poll(()=>page.locator('#workspacePages').evaluate(node=>node.clientWidth%2)).toBe(0);
   const split=await drag(page.locator('.pane-layout-divider'),'conversation');
   await row(app.sessions[1].id).click();await row(app.sessions[0].id).click();
   await expect(draft).toHaveValue('Retain this draft across the drag');

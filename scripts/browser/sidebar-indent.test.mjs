@@ -38,8 +38,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await expect(dock).toHaveAttribute('aria-label',/运行中心.*2.*待处理 1.*失败 1/);
   const composeBox = await compose.boundingBox();
   assert.equal((await grid.boundingBox()).y, composeBox.y);
-  assert.equal((await page.locator('.window-sidebar-toggle').boundingBox()).x, composeBox.x);
-  assert.equal((await page.locator('[aria-label="全部收起"]').boundingBox()).x, (await page.locator('.window-conversation-actions [aria-label="搜索"]').boundingBox()).x);
+  await expect(page.locator('.window-sidebar-toggle')).toHaveCount(0);
+  assert.equal((await page.locator('[aria-label="全部收起"]').boundingBox()).x, composeBox.x);
   const before = await nav.boundingBox();
   await grid.click();
   await expect(menu.getByRole('menuitem')).toHaveCount(3);
