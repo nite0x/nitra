@@ -31,7 +31,7 @@ export async function startBrowserApp(binary, fixtureRoot = os.tmpdir(), paths =
   await writeFile(path.join(bin, 'codex'), `#!/bin/sh\nexec ${[process.execPath,script,state].map(quote).join(' ')} "$@"\n`, {mode:0o700});
   const cursorScript = fileURLToPath(new URL('./cursor-agent.cjs', import.meta.url));
   await writeFile(path.join(bin, 'cursor-agent'), `#!/bin/sh\nexec ${[process.execPath,cursorScript,path.join(directory,'cursor.json')].map(quote).join(' ')} "$@"\n`, {mode:0o700});
-  const env = {...process.env, HOME:home, CODEX_HOME:path.join(home, '.codex'), PATH:`${bin}:/usr/bin:/bin`, GIT_CONFIG_GLOBAL:os.devNull,GIT_CONFIG_SYSTEM:os.devNull,GIT_CONFIG_NOSYSTEM:'1'};
+  const env = {...process.env, HOME:home, PI_CODING_AGENT_DIR:path.join(home, '.pi', 'agent'), CODEX_HOME:path.join(home, '.codex'), PATH:`${bin}:/usr/bin:/bin`, GIT_CONFIG_GLOBAL:os.devNull,GIT_CONFIG_SYSTEM:os.devNull,GIT_CONFIG_NOSYSTEM:'1'};
   const run = (file, args) => execute(file, args, {env, timeout:30000, maxBuffer:2*1024*1024});
   const server = createServer();
   const daemon = new WebSocketServer({server});

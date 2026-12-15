@@ -298,6 +298,32 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
     "#piDiagnosticsResults",
     views.pi,
   )
+  const keyForm = document.querySelector<HTMLFormElement>("#piKeyForm")
+  keyForm?.addEventListener("submit", async (event) => {
+    event.preventDefault()
+    const provider = keyForm.querySelector<HTMLInputElement>("#piProvider")
+    const key = keyForm.querySelector<HTMLInputElement>("#piKey")
+    const status = keyForm.querySelector<HTMLElement>("#piKeyStatus")
+    const button = keyForm.querySelector<HTMLButtonElement>("button[type=submit]")
+    if (!provider || !key || !status || !button || button.disabled) return
+    const id = provider.value.trim()
+    button.disabled = provider.disabled = key.disabled = true
+    status.textContent = uiText("正在保存…")
+    try {
+      await host.request("/api/settings/pi/api-key", {
+        method: "PUT",
+        environment: "local",
+        body: JSON.stringify({provider: id, api_key: key.value.trim()}),
+      })
+      status.textContent = uiText("已保存 {0} 的密钥。请刷新可用模型。", id)
+      host.broadcastDefaults("local", "pi")
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : uiText("保存失败")
+    } finally {
+      key.value = ""
+      button.disabled = provider.disabled = key.disabled = false
+    }
+  })
   $("#checkAllCodex").addEventListener("click", async () => {
     if (codexDiagnosticsBatch || [...codexDiagnostics.values()].some((result) => result.loading)) return
     codexDiagnosticsBatch = true

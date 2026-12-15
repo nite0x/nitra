@@ -63,7 +63,7 @@ export function SettingsPage() {
           <span>{uiText("刷新可用模型")}</span>
         </Button>
       ),
-      cards: ["defaultAgentHeading", "conversationDefaultsHeading"],
+      cards: ["defaultAgentHeading", "conversationDefaultsHeading", "piKeyHeading"],
     },
     {
       id: "settings-instructions",
@@ -117,6 +117,41 @@ export function SettingsPage() {
     languageTitle: (
       <form id="languageForm">
         <LanguageFields />
+      </form>
+    ),
+    piKeyHeading: (
+      <form id="piKeyForm" autoComplete="off">
+        <SectionHeading className="settings-card-heading" id="piKeyHeading" title="Pi API Key">
+          {uiText(
+            "密钥以明文保存在本机 Pi 的 auth.json 中，与 Pi CLI 共用。保存会替换该提供商原有的 API Key。",
+          )}
+        </SectionHeading>
+        <div className="settings-context-grid">
+          <Field id="piProvider" label={uiText("提供商 ID")}>
+            <Input
+              id="piProvider"
+              list="piProviders"
+              placeholder="openai"
+              required
+              spellCheck={false}
+              autoCapitalize="none"
+            />
+            <datalist id="piProviders">
+              {["openai", "anthropic", "google", "openrouter", "deepseek", "xai", "mistral"].map((id) => (
+                <option key={id} value={id} />
+              ))}
+            </datalist>
+          </Field>
+          <Field id="piKey" label="API Key">
+            <Input id="piKey" type="password" autoComplete="new-password" required spellCheck={false} />
+          </Field>
+        </div>
+        <div className="detail-actions codex-diagnostic-actions">
+          <Button type="submit" size="sm">
+            {uiText("保存 API Key")}
+          </Button>
+          <span role="status" id="piKeyStatus" className="settings-inline-status" />
+        </div>
       </form>
     ),
     defaultAgentHeading: (

@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import path from 'node:path';
+import {chromium, expect} from '@playwright/test';
+import {startBrowserApp} from '../fixtures/browser-app.mjs';
+
+for (const entry of ['browser', 'desktop-chrome']) test(entry + ' configures a local Pi key', async t => {
+  assert(process.env.NITRA_TEST_BINARY);
+  const app = await startBrowserApp(process.env.NITRA_TEST_BINARY);
+  t.after(() => app.close());
+  const browser = await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined});
+  t.after(() => browser.close());
+  const page = await browser.newPage({locale:'zh-CN',viewport:{width:1280,height:850}});
+  if (entry === 'desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
+  await page.goto(app.url);
+  await page.locator('.window-sidebar-footer [data-view="settings"]').click();
+  await page.locator('[data-settings-section="settings-defaults"]').click();
+  await page.locator('#piProvider').fill('openai');
+  const key = page.locator('#piKey');
+  await expect(key).toHaveAttribute('type','password');
+  await key.fill('fake-pi-test-key');
+  const response = page.waitForResponse(r => r.url().includes('/api/settings/pi/api-key'));
+  await page.locator('#piKeyForm button[type="submit"]').click();
+  assert.deepEqual(await (await response).json(),{saved:true});
+  await expect(key).toHaveValue('');
+  await expect(page.locator('#piKeyStatus')).toContainText('openai');
+  const file = path.resolve(app.repository,'../home/.pi/agent/auth.json');
+  assert.equal(JSON.parse(await readFile(file,'utf8')).openai.key,'fake-pi-test-key');
+  await page.locator('[data-settings-section="settings-general"]').click();
+});

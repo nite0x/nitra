@@ -27,6 +27,12 @@ Cursor uses the shared conversation UI for streaming messages, images, tool acti
 Nitra creates and retains worktrees independently of Cursor conversations. Cursor and Antigravity do not enforce Nitra's independent per-directory access grants; additional bindings remain reference metadata and a managed read-only primary directory is rejected. Both ACP providers require a local environment and do not synchronize live terminal history. During a Nitra-managed Antigravity turn, type a follow-up and send it to the running agent. Resolve any pending permission first. Cursor does not support this action. When Antigravity advertises fork support, use the conversation menu to copy the complete history into a new conversation with the same working directories. Cursor has no fork action. Cursor supports Agent, Plan and Ask modes; model IDs and options come directly from ACP, and separate reasoning controls appear only when the provider advertises them. Sandbox, Auto-review and Run Everything follow Cursor's own policies; Nitra does not enable Run Everything by default.
 
 
+### Configure Pi
+
+Install the Pi CLI on the Nitra host. Open **Settings → Models and permissions → Pi API Key**, enter the Pi provider ID (for example, `openai` or `anthropic`) and a literal key, then save. Refresh the available models and select Pi for a new conversation. Saving does not test the key with the provider.
+
+Pi stores the key in plain text in `~/.pi/agent/auth.json` or the directory specified by `PI_CODING_AGENT_DIR`. This file is shared with the local Pi CLI. Saving replaces the selected provider’s API key. Manage OAuth, command-based credentials and sign-out in Pi.
+
 ## Projects and working directories
 
 A project registers a Git repository. Nitra discovers its existing worktrees through Git. A conversation can use a registered project's current checkout, reuse a worktree, or create an independent worktree for parallel development. Projects can have several conversations using different worktrees.
