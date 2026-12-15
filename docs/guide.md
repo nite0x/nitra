@@ -89,7 +89,7 @@ Use **New conversation** in the global navigator to open a draft with **Default 
 
 The conversation header lists directories with branch, access and validation status. Use its add button to confirm a directory's actual path and read or write access. You can also mention one or more registered projects in a message using the composer's `@` picker or their exact names prefixed with `@`. Nitra links those projects as read-only references when you send the message and keeps any access you already configured. Open a directory chip to see changes or adjust the binding. Switch or remove a directory after the active turn ends.
 
-When two active agents can write to the same directory, Nitra asks for explicit confirmation to share it. Choose an independent worktree to isolate the checkouts. Read-only and dynamic access depend on the provider and live protocol. Inspect the directory's reported status before sending, and answer an agent's structured access request in the conversation when supported.
+Independent conversations can use the same directory concurrently without a sharing prompt. Agents with write access can change each other’s files. Choose an independent worktree to isolate the checkouts. Read-only and dynamic access depend on the provider and live protocol. Inspect the directory's reported status before sending, and answer an agent's structured access request in the conversation when supported.
 
 ### Agent usage
 

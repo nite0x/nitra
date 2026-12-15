@@ -178,11 +178,13 @@ try {
 
   await request(base + '/chat', 'POST', { request_id: 'follow-up', text: '[hold] Check both directories.' }, 202);
   await waitFor(() => request(base + '/bindings'), context => context.bindings.some(row => row.directory === secondary.path && row.status === 'ready'));
-  const conflict = await request('/api/sessions/new', 'POST', {
+  const shared = await request('/api/sessions/new', 'POST', {
     provider: 'codex', project_id: projects[1].id, cwd: secondary.path, request_id: 'overlap', text: 'Review this directory.',
-  }, 409);
-  assert(conflict.conflicts.length > 0);
-  assert(conflict.request_id);
+  }, 202);
+  assert.notEqual(shared.session.id, session.id);
+  assert.equal(shared.session.cwd, secondary.path);
+  assert.equal((await settledChat('/api/sessions/' + shared.session.id)).status, 'completed');
+  assert.equal((await request(base + '/chat')).busy, true, 'shared checkout must preserve the original turn');
   const isolated = await prepare(projects[1].id, 'isolated');
   const parallel = await request('/api/sessions/new', 'POST', {
     provider: 'codex', project_id: projects[1].id, cwd: isolated.path, request_id: 'parallel', text: 'Review the isolated checkout.',
@@ -270,7 +272,7 @@ try {
 
   const saved = { directory, data, worktreeRoot, projects, session, primary, url: host.url, pid: host.pid, log };
   await writeFile(path.join(directory, 'test-state.json'), JSON.stringify(saved, null, 2));
-  console.log('Workflow passed: project and projectless conversations, directory profiles and native approvals, history and restoration, write conflicts, isolated checkouts, Git previews, protected Worktree removal and active-stream shutdown.');
+  console.log('Workflow passed: project and projectless conversations, directory profiles and native approvals, history and restoration, concurrent conversations, isolated checkouts, Git previews, protected Worktree removal and active-stream shutdown.');
   if (keep) {
     console.log('Native UI verification state: ' + path.join(directory, 'test-state.json'));
     await new Promise(resolve => {
