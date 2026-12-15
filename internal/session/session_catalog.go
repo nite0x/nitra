@@ -47,9 +47,11 @@ func (a *Service) SearchSessionsHandler(w http.ResponseWriter, r *http.Request) 
 		discoveryErr = errors.Join(activeErr, archiveErr)
 	case model.ProviderAgy:
 		_, discoveryErr = a.listAgy(r.Context(), sessionScope{}, false, true)
-	case model.ProviderCursor:
-		// Antigravity is optional, as it is on the Conversations page.
+	case model.ProviderCursor, model.ProviderOpenCode:
+		// Optional ACP providers may be uninstalled.
 		_, _ = a.scanACPCatalog(r.Context(), provider, sessionScope{}, false)
+	case model.ProviderPi:
+		_, _ = a.scanPiCatalog(r.Context(), sessionScope{}, false)
 	default:
 		provider = ""
 	}

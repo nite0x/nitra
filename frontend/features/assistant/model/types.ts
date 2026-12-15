@@ -1,4 +1,4 @@
-export type AssistantProvider = "codex" | "agy" | "cursor"
+export type AssistantProvider = "codex" | "agy" | "cursor" | "opencode" | "pi"
 
 export type MemoryCategory = "preference" | "goal" | "workflow" | "fact" | "project_note"
 

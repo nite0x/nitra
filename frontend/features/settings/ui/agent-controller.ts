@@ -147,7 +147,12 @@ export function createAgentSettingsController(
       const result = await host.request<{provider: string}>("/api/settings/default-agent", {environment})
       if (environment !== host.context().environment || revision !== defaultAgentRevision) return
       defaultAgentSaved =
-        result.provider === "agy" || result.provider === "cursor" ? result.provider : "codex"
+        result.provider === "agy" ||
+        result.provider === "cursor" ||
+        result.provider === "opencode" ||
+        result.provider === "pi"
+          ? result.provider
+          : "codex"
       $("#defaultAgentSelect").value = defaultAgentSaved
       $("#defaultAgentSelect").disabled = false
     } catch (cause) {
@@ -312,7 +317,11 @@ export function createAgentSettingsController(
         new Option(
           provider === "cursor"
             ? uiText("Cursor 由模型决定响应速度")
-            : uiText("Antigravity 由模型决定响应速度"),
+            : provider === "opencode"
+              ? uiText("OpenCode 由模型决定响应速度")
+              : provider === "pi"
+                ? uiText("Pi 由模型决定响应速度")
+                : uiText("Antigravity 由模型决定响应速度"),
           "",
         ),
       )
@@ -382,9 +391,13 @@ export function createAgentSettingsController(
         $("#conversationDefaultModel"),
         provider === "cursor"
           ? uiText("沿用 Cursor 默认模型")
-          : provider === "agy"
-            ? uiText("沿用 Antigravity 默认模型")
-            : uiText("沿用 Codex 默认模型"),
+          : provider === "opencode"
+            ? uiText("沿用 OpenCode 默认模型")
+            : provider === "pi"
+              ? uiText("沿用 Pi 默认模型")
+              : provider === "agy"
+                ? uiText("沿用 Antigravity 默认模型")
+                : uiText("沿用 Codex 默认模型"),
         models,
         settings.model || "",
         unavailableLabel,

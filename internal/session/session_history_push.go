@@ -352,7 +352,7 @@ func (a *Service) SessionHistoryEventsHandler(w http.ResponseWriter, r *http.Req
 		_ = emit(HistoryPush{Connected: false, Entries: []HistoryEntry{}})
 		return
 	}
-	if model.IsACPProvider(model.NormalizeProvider(record.Provider)) {
+	if model.IsACPProvider(model.NormalizeProvider(record.Provider)) || model.IsPiProvider(record.Provider) {
 		_ = emit(HistoryPush{Connected: false, Entries: []HistoryEntry{}, Message: model.ProviderName(record.Provider) + " 暂不支持终端实时同步，请刷新历史查看进展"})
 		return
 	}

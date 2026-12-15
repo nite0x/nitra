@@ -55,7 +55,7 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 	if err := input.Settings.Validate(); err != nil {
 		return CreationResult{}, conversationFailure(400, "", err.Error())
 	}
-	if model.IsACPProvider(provider) && input.Settings.ServiceTier != "" {
+	if (model.IsACPProvider(provider) || model.IsPiProvider(provider)) && input.Settings.ServiceTier != "" {
 		return CreationResult{}, conversationFailure(400, "", "所选对话引擎不支持设置响应速度")
 	}
 	if (input.Text == "" && len(input.Images) == 0 && input.Purpose != "merge_conflict") || len(input.Text) > 64000 || input.RequestID == "" || len(input.RequestID) > 100 || (input.Purpose != "" && input.Purpose != "merge_conflict") {
@@ -135,6 +135,13 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 	defer finish()
 	if model.IsACPProvider(provider) {
 		run, status, err := a.startACPSession(startup, provider, key, fingerprint, input, target)
+		if err != nil {
+			return CreationResult{}, creationProviderFailure(status, err)
+		}
+		return CreationResult{SessionID: run.session, Status: status}, nil
+	}
+	if model.IsPiProvider(provider) {
+		run, status, err := a.startPiSession(startup, key, fingerprint, input, target)
 		if err != nil {
 			return CreationResult{}, creationProviderFailure(status, err)
 		}

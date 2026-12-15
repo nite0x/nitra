@@ -9,6 +9,7 @@ import (
 	"worktree-hub/internal/codex"
 	"worktree-hub/internal/httpx"
 	"worktree-hub/internal/model"
+	"worktree-hub/internal/pi"
 )
 
 type ChatContext struct {
@@ -34,6 +35,10 @@ func (a *Service) ChatOptionsHandler(w http.ResponseWriter, r *http.Request) {
 	provider = model.NormalizeProvider(provider)
 	if model.IsACPProvider(provider) {
 		httpx.WriteJSON(w, 200, a.acpChatOptions(r.Context(), provider, r.URL.Query().Get("basic") == "1"))
+		return
+	}
+	if model.IsPiProvider(provider) {
+		httpx.WriteJSON(w, 200, a.piChatOptions(r.Context()))
 		return
 	}
 	defaults, err := a.conversationPreferences(r.Context())
@@ -83,6 +88,23 @@ func (a *Service) ChatContextHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if model.IsACPProvider(model.NormalizeProvider(record.Provider)) {
 		result := ChatContext{Cwd: record.Cwd, AdditionalDirectories: record.AdditionalDirectories}
+		if run := a.ChatFor(record.ID); run != nil {
+			state := run.snapshot()
+			if state.Context != nil {
+				result = *state.Context
+			}
+		}
+		httpx.WriteJSON(w, 200, result)
+		return
+	}
+	if model.IsPiProvider(record.Provider) {
+		result := ChatContext{Cwd: record.Cwd, AdditionalDirectories: record.AdditionalDirectories}
+		if path, err := pi.FindSessionFile(a.piSessionsDir(), record.ID); err == nil && path != "" {
+			if parsed, err := pi.ReadSessionFile(path); err == nil {
+				result.Model = parsed.Summary.Model
+				result.Effort = parsed.Summary.ThinkingLevel
+			}
+		}
 		if run := a.ChatFor(record.ID); run != nil {
 			state := run.snapshot()
 			if state.Context != nil {

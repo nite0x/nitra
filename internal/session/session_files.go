@@ -93,9 +93,13 @@ func (a *Service) SessionFilesHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := execution.WithClient(r.Context(), a.Execution.Remote)
-	root, ok := a.fileBrowserRoot(w, ctx, record, r.URL.Query().Get("path"))
-	if !ok {
-		return
+	path := r.URL.Query().Get("path")
+	root, err := a.previewDirectory(ctx, record.ID, "", path)
+	if err != nil {
+		root, ok = a.fileBrowserRoot(w, ctx, record, path)
+		if !ok {
+			return
+		}
 	}
 	relative, file := r.URL.Query().Get("dir"), r.URL.Query().Has("file")
 	if file {

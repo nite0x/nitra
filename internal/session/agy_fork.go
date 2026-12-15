@@ -33,8 +33,9 @@ func (a *Service) forkBindings(source, target string) ([]model.SessionProjectBin
 // The caller holds the source session control lock. Reserve the request before
 // the provider mutation so a lost acknowledgement never replays a fork.
 func (a *Service) forkAgy(w http.ResponseWriter, r *http.Request, record model.Session, request, turn string) {
+	providerName := model.ProviderName(record.Provider)
 	if strings.TrimSpace(request) == "" || len(request) > 100 || turn != "" {
-		httpx.WriteError(w, 400, "Antigravity 仅支持分叉完整对话，请提供分叉请求标识")
+		httpx.WriteError(w, 400, providerName+" 仅支持分叉完整对话，请提供分叉请求标识")
 		return
 	}
 	key := "fork:" + record.ID + ":" + request
@@ -58,7 +59,7 @@ func (a *Service) forkAgy(w http.ResponseWriter, r *http.Request, record model.S
 		return
 	}
 	defer end()
-	c, init, err := a.openACP(ctx, record.Provider, "--sandbox")
+	c, init, err := a.openACP(ctx, record.Provider, a.acpFlags(record.Provider, "ask", nil)...)
 	if err != nil {
 		httpx.WriteError(w, 503, err.Error())
 		return
@@ -66,7 +67,7 @@ func (a *Service) forkAgy(w http.ResponseWriter, r *http.Request, record model.S
 	var childID string
 	defer func() { acp.CloseSession(c, childID, childID != "" && acp.ClientAlive(c)) }()
 	if !init.AgentCapabilities.SessionCapabilities.SupportsFork() {
-		httpx.WriteError(w, 400, "当前 Antigravity 版本未声明分叉能力")
+		httpx.WriteError(w, 400, "当前 "+providerName+" 版本未声明分叉能力")
 		return
 	}
 	if err = a.Execution.Store.ReserveCreation(ctx, key, ""); err != nil {
@@ -75,7 +76,7 @@ func (a *Service) forkAgy(w http.ResponseWriter, r *http.Request, record model.S
 	}
 	fork, err := acp.ForkSession(ctx, c, record.ID, record.Cwd)
 	if err != nil || fork.SessionID == "" || fork.SessionID == record.ID {
-		httpx.WriteError(w, 503, "Antigravity 分叉结果未确认，请刷新列表检查")
+		httpx.WriteError(w, 503, providerName+" 分叉结果未确认，请刷新列表检查")
 		return
 	}
 	childID = fork.SessionID

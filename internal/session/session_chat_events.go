@@ -111,10 +111,13 @@ func (run *ChatRun) handle(event codex.Event) bool {
 				}
 				e = upsertLiveEntry(s, e)
 			})
+			if event.Method == "item/started" {
+				e.Status = "inProgress"
+			}
+			if run.observeRepo != nil {
+				run.observeRepo(e)
+			}
 			if run.observeBackground != nil && e.Kind == "command" {
-				if event.Method == "item/started" {
-					e.Status = "inProgress"
-				}
 				run.observeBackground(e)
 			}
 		}

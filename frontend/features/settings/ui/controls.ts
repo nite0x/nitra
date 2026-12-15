@@ -12,6 +12,8 @@ interface Controls {
   "#chatInputForm": HTMLFormElement
   "#checkAgy": HTMLButtonElement
   "#checkCursor": HTMLButtonElement
+  "#checkOpenCode": HTMLButtonElement
+  "#checkPi": HTMLButtonElement
   "#checkAllCodex": HTMLButtonElement
   "#checkCodex": HTMLButtonElement
   "#codexDiagnosticsCopy": HTMLTextAreaElement

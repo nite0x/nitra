@@ -4,6 +4,8 @@ const (
 	ProviderCodex      = "codex"
 	ProviderAgy        = "agy"
 	ProviderCursor     = "cursor"
+	ProviderOpenCode   = "opencode"
+	ProviderPi         = "pi"
 	ProviderCodexCloud = "codex-cloud"
 )
 
@@ -11,7 +13,7 @@ func NormalizeProvider(provider string) string {
 	switch provider {
 	case "", ProviderCodex:
 		return ProviderCodex
-	case ProviderAgy, ProviderCursor:
+	case ProviderAgy, ProviderCursor, ProviderOpenCode, ProviderPi:
 		return provider
 	default:
 		return provider
@@ -19,18 +21,27 @@ func NormalizeProvider(provider string) string {
 }
 
 func SupportedProvider(provider string) bool {
-	return provider == "" || provider == ProviderCodex || IsACPProvider(provider)
+	return provider == "" || provider == ProviderCodex || provider == ProviderPi || IsACPProvider(provider)
 }
 
 func IsACPProvider(provider string) bool {
-	return provider == ProviderAgy || provider == ProviderCursor
+	return provider == ProviderAgy || provider == ProviderCursor || provider == ProviderOpenCode
 }
+
+func IsPiProvider(provider string) bool {
+	return NormalizeProvider(provider) == ProviderPi
+}
+
 func ProviderName(provider string) string {
 	switch provider {
 	case ProviderAgy:
 		return "Antigravity"
 	case ProviderCursor:
 		return "Cursor"
+	case ProviderOpenCode:
+		return "OpenCode"
+	case ProviderPi:
+		return "Pi"
 	default:
 		return "Codex"
 	}
@@ -50,10 +61,16 @@ type ProviderCapabilities struct {
 }
 
 func CapabilitiesForProvider(provider string) ProviderCapabilities {
-	if NormalizeProvider(provider) != ProviderCodex {
-		return ProviderCapabilities{Steer: NormalizeProvider(provider) == ProviderAgy, ActivityEvents: true}
+	switch NormalizeProvider(provider) {
+	case ProviderCodex:
+		return ProviderCapabilities{Steer: true, Fork: true, Handoff: true, RateLimits: true, Voice: true, MultipleDirectories: true, DynamicDirectoryAccess: true, NativePermissionRequests: true, ActivityEvents: true, EnforceReadOnlyDirectories: true}
+	case ProviderPi:
+		return ProviderCapabilities{Steer: true, Fork: true, ActivityEvents: true}
+	case ProviderAgy, ProviderOpenCode:
+		return ProviderCapabilities{Steer: true, ActivityEvents: true}
+	default:
+		return ProviderCapabilities{ActivityEvents: true}
 	}
-	return ProviderCapabilities{Steer: true, Fork: true, Handoff: true, RateLimits: true, Voice: true, MultipleDirectories: true, DynamicDirectoryAccess: true, NativePermissionRequests: true, ActivityEvents: true, EnforceReadOnlyDirectories: true}
 }
 
 // Session is an environment-local index of a coding agent conversation.

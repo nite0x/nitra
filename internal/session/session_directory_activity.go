@@ -24,9 +24,10 @@ type configuredDirectory struct {
 }
 
 type fileSnapshot struct {
-	files map[string]string
-	err   string
-	git   bool
+	latestWrite time.Time
+	files       map[string]string
+	err         string
+	git         bool
 }
 
 func (s fileSnapshot) retainedBytes() int {
@@ -108,6 +109,9 @@ func collectDirectorySnapshot(ctx context.Context, dir string) fileSnapshot {
 			}
 			signature := f.Index + f.Working + f.Previous + index[f.Path]
 			if info, err := execution.Stat(ctx, platform.JoinWorkspacePath(dir, f.Path), false); err == nil {
+				if info.ModTime().After(snapshot.latestWrite) {
+					snapshot.latestWrite = info.ModTime()
+				}
 				signature += fmt.Sprintf(":%d:%d", info.Size(), info.ModTime().UnixNano())
 				if info.Mode().IsRegular() && info.Size() < 64<<10 {
 					if preview, err := execution.BrowseWorkspace(ctx, dir, f.Path, true); err == nil {
@@ -224,7 +228,7 @@ func changedSince(before, after fileSnapshot) []string {
 
 func (a *Service) decorateBindingRuntime(ctx context.Context, record model.Session, v *bindingView) {
 	provider := model.NormalizeProvider(record.Provider)
-	if model.IsACPProvider(provider) {
+	if model.IsACPProvider(provider) || model.IsPiProvider(provider) {
 		v.Status = "unsupported"
 		v.Warning = model.ProviderName(provider) + " 无法强制独立目录权限。请使用 Codex 执行多目录操作。"
 	}

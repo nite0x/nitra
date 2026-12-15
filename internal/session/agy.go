@@ -40,6 +40,9 @@ func (a *Service) acpOptionsCatalog(ctx context.Context, provider string, refres
 	if provider == model.ProviderCursor {
 		return a.cursorOptionsCatalog(ctx, refresh)
 	}
+	if provider == model.ProviderOpenCode {
+		return a.openCodeOptionsCatalog(ctx, refresh)
+	}
 	fallback := agy.OptionCatalog{Models: []model.ChatModel{}, Modes: agy.DefaultModes}
 	if a.Execution.Remote != nil {
 		return fallback, fmt.Errorf("暂不支持在远端 WSL 环境运行 Antigravity 对话")

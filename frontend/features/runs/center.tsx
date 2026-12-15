@@ -155,7 +155,14 @@ function Mark({ row }: { row: Run }) {
         <Server />
       ) : (
         <AgentIcon
-          agent={row.provider === "agy" || row.provider === "cursor" ? row.provider : "codex"}
+          agent={
+            row.provider === "agy" ||
+            row.provider === "cursor" ||
+            row.provider === "opencode" ||
+            row.provider === "pi"
+              ? row.provider
+              : "codex"
+          }
           size={18}
         />
       )}

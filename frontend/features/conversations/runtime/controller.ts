@@ -341,7 +341,7 @@ export class ChatController {
   }
   private apply(chat: ChatState, polledFrom?: ChatState) {
     const previous = this.snapshot.chat;
-    if (this.snapshot.provider === "agy") for (const id of chat.accepted_inputs || []) this.removeEcho(id);
+    if (this.snapshot.provider === "agy" || this.snapshot.provider === "opencode" || this.snapshot.provider === "pi") for (const id of chat.accepted_inputs || []) this.removeEcho(id);
     if (chat.prediction && (chat.prediction.source_turn_id === this.dismissedPredictionTurn || this.snapshot.draft || this.draftAttachments.length)) {
       if (this.snapshot.draft || this.draftAttachments.length) this.dismissedPredictionTurn = chat.prediction.source_turn_id;
       chat = {...chat, prediction: undefined};
@@ -448,7 +448,8 @@ export class ChatController {
     if(native && (steering || this.draftAttachments.length || images.length)) throw new Error(uiText("请在对话空闲时单独发送原生命令，不要附带文件或图片"));
     if (!messageText && !images.length) return;
     if (this.supplement && !this.supplement.error) throw new Error(uiText("补充消息未确认，草稿已保留"));
-    if (before.submitting || (steering && (before.provider === "agy" && before.chat.status !== "running" || !before.capabilities.steer || !before.chat.turn_id || !["running","waiting"].includes(before.chat.status))) || before.chat.blocked || !this.canSend()) throw new Error(uiText("当前暂不能发送，草稿已保留，请稍后重试"));
+    const acpSteer = before.provider === "agy" || before.provider === "opencode";
+    if (before.submitting || (steering && (acpSteer && before.chat.status !== "running" || !before.capabilities.steer || !before.chat.turn_id || !["running","waiting"].includes(before.chat.status))) || before.chat.blocked || !this.canSend()) throw new Error(uiText("当前暂不能发送，草稿已保留，请稍后重试"));
     try { validateImages(images); }
     catch (error) { this.update({error: (error as Error).message}); throw error; }
     const target: SessionTarget = before.session ? {}
@@ -460,13 +461,13 @@ export class ChatController {
       && JSON.stringify(this.pending.bindings) === JSON.stringify(target.bindings)
       && (this.pending.images || []).length === images.length
       && images.every((image, i) => image === this.pending?.images?.[i])
-      && this.pending?.turn_id === (steering ? before.chat.turn_id : undefined) && (this.pending?.run_id === (steering && before.provider === "agy" ? before.chat.id : undefined)) && (steering || JSON.stringify(this.pending?.settings || {}) === JSON.stringify(settings));
+      && this.pending?.turn_id === (steering ? before.chat.turn_id : undefined) && (this.pending?.run_id === (steering && acpSteer ? before.chat.id : undefined)) && (steering || JSON.stringify(this.pending?.settings || {}) === JSON.stringify(settings));
     let reuse = samePending;
     if (reuse && this.retryCreationID && this.retryCreationID === this.pending?.request_id) {
       if (!window.confirm(uiText("首条消息尚未发送，但可能已创建空对话。已核对列表，要用当前草稿重新创建吗？"))) throw new Error(uiText("已保留草稿，请先核对对话列表。"));
       reuse = false;
     }
-    const pending = reuse ? this.pending! : {text: messageText, ...(images.length ? {images} : {}), ...(createProvider ? {provider: createProvider} : {}), ...target, request_id: crypto.randomUUID(), settings, ...(steering ? {turn_id:before.chat.turn_id,...(before.provider === "agy" ? {run_id:before.chat.id} : {})} : {})};
+    const pending = reuse ? this.pending! : {text: messageText, ...(images.length ? {images} : {}), ...(createProvider ? {provider: createProvider} : {}), ...target, request_id: crypto.randomUUID(), settings, ...(steering ? {turn_id:before.chat.turn_id,...(acpSteer ? {run_id:before.chat.id} : {})} : {})};
     this.pending = pending;
     this.retryCreationID = undefined;
     const attachments = this.draftAttachments;

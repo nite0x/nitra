@@ -167,6 +167,7 @@ export function mountSidebarNavigation(
   let parallelSessions: string[] = []
   let parallelFull = false
   let parallelSelected = ""
+  let pendingSidebarSelection = ""
   let groupSignature = ""
   let canSplit = false
   let autoSelect = false
@@ -901,6 +902,8 @@ export function mountSidebarNavigation(
       const saved = destinationFor(sessionButton)
       if (saved) {
         event.preventDefault()
+        pendingSidebarSelection = sessionButton.dataset.conversationSession || ""
+        view.locateSelection = null
         if (event.metaKey || event.ctrlKey) host.onAddConversation(saved)
         else host.onSelectConversation(saved, false)
       }
@@ -1101,7 +1104,9 @@ export function mountSidebarNavigation(
       if (selectionChanged) {
         view.selected = parallelSelected
         if (focusChanged) {
-          view.locateSelection = parallelSelected || null
+          // A sidebar click already targets the right row, even when Recent lists it too.
+          view.locateSelection = parallelSelected === pendingSidebarSelection ? null : parallelSelected || null
+          pendingSidebarSelection = ""
           view.requestedSession = null
         }
         renderList()

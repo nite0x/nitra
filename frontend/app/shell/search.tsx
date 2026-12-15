@@ -65,7 +65,7 @@ function createCatalog(read: Read) {
     update({ results })
   }
 
-  async function readConversations(environment: string, provider?: "codex" | "agy" | "cursor") {
+  async function readConversations(environment: string, provider?: "codex" | "agy" | "cursor" | "opencode" | "pi") {
     const path = provider ? `${sessionSearchPath}?discover=${provider}` : sessionSearchPath
     const { sessions, error, discovery_pending } = await read<{ sessions: Session[]; error?: string; discovery_pending?: string }>(path, environment)
     if (!connected.includes(environment)) return
@@ -179,7 +179,7 @@ function createCatalog(read: Read) {
       const failed = () => update({ discoveryIncomplete: true })
       discovery = Promise.all(environments.flatMap(environment => [
         readConversations(environment, "codex").catch(failed),
-        ...(environment === "local" ? [readConversations(environment, "agy").catch(failed), readConversations(environment, "cursor").catch(failed)] : []),
+        ...(environment === "local" ? [readConversations(environment, "agy").catch(failed), readConversations(environment, "cursor").catch(failed), readConversations(environment, "opencode").catch(failed), readConversations(environment, "pi").catch(failed)] : []),
       ])).then(() => {
         discovery = undefined
         discoveredAt = environments === connected ? Date.now() : 0

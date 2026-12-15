@@ -28,7 +28,7 @@ func (p conversationPreferences) turnSettings() TurnSettings {
 }
 
 func conversationPreferencesKey(provider string) string {
-	if model.IsACPProvider(provider) {
+	if model.IsACPProvider(provider) || model.IsPiProvider(provider) {
 		return "conversation_defaults:v1:" + provider
 	}
 	return "conversation_defaults:v1"
@@ -94,6 +94,15 @@ func (a *Service) ConversationPreferencesHandler(w http.ResponseWriter, r *http.
 			httpx.WriteJSON(w, http.StatusOK, result)
 			return
 		}
+		if model.IsPiProvider(provider) {
+			catalog, err := a.piOptionsCatalog(r.Context(), r.URL.Query().Get("refresh") == "1")
+			result := map[string]any{"provider": provider, "settings": settings, "models": catalog.Models, "available": a.Execution.Remote == nil}
+			if err != nil {
+				result["models_error"] = err.Error()
+			}
+			httpx.WriteJSON(w, http.StatusOK, result)
+			return
+		}
 		models, err := a.conversationModels(r.Context())
 		result := map[string]any{"provider": provider, "settings": settings, "models": models}
 		if err != nil {
@@ -115,18 +124,26 @@ func (a *Service) ConversationPreferencesHandler(w http.ResponseWriter, r *http.
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if model.IsACPProvider(provider) {
+	if model.IsACPProvider(provider) || model.IsPiProvider(provider) {
 		if turn.ServiceTier != "" {
 			httpx.WriteError(w, http.StatusBadRequest, "所选对话引擎不支持设置响应速度")
 			return
 		}
 		if turn.Effort != "" {
-			catalog, err := a.acpOptionsCatalog(r.Context(), provider, false)
+			var models []chatModel
+			var err error
+			if model.IsPiProvider(provider) {
+				catalog, catErr := a.piOptionsCatalog(r.Context(), false)
+				models, err = catalog.Models, catErr
+			} else {
+				catalog, catErr := a.acpOptionsCatalog(r.Context(), provider, false)
+				models, err = catalog.Models, catErr
+			}
 			if err != nil {
 				httpx.WriteError(w, http.StatusServiceUnavailable, "暂时无法读取可用模型。")
 				return
 			}
-			selected := findConversationModel(catalog.Models, turn.Model)
+			selected := findConversationModel(models, turn.Model)
 			if selected == nil {
 				httpx.WriteError(w, http.StatusBadRequest, "当前模型不可用，请重新选择模型")
 				return

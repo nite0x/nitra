@@ -332,6 +332,7 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 	if run.settings.ServiceTier != "" {
 		resumed.ChatContext.ServiceTier = run.settings.ServiceTier
 	}
+	run.observeRepo = a.repoObserver(ctx, run.session, plan)
 	run.observeBackground = a.backgroundObserver(ctx, run, plan)
 	if plan.ManagedBindings {
 		addCodexDirectoryContext(params, plan.Bindings, effectivePermission)

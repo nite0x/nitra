@@ -22,6 +22,7 @@ import (
 type bindingInput = apitypes.DirectoryBindingInput
 
 type bindingView struct {
+	Automatic     bool   `json:"automatic,omitempty"`
 	MainDirectory string `json:"main_directory,omitempty"`
 	model.SessionProjectBinding
 	ProjectName string          `json:"project_name,omitempty"`
@@ -291,7 +292,7 @@ func (a *Service) resolveCreation(ctx context.Context, target SessionTarget, key
 	out.plan.Bindings = out.bindings
 	out.plan.ManagedBindings = true
 	out.plan.Title = "Codex"
-	if model.IsACPProvider(model.NormalizeProvider(target.Provider)) {
+	if model.IsACPProvider(model.NormalizeProvider(target.Provider)) || model.IsPiProvider(target.Provider) {
 		out.plan.Title = model.ProviderName(target.Provider)
 	}
 	return out, nil
@@ -452,6 +453,22 @@ func (a *Service) writeSessionBindings(w http.ResponseWriter, r *http.Request, r
 		}
 		items = append(items, v)
 	}
+	previews, err := a.Execution.Store.RepoPreviews(ctx, record.ID)
+	if err != nil {
+		httpx.DbError(w, err)
+		return
+	}
+	for _, p := range previews {
+		if platform.SameWorkspacePath(cwd, p.Directory) {
+			continue
+		}
+		v, err := a.inspectBinding(ctx, bindingInput{SessionID: record.ID, Directory: p.Directory}, true)
+		if err != nil || v.Directory != p.Directory || v.WorktreeID == "" {
+			continue
+		}
+		v.ID, v.Automatic, v.Status, v.Access = p.ID, true, "ready", ""
+		items = append(items, v)
+	}
 	httpx.WriteJSON(w, 200, map[string]any{
 		"bindings": items, "cwd": cwd, "capabilities": a.providerCapabilities(record.Provider),
 		"native_resume_requires_confirmation": managed,
@@ -496,6 +513,9 @@ func (a *Service) ChangeDirectoryBinding(ctx context.Context, id, bindingID stri
 		return record, bindingFailure(err)
 	}
 	if deleting {
+		if strings.HasPrefix(bindingID, "auto-") {
+			return record, a.Execution.Store.DeleteRepoPreview(ctx, id, bindingID)
+		}
 		if _, err := a.lookupBinding(id, bindingID); err != nil {
 			return record, bindingFailure(err)
 		}
@@ -679,7 +699,14 @@ func (a *Service) checkBindingMutation(ctx context.Context, record model.Session
 
 func (a *Service) BindingDiffHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := execution.WithClient(r.Context(), a.Execution.Remote)
-	directory, err := a.BindingDirectory(ctx, r.PathValue("session"), r.PathValue("binding"))
+	id, binding := r.PathValue("session"), r.PathValue("binding")
+	var directory string
+	var err error
+	if strings.HasPrefix(binding, "auto-") {
+		directory, err = a.previewDirectory(ctx, id, binding, "")
+	} else {
+		directory, err = a.BindingDirectory(ctx, id, binding)
+	}
 	if err != nil {
 		writeBindingError(w, err)
 		return
@@ -697,7 +724,7 @@ func (a *Service) BindingDiffHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func validateProviderBindings(provider string, plan model.LaunchPlan) error {
-	if model.IsACPProvider(model.NormalizeProvider(provider)) && plan.ManagedBindings {
+	if (model.IsACPProvider(model.NormalizeProvider(provider)) || model.IsPiProvider(provider)) && plan.ManagedBindings {
 		for _, b := range plan.Bindings {
 			if b.Role == model.SessionBindingPrimary && b.Access == model.SessionBindingRead {
 				return fmt.Errorf("%s 无法强制只读工作目录。请选择 Codex，或明确允许修改主目录。", model.ProviderName(provider))

@@ -17,6 +17,8 @@ import (
 	"worktree-hub/internal/execution"
 	"worktree-hub/internal/memory"
 	"worktree-hub/internal/model"
+	"worktree-hub/internal/opencode"
+	"worktree-hub/internal/pi"
 	"worktree-hub/internal/platform"
 	"worktree-hub/internal/store"
 )
@@ -42,6 +44,14 @@ type Service struct {
 	openCursor        func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)
 	cursorCatalogMu   sync.Mutex
 	cursorCatalog     *acp.OptionCatalog
+	openOpenCode      func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)
+	openCodeFork      atomic.Int32 // 0 unknown, 1 unavailable, 2 supported
+	openCodeCatalogMu sync.Mutex
+	openCodeCatalog   *acp.OptionCatalog
+	openPi            pi.OpenRPCFunc
+	piSessionDir      string
+	piCatalogMu       sync.Mutex
+	piCatalog         *pi.OptionCatalog
 	openAgy           func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)
 	diagnoseAgy       func(context.Context) agy.Diagnostics
 	agyFork           atomic.Int32 // 0 unknown, 1 unavailable, 2 supported
@@ -73,7 +83,7 @@ type Service struct {
 }
 
 func New(environment *execution.Service) *Service {
-	s := &Service{Execution: environment, openSessions: codex.OpenSessionClient, openLive: codex.OpenLive, openAgy: agy.OpenACP, openCursor: cursor.OpenACP, watchHistory: WatchCodexHistory, terminalConflict: terminalSessionConflict, openExternal: platform.OpenExternal, chatRuntime: chatRuntime{chats: map[string]*ChatRun{}, streamShutdown: make(chan struct{})}, bridges: map[string]*terminalBridge{}}
+	s := &Service{Execution: environment, openSessions: codex.OpenSessionClient, openLive: codex.OpenLive, openAgy: agy.OpenACP, openCursor: cursor.OpenACP, openOpenCode: opencode.OpenACP, openPi: pi.OpenRPC, watchHistory: WatchCodexHistory, terminalConflict: terminalSessionConflict, openExternal: platform.OpenExternal, chatRuntime: chatRuntime{chats: map[string]*ChatRun{}, streamShutdown: make(chan struct{})}, bridges: map[string]*terminalBridge{}}
 	s.diagnoseAgy = func(ctx context.Context) agy.Diagnostics { return agy.Diagnose(ctx, s.openAgy) }
 	if environment.Remote != nil {
 		s.openLive = environment.Remote.OpenCodex

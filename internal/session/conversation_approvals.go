@@ -104,6 +104,9 @@ func nativeApprovalReply(pending *ChatApproval, choice ChatApprovalChoice, input
 	if pending.method == "cursor/ask_question" || pending.method == "cursor/create_plan" {
 		return cursorApprovalReply(pending, choice, input.Content)
 	}
+	if pending.method == "pi/confirm" || pending.method == "pi/select" || pending.method == "pi/input" || pending.method == "pi/editor" {
+		return piApprovalReply(pending, choice, input.Content)
+	}
 	switch pending.Kind {
 	case "acp_permission":
 		if choice.ID == "cancel" {

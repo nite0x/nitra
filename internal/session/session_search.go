@@ -147,11 +147,12 @@ func (a *Service) refreshSearchIndex(ctx context.Context, index *conversationInd
 		}
 	}
 	if a.Execution.Remote == nil {
-		for _, provider := range []string{model.ProviderCursor, model.ProviderAgy} {
+		for _, provider := range []string{model.ProviderCursor, model.ProviderAgy, model.ProviderOpenCode} {
 			// Optional providers can be absent. Saved sessions still get indexed
 			// below, where an unavailable provider is recorded as a retryable job.
 			_, _ = a.scanACPCatalog(ctx, provider, sessionScope{}, false)
 		}
+		_, _ = a.scanPiCatalog(ctx, sessionScope{}, false)
 	}
 	identity := ""
 	if a.openCloudSessions != nil {
@@ -224,6 +225,13 @@ func (a *Service) indexConversation(ctx context.Context, cache *search.Store, re
 			return err
 		}
 		history, err := a.readACPSessionHistory(ctx, record, true)
+		if err != nil {
+			return err
+		}
+		return write(history)
+	}
+	if model.IsPiProvider(source.Provider) {
+		history, err := a.readPiSessionHistory(ctx, record, true)
 		if err != nil {
 			return err
 		}

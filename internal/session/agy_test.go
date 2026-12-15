@@ -319,6 +319,7 @@ func testACPProviderLifecycle(t *testing.T, provider string) {
 		Content:       json.RawMessage(`{"type":"text","text":"正在检查代码"}`),
 	}
 	fakeACP.emitUpdate(assistantUpdate)
+	editedFile := previewTestFile(t)
 	oldText := "old line"
 	toolUpdate := acp.SessionUpdate{
 		SessionUpdate: "tool_call",
@@ -326,7 +327,7 @@ func testACPProviderLifecycle(t *testing.T, provider string) {
 		Title:         "Edit main.go",
 		Kind:          "edit",
 		Status:        "completed",
-		Content:       mustJSON(t, []acp.ToolCallContent{{Type: "diff", Path: "main.go", OldText: &oldText, NewText: "new line"}}),
+		Content:       mustJSON(t, []acp.ToolCallContent{{Type: "diff", Path: editedFile, OldText: &oldText, NewText: "new line"}}),
 	}
 	fakeACP.emitUpdate(toolUpdate)
 
@@ -351,6 +352,7 @@ func testACPProviderLifecycle(t *testing.T, provider string) {
 		t.Fatalf("expected waiting approval, got %+v", waitingState)
 	}
 
+	assertRepoPreview(t, a, created.Session.ID, editedFile)
 	// Pending permissions must remain intact when a supplement is attempted.
 	code, _ = call(t, a, "POST", "/api/sessions/agy-session-1/chat/steer", map[string]any{"text": "extra", "request_id": "s1", "turn_id": waitingState.TurnID, "run_id": waitingState.ID})
 	if (provider == model.ProviderAgy && code != 409) || (provider == model.ProviderCursor && code != 400) {

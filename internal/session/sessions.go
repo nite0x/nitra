@@ -104,11 +104,13 @@ func (a *Service) SessionsHandler(w http.ResponseWriter, r *http.Request) {
 	if scope.paths == nil && scope.cwd == "" && a.openCloudSessions != nil {
 		scans.Go(func() { cloudIdentity, cloudErr = a.cloudCatalog(r.Context(), force) })
 	}
-	var agyFound, cursorFound map[string]model.Session
-	var agyErr, cursorErr error
+	var agyFound, cursorFound, openCodeFound, piFound map[string]model.Session
+	var agyErr, cursorErr, openCodeErr, piErr error
 	if !archived && a.Execution.Remote == nil {
 		scans.Go(func() { agyFound, agyErr = a.listAgy(r.Context(), scope, force, true) })
 		scans.Go(func() { cursorFound, cursorErr = a.scanACPCatalog(r.Context(), model.ProviderCursor, scope, false) })
+		scans.Go(func() { openCodeFound, openCodeErr = a.scanACPCatalog(r.Context(), model.ProviderOpenCode, scope, false) })
+		scans.Go(func() { piFound, piErr = a.scanPiCatalog(r.Context(), scope, false) })
 	}
 	found, codexErr := a.sessionCatalog(r.Context(), scope, archived, force)
 	scans.Wait()
@@ -144,7 +146,7 @@ func (a *Service) SessionsHandler(w http.ResponseWriter, r *http.Request) {
 		cached = filtered
 		respond(cached, cause, "")
 	}
-	if codexErr != nil && len(agyFound) == 0 && (agyErr != nil || !hasProviderSessions(cached, model.ProviderAgy)) && len(cursorFound) == 0 && (cursorErr != nil || !hasProviderSessions(cached, model.ProviderCursor)) {
+	if codexErr != nil && len(agyFound) == 0 && (agyErr != nil || !hasProviderSessions(cached, model.ProviderAgy)) && len(cursorFound) == 0 && (cursorErr != nil || !hasProviderSessions(cached, model.ProviderCursor)) && len(openCodeFound) == 0 && (openCodeErr != nil || !hasProviderSessions(cached, model.ProviderOpenCode)) && len(piFound) == 0 && (piErr != nil || !hasProviderSessions(cached, model.ProviderPi)) {
 		failure(codexErr)
 		return
 	}
@@ -171,7 +173,7 @@ func (a *Service) SessionsHandler(w http.ResponseWriter, r *http.Request) {
 		if c == nil {
 			c, err = a.openSessions(r.Context())
 			if err != nil {
-				if len(agyFound) == 0 && !hasProviderSessions(cached, model.ProviderAgy) && len(cursorFound) == 0 && !hasProviderSessions(cached, model.ProviderCursor) {
+				if len(agyFound) == 0 && !hasProviderSessions(cached, model.ProviderAgy) && len(cursorFound) == 0 && !hasProviderSessions(cached, model.ProviderCursor) && len(openCodeFound) == 0 && !hasProviderSessions(cached, model.ProviderOpenCode) && len(piFound) == 0 && !hasProviderSessions(cached, model.ProviderPi) {
 					failure(err)
 					return
 				}
@@ -206,10 +208,22 @@ func (a *Service) SessionsHandler(w http.ResponseWriter, r *http.Request) {
 			a.decorateSessionActivity(&sessions[i])
 			continue
 		}
+		if model.IsPiProvider(sessions[i].Provider) {
+			_, listed := piFound[sessions[i].ID]
+			sessions[i].Available = listed || archived || a.ChatFor(sessions[i].ID) != nil || sessions[i].Source == "workbench"
+			if !sessions[i].Available {
+				sessions[i].Error = "对话暂不可读取，请刷新重试"
+			}
+			a.decorateSessionActivity(&sessions[i])
+			continue
+		}
 		if model.IsACPProvider(sessions[i].Provider) {
 			listedSessions := agyFound
-			if sessions[i].Provider == model.ProviderCursor {
+			switch sessions[i].Provider {
+			case model.ProviderCursor:
 				listedSessions = cursorFound
+			case model.ProviderOpenCode:
+				listedSessions = openCodeFound
 			}
 			_, listed := listedSessions[sessions[i].ID]
 			sessions[i].Available = listed || sessions[i].Provider == model.ProviderAgy && agyErr != nil || archived || a.ChatFor(sessions[i].ID) != nil || sessions[i].Source == "workbench"
@@ -327,7 +341,7 @@ func (a *Service) ResumeSessionHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer releaseDirectories()
-	if model.IsACPProvider(record.Provider) {
+	if model.IsACPProvider(record.Provider) || model.IsPiProvider(record.Provider) {
 		if !platform.AbsoluteWorkspacePath(record.Cwd) {
 			httpx.WriteError(w, 409, "对话工作目录不是绝对路径")
 			return
@@ -337,21 +351,29 @@ func (a *Service) ResumeSessionHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		dirs := append([]string{}, p.AdditionalDirectories...)
-		p.Tool = "agy"
-		if record.Provider == model.ProviderCursor {
-			p.Tool = "cursor-agent"
-		}
 		p.Cwd = record.Cwd
 		p.Session = id
 		p.AdditionalDirectories = []string{}
-		p.Args = []string{"--conversation", id}
-		if record.Provider == model.ProviderCursor {
+		switch record.Provider {
+		case model.ProviderCursor:
+			p.Tool = "cursor-agent"
 			p.Args = []string{"--resume", id}
+		case model.ProviderOpenCode:
+			p.Tool = "opencode"
+			p.Args = []string{"--session", id}
+		case model.ProviderPi:
+			p.Tool = "pi"
+			p.Args = []string{"--session", id}
+		default:
+			p.Tool = "agy"
+			p.Args = []string{"--conversation", id}
 		}
-		for _, dir := range dirs {
-			if !platform.SameWorkspacePath(dir, p.Cwd) {
-				p.AdditionalDirectories = append(p.AdditionalDirectories, dir)
-				p.Args = append(p.Args, "--add-dir", dir)
+		if record.Provider != model.ProviderOpenCode && record.Provider != model.ProviderPi {
+			for _, dir := range dirs {
+				if !platform.SameWorkspacePath(dir, p.Cwd) {
+					p.AdditionalDirectories = append(p.AdditionalDirectories, dir)
+					p.Args = append(p.Args, "--add-dir", dir)
+				}
 			}
 		}
 		p.Command = platform.DisplayCommand(p.Tool, p.Args, a.Execution.Remote == nil && platform.NativeWindows())

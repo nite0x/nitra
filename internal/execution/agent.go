@@ -15,6 +15,8 @@ import (
 	"worktree-hub/internal/agy"
 	"worktree-hub/internal/codex"
 	"worktree-hub/internal/cursor"
+	"worktree-hub/internal/opencode"
+	"worktree-hub/internal/pi"
 	"worktree-hub/internal/platform"
 	"worktree-hub/internal/store"
 )
@@ -146,6 +148,10 @@ func executeRequestWithSessions(ctx context.Context, r Request, openSessions fun
 		return installer.Diagnose(ctx, openSessions), nil
 	case "cursor-diagnostics":
 		return cursor.Diagnose(ctx, nil), nil
+	case "opencode-diagnostics":
+		return opencode.Diagnose(ctx, nil), nil
+	case "pi-diagnostics":
+		return pi.Diagnose(ctx, nil), nil
 	case "cursor-usage":
 		return cursor.ReadUsage(ctx)
 	case "agy-quota":

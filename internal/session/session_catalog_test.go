@@ -45,7 +45,7 @@ func TestSavedSessionListUsesScopeWithoutStartingProviders(t *testing.T) {
 		return nil, acp.InitializeResult{}, fmt.Errorf("offline")
 	}
 	a.openSessions, a.openCloudSessions = noCodex, noCodex
-	a.openAgy, a.openCursor = noACP, noACP
+	a.openAgy, a.openCursor, a.openOpenCode = noACP, noACP, noACP
 
 	for _, tc := range []struct {
 		query, id string

@@ -44,8 +44,12 @@ func (a *Service) ManageSessionHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		if model.NormalizeProvider(record.Provider) != model.ProviderCodex {
 			if input.Action == "fork" {
-				if record.Provider == model.ProviderAgy {
+				if record.Provider == model.ProviderAgy || record.Provider == model.ProviderOpenCode {
 					a.forkAgy(w, r, record, input.RequestID, input.TurnID)
+					return
+				}
+				if model.IsPiProvider(record.Provider) {
+					a.forkPi(w, r, record, input.RequestID, input.TurnID)
 					return
 				}
 				httpx.WriteError(w, 400, "此对话暂不支持从历史分叉")

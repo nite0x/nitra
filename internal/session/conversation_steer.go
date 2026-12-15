@@ -93,7 +93,13 @@ func (a *Service) SteerTurn(ctx context.Context, session string, input SteerTurn
 	if !state.Busy || state.TurnID != input.TurnID || (state.Status != "running" && state.Status != "waiting") {
 		return ChatState{}, conversationFailure(409, "", "当前轮次已变化，请刷新状态后发送")
 	}
-	if record.Provider == model.ProviderAgy {
+	if model.IsPiProvider(record.Provider) {
+		if err := a.steerPi(ctx, run, input, fingerprint); err != nil {
+			return ChatState{}, err
+		}
+		return run.snapshot(), nil
+	}
+	if record.Provider == model.ProviderAgy || record.Provider == model.ProviderOpenCode {
 		done, err := a.submitAgySteer(ctx, run, input, fingerprint)
 		if err != nil {
 			return ChatState{}, err

@@ -33,7 +33,7 @@ export function HistoryFeedback({error, code, provider, loading, running, hasMes
       : uiText("会话列表中可能仍保留记录。请在原生终端中检查此会话后重试；此错误不代表历史已删除。");
   } else if (code === "history_auth_required") {
     title = uiText("需要重新登录 Agent");
-    guidance = provider === "agy" ? uiText("请在终端运行 agy 或 agy acp --login 完成登录后重试。") : uiText("请在原生终端完成登录后重试。");
+    guidance = provider === "agy" ? uiText("请在终端运行 agy 或 agy acp --login 完成登录后重试。") : provider === "opencode" ? uiText("请在终端运行 opencode auth login 完成认证后重试。") : provider === "pi" ? uiText("请在终端运行 pi 并执行 /login 完成认证后重试。") : uiText("请在原生终端完成登录后重试。");
   }
   return <Alert variant="destructive" className="max-h-[40%] shrink-0 overflow-y-auto rounded-none" data-history-feedback>
     <AlertTitle>{title}</AlertTitle>

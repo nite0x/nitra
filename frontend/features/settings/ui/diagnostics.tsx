@@ -89,7 +89,7 @@ function DiagnosticResultView({
   checkAction,
 }: {
   result: ResultSummary
-  provider: "codex" | "agy" | "cursor"
+  provider: "codex" | "agy" | "cursor" | "opencode" | "pi"
   label: string
   errorHelp?: ReactNode
   facts: Facts
@@ -103,6 +103,8 @@ function DiagnosticResultView({
       data-codex-environment={provider === "codex" ? result.id : undefined}
       data-agy-environment={provider === "agy" ? result.id : undefined}
       data-cursor-environment={provider === "cursor" ? result.id : undefined}
+      data-opencode-environment={provider === "opencode" ? result.id : undefined}
+      data-pi-environment={provider === "pi" ? result.id : undefined}
       aria-label={label}
       aria-busy={!!result.loading}
     >
@@ -221,8 +223,24 @@ export function AgyDiagnosticsResults({
   provider = "agy",
 }: {
   results: AgyDiagnosticResult[]
-  provider?: "agy" | "cursor"
+  provider?: "agy" | "cursor" | "opencode" | "pi"
 }) {
+  const labelFor = (name: string) =>
+    provider === "cursor"
+      ? uiText("{0} Cursor 检测", name)
+      : provider === "opencode"
+        ? uiText("{0} OpenCode 检测", name)
+        : provider === "pi"
+          ? uiText("{0} Pi 检测", name)
+          : uiText("{0} Antigravity 检测", name)
+  const candidatesLabel =
+    provider === "cursor"
+      ? uiText("PATH 中找到的 Cursor Agent：")
+      : provider === "opencode"
+        ? uiText("PATH 中找到的 opencode：")
+        : provider === "pi"
+          ? uiText("PATH 中找到的 pi：")
+          : uiText("PATH 中找到的 agy：")
   return (
     <>
       {results.map((result) => (
@@ -230,19 +248,13 @@ export function AgyDiagnosticsResults({
           key={result.id}
           result={result}
           provider={provider}
-          label={
-            provider === "cursor"
-              ? uiText("{0} Cursor 检测", result.name)
-              : uiText("{0} Antigravity 检测", result.name)
-          }
+          label={labelFor(result.name)}
           facts={[
             [uiText("CLI 程序"), result.report?.cli_path],
-            [uiText("ACP 服务"), result.report?.agent_name],
-            [uiText("ACP 版本"), result.report?.version],
+            [provider === "pi" ? uiText("协议服务") : uiText("ACP 服务"), result.report?.agent_name],
+            [provider === "pi" ? uiText("CLI 版本") : uiText("ACP 版本"), result.report?.version],
           ]}
-          candidatesLabel={
-            provider === "cursor" ? uiText("PATH 中找到的 Cursor Agent：") : uiText("PATH 中找到的 agy：")
-          }
+          candidatesLabel={candidatesLabel}
         />
       ))}
     </>

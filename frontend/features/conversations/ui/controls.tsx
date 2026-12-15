@@ -16,11 +16,11 @@ import {ConversationStatusBadge} from "@/shared/ui/conversation-surface"
 
 import {AgentPromptViewer} from "./agent-prompts"
 
-const creationProviders: AgentProvider[] = ["codex", "agy", "cursor"];
-export const providerLabel = (provider?: AgentProvider) => provider === "cursor" ? "Cursor" : provider === "agy" ? "Antigravity" : "Codex";
+const creationProviders: AgentProvider[] = ["codex", "agy", "cursor", "opencode", "pi"];
+export const providerLabel = (provider?: AgentProvider) => provider === "cursor" ? "Cursor" : provider === "agy" ? "Antigravity" : provider === "opencode" ? "OpenCode" : provider === "pi" ? "Pi" : "Codex";
 const permissionIcons = {ask: ShieldQuestionMarkIcon, auto: ShieldCheckIcon, full: ShieldAlertIcon};
-export const modeLabel = (mode?: string) => mode === "plan" ? uiText("规划") : mode === "default" || mode === "agent" ? uiText("执行") : mode === "ask" ? uiText("问答") : mode === "accept-edits" ? uiText("自动编辑") : mode === "auto" ? uiText("自动") : mode || uiText("未获取工作模式");
-const approvalLabel = (policy: unknown, provider?: AgentProvider) => typeof policy === "string" ? ({"on-request": uiText("按需审批"), untrusted: uiText("非受信任操作需审批"), "on-failure": uiText("失败后审批"), never: uiText("无需审批")}[policy] || policy) : provider === "cursor" ? uiText("由 Cursor 管理") : provider === "agy" ? uiText("由 Antigravity 管理") : uiText("由 Codex 管理");
+export const modeLabel = (mode?: string) => mode === "plan" ? uiText("规划") : mode === "default" || mode === "agent" || mode === "build" ? uiText("执行") : mode === "ask" ? uiText("问答") : mode === "accept-edits" ? uiText("自动编辑") : mode === "auto" ? uiText("自动") : mode || uiText("未获取工作模式");
+const approvalLabel = (policy: unknown, provider?: AgentProvider) => typeof policy === "string" ? ({"on-request": uiText("按需审批"), untrusted: uiText("非受信任操作需审批"), "on-failure": uiText("失败后审批"), never: uiText("无需审批")}[policy] || policy) : provider === "cursor" ? uiText("由 Cursor 管理") : provider === "agy" ? uiText("由 Antigravity 管理") : provider === "opencode" ? uiText("由 OpenCode 管理") : provider === "pi" ? uiText("由 Pi 管理") : uiText("由 Codex 管理");
 type ControlsProps = {controller: ChatController; portal: RefObject<HTMLElement | null>};
 const overlayClass = "shadcn-scope chat-control-overlay rounded-xl border border-border bg-background p-4 text-sm text-foreground shadow-lg outline-none";
 
@@ -113,7 +113,7 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
   const tierOptions = s.provider === "codex" ? selectedModel?.serviceTiers || [] : [];
   const selectedTier = tierOptions.find(tier => tier.id === settings.serviceTier);
   const tiers = tierOptions.filter((tier, index, all) => tier.id && all.findIndex(item => item.id === tier.id) === index);
-  const unreported = s.provider === "cursor" ? uiText("Cursor 未报告") : s.provider === "agy" ? uiText("Antigravity 未报告") : uiText("Codex 未报告");
+  const unreported = s.provider === "cursor" ? uiText("Cursor 未报告") : s.provider === "agy" ? uiText("Antigravity 未报告") : s.provider === "opencode" ? uiText("OpenCode 未报告") : s.provider === "pi" ? uiText("Pi 未报告") : uiText("Codex 未报告");
   const changed = Object.values(s.settings).some(Boolean);
   const nextTurnChanged = nextModel !== model || nextEffort !== effort || nextMode !== context?.mode ||
     (!!permission && permission.value !== contextPermission(context)) || (!!selectedTier && selectedTier.id !== context?.serviceTier);

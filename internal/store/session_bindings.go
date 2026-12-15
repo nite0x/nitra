@@ -18,6 +18,9 @@ import (
 const bindingColumns = `id,session_id,COALESCE(project_id,''),directory,branch,role,access,created_at,updated_at`
 
 const sessionBindingSchema = `
+CREATE TABLE IF NOT EXISTS session_repo_previews (
+ id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+ directory TEXT NOT NULL, directory_key TEXT NOT NULL, UNIQUE(session_id,directory_key));
 CREATE TABLE IF NOT EXISTS session_project_bindings (
  id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
@@ -210,4 +213,39 @@ func insertSessionBinding(tx *sql.Tx, b model.SessionProjectBinding) error {
 
 func (s *Store) DeleteSessionBinding(sessionID, bindingID string) error {
 	return MustAffected(s.DB.Exec(`DELETE FROM session_project_bindings WHERE session_id=? AND id=?`, sessionID, bindingID))
+}
+
+// Preview records are deliberately excluded from launch plans and grants.
+type RepoPreview struct{ ID, Directory string }
+
+func (s *Store) AddRepoPreview(ctx context.Context, session, dir string) error {
+	key := bindingDirectoryKey(dir)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO session_repo_previews(id,session_id,directory,directory_key)
+ SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM session_project_bindings WHERE session_id=? AND directory_key=?)
+ ON CONFLICT(session_id,directory_key) DO NOTHING`, "auto-"+model.NewID(), session, dir, key, session, key)
+	return err
+}
+
+func (s *Store) RepoPreviews(ctx context.Context, session string) ([]RepoPreview, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,directory FROM session_repo_previews p WHERE session_id=?
+ AND NOT EXISTS (SELECT 1 FROM session_project_bindings b WHERE b.session_id=p.session_id AND b.directory_key=p.directory_key)
+ ORDER BY p.rowid`, session)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []RepoPreview
+	for rows.Next() {
+		var v RepoPreview
+		if err := rows.Scan(&v.ID, &v.Directory); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteRepoPreview(ctx context.Context, session, id string) error {
+	_, err := s.DB.ExecContext(ctx, "DELETE FROM session_repo_previews WHERE session_id=? AND id=?", session, id)
+	return err
 }

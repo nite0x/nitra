@@ -13,6 +13,8 @@ import (
 	"worktree-hub/internal/codex"
 	"worktree-hub/internal/cursor"
 	"worktree-hub/internal/model"
+	"worktree-hub/internal/opencode"
+	"worktree-hub/internal/pi"
 	"worktree-hub/internal/store"
 )
 
@@ -40,9 +42,11 @@ type Service struct {
 	MCPCommand []string
 	Deps       ToolDeps
 
-	openCodex  func(context.Context) (codex.LiveClient, error)
-	openAgy    func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)
-	openCursor func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)
+	openCodex    func(context.Context) (codex.LiveClient, error)
+	openAgy      func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)
+	openCursor   func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)
+	openOpenCode func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)
+	openPi       pi.OpenRPCFunc
 
 	mu       sync.Mutex
 	closed   bool
@@ -59,9 +63,11 @@ func New(st *store.Store, dataDir string, mcpCommand []string, deps ToolDeps) *S
 		DataDir:    dataDir,
 		MCPCommand: append([]string{}, mcpCommand...),
 		Deps:       deps,
-		openCodex:  codex.OpenLive,
-		openAgy:    agy.OpenACP,
-		openCursor: cursor.OpenACP,
+		openCodex:    codex.OpenLive,
+		openAgy:      agy.OpenACP,
+		openCursor:   cursor.OpenACP,
+		openOpenCode: opencode.OpenACP,
+		openPi:       pi.OpenRPC,
 		state:      LiveState{Status: "idle", Provider: model.ProviderCodex},
 		grants:     map[string]*grantEntry{},
 		shutdown:   make(chan struct{}),

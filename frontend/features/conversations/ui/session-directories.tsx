@@ -13,7 +13,7 @@ import type {Entry, Session} from "../model/messages"
 
 type ProjectOption = NonNullable<ChatController["options"]["overview"]>["projects"][number]
 type Binding = BindingInput & {
-  id: string; directory: string; project_name?: string; branch?: string; worktree_id?: string;
+  automatic?: boolean; id: string; directory: string; project_name?: string; branch?: string; worktree_id?: string;
   status: "pending" | "configuring" | "ready" | "error" | "unsupported";
   error?: string; warning?: string;
   git?: {files?: ChangedFile[]; additions?: number; deletions?: number}; observed?: string[]; attributed?: string[]; activities?: Entry[];
@@ -323,7 +323,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
                 {additions > 0 && <span className="session-dir-added">+{formatCount(additions)}</span>}
                 {deletions > 0 && <span className="session-dir-deleted">-{formatCount(deletions)}</span>}
               </span> : fileCount > 0 ? <span className="session-dir-file-count">{uiText("{0} 个改动", fileCount)}</span> : null}
-              <small className="session-dir-badge" data-status={binding.status} data-access={binding.access}>{bindingStatusLabel(binding)}</small>
+              <small className="session-dir-badge" data-status={binding.status} data-access={binding.access}>{binding.automatic ? uiText("自动关联") : bindingStatusLabel(binding)}</small>
             </span>
           </button>
           <button type="button" className="session-dir-quick-action" title={hasChanges ? uiText("查看改动") : uiText("查看文件")}
@@ -334,11 +334,11 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
         </div>
         {alertText && <p className="session-dir-inline-alert" role="status">{alertText}</p>}
         {open && <BindingDetails binding={binding} close={() => setDetail("")}
-          edit={readOnly || session?.archived ? undefined : () => setPrompt({binding,initial:binding,purpose:uiText("更新此目录的访问范围或工作目录。")})}
+          edit={binding.automatic || readOnly || session?.archived ? undefined : () => setPrompt({binding,initial:binding,purpose:uiText("更新此目录的访问范围或工作目录。")})}
           remove={readOnly || session?.archived ? undefined : () => void remove(binding)}
           showFiles={path => showFiles(binding, path, path ? undefined : hasChanges ? "working" : "all")}
           openProject={binding.project_id && controller.options.openProject ? () => controller.options.openProject?.(binding.project_id || "",binding.directory) : undefined}
-          openTerminal={environment === "local" && controller.options.openTerminal ? () => controller.options.openTerminal?.(binding) : undefined} />}
+          openTerminal={!binding.automatic && environment === "local" && controller.options.openTerminal ? () => controller.options.openTerminal?.(binding) : undefined} />}
       </div>
     }) : plannedRows}
     {session && bindings.length > 0 && !visibleBindings.length && <div className="session-dir-empty-filter">
@@ -398,7 +398,7 @@ function BindingDetails({binding, close, edit, remove, showFiles, openProject, o
       <dt>{uiText("实际目录")}</dt><dd><code>{binding.directory}</code></dd>
       {binding.branch && <><dt>{uiText("当前分支")}</dt><dd>{binding.branch}</dd></>}
       {binding.worktree_id && <><dt>Worktree</dt><dd><code>{binding.worktree_id}</code></dd></>}
-      <dt>{uiText("访问范围")}</dt><dd>{binding.status === "ready" ? "" : uiText("请求权限 · ")}{binding.access === "read" ? uiText("只读") : uiText("可修改")}{binding.role === "primary" ? " · " + uiText("主项目") : ""}</dd>
+      {!binding.automatic && <><dt>{uiText("访问范围")}</dt><dd>{binding.status === "ready" ? "" : uiText("请求权限 · ")}{binding.access === "read" ? uiText("只读") : uiText("可修改")}{binding.role === "primary" ? " · " + uiText("主项目") : ""}</dd></>}
     </dl>
     {(binding.warning || binding.error) && <p role="status" className="session-context-error">{[binding.warning,binding.error].filter(Boolean).join(" · ")}</p>}
     {binding.git ? <div className="session-binding-changes">

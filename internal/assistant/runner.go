@@ -15,6 +15,8 @@ import (
 	"worktree-hub/internal/codex"
 	"worktree-hub/internal/cursor"
 	"worktree-hub/internal/model"
+	"worktree-hub/internal/opencode"
+	"worktree-hub/internal/pi"
 )
 
 const assistantMCPServerName = "yolu_assistant"
@@ -37,8 +39,10 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 		runErr = fmt.Errorf("无法准备工作目录：%w", err)
 	} else {
 		switch profile.Provider {
-		case model.ProviderAgy, model.ProviderCursor:
+		case model.ProviderAgy, model.ProviderCursor, model.ProviderOpenCode:
 			replyText, nativeID, finalTools, runErr = s.runACPTurn(ctx, run, profile, workDir, grantToken, fresh, text)
+		case model.ProviderPi:
+			replyText, nativeID, finalTools, runErr = s.runPiTurn(ctx, run, profile, workDir, fresh, text)
 		default:
 			replyText, nativeID, finalTools, runErr = s.runCodexTurn(ctx, run, profile, workDir, grantToken, fresh, text)
 		}
@@ -396,10 +400,14 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 		client acp.Client
 		err    error
 	)
-	if profile.Provider == model.ProviderCursor {
+	switch profile.Provider {
+	case model.ProviderCursor:
 		flags := cursor.ACPFlagsForPermission("ask", nil)
 		client, _, err = s.openCursor(openCtx, flags...)
-	} else {
+	case model.ProviderOpenCode:
+		flags := opencode.ACPFlagsForPermission("ask", nil)
+		client, _, err = s.openOpenCode(openCtx, flags...)
+	default:
 		flags := agy.ACPFlagsForPermission("ask", nil)
 		client, _, err = s.openAgy(openCtx, flags...)
 	}
@@ -460,10 +468,18 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 
 	if profile.Model != "" {
 		mCtx, mCancel := context.WithTimeout(ctx, 10*time.Second)
-		_ = client.Call(mCtx, "session/set_model", map[string]any{
-			"sessionId": nativeID,
-			"modelId":   profile.Model,
-		}, nil)
+		if profile.Provider == model.ProviderOpenCode {
+			_ = client.Call(mCtx, "session/set_config_option", map[string]any{
+				"sessionId": nativeID,
+				"configId":  "model",
+				"value":     profile.Model,
+			}, nil)
+		} else {
+			_ = client.Call(mCtx, "session/set_model", map[string]any{
+				"sessionId": nativeID,
+				"modelId":   profile.Model,
+			}, nil)
+		}
 		mCancel()
 	}
 
@@ -535,6 +551,155 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 		return replyText.String(), nativeID, tools, err
 	}
 	return replyText.String(), nativeID, tools, nil
+}
+
+func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile, workDir string, fresh bool, text string) (string, string, []ToolActivity, error) {
+	openCtx, openCancel := context.WithTimeout(ctx, 30*time.Second)
+	args := []string{"--no-approve"}
+	nativeID := run.segment.NativeSessionID
+	if nativeID != "" {
+		if path, err := pi.FindSessionFile(pi.SessionsDir(), nativeID); err == nil && path != "" {
+			args = append(args, "--session", path)
+		} else {
+			nativeID = ""
+		}
+	}
+	client, err := s.openPi(openCtx, workDir, args...)
+	openCancel()
+	if err != nil {
+		return "", "", nil, fmt.Errorf("无法连接 Pi：%w", err)
+	}
+	defer client.Close()
+
+	var state pi.State
+	stateCtx, stateCancel := context.WithTimeout(ctx, 15*time.Second)
+	err = client.Call(stateCtx, map[string]any{"type": "get_state"}, &state)
+	stateCancel()
+	if err != nil || state.SessionID == "" {
+		if err == nil {
+			err = errors.New("未返回会话标识")
+		}
+		return "", "", nil, fmt.Errorf("启动 Pi 助手会话失败：%w", err)
+	}
+	isNewNative := nativeID == ""
+	nativeID = state.SessionID
+
+	if profile.Model != "" {
+		provider, modelID := pi.SplitModelKey(profile.Model)
+		cmd := map[string]any{"type": "set_model", "modelId": modelID}
+		if provider != "" {
+			cmd["provider"] = provider
+		}
+		mCtx, mCancel := context.WithTimeout(ctx, 10*time.Second)
+		_ = client.Call(mCtx, cmd, nil)
+		mCancel()
+	}
+	if profile.ReasoningEffort != "" {
+		level := profile.ReasoningEffort
+		if level == "none" {
+			level = "off"
+		}
+		eCtx, eCancel := context.WithTimeout(ctx, 10*time.Second)
+		_ = client.Call(eCtx, map[string]any{"type": "set_thinking_level", "level": level}, nil)
+		eCancel()
+	}
+
+	run.stopFn = func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer stopCancel()
+		_ = client.Call(stopCtx, map[string]any{"type": "abort"}, nil)
+	}
+
+	promptText := text
+	if isNewNative {
+		promptText = "<yolu_assistant_system>\n" + s.BuildSystemPrompt(ctx, fresh) + "\n</yolu_assistant_system>\n\n" + text
+	}
+
+	var resp pi.PromptResponse
+	pCtx, pCancel := context.WithTimeout(ctx, 30*time.Second)
+	err = client.Call(pCtx, map[string]any{"type": "prompt", "message": promptText}, &resp)
+	pCancel()
+	if err != nil {
+		return "", nativeID, nil, err
+	}
+	if resp.Disposition == "handled" {
+		return "", nativeID, nil, nil
+	}
+
+	var (
+		replyText strings.Builder
+		tools     []ToolActivity
+		runErr    error
+	)
+	upsertTool := func(id, name, status string) {
+		for i := range tools {
+			if id != "" && tools[i].ID == id {
+				if name != "" {
+					tools[i].Name = name
+				}
+				if status != "" {
+					tools[i].Status = status
+				}
+				return
+			}
+		}
+		tools = append(tools, ToolActivity{ID: id, Name: name, Status: status})
+	}
+
+	events := client.Events()
+	for {
+		select {
+		case ev, open := <-events:
+			if !open {
+				if runErr == nil {
+					runErr = errors.New("Pi 进程意外退出")
+				}
+				return replyText.String(), nativeID, tools, runErr
+			}
+			switch ev.Type {
+			case "message_update":
+				var u pi.MessageUpdateEvent
+				if json.Unmarshal(ev.Raw, &u) == nil && u.AssistantMessageEvent.Type == "text_delta" {
+					replyText.WriteString(u.AssistantMessageEvent.Delta)
+					cur := replyText.String()
+					s.notifyState(func(st *LiveState) { st.StreamText = cur })
+				}
+			case "message_end":
+				var m pi.MessageEvent
+				if json.Unmarshal(ev.Raw, &m) == nil && m.Message.Role == "assistant" && m.Message.StopReason == "error" && m.Message.ErrorMessage != "" {
+					runErr = errors.New(m.Message.ErrorMessage)
+				}
+			case "tool_execution_start":
+				var te pi.ToolExecutionEvent
+				if json.Unmarshal(ev.Raw, &te) == nil {
+					upsertTool(te.ToolCallID, te.ToolName, "running")
+					snap := append([]ToolActivity{}, tools...)
+					s.notifyState(func(st *LiveState) { st.Tools = snap })
+				}
+			case "tool_execution_end":
+				var te pi.ToolExecutionEvent
+				if json.Unmarshal(ev.Raw, &te) == nil {
+					status := "completed"
+					if te.IsError {
+						status = "failed"
+					}
+					upsertTool(te.ToolCallID, te.ToolName, status)
+					snap := append([]ToolActivity{}, tools...)
+					s.notifyState(func(st *LiveState) { st.Tools = snap })
+				}
+			case "extension_ui_request":
+				var req pi.ExtensionUIRequest
+				if json.Unmarshal(ev.Raw, &req) == nil && (req.Method == "confirm" || req.Method == "select" || req.Method == "input" || req.Method == "editor") {
+					rawID, _ := json.Marshal(req.ID)
+					_ = client.Reply(rawID, map[string]any{"cancelled": true})
+				}
+			case "agent_settled":
+				return replyText.String(), nativeID, tools, runErr
+			}
+		case <-ctx.Done():
+			return replyText.String(), nativeID, tools, ctx.Err()
+		}
+	}
 }
 
 func decodeACPTextContent(raw json.RawMessage) string {

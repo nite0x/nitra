@@ -95,7 +95,13 @@ export function SettingsPage() {
       id: "settings-diagnostics",
       label: uiText("诊断"),
       Icon: Activity,
-      cards: ["codexDiagnosticsTitle", "agyDiagnosticsTitle", "cursorDiagnosticsTitle"],
+      cards: [
+        "codexDiagnosticsTitle",
+        "agyDiagnosticsTitle",
+        "cursorDiagnosticsTitle",
+        "opencodeDiagnosticsTitle",
+        "piDiagnosticsTitle",
+      ],
     },
   ]
   const cards = {
@@ -133,6 +139,8 @@ export function SettingsPage() {
               <Option value="codex">Codex</Option>
               <Option value="agy">Antigravity (AGY)</Option>
               <Option value="cursor">Cursor</Option>
+              <Option value="opencode">OpenCode</Option>
+              <Option value="pi">Pi</Option>
             </NativeSelect>
           </Field>
         </div>
@@ -182,6 +190,16 @@ export function SettingsPage() {
               <input type="radio" className="sr-only" name="conversation_default_provider" value="cursor" />
               <AgentIcon agent="cursor" decorative />
               <span>Cursor</span>
+            </label>
+            <label>
+              <input type="radio" className="sr-only" name="conversation_default_provider" value="opencode" />
+              <AgentIcon agent="opencode" decorative />
+              <span>OpenCode</span>
+            </label>
+            <label>
+              <input type="radio" className="sr-only" name="conversation_default_provider" value="pi" />
+              <AgentIcon agent="pi" decorative />
+              <span>Pi</span>
             </label>
           </fieldset>
         </div>
@@ -558,6 +576,46 @@ export function SettingsPage() {
           {uiText("尚未检测")}
         </p>
         <div id="cursorDiagnosticsResults" />
+      </>
+    ),
+    opencodeDiagnosticsTitle: (
+      <>
+        <SectionHeading
+          className="settings-card-heading"
+          id="opencodeDiagnosticsTitle"
+          title={uiText("OpenCode 检测")}
+        >
+          {uiText(
+            "检测仅执行 ACP 初始化与只读列表探活，不会发送模型请求。如提示未登录，请在终端执行 opencode auth login。",
+          )}
+        </SectionHeading>
+        <div className="detail-actions codex-diagnostic-actions">
+          <Button type="button" variant="outline" size="sm" id="checkOpenCode">
+            {uiText("检测 OpenCode")}
+          </Button>
+        </div>
+        <p id="opencodeDiagnosticsStatus" className="settings-help" role="status">
+          {uiText("尚未检测")}
+        </p>
+        <div id="opencodeDiagnosticsResults" />
+      </>
+    ),
+    piDiagnosticsTitle: (
+      <>
+        <SectionHeading className="settings-card-heading" id="piDiagnosticsTitle" title={uiText("Pi 检测")}>
+          {uiText(
+            "检测仅启动临时 Pi RPC 连接并查询状态与可用模型，不会发送模型请求。如提示无可用模型，请在终端运行 pi 并执行 /login。",
+          )}
+        </SectionHeading>
+        <div className="detail-actions codex-diagnostic-actions">
+          <Button type="button" variant="outline" size="sm" id="checkPi">
+            {uiText("检测 Pi")}
+          </Button>
+        </div>
+        <p id="piDiagnosticsStatus" className="settings-help" role="status">
+          {uiText("尚未检测")}
+        </p>
+        <div id="piDiagnosticsResults" />
       </>
     ),
   }

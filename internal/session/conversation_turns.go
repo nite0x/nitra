@@ -116,7 +116,7 @@ func (a *Service) StartTurn(ctx context.Context, session string, input StartTurn
 	if err := input.Settings.Validate(); err != nil {
 		return ChatState{}, 0, conversationFailure(400, "", err.Error())
 	}
-	if model.IsACPProvider(model.NormalizeProvider(record.Provider)) && input.Settings.ServiceTier != "" {
+	if (model.IsACPProvider(model.NormalizeProvider(record.Provider)) || model.IsPiProvider(record.Provider)) && input.Settings.ServiceTier != "" {
 		return ChatState{}, 0, conversationFailure(400, "", "所选对话引擎不支持设置响应速度")
 	}
 	if record.Provider == model.ProviderCodexCloud {
@@ -141,7 +141,7 @@ func (a *Service) StartTurn(ctx context.Context, session string, input StartTurn
 	run.settings = input.Settings
 	run.directoryRoots = uniqueDirectories(append([]string{plan.Cwd}, plan.AdditionalDirectories...))
 	run.managedBindings = plan.ManagedBindings
-	if !plan.ManagedBindings || model.IsACPProvider(run.provider) {
+	if !plan.ManagedBindings || model.IsACPProvider(run.provider) || model.IsPiProvider(run.provider) {
 		run.state.Notice = a.unsupportedInstructionsNotice(ctx)
 	}
 	if err := a.publishRun(run); err != nil {
@@ -150,6 +150,8 @@ func (a *Service) StartTurn(ctx context.Context, session string, input StartTurn
 	}
 	if model.IsACPProvider(run.provider) {
 		go a.driveACPTurn(runCtx, run, plan, nil, prompt)
+	} else if model.IsPiProvider(run.provider) {
+		go a.drivePiTurn(runCtx, run, plan, nil, prompt)
 	} else {
 		go a.driveCodexTurn(runCtx, run, plan, nil, prompt)
 	}

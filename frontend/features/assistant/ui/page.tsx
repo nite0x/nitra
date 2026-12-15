@@ -41,6 +41,8 @@ const PROVIDERS: {value: AssistantProvider; label: string}[] = [
   {value: "codex", label: "Codex"},
   {value: "agy", label: "Antigravity"},
   {value: "cursor", label: "Cursor"},
+  {value: "opencode", label: "OpenCode"},
+  {value: "pi", label: "Pi"},
 ]
 
 const STARTERS = [

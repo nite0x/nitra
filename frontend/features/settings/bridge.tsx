@@ -32,6 +32,22 @@ export function mountSettings(host: SettingsHost) {
           results={results.map((result) => ({...result, error: result.error || undefined}))}
         />,
       ),
+    opencode: (container, results) =>
+      render(
+        container,
+        <AgyDiagnosticsResults
+          provider="opencode"
+          results={results.map((result) => ({...result, error: result.error || undefined}))}
+        />,
+      ),
+    pi: (container, results) =>
+      render(
+        container,
+        <AgyDiagnosticsResults
+          provider="pi"
+          results={results.map((result) => ({...result, error: result.error || undefined}))}
+        />,
+      ),
   })
 }
 

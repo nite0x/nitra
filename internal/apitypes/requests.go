@@ -54,10 +54,10 @@ func (s TurnSettings) Validate() error {
 	if len(s.ServiceTier) > 100 || strings.TrimSpace(s.ServiceTier) != s.ServiceTier {
 		return fmt.Errorf("不支持的响应速度")
 	}
-	if s.Mode != "" && !strings.Contains("|plan|default|accept-edits|auto|ask|code|architect|", "|"+s.Mode+"|") {
+	if s.Mode != "" && !strings.Contains("|plan|default|accept-edits|auto|ask|code|architect|build|agent|", "|"+s.Mode+"|") {
 		return fmt.Errorf("不支持的工作模式")
 	}
-	if s.Effort != "" && !strings.Contains("|none|minimal|low|medium|high|xhigh|max|ultra|", "|"+s.Effort+"|") {
+	if s.Effort != "" && !strings.Contains("|off|none|minimal|low|medium|high|xhigh|max|ultra|", "|"+s.Effort+"|") {
 		return fmt.Errorf("不支持的思考强度")
 	}
 	return nil

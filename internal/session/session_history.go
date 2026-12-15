@@ -336,6 +336,16 @@ func (a *Service) SessionHistoryHandler(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteJSON(w, 200, history)
 		return
 	}
+	if model.IsPiProvider(record.Provider) {
+		history, err := a.readPiSessionHistory(r.Context(), record, false)
+		if err != nil {
+			httpx.WriteError(w, 503, "无法读取 Pi 对话历史："+err.Error())
+			return
+		}
+		a.prepareHistoryMedia(record.ID, history.Entries)
+		httpx.WriteJSON(w, 200, history)
+		return
+	}
 	c, err := a.openSessions(r.Context())
 	if err != nil {
 		httpx.WriteError(w, 503, err.Error())

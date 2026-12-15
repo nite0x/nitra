@@ -15,6 +15,7 @@ import (
 	"worktree-hub/internal/cursor"
 	"worktree-hub/internal/execution"
 	"worktree-hub/internal/model"
+	"worktree-hub/internal/opencode"
 	"worktree-hub/internal/platform"
 )
 
@@ -92,7 +93,10 @@ func (a *Service) discoverACP(ctx context.Context, provider string, scope sessio
 		cwd = scope.paths[0]
 	}
 	err = acp.WalkSessions(scanCtx, c, cwd, func(item acp.SessionSummary) error {
-		if item.SessionID == "" || !scope.includes(item.SessionID, item.Cwd) || (provider == model.ProviderCursor && cursor.IsOptionsDirectory(item.Cwd) || provider == model.ProviderAgy && agy.IsOptionsDirectory(item.Cwd)) {
+		if item.SessionID == "" || !scope.includes(item.SessionID, item.Cwd) ||
+			(provider == model.ProviderCursor && cursor.IsOptionsDirectory(item.Cwd)) ||
+			(provider == model.ProviderAgy && agy.IsOptionsDirectory(item.Cwd)) ||
+			(provider == model.ProviderOpenCode && opencode.IsOptionsDirectory(item.Cwd)) {
 			return nil
 		}
 		updated := acp.ParseTimestamp(item.UpdatedAt)
@@ -434,12 +438,25 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 		return
 	}
 	observeBackground := a.backgroundObserver(ctx, run, plan)
+	observeRepo := a.repoObserver(ctx, run.session, plan)
 	var group *agyPromptGroup
 	handleMessage := func(msg acp.Message) {
 		if msg.Method == "session/request_permission" && len(msg.ID) > 0 {
 			approval, err := makeACPPermissionApproval(msg)
-			if run.provider == model.ProviderCursor && approval.Title == "Agent 请求操作权限" {
-				approval.Title = "Cursor 请求操作权限"
+			if run.provider == model.ProviderOpenCode && run.settings.Permission == "full" && err == nil {
+				for _, choice := range approval.Choices {
+					if choice.Accepts {
+						_ = c.Reply(msg.ID, map[string]any{"outcome": map[string]any{"outcome": "selected", "optionId": choice.ID}})
+						return
+					}
+				}
+			}
+			if approval.Title == "Agent 请求操作权限" {
+				if run.provider == model.ProviderCursor {
+					approval.Title = "Cursor 请求操作权限"
+				} else if run.provider == model.ProviderOpenCode {
+					approval.Title = "OpenCode 请求操作权限"
+				}
 			}
 			if err != nil {
 				_ = c.Reply(msg.ID, map[string]any{"outcome": map[string]any{"outcome": "cancelled"}})
@@ -474,9 +491,17 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 				s.Retrying = ""
 				s.Entries = reducer.entries()
 			})
-			if observeBackground != nil && update.ToolCallID != "" && (update.KindName() == "tool_call" || update.KindName() == "tool_call_update") {
-				if i, ok := reducer.byID["tool:"+update.ToolCallID]; ok {
-					observeBackground(reducer.list[i])
+			if update.KindName() == "tool_call" || update.KindName() == "tool_call_update" {
+				id := "tool:" + update.ToolCallID
+				if update.ToolCallID == "" {
+					id = fmt.Sprintf("tool-%d", reducer.toolSeq)
+				}
+				if i, ok := reducer.byID[id]; ok {
+					entry := reducer.list[i]
+					observeRepo(entry)
+					if observeBackground != nil {
+						observeBackground(entry)
+					}
 				}
 			}
 			if changedTitle != "" {
@@ -493,7 +518,7 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 		return
 	}
 	promptClient := c
-	if run.provider == model.ProviderAgy {
+	if run.provider == model.ProviderAgy || run.provider == model.ProviderOpenCode {
 		group = &agyPromptGroup{Client: c, ctx: ctx, run: run, reducer: reducer}
 		promptClient = group
 	}
@@ -972,7 +997,13 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 
 	kindLower := strings.ToLower(strings.TrimSpace(u.Kind))
 	diffs, texts := decodeACPToolContent(u.Content)
-	if len(diffs) > 0 || kindLower == "edit" {
+	// Read and search tools can return a diff as content. Preserve the
+	// operation across status-only updates so this never counts as a write.
+	if kindLower == "read" || kindLower == "search" {
+		entry.ActivityType = kindLower
+	}
+	readOnly := entry.ActivityType == "read" || entry.ActivityType == "search"
+	if !readOnly && (len(diffs) > 0 || kindLower == "edit" || kindLower == "delete" || kindLower == "move" || entry.Kind == "change") {
 		entry.Kind = "change"
 		if len(diffs) > 0 {
 			entry.FileChanges = nil
@@ -986,17 +1017,30 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 				preview.WriteByte('\n')
 			}
 			entry.Text = boundedChatText(preview.String())
-		} else if len(u.Locations) > 0 && entry.Text == "" {
-			paths := make([]string, 0, len(u.Locations))
+		} else if len(entry.FileChanges) == 0 {
+			paths := []string{}
 			for _, loc := range u.Locations {
 				if loc.Path != "" {
 					paths = append(paths, loc.Path)
 				}
 			}
-			entry.Text = boundedChatText(strings.Join(paths, "\n"))
+			if len(paths) == 0 {
+				if path := acpToolString(u.RawInput, "path", "filePath", "file_path", "TargetFile"); path != "" {
+					paths = append(paths, path)
+				}
+			}
+			for _, path := range paths {
+				entry.FileChanges = append(entry.FileChanges, HistoryFileChange{Path: path})
+			}
+			if entry.Text == "" {
+				entry.Text = boundedChatText(strings.Join(paths, "\n"))
+			}
 		}
-	} else if entry.Kind == "command" || kindLower == "execute" || extractACPCommand(u.RawInput) != "" {
+	} else if !readOnly && (entry.Kind == "command" || kindLower == "execute" || extractACPCommand(u.RawInput) != "") {
 		entry.Kind = "command"
+		if cwd := acpToolString(u.RawInput, "cwd", "workdir", "working_directory", "Cwd"); cwd != "" {
+			entry.Cwd = cwd
+		}
 		if cmd := extractACPCommand(u.RawInput); cmd != "" {
 			entry.Command = cmd
 		} else if entry.Command == "" && toolName != "" {
@@ -1127,6 +1171,10 @@ func formatACPDiff(oldText, newText string) string {
 }
 
 func extractACPCommand(raw json.RawMessage) string {
+	return acpToolString(raw, "command", "CommandLine", "cmd")
+}
+
+func acpToolString(raw json.RawMessage, keys ...string) string {
 	if len(raw) == 0 || string(raw) == "null" {
 		return ""
 	}
@@ -1134,7 +1182,7 @@ func extractACPCommand(raw json.RawMessage) string {
 	if err := json.Unmarshal(raw, &obj); err != nil {
 		return ""
 	}
-	for _, key := range []string{"command", "CommandLine", "cmd"} {
+	for _, key := range keys {
 		if val, ok := obj[key].(string); ok && strings.TrimSpace(val) != "" {
 			return strings.TrimSpace(val)
 		}

@@ -2555,7 +2555,7 @@ test("new conversation exposes a horizontal provider bar above the composer with
     const composer = h.w.document.querySelector<HTMLElement>('.aui-composer-root')!;
     assert(bar.closest('.aui-thread-viewport-footer'));
     assert.equal(Boolean(bar.compareDocumentPosition(composer) & h.w.Node.DOCUMENT_POSITION_FOLLOWING), true, 'provider bar appears above the composer');
-    assert.deepEqual([...bar.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map(input => input.value), ['codex', 'agy', 'cursor']);
+    assert.deepEqual([...bar.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map(input => input.value), ['codex', 'agy', 'cursor', 'opencode', 'pi']);
     assert.equal(bar.querySelector<HTMLInputElement>('input[value="codex"]')!.checked, true);
 
     // Settings popover no longer duplicates the provider selector.
@@ -2576,6 +2576,10 @@ test("new conversation exposes a horizontal provider bar above the composer with
 
     // Cmd/Ctrl+Shift+A cycles providers unless a modal dialog is open.
     const shortcut = () => h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown', {code: 'KeyA', key: 'A', metaKey: true, shiftKey: true, bubbles: true, cancelable: true}));
+    shortcut();
+    await until(() => bar.querySelector<HTMLInputElement>('input[value="opencode"]')!.checked);
+    shortcut();
+    await until(() => bar.querySelector<HTMLInputElement>('input[value="pi"]')!.checked);
     shortcut();
     await until(() => bar.querySelector<HTMLInputElement>('input[value="codex"]')!.checked);
     shortcut();

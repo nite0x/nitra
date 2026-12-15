@@ -60,8 +60,17 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
       assert.equal(await more.evaluate(el => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)), title + indent);
     }
   }
-  await project.locator('.session-browser-item').first().click();
+  await page.setViewportSize({width:1440,height:500});
+  const projectRow = project.locator('.session-browser-item').first();
+  const recentRow = recent.locator('.session-browser-item').first();
+  await projectRow.evaluate(row => row.scrollIntoView({block:'center'}));
+  await expect(recentRow).not.toBeInViewport();
+  const top = await list.evaluate(node => node.scrollTop);
+  await projectRow.click();
   await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
+  await expect(projectRow).toBeInViewport();
+  assert.equal(await list.evaluate(node => node.scrollTop), top);
+  await page.setViewportSize({width:1440,height:1000});
   await page.getByRole('button', {name:'新建对话',exact:true}).click();
   await expect(page.locator('.workspace-page:visible').locator('.conversation-creation-setup')).toBeVisible();
   await list.locator('[data-collection="recent"] .session-browser-item').first().click();

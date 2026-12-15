@@ -132,7 +132,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
     } as Record<string, {label: string; icon: LucideIcon}>)[state]
     const StatusIcon = status?.icon
     const cloud = s.provider === "codex-cloud"
-    const agent = s.yolu_assistant ? "yolu-assistant" : cloud ? "codex-cloud" : s.provider === "cursor" ? "cursor" : s.provider === "agy" ? "agy" : "codex"
+    const agent = s.yolu_assistant ? "yolu-assistant" : cloud ? "codex-cloud" : s.provider === "cursor" || s.provider === "agy" || s.provider === "opencode" || s.provider === "pi" ? s.provider : "codex"
     const collection = row?.group.collection
     const isRecentSection = collection === "recent"
     const showProject = !collection && directoryContext && !!s.context?.project

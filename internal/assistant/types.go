@@ -216,8 +216,12 @@ func ValidateProvider(p string) (string, error) {
 		return model.ProviderAgy, nil
 	case model.ProviderCursor:
 		return model.ProviderCursor, nil
+	case model.ProviderOpenCode:
+		return model.ProviderOpenCode, nil
+	case model.ProviderPi:
+		return model.ProviderPi, nil
 	default:
-		return "", errors.New("不支持的助手引擎，请选择 Codex、Antigravity 或 Cursor")
+		return "", errors.New("不支持的助手引擎，请选择 Codex、Antigravity、Cursor、OpenCode 或 Pi")
 	}
 }
 

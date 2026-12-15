@@ -15,6 +15,8 @@ import (
 	"worktree-hub/internal/codex"
 	"worktree-hub/internal/execution"
 	"worktree-hub/internal/model"
+	"worktree-hub/internal/opencode"
+	"worktree-hub/internal/pi"
 	"worktree-hub/internal/project"
 	"worktree-hub/internal/testutil"
 )
@@ -48,6 +50,13 @@ func testApp(t *testing.T) *App {
 	a.openCursor = func(context.Context, ...string) (acp.Client, acp.InitializeResult, error) {
 		return nil, acp.InitializeResult{}, fmt.Errorf("Cursor is mocked in tests")
 	}
+	a.openOpenCode = func(context.Context, ...string) (acp.Client, acp.InitializeResult, error) {
+		return nil, acp.InitializeResult{}, opencode.ErrNotInstalled
+	}
+	a.openPi = func(context.Context, string, ...string) (pi.RPCClient, error) {
+		return nil, pi.ErrNotInstalled
+	}
+	a.piSessionDir = filepath.Join(root, "pi-sessions")
 	a.openTitleLive = func(context.Context) (codex.LiveClient, error) {
 		return nil, fmt.Errorf("title generation is mocked in tests")
 	}

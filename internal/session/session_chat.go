@@ -70,6 +70,7 @@ type ChatRun struct {
 	admittedAt             int64
 	activityTimes          []int64
 	children               map[string]RunChild
+	observeRepo            func(HistoryEntry)
 	observeBackground      func(HistoryEntry)
 	mu                     sync.Mutex
 	provider               string
@@ -230,6 +231,9 @@ func (run *ChatRun) interruptContext(ctx context.Context) error {
 	}
 	if model.IsACPProvider(provider) {
 		return run.interruptACP()
+	}
+	if model.IsPiProvider(provider) {
+		return run.interruptPi(ctx)
 	}
 	if provider == model.ProviderCodexCloud {
 		if id == "" {

@@ -5,11 +5,15 @@ export type DiagnosticViews = {
   codex(container: HTMLElement, results: DiagnosticResult[]): void
   agy(container: HTMLElement, results: DiagnosticResult[]): void
   cursor?(container: HTMLElement, results: DiagnosticResult[]): void
+  opencode?(container: HTMLElement, results: DiagnosticResult[]): void
+  pi?(container: HTMLElement, results: DiagnosticResult[]): void
 }
 export function createDiagnosticsController(host: SettingsHost, views: DiagnosticViews) {
   const codexDiagnostics = new Map<string, DiagnosticResult>()
   const agyDiagnostics = new Map<string, DiagnosticResult>()
   const cursorDiagnostics = new Map<string, DiagnosticResult>()
+  const openCodeDiagnostics = new Map<string, DiagnosticResult>()
+  const piDiagnostics = new Map<string, DiagnosticResult>()
   const codexInstallationMonitors = new Set<string>()
   let codexDiagnosticsBatch = false
   let codexUnregisteredDistros: string[] = []
@@ -224,6 +228,76 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
     }
   }
   $("#checkCursor")?.addEventListener("click", () => checkCursorEnvironment(host.context().environment))
+  function makeSimpleAgentDiagnostic(
+    store: Map<string, DiagnosticResult>,
+    endpoint: string,
+    buttonId: string,
+    statusId: string,
+    resultsId: string,
+    renderView?: (container: HTMLElement, results: DiagnosticResult[]) => void,
+  ) {
+    function render() {
+      const results = [...store.values()]
+      const loading = results.some((result) => result.loading)
+      const button = document.querySelector<HTMLButtonElement>(buttonId)
+      if (button) button.disabled = loading
+      const status = document.querySelector<HTMLElement>(statusId)
+      if (status)
+        status.textContent = loading
+          ? uiText("正在检测执行环境，请稍候…")
+          : results.length
+            ? uiText("已检测 {0} 个环境；当前配置：{1}", results.length, host.environmentName())
+            : uiText("尚未检测")
+    }
+    function update() {
+      const container = document.querySelector<HTMLElement>(resultsId)
+      if (container && renderView) {
+        renderView(container, [...store.values()])
+      }
+      render()
+    }
+    function set(id: string, changes: Partial<DiagnosticResult>) {
+      store.set(id, {...store.get(id), id, name: host.environmentName(id), ...changes})
+      update()
+    }
+    async function check(id: string) {
+      const current = store.get(id)
+      if (current?.loading) return
+      set(id, {loading: true, error: null})
+      try {
+        const report = await host.request<DiagnosticReport>(endpoint, {
+          environment: id,
+          cache: "no-store",
+        })
+        if (!report || !Array.isArray(report.checks))
+          throw new Error(uiText("后台未返回有效检测报告，请确认 Yolu 后台版本"))
+        set(id, {report, loading: false})
+      } catch (cause) {
+        const error = cause instanceof Error ? cause : new Error(String(cause))
+        set(id, {loading: false, error: error.message})
+      }
+    }
+    document.querySelector<HTMLButtonElement>(buttonId)?.addEventListener("click", () => {
+      void check(host.context().environment)
+    })
+    return {render, check}
+  }
+  const openCodeDiag = makeSimpleAgentDiagnostic(
+    openCodeDiagnostics,
+    "/api/settings/opencode",
+    "#checkOpenCode",
+    "#opencodeDiagnosticsStatus",
+    "#opencodeDiagnosticsResults",
+    views.opencode,
+  )
+  const piDiag = makeSimpleAgentDiagnostic(
+    piDiagnostics,
+    "/api/settings/pi",
+    "#checkPi",
+    "#piDiagnosticsStatus",
+    "#piDiagnosticsResults",
+    views.pi,
+  )
   $("#checkAllCodex").addEventListener("click", async () => {
     if (codexDiagnosticsBatch || [...codexDiagnostics.values()].some((result) => result.loading)) return
     codexDiagnosticsBatch = true
@@ -308,6 +382,8 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
       renderCodexDiagnostics()
       renderAgyDiagnostics()
       renderCursorDiagnostics()
+      openCodeDiag.render()
+      piDiag.render()
       if (host.context().view !== "settings") return
       if (!codexDiagnosticsBatch && !codexDiagnostics.has(host.context().environment))
         void checkCodexEnvironment(host.context().environment)
@@ -315,6 +391,9 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
         void checkAgyEnvironment(host.context().environment)
       if (!cursorDiagnostics.has(host.context().environment))
         void checkCursorEnvironment(host.context().environment)
+      if (!openCodeDiagnostics.has(host.context().environment))
+        void openCodeDiag.check(host.context().environment)
+      if (!piDiagnostics.has(host.context().environment)) void piDiag.check(host.context().environment)
     },
     setUnregistered(values: string[]) {
       codexUnregisteredDistros = values
