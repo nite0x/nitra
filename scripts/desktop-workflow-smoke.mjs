@@ -26,7 +26,7 @@ const fixtureScript = fileURLToPath(new URL('fixtures/desktop-codex.cjs', import
 await writeFile(path.join(bin, 'codex'), '#!/bin/sh\nexec ' + [process.execPath, fixtureScript, fixtureFile].map(shellQuote).join(' ') + ' "$@"\n', { mode: 0o700 });
 const env = { ...process.env, HOME: fixtureHome, PATH: bin + path.delimiter + '/usr/bin:/bin', CODEX_HOME: path.join(directory, 'codex-home'), GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_SYSTEM: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
 const socket = path.join(directory, 's');
-await writeFile(fixtureFile, JSON.stringify({ sessions: [], items: [], log, socket }));
+codexFixture.writeSnapshot(fixtureFile, { sessions: [], items: [], log, socket });
 const server = createServer();
 const daemon = new WebSocketServer({ server });
 const handle = codexFixture.protocol(fixtureFile);
@@ -200,7 +200,7 @@ try {
   assert.equal(standalone.params.config.default_permissions, standalone.params.permissions);
   assert.equal(standalone.params.config.permissions[standalone.params.permissions].filesystem[projectless.session.cwd], 'write');
   const fixtureData = JSON.parse(await readFile(fixtureFile, 'utf8'));
-  await writeFile(fixtureFile, JSON.stringify({ ...fixtureData, requestDirectory: notes }));
+  codexFixture.writeSnapshot(fixtureFile, { ...fixtureData, requestDirectory: notes });
   await request(base + '/chat', 'POST', { request_id: 'native-approval', text: '[request-directory] Read the design notes.' }, 202);
   const waiting = await waitFor(() => request(base + '/chat'), chat => chat.approvals.some(approval => approval.kind === 'project_access'));
   const approval = waiting.approvals.find(approval => approval.kind === 'project_access');
@@ -241,7 +241,7 @@ try {
   const shutdownNotes = path.join(directory, 'shutdown-notes');
   await mkdir(shutdownNotes);
   const beforeShutdown = JSON.parse(await readFile(fixtureFile, 'utf8'));
-  await writeFile(fixtureFile, JSON.stringify({ ...beforeShutdown, requestDirectory: shutdownNotes }));
+  codexFixture.writeSnapshot(fixtureFile, { ...beforeShutdown, requestDirectory: shutdownNotes });
   const shutdownInput = { request_id: 'shutdown-stream', text: '[request-directory] Wait for approval.' };
   const stopping = await request(base + '/chat', 'POST', shutdownInput, 202);
   await waitFor(() => request(base + '/chat'), chat => chat.approvals.length > 0);
