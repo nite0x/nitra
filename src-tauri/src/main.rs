@@ -292,12 +292,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let builder = builder.decorations(false).visible(false);
             #[cfg(target_os = "macos")]
             let builder = {
-                // Center the native group in the 76pt rail and the 36pt header.
-                // Tao positions the close button by its left edge and adds y to
-                // the native title bar height. AppKit keeps its bottom offset.
+                // Match panels.css: canvas inset + panel border + half the header.
                 let card_inset = 6.0;
+                let header_center = card_inset + 1.0 + 36.0 / 2.0;
                 let lights_x = card_inset + (76.0 - 54.0) / 2.0;
-                let lights_y = card_inset + 36.0 / 2.0 - 2.0;
+                // Tao uses button.height + y as the titlebar height. AppKit's
+                // 14pt buttons retain their 9pt bottom origin, so their center
+                // is y - 2pt. The resulting center is 25pt from the window top.
+                let lights_y = header_center + 9.0 - 14.0 / 2.0;
                 builder.title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
                     .traffic_light_position(tauri::LogicalPosition::new(lights_x, lights_y))

@@ -11,8 +11,8 @@ import (
 
 func TestTitleSettingsPersistAndValidateCodexModels(t *testing.T) {
 	a := testApp(t)
-	a.openSessions = func(context.Context) (codex.SessionClient, error) {
-		return &fakeSessionClient{request: func(method string, params map[string]any) (any, error) {
+	a.openLive = func(context.Context) (codex.LiveClient, error) {
+		return &forkControlLive{request: &fakeSessionClient{request: func(method string, params map[string]any) (any, error) {
 			if method != "model/list" {
 				t.Fatalf("unexpected request: %s", method)
 			}
@@ -20,7 +20,7 @@ func TestTitleSettingsPersistAndValidateCodexModels(t *testing.T) {
 				return map[string]any{"data": []any{map[string]any{"id": "body", "model": "body-model"}}, "nextCursor": "next"}, nil
 			}
 			return map[string]any{"data": []any{map[string]any{"id": "title", "model": "title-model", "displayName": "Title model"}}}, nil
-		}}, nil
+		}}}, nil
 	}
 	path := "/api/settings/session-title"
 	code, raw := call(t, a, "GET", path, nil)
@@ -45,7 +45,7 @@ func TestTitleSettingsPersistAndValidateCodexModels(t *testing.T) {
 	if settings.Model != "title-model" {
 		t.Fatal("invalid choice replaced saved model", settings)
 	}
-	a.openSessions = func(context.Context) (codex.SessionClient, error) { return nil, fmt.Errorf("offline") }
+	a.openLive = func(context.Context) (codex.LiveClient, error) { return nil, fmt.Errorf("offline") }
 	if code, _ = call(t, a, "PUT", path, map[string]string{"model": "body-model"}); code != 503 {
 		t.Fatal(code)
 	}

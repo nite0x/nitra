@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/nite0x/nitra/internal/codex"
-	"github.com/nite0x/nitra/internal/model"
 )
 
 type nativeDefaultsClient struct{ *fakeLiveClient }
@@ -58,13 +57,8 @@ func TestNewConversationInheritsNativeModelEffortWithManagedDirectoryPermissions
 }
 
 func preferencesCatalog(a *App) {
-	a.openSessions = func(context.Context) (codex.SessionClient, error) {
-		return &fakeSessionClient{request: func(method string, _ map[string]any) (any, error) {
-			return map[string]any{"data": []any{
-				map[string]any{"model": "gpt-6.1-sol"},
-				map[string]any{"model": "model", "isDefault": true, "supportedReasoningEfforts": []map[string]string{{"reasoningEffort": "high"}}, "serviceTiers": []model.ModelServiceTier{{ID: "fast"}}},
-			}}, nil
-		}}, nil
+	a.openLive = func(context.Context) (codex.LiveClient, error) {
+		return &controlsLive{fakeLiveClient: &fakeLiveClient{}}, nil
 	}
 }
 
@@ -94,7 +88,7 @@ func TestConversationPreferencesPersistValidateAndResetOffline(t *testing.T) {
 			t.Fatalf("invalid preferences accepted: %d %s", code, raw)
 		}
 	}
-	a.openSessions = func(context.Context) (codex.SessionClient, error) { return nil, fmt.Errorf("CLI offline") }
+	a.openLive = func(context.Context) (codex.LiveClient, error) { return nil, fmt.Errorf("daemon offline") }
 	code, raw := call(t, a, "GET", endpoint, nil)
 	if code != 200 || !strings.Contains(string(raw), `"models_error"`) || !strings.Contains(string(raw), `"permission":"ask"`) {
 		t.Fatalf("offline preferences unavailable: %d %s", code, raw)

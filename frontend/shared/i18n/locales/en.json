@@ -630,7 +630,7 @@
   "调整对话列表宽度": "Resize conversation list",
   "调整项目列表宽度": "Resize project list",
   "全部项目": "All projects",
-  "对话列表": "Conversation list",
+  "对话列表": "Conversations",
   "选择新建方式或关联对话": "Choose a creation method or link a conversation",
   "对话操作": "Conversation actions",
   "默认": "Default",
@@ -2731,5 +2731,9 @@
   "{0} Pi 检测": "{0} Pi diagnostics",
   "PATH 中找到的 opencode：": "opencode found in PATH:",
   "PATH 中找到的 pi：": "pi found in PATH:",
-  "协议服务": "Protocol Service"
+  "协议服务": "Protocol Service",
+  "悬浮工具栏": "Floating toolbar",
+  "松开以切换悬浮工具栏": "Release to switch to the floating toolbar",
+  "拖动调整宽度，双击切换悬浮工具栏": "Drag to resize; double-click for the floating toolbar",
+  "对话列表加载失败": "Conversation list failed to load"
 }

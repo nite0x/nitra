@@ -46,13 +46,16 @@ func (a *Service) ChatOptionsHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.DbError(w, err)
 		return
 	}
-	c, err := a.openSessions(r.Context())
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	c, err := a.openLive(ctx)
 	if err != nil {
 		httpx.WriteError(w, 503, err.Error())
 		return
 	}
 	defer c.Close()
-	models, err := codex.ListModels(c.Call)
+	call := func(method string, params, out any) error { return c.Call(ctx, method, params, out) }
+	models, err := codex.ListModels(call)
 	if err != nil {
 		httpx.WriteError(w, 503, "无法读取可用模型："+err.Error())
 		return
@@ -63,7 +66,7 @@ func (a *Service) ChatOptionsHandler(w http.ResponseWriter, r *http.Request) {
 		} `json:"data"`
 	}
 	modeNames := []string{}
-	if c.Call("collaborationMode/list", map[string]any{}, &modes) == nil {
+	if call("collaborationMode/list", map[string]any{}, &modes) == nil {
 		for _, m := range modes.Data {
 			if m.Mode != "" {
 				modeNames = append(modeNames, m.Mode)

@@ -10,7 +10,74 @@ import (
 	"time"
 
 	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/model"
 )
+
+type ephemeralCodexClient struct{ codex.LiveClient }
+
+func (c ephemeralCodexClient) Call(ctx context.Context, method string, params, out any) error {
+	if method == "thread/start" {
+		params.(map[string]any)["ephemeral"] = true
+	}
+	return c.LiveClient.Call(ctx, method, params, out)
+}
+
+// This opt-in exercises model discovery and the new-conversation HTTP handler
+// against the same installed daemon. Only the test thread is ephemeral; Yolu's
+// data and working directory are isolated by testApp.
+func TestInstalledCodexSelectedModelConversation(t *testing.T) {
+	selected := os.Getenv("WORKTREE_HUB_TEST_CODEX_MODEL")
+	if os.Getenv("WORKTREE_HUB_TEST_CODEX_TURN") != "1" || selected == "" {
+		t.Skip("opt-in selected model conversation")
+	}
+	checkSelectedModelConversation(t, selected, codex.OpenLive)
+}
+
+func checkSelectedModelConversation(t *testing.T, selected string, open func(context.Context) (codex.LiveClient, error)) {
+	t.Helper()
+	a := testApp(t)
+	a.openLive = func(ctx context.Context) (codex.LiveClient, error) {
+		c, err := open(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return ephemeralCodexClient{c}, nil
+	}
+	code, raw := call(t, a, "GET", "/api/agents/chat-options?provider=codex", nil)
+	var options struct {
+		Models []chatModel `json:"models"`
+	}
+	if code != 200 || json.Unmarshal(raw, &options) != nil || findConversationModel(options.Models, selected) == nil {
+		t.Fatalf("selected model absent from daemon picker: %d %s", code, raw)
+	}
+	code, raw = call(t, a, "POST", "/api/sessions/new", map[string]any{
+		"text":       "Reply with exactly YOLU_SELECTED_MODEL_OK. Do not use tools or read files.",
+		"request_id": "selected-model-smoke", "settings": TurnSettings{Model: selected, Effort: "low", Permission: "ask"},
+	})
+	var created struct {
+		Session model.Session `json:"session"`
+	}
+	if code != 202 || json.Unmarshal(raw, &created) != nil || created.Session.ID == "" {
+		t.Fatalf("selected model creation failed: %d %s", code, raw)
+	}
+	run := a.ChatFor(created.Session.ID)
+	select {
+	case <-run.finished:
+	case <-time.After(90 * time.Second):
+		t.Fatal("selected model conversation timed out")
+	}
+	state := run.snapshot()
+	text := ""
+	for _, entry := range state.Entries {
+		if entry.Kind == "assistant" {
+			text += entry.Text
+		}
+	}
+	if state.Status != "completed" || state.Context == nil || state.Context.Model != selected || !strings.Contains(text, "YOLU_SELECTED_MODEL_OK") {
+		t.Fatalf("selected model conversation failed: %s %s model=%v reply=%s", state.Status, state.Error, state.Context, text)
+	}
+	t.Logf("picker and conversation completed with %s", selected)
+}
 
 func TestInstalledCodexSidebarTurn(t *testing.T) {
 	if os.Getenv("WORKTREE_HUB_TEST_CODEX_TURN") != "1" {

@@ -544,9 +544,9 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
     assert(toolbar && canvas);
     assert.equal(canvas.y, 0);
     const navigator = page.locator('#workspaceSharedList');
-    if (await navigator.getAttribute('data-floating') !== null) {
-      const rail = await page.locator('.window-header-row[data-docked]').boundingBox();
-      assert.equal(canvas.x,rail.width);
+    if (await page.locator('body').getAttribute('data-sidebar-mode') === 'floating') {
+      await expect(page.locator('.floating-toolbar')).toBeVisible();
+      assert.equal(canvas.x,0);
       await expect(page.locator('#workspacePages')).not.toHaveAttribute('inert','');
     } else {
       const card = await navigator.boundingBox();

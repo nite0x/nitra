@@ -317,20 +317,21 @@ func TestForkPreservesDirectorySnapshotAndIsIdempotent(t *testing.T) {
 	}
 }
 
-// Explicit opt-in: reads only the installed CLI model/mode catalogs. No thread
+// Explicit opt-in: reads only the shared daemon model/mode catalogs. No thread
 // is started or resumed and no model request is submitted.
 func TestInstalledCodexConversationCatalog(t *testing.T) {
 	if os.Getenv("WORKTREE_HUB_TEST_INSTALLED_CODEX") != "1" {
-		t.Skip("opt-in installed CLI read-only check")
+		t.Skip("opt-in shared daemon read-only check")
 	}
 	ctx, end := context.WithTimeout(context.Background(), 15*time.Second)
 	defer end()
-	c, err := codex.OpenSessionClient(ctx)
+	c, err := codex.OpenLive(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	models, err := codex.ListModels(c.Call)
+	call := func(method string, params, out any) error { return c.Call(ctx, method, params, out) }
+	models, err := codex.ListModels(call)
 	if err != nil || len(models) == 0 {
 		t.Fatalf("catalog: %d models, %v", len(models), err)
 	}
@@ -339,7 +340,7 @@ func TestInstalledCodexConversationCatalog(t *testing.T) {
 			Mode string `json:"mode"`
 		} `json:"data"`
 	}
-	if err := c.Call("collaborationMode/list", map[string]any{}, &modes); err != nil {
+	if err := call("collaborationMode/list", map[string]any{}, &modes); err != nil {
 		t.Fatal(err)
 	}
 	found := false
@@ -347,9 +348,9 @@ func TestInstalledCodexConversationCatalog(t *testing.T) {
 		found = found || m.Mode == "plan"
 	}
 	if !found {
-		t.Fatal("Plan mode absent from installed CLI")
+		t.Fatal("Plan mode absent from shared daemon")
 	}
-	t.Logf("installed CLI supports %d models and %d modes", len(models), len(modes.Data))
+	t.Logf("shared daemon supports %d models and %d modes", len(models), len(modes.Data))
 }
 
 func TestNewConversationDraftPersistsPendingProvider(t *testing.T) {

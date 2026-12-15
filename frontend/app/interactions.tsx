@@ -50,7 +50,7 @@ function SearchableSelect({ source, model }: { source: HTMLSelectElement; model:
   }, [source])
   const selected = model.choices.find(choice => choice.value === model.value)
   const groups = [...new Set(model.choices.map(choice => choice.group))]
-  const portal = source.closest("dialog") || document.body
+  const portal = source.closest("dialog, [data-overlay-owner]") || document.body
   return <><Popover.Root open={open && !model.disabled && !model.hidden} onOpenChange={value => { setOpen(value); if (value) setInvalid(false) }}>
     <Popover.Trigger asChild>
       <Button ref={triggerRef} type="button" variant="outline" role="combobox" aria-label={model.label} aria-expanded={open}
@@ -61,7 +61,7 @@ function SearchableSelect({ source, model }: { source: HTMLSelectElement; model:
       </Button>
     </Popover.Trigger>
     <Popover.Portal container={portal}>
-      <Popover.Content className="shadcn-scope ui-combobox-content" sideOffset={5} align="start" collisionPadding={12}>
+      <Popover.Content className="shadcn-scope ui-combobox-content" onEscapeKeyDown={() => setOpen(false)} sideOffset={5} align="start" collisionPadding={12}>
         <Command label={uiText("搜索{0}", model.label)} loop>
           <div className="ui-command-search"><Search aria-hidden="true" /><Command.Input placeholder={uiText("搜索{0}…", model.label)} aria-label={uiText("搜索{0}", model.label)} /></div>
           <Command.List><Command.Empty>{uiText("没有匹配的选项")}</Command.Empty>
@@ -79,9 +79,10 @@ function SearchableSelect({ source, model }: { source: HTMLSelectElement; model:
   </Popover.Root>{invalid ? <small id={`${source.id}-validation`} className="ui-select-validation" role="alert">{uiText("请选择")}{model.label}</small> : null}</>
 }
 
+// Enhancement roots own Escape even when an enclosing shell overlay protects its dismissal.
 function ActionMenu({ source, label, iconOnly }: { source: HTMLDetailsElement; label: string; iconOnly: boolean }) {
   const items = Array.from(source.querySelectorAll<HTMLButtonElement | HTMLHRElement>("button, hr"))
-  const portal = source.closest("dialog") || document.body
+  const portal = source.closest("dialog, [data-overlay-owner]") || document.body
   const trigger = source.querySelector("summary")
   const isSessionMenu = source.matches(".session-item-menu")
   const isDirectoryMenu = !!source.closest(".directory-actions")
@@ -94,7 +95,7 @@ function ActionMenu({ source, label, iconOnly }: { source: HTMLDetailsElement; l
       </Button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal container={portal}>
-      <DropdownMenu.Content className="shadcn-scope ui-menu-content" align="end" sideOffset={5} collisionPadding={12}
+      <DropdownMenu.Content className="shadcn-scope ui-menu-content" onEscapeKeyDown={() => { source.open = false }} align="end" sideOffset={5} collisionPadding={12}
         onCloseAutoFocus={event => { const dialog = Array.from(document.querySelectorAll("dialog[open]")).at(-1); if (dialog && dialog !== source.closest("dialog")) event.preventDefault() }}>
         {items.map(node => { if (node instanceof HTMLHRElement) return <DropdownMenu.Separator key={menuKey(node)} className="ui-menu-separator" />; const item = node; return <DropdownMenu.Item key={menuKey(node)} disabled={item.disabled}
           className={`ui-menu-item ${/remove|unlink|abort/.test(item.dataset.action || "") ? "ui-menu-destructive" : ""}`}

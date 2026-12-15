@@ -293,10 +293,13 @@ test('floating navigation leaves the workspace interactive on narrow screens',t=
   const h=harness(t,'#/projects',{width:540});
   open(h,conversation('one'));
   const pages=h.w.document.getElementById('workspacePages');
-  assert(h.nav().hasAttribute('data-floating'));
+  if (h.w.document.body.dataset.sidebarMode !== 'floating') h.chrome.at(-1).props.toggleSidebar();
+  assert.equal(h.w.document.body.dataset.sidebarMode,'floating');
+  assert.equal(h.nav().hidden,true);
   assert(!pages.hasAttribute('inert'));
   h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-  assert(h.nav().hasAttribute('data-floating'));
+  assert.equal(h.w.document.body.dataset.sidebarMode,'floating');
+  assert.equal(h.nav().hidden,true);
   assert(!pages.hasAttribute('inert'));
 });
 
@@ -483,17 +486,21 @@ test('page navigation from a single reader preserves its conversation and opens 
   assert.deepEqual(visible(h),[reader]);
 });
 
-test('narrow navigation keeps the same non-modal list after chat selection', t => {
+test('narrow navigation retains one list and closes its popover after chat selection', t => {
   const h = harness(t);
   Object.defineProperty(h.w,'innerWidth',{value:540});
   open(h,conversation('one'));
   const reader = visible(h)[0], nav = h.nav();
-  assert(nav.hasAttribute('data-floating'));
+  if (h.w.document.body.dataset.sidebarMode !== 'floating') h.chrome.at(-1).props.toggleSidebar();
+  assert.equal(h.w.document.body.dataset.sidebarMode,'floating');
+  assert.equal(nav.hidden,true);
+  h.chrome.at(-1).props.changeConversationPopover(true);
+  assert.equal(nav.hidden,false);
   assert.equal(h.last(reader).active,true);
   h.callbacks.get(nav).onSelectConversation(conversation('one'));
   assert.deepEqual(visible(h),[reader]);
   assert.equal(h.nav(),nav);
-  assert.equal(nav.hidden,false);
+  assert.equal(nav.hidden,true);
   assert(!h.w.document.getElementById('workspacePages').hasAttribute('inert'));
 });
 
@@ -504,11 +511,11 @@ for (const width of [1800, 760]) test(`sidebar collapse retains navigation, read
   const originalWidth = h.w.document.body.style.getPropertyValue('--workspace-conversation-list-width');
   assert.equal(nav.hidden, false);
   h.chrome.at(-1).props.toggleSidebar();
-  assert.equal(h.w.localStorage.getItem('workhub:sidebar-collapsed:v1'), 'true');
+  assert.equal(JSON.parse(h.w.localStorage.getItem('workhub:sidebar-layout:v2')).mode,'floating');
   assert.equal(h.chrome.at(-1).props.sidebarExpanded, false);
   assert.equal(nav.hidden, true);
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '74px');
-  assert.equal(h.w.document.querySelector('.workspace-shared-list-resize').hidden, false);
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '0px');
+  assert.equal(h.w.document.querySelector('.workspace-shared-list-resize').hidden, true);
   assert(reader.isConnected && !reader.hidden);
   h.chrome.at(-1).props.toggleSidebar();
   assert.equal(h.chrome.at(-1).props.sidebarExpanded, true);
@@ -518,35 +525,22 @@ for (const width of [1800, 760]) test(`sidebar collapse retains navigation, read
   assert(reader.isConnected && !reader.hidden);
 });
 
-test('sidebar drag reuses the split minimum and keeps a stable preview label', t => {
-  const h = harness(t, '#/sessions', {width:1440});
+test('sidebar drag saves the starting width before floating and never detaches rightward', t => {
+  const h=harness(t,'#/sessions',{width:1440});
   open(h,conversation('one')); h.settle();
-  const engine = h.w.WorkHubLayout.paneLayout;
-  const compute = engine.computeMinSubtreeSize;
-  let calls = 0;
-  engine.computeMinSubtreeSize = (...args) => { calls++; return compute(...args); };
-  open(h,conversation('two'),'split'); h.settle();
-  const list = h.splitters.find(options => options.handle.className === 'workspace-shared-list-resize');
-  Object.defineProperty(h.w, 'innerWidth', {value:1000, configurable:true});
-  assert.equal(list.bounds().max,280);
-  assert(calls > 0);
-  calls = 0;
-  const pointer = {clientY:450};
-  list.before();
-  list.beforePointer(pointer);
-  list.pointerSize(330,280,pointer);
-  const hint = h.w.document.querySelector('.sidebar-preview span');
-  const label = hint.firstChild;
-  assert(label);
-  for (let x=331; x<451; x++) list.pointerSize(x,280,pointer);
-  assert.equal(hint.firstChild,label);
-  assert.equal(calls,0);
-  list.after();
-  Object.defineProperty(h.w, 'innerWidth', {value:980, configurable:true});
-  assert.equal(list.bounds().max,260);
-  engine.constraints.minPaneWidth += 10;
-  assert.equal(list.bounds().max,240);
-  assert.equal(calls,1);
+  const list=h.splitters.find(options=>options.handle.className==='workspace-shared-list-resize');
+  list.before(); list.resize(310); list.commit(); list.after();
+  list.before(); list.beforePointer();
+  assert.equal(list.pointerSize(900),360);
+  list.resize(360); list.commit(); list.after();
+  assert.equal(h.w.document.body.dataset.sidebarMode,'docked');
+  list.before(); list.beforePointer();
+  list.resize(list.pointerSize(149)); list.commit(); list.after();
+  assert.equal(h.w.document.body.dataset.sidebarMode,'floating');
+  assert.equal(JSON.parse(h.w.localStorage.getItem('workhub:sidebar-layout:v2')).dockedWidth,360);
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'),'0px');
+  h.chrome.at(-1).props.toggleSidebar();
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-conversation-list-width'),'360px');
 });
 
 test('macOS reserves its native buttons when the sidebar narrows or collapses', t => {
@@ -566,14 +560,15 @@ test('macOS reserves its native buttons when the sidebar narrows or collapses', 
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '72px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '40px');
   h.chrome.at(-1).props.toggleSidebar();
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '76px');
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '36px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '0px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '0px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '0px');
   h.chrome.at(-1).props.toggleSidebar();
   Object.defineProperty(h.w, 'innerWidth', {value: 450, configurable: true});
   h.w.dispatchEvent(new h.w.Event('resize'));
-  assert(h.nav().hasAttribute('data-floating'));
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '76px');
+  assert.equal(h.w.document.body.dataset.sidebarMode,'floating');
+  assert.equal(h.nav().hidden,true);
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '0px');
 });
 
 for (const desktop of [false,true]) test(`Bot opens via route and Alt+Shift+Y (desktop=${desktop})`, t => {

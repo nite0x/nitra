@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/nite0x/nitra/internal/codex"
 	"github.com/nite0x/nitra/internal/httpx"
 )
 
@@ -36,13 +35,7 @@ func (a *Service) SessionTitleSettingsHandler(w http.ResponseWriter, r *http.Req
 			httpx.DbError(w, err)
 			return
 		}
-		c, err := a.openSessions(r.Context())
-		if err != nil {
-			httpx.WriteError(w, 503, "无法读取标题模型："+err.Error())
-			return
-		}
-		defer c.Close()
-		models, err := codex.ListModels(c.Call)
+		models, err := a.conversationModels(r.Context())
 		if err != nil {
 			httpx.WriteError(w, 503, "无法读取标题模型："+err.Error())
 			return
@@ -60,13 +53,7 @@ func (a *Service) SessionTitleSettingsHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if settings.Model != "" {
-		c, err := a.openSessions(r.Context())
-		if err != nil {
-			httpx.WriteError(w, 503, "无法核对标题模型："+err.Error())
-			return
-		}
-		defer c.Close()
-		models, err := codex.ListModels(c.Call)
+		models, err := a.conversationModels(r.Context())
 		if err != nil {
 			httpx.WriteError(w, 503, "无法核对标题模型："+err.Error())
 			return

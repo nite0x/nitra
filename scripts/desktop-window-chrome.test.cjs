@@ -275,7 +275,7 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     assert.deepEqual(drafts,['current']);
     assert.equal(doc.querySelector('.window-sidebar-toggle'), null);
     render(false);
-    assert(controls.querySelector('[data-docked] .window-functions-slot'));
+    assert(controls.querySelector('.floating-toolbar .window-functions-slot'));
     assert.equal(doc.querySelector('.window-sidebar-toggle,.toolbar-grip'), null);
     assert.deepEqual(toggles,[]);
     assert.equal(doc.querySelector('.workhub-window-actions'), actions);

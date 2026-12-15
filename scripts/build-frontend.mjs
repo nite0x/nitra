@@ -102,6 +102,7 @@ const taskPagesOptions = {
     'settings-page': 'frontend/entrypoints/settings-page.ts',
     'projects-page': 'frontend/entrypoints/projects-page.ts',
     'sidebar-nav': 'frontend/entrypoints/sidebar-nav.ts',
+    'sidebar-popover': 'frontend/entrypoints/sidebar-popover.ts',
   }, outdir: 'web/ui',
   bundle: true, format: 'esm', target: ['es2022'], jsx: 'automatic',
   minify: true, legalComments: 'linked',

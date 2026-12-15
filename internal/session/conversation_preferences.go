@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/nite0x/nitra/internal/codex"
 	"github.com/nite0x/nitra/internal/httpx"
@@ -54,12 +55,18 @@ func (a *Service) conversationPreferencesForProvider(ctx context.Context, provid
 }
 
 func (a *Service) conversationModels(ctx context.Context) ([]chatModel, error) {
-	c, err := a.openSessions(ctx)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	// Model choices must come from the daemon that will execute the turn. The
+	// metadata CLI can be a different installation with a different catalog.
+	c, err := a.openLive(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer c.Close()
-	return codex.ListModels(c.Call)
+	return codex.ListModels(func(method string, params, out any) error {
+		return c.Call(ctx, method, params, out)
+	})
 }
 
 func findConversationModel(models []chatModel, model string) *chatModel {

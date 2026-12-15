@@ -1,49 +1,61 @@
-export type SidebarMode = "collapsed" | "expanded" | "floating"
-export interface Bounds { x: number; y: number; width: number; height: number }
-
+export type SidebarMode = "docked" | "floating"
+const anchors = ["top-left","middle-left","bottom-left","top-right","middle-right","bottom-right"] as const
+type ToolbarAnchor = typeof anchors[number]
+type Viewport = {width: number; height: number}
+export interface ToolbarPosition {x: number; y: number; anchor?: ToolbarAnchor}
+export interface SidebarLayoutState {mode: SidebarMode; dockedWidth: number; toolbarPosition: ToolbarPosition | null}
+export const SIDEBAR_STORAGE_KEY = "workhub:sidebar-layout:v2"
 export const SIDEBAR_LAYOUT = {
-  collapsedWidth: 74, macWidth: 76,
   expandedMinWidth: 220, expandedDefaultWidth: 260, expandedMaxWidth: 360,
-  collapseThreshold: 150, expandThreshold: 180,
-  detachDistance: 40, snapDistance: 24, unsnapDistance: 36, dockIntent: 6,
-  floatingDefaultWidth: 320, floatingMinWidth: 240, floatingMaxWidth: 480,
-  floatingMinHeight: 180, floatingHeightRatio: 0.86, margin: 8, dividerHitWidth: 8,
+  collapseThreshold: 150, dividerHitWidth: 8, toolbarWidth: 52, margin: 8,
 }
-const layout = SIDEBAR_LAYOUT
-const clamp = (value: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, value)))
-
-export function effectiveSidebarMode(mode: SidebarMode, max: number): SidebarMode {
-  return mode === "expanded" && max < layout.expandedMinWidth ? "floating" : mode
+export function effectiveSidebarMode(mode: SidebarMode, maximum: number): SidebarMode {
+  return mode === "docked" && maximum < SIDEBAR_LAYOUT.expandedMinWidth ? "floating" : mode
 }
-
-export function sidebarPreview(raw: number, rail: number, max: number, previous: number, detached: boolean) {
-  const expanded = previous === rail ? raw > layout.expandThreshold : raw >= layout.collapseThreshold
-  const fits = max >= layout.expandedMinWidth
-  const detach = expanded && (!fits || (detached ? raw - max >= layout.snapDistance : raw - max > layout.detachDistance))
-  return {
-    width: expanded && fits ? clamp(raw, layout.expandedMinWidth, max) : rail,
-    detach,
-    limit: expanded && !detach && raw > max,
-  }
+export function sidebarPreview(raw: number, maximum: number) {
+  return {width: Math.round(Math.max(220, Math.min(maximum, raw))), floating: raw < 150}
 }
-
-// Leave room for the rail even when dragging back to the detach cancellation boundary.
-export function panelMinimum(rail: number, max: number) {
-  const available = Math.max(layout.expandedMinWidth, max) + layout.snapDistance - rail - layout.dividerHitWidth
-  return Math.min(layout.floatingMinWidth, available)
+// Choose the drop zone from the pointer, before the tall toolbar is clamped.
+export function snapToolbar({x,y}: ToolbarPosition, {width,height}: Viewport, previous?: ToolbarAnchor): ToolbarAnchor {
+  const buffer = 16
+  const left = previous && Math.abs(x-width/2) <= buffer ? previous.endsWith("left") : x < width/2
+  const band = y < height*.3 + (previous?.startsWith("top") ? buffer : -buffer) ? "top"
+    : y > height*.7 + (previous?.startsWith("bottom") ? -buffer : buffer) ? "bottom" : "middle"
+  return `${band}-${left ? "left" : "right"}`
 }
-
-export function shouldDock(distance: number, active: boolean, leftwardTravel: number) {
-  return active ? Math.abs(distance) <= layout.unsnapDistance : leftwardTravel >= layout.dockIntent && Math.abs(distance) < layout.snapDistance
+export function toolbarTarget(anchor: ToolbarAnchor, viewport: Viewport, height: number): ToolbarPosition {
+  const inset = 12
+  const x = anchor.endsWith("left") ? inset : viewport.width - SIDEBAR_LAYOUT.toolbarWidth - inset
+  const space = viewport.height - height
+  const y = anchor.startsWith("top") ? inset : anchor.startsWith("bottom") ? space - inset : space/2
+  return {x,y}
 }
-
-export function fitPanel(bounds: Bounds, viewport: {width:number; height:number}, railRight: number, top = layout.margin, minimum = layout.floatingMinWidth): Bounds {
-  const left = Math.min(railRight + layout.dividerHitWidth, Math.max(layout.margin, viewport.width - layout.margin - 1))
-  const width = clamp(bounds.width, minimum, Math.max(1, viewport.width - left - layout.margin))
-  const height = clamp(bounds.height, layout.floatingMinHeight, Math.max(1, viewport.height - top - layout.margin))
-  return {
-    x: clamp(bounds.x, left, viewport.width - width - layout.margin),
-    y: clamp(bounds.y, top, viewport.height - height - layout.margin),
-    width, height,
-  }
+export function fitToolbar(position: ToolbarPosition, viewport: Viewport, height: number, macos: boolean, windows = false): ToolbarPosition {
+  const {margin,toolbarWidth} = SIDEBAR_LAYOUT
+  const x = Math.round(Math.max(margin, Math.min(position.x, viewport.width - toolbarWidth - margin)))
+  const top = macos && x < 84 ? 44 : windows && x + toolbarWidth > viewport.width - 138 ? 40 : margin
+  return {x, y: Math.round(Math.max(top, Math.min(position.y, viewport.height - height - margin)))}
+}
+export function readSidebarLayout(storage: Pick<Storage,"getItem" | "setItem" | "removeItem">): SidebarLayoutState {
+  const defaults: SidebarLayoutState = {mode:"docked", dockedWidth:260, toolbarPosition:null}
+  try {
+    const value = JSON.parse(storage.getItem(SIDEBAR_STORAGE_KEY) || "null")
+    if (value && (value.mode === "docked" || value.mode === "floating")) {
+      const width = Number(value.dockedWidth)
+      const pos = value.toolbarPosition
+      const anchor = anchors.find(item => item === pos?.anchor)
+      return {mode:value.mode, dockedWidth:Number.isFinite(width) && width >= 220 ? Math.min(360,width) : 260,
+        toolbarPosition:pos && Number.isFinite(pos.x) && Number.isFinite(pos.y) ? {x:pos.x,y:pos.y,...(anchor && {anchor})} : null}
+    }
+    const collapsed = storage.getItem("workhub:sidebar-collapsed:v1")
+    const legacyMode = storage.getItem("workhub:collapsed-mode:v1")
+    defaults.mode = collapsed === "true" || legacyMode === "floating" || legacyMode === "collapsed" ? "floating" : "docked"
+    for (const key of ["workhub:desktop-list-width:v1","workhub:conversation-list-width:v1"]) {
+      const width = Number(storage.getItem(key))
+      if (width >= 220 && width <= 520) { defaults.dockedWidth = Math.min(width,360); break }
+    }
+    storage.setItem(SIDEBAR_STORAGE_KEY,JSON.stringify(defaults))
+    for (const key of ["workhub:sidebar-collapsed:v1","workhub:collapsed-mode:v1","workhub:sidebar-floating-bounds:v1"]) storage.removeItem(key)
+  } catch { /* Unavailable storage keeps an in-memory layout. */ }
+  return defaults
 }

@@ -69,7 +69,7 @@ html[data-workhub-desktop] body[data-workspace-conversations] .workspace-pages{t
 .workspace-pages:has(#workspaceNarrowPanes:not([hidden])) .workspace-page{top:37px;height:calc(100% - 37px)}
 
 .workspace-shared-navigation{position:fixed;left:0;top:0;bottom:0;width:var(--workspace-conversation-list-width,280px);display:flex;flex-direction:column;overflow:hidden;overflow:clip;z-index:15;background:var(--nitra-rail-canvas,var(--nitra-sidebar,#f1f4fc))}
-.workspace-shared-navigation[data-modal]{width:100%;background:var(--nitra-rail-canvas,var(--nitra-sidebar,#f1f4fc))}
+
 html[data-workhub-desktop] .workspace-shared-navigation{top:var(--workspace-sidebar-toolbar-height,72px);bottom:var(--workspace-sidebar-footer-height,40px)}
 .workspace-shared-list-size{position:absolute;left:0;top:0;bottom:0;width:var(--workspace-conversation-list-width,280px);pointer-events:none}
 .workspace-list-placeholder{position:absolute;inset:6px 0 8px 8px;border:1px solid var(--nitra-border,#dfe4ee);border-radius:8px;background:var(--nitra-surface,#fff);padding:16px 12px;color:var(--nitra-muted-ink,#71809a);font-size:12px}
@@ -164,7 +164,7 @@ html[data-workhub-desktop] .workspace-right-panel-resize { top: 0; }
 /* The toolbar owns the collapse/restore control at every viewport size. */
 .workspace-compact-navigation { display: none; }
 @media (max-width: 760px) {
-  .workspace-shared-navigation[data-modal] { background: var(--nitra-rail-canvas,var(--nitra-sidebar)); }
+
 }
 /* Only visible while the local layout has not reached backend storage. */
 .workspace-layout-save-status:not([hidden]) {

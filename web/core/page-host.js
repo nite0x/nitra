@@ -13,7 +13,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   const BUSY_STATUSES = new Set(['running', 'starting', 'waiting', 'stopping', 'handoff']);
   const sidebar = window.WorkHubLayout.SIDEBAR_LAYOUT;
   sharedListWidth?.configure(sidebar);
-  let navigation = null, conversationListWidth = sidebar.expandedDefaultWidth;
+  let navigation = null;
   let conversationsVisible = false, conversationsPresented = false, appliedURL = location.href;
   let activeTaskCount = 0;
   let assistantUnreadCount = 0;
@@ -23,26 +23,27 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   const historyID = crypto.randomUUID(), visits = [];
   let visitIndex = -1, restoringVisit = false, historyPending = false;
   let usageTick = 0;
-  try {
-    const width = Number(localStorage.getItem('workhub:conversation-list-width:v1'));
-    if (width >= sidebar.expandedMinWidth && width <= 520) conversationListWidth = Math.min(width,sidebar.expandedMaxWidth);
-  } catch {}
   const protocol = window.WorkHubBrowser;
   window.WorkHubApp = protocol.createRequestCache((path, options) => fetch(path, options));
 
   // Browser and desktop share a sidebar toolbar. Native initialization reuses
   // its containers and adds only operating-system window controls.
-  const sidebarStorageKey = 'workhub:sidebar-collapsed:v1';
-  const collapsedModeKey = 'workhub:collapsed-mode:v1';
-  // Keep the existing two preference keys compatible. Only one mode drives layout.
-  let preferredMode = 'expanded', previewMode, liveListWidth;
-  function readSidebarMode() {
-    try {
-      preferredMode = localStorage.getItem(sidebarStorageKey) !== 'true' ? 'expanded'
-        : localStorage.getItem(collapsedModeKey) === 'floating' ? 'floating' : 'collapsed';
-    } catch {}
+  const sidebarStorageKey = window.WorkHubLayout.SIDEBAR_STORAGE_KEY;
+  let sidebarState;
+  try { sidebarState = window.WorkHubLayout.readSidebarLayout(localStorage); }
+  catch { sidebarState = {mode:'docked',dockedWidth:260,toolbarPosition:null}; }
+  let preferredMode = sidebarState.mode, liveListWidth, conversationPopoverOpen = false;
+  sharedListWidth?.resize(sidebarState.dockedWidth);
+  function saveSidebarState() {
+    sidebarState = {...sidebarState,mode:preferredMode};
+    try { localStorage.setItem(sidebarStorageKey, JSON.stringify(sidebarState)); } catch {}
   }
-  readSidebarMode();
+  const navigationScrollTop = () => navigation?.scrollTop ?? 0;
+  function changeConversationPopover(open) {
+    if (conversationPopoverOpen === open) return;
+    conversationPopoverOpen = open;
+    renderLayout();
+  }
   let header = document.querySelector('.workhub-window-drag');
   if (!header) {
     header = document.createElement('header');
@@ -282,7 +283,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     return {...snapshot, route, environment:route.split('?')[0] === '/runs' ? 'local' : typeof snapshot.environment === 'string' ? snapshot.environment : 'local', title:typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : uiText("对话"), kind:route.split('/')[1].split('?')[0]};
   }
   const sharedLayout = () => innerWidth > 760;
-  const railWidth = () => document.documentElement.dataset.workhubPlatform === 'macos' ? sidebar.macWidth : sidebar.collapsedWidth;
   // The store replaces the root on tree edits. Keep viewport and drawer calculations live.
   let readerMinimum;
   function minimumReaderWidth() {
@@ -299,34 +299,24 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const required = minimumReaderWidth();
     // An existing drawer overlays the readers and does not consume split width.
     const reserve = rightPanelVisible() && st.docked && st.displayMode !== 'focus' &&
-      innerWidth - railWidth() - st.width >= constraints.minPaneWidth ? st.width : 0;
+      innerWidth - st.width >= constraints.minPaneWidth ? st.width : 0;
     return Math.min(sidebar.expandedMaxWidth, innerWidth - required - reserve);
   }
   function sidebarMode() {
-    return previewMode ?? window.WorkHubLayout.effectiveSidebarMode(preferredMode, sidebarMaximum());
+    return window.WorkHubLayout.effectiveSidebarMode(preferredMode,sidebarMaximum());
   }
-  const sidebarExpanded = () => sidebarMode() === 'expanded';
-  const preferredWidth = () => sharedListWidth?.current() ?? conversationListWidth;
+  const sidebarExpanded = () => sidebarMode() === 'docked';
+  const preferredWidth = () => sidebarState.dockedWidth;
   const renderedConversationListWidth = () => liveListWidth ?? Math.max(sidebar.expandedMinWidth, Math.min(preferredWidth(), sidebarMaximum()));
-  const navigationWidth = () => sidebarExpanded() ? renderedConversationListWidth() : railWidth();
+  const navigationWidth = () => sidebarExpanded() ? renderedConversationListWidth() : 0;
   function setSidebarMode(mode) {
-    const changed = mode !== preferredMode;
     preferredMode = mode;
-    try {
-      localStorage.setItem(collapsedModeKey, mode === 'floating' ? 'floating' : 'docked');
-      localStorage.setItem(sidebarStorageKey, String(mode !== 'expanded'));
-    } catch {}
-    paintConversationListWidth();
+    conversationPopoverOpen = false;
+    saveSidebarState();
     renderLayout();
-    if (changed && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      const surface = sidebarMode() === 'collapsed' ? header.querySelector('[data-docked]') : navigation?.wrapper;
-      surface?.animate?.([{opacity:0.65},{opacity:1}], {duration:180, easing:'ease-out'});
-    }
   }
   function toggleSidebar() {
-    const mode = sidebarMode();
-    const cannotPin = mode === 'floating' && sidebarMaximum() < sidebar.expandedMinWidth;
-    setSidebarMode(mode === 'expanded' || cannotPin ? 'collapsed' : 'expanded');
+    setSidebarMode(sidebarExpanded() ? 'floating' : 'docked');
   }
   let resizingPane;
   function rightPanelVisible() {
@@ -680,6 +670,13 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       sidebarExpanded: sidebarExpanded(),
       railStyle,
       toggleSidebar,
+      canDockSidebar: sidebarMaximum() >= sidebar.expandedMinWidth,
+      conversationList: navigation?.wrapper,
+      navigationScrollTop,
+      conversationPopoverOpen,
+      changeConversationPopover,
+      toolbarPosition: sidebarState.toolbarPosition,
+      saveToolbarPosition: position => { sidebarState = {...sidebarState, toolbarPosition:position}; saveSidebarState(); },
       activeView,
       canGoBack: visitIndex > 0,
       canGoForward: visitIndex < visits.length - 1,
@@ -856,6 +853,10 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const lights = platform === 'macos' && !sidebarExpanded();
     const resourcesOpen = rightPanelVisible();
     document.body.toggleAttribute('data-workspace-native-actions', nativeActions);
+    for (const surface of [rightPanelContainer, ...paneChrome.querySelectorAll('.pane-layout-pane')]) {
+      const box = surface.getBoundingClientRect();
+      surface.toggleAttribute('data-traffic-lights', lights && !surface.hidden && box.width > 0 && box.left < 76 && box.top < 36);
+    }
     const mainBox = mainView.getBoundingClientRect();
     mainView.toggleAttribute('data-traffic-lights', lights && !mainView.hidden && mainBox.left < 76 && mainBox.top < 36);
     const mainInset = nativeActions && !resourcesOpen && !mainView.hidden && mainBox.top < 32
@@ -956,42 +957,25 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   function paintConversationListWidth() {
     const listWidth = renderedConversationListWidth();
-    const mode = sidebarMode();
-    const expanded = mode === 'expanded';
-    const docked = !expanded;
-    const toolbarWidth = expanded ? listWidth : railWidth();
-    const toolbarHeight = expanded ? 72 : 36;
-    const left = toolbarWidth + 'px';
-    // Avoid invalidating inherited styles on the entire chat history per pointer move.
-    if (navigation) {
-      if (mode === 'floating' || navigation.wrapper.hasAttribute('data-floating')) {
-        navigation.panel?.show(mode === 'floating', sidebarMaximum() >= sidebar.expandedMinWidth);
-      }
-      if (mode !== 'floating') navigation.wrapper.style.width = liveListWidth === undefined ? '' : listWidth + 'px';
-      navigation.resizeHandle.setAttribute('aria-expanded', String(expanded));
-      navigation.resizeHandle.setAttribute('aria-valuenow', String(toolbarWidth));
-      navigation.resizeHandle.style.left = liveListWidth === undefined ? '' : `calc(${listWidth}px + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2)`;
-      pages.style.left = liveListWidth === undefined ? '' : left;
-      header.style.width = liveListWidth === undefined ? '' : toolbarWidth + 'px';
-      const footer = header.querySelector('.window-sidebar-footer');
-      if (footer) footer.style.width = header.style.width;
-      if (liveListWidth !== undefined && !document.body.hasAttribute('data-workspace-sidebar-collapsed')) return;
-    }
-    document.body.toggleAttribute('data-sidebar-docked', docked);
-    document.body.style.setProperty('--workspace-navigation-width', left);
-    document.body.style.setProperty('--workspace-sidebar-toolbar-width', toolbarWidth + 'px');
-    document.body.style.setProperty('--workspace-sidebar-toolbar-height', toolbarHeight + 'px');
-    document.body.style.setProperty('--workspace-sidebar-footer-height', expanded ? '40px' : '0px');
-    document.body.toggleAttribute('data-workspace-sidebar-collapsed', !expanded);
+    const expanded = sidebarExpanded();
     const width = listWidth + 'px';
+    if (navigation) {
+      if (expanded) navigation.wrapper.style.width = width;
+      else navigation.wrapper.style.removeProperty('width');
+      navigation.resizeHandle.hidden = !expanded;
+      navigation.resizeHandle.setAttribute('aria-expanded', String(expanded));
+      navigation.resizeHandle.setAttribute('aria-valuenow', String(listWidth));
+      navigation.resizeHandle.style.left = `calc(${listWidth}px + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2)`;
+    }
+    pages.style.left = expanded ? listWidth + 'px' : '0px';
+    header.style.width = expanded ? width : '0px';
+    document.body.dataset.sidebarMode = expanded ? 'docked' : 'floating';
+    document.body.style.setProperty('--workspace-navigation-width', expanded ? width : '0px');
+    document.body.style.setProperty('--workspace-sidebar-toolbar-width', expanded ? width : '0px');
+    document.body.style.setProperty('--workspace-sidebar-toolbar-height', expanded ? '72px' : '0px');
+    document.body.style.setProperty('--workspace-sidebar-footer-height', expanded ? '40px' : '0px');
     document.body.style.setProperty('--workspace-conversation-list-width', width);
     document.documentElement.style.setProperty('--workspace-shared-list-width', width);
-  }
-  function renderNavigationModal() {
-    const open = !!(navigation?.visible && navigation.modalOpen);
-    navigation?.wrapper.toggleAttribute('data-modal', open);
-    pages.toggleAttribute('inert', open);
-    if (navigation) navigation.resizeHandle.hidden = open;
   }
 
   let dragContainerBox = null;
@@ -1223,7 +1207,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const mac = navigator.platform.startsWith('Mac');
     if (event.key.toLowerCase() === 'b' && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
       && !event.altKey && !event.shiftKey && !event.target?.closest?.('input,textarea,select,[contenteditable],.xterm,.cm-editor,.monaco-editor,[role=textbox],dialog')
-      && !document.querySelector('dialog[open],[data-split-resizing],body[data-sidebar-moving]')) {
+      && !document.querySelector('dialog[open],[data-split-resizing],.floating-toolbar[data-dragging]')) {
       event.preventDefault();
       toggleSidebar();
       return;
@@ -1255,13 +1239,13 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (event.key === 'Escape' && event.target?.closest?.('.chat-workspace-context[open]')) return;
     const hasOpenDialog = !!event.currentTarget?.querySelector?.('dialog[open]');
     const resources = rightPanelStore.getState();
-    if (event.key === 'Escape' && rightPanelVisible() && rightPanelOverlay() && !navigation?.modalOpen && !hasOpenDialog && !document.getElementById('globalSearch')?.open) {
+    if (event.key === 'Escape' && rightPanelVisible() && rightPanelOverlay() && !conversationPopoverOpen && !hasOpenDialog && !document.getElementById('globalSearch')?.open) {
       event.preventDefault();
       if (resources.displayMode !== 'focus') { collapseRightPanel(); return; }
       rightPanelStore.setDisplayMode(resources.focusReturnMode || 'side');
       schedulePersist(); renderLayout(); return;
     }
-    if (conversationsVisible && !navigation?.modalOpen && !document.getElementById('globalSearch')?.open && !hasOpenDialog) {
+    if (conversationsVisible && !conversationPopoverOpen && !document.getElementById('globalSearch')?.open && !hasOpenDialog) {
       const command = layoutEngine.matchPaneShortcut(event, mac);
       if (command) {
         event.preventDefault();
@@ -1364,19 +1348,19 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       (!shared || !!navigation?.restored);
     conversationsPresented = conversationsVisible && (conversationsPresented || destinationReady);
 
-    const navVisible = sidebarMode() !== 'collapsed';
+    const navVisible = sidebarExpanded() || conversationPopoverOpen;
     const splitVisible = conversationsPresented;
     navigationToggle.setAttribute('aria-expanded', String(navVisible));
     navigationToggle.textContent = navVisible ? uiText("关闭导航") : uiText("打开导航");
     if (navigation) {
+      if (!navigation.wrapper.hidden && (sidebarExpanded() || navigation.wrapper.closest('.sidebar-conversation-popover'))) navigation.scrollTop = navigation.wrapper.querySelector('#sessionBrowserList')?.scrollTop ?? navigation.scrollTop ?? 0;
       navigation.wrapper.hidden = !navVisible;
-      if (!previewMode && navigation.visible !== navVisible) {
+      if (navigation.visible !== navVisible) {
         navigation.visible = navVisible;
         navigation.handle?.setVisible(navVisible);
       }
     }
     paintConversationListWidth();
-    renderNavigationModal();
     document.body.toggleAttribute('data-workspace-navigation-visible', true);
     document.body.toggleAttribute('data-workspace-conversations', splitVisible);
 
@@ -1599,7 +1583,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     resizeHandle.setAttribute('aria-orientation', 'vertical');
     resizeHandle.setAttribute('aria-controls', wrapper.id);
     resizeHandle.setAttribute('aria-keyshortcuts', navigator.platform.startsWith('Mac') ? 'Meta+B' : 'Control+B');
-    resizeHandle.title = uiText("拖动调整宽度，双击展开或收起");
+    resizeHandle.title = uiText("拖动调整宽度，双击切换悬浮工具栏");
     wrapper.append(listSize);
     document.body.append(wrapper, resizeHandle);
     navigation = {
@@ -1625,11 +1609,13 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
           layoutEngine.listPanes(store.getLayout().root).some(p => p.content.type === 'conversation' && !p.content.conversationId.startsWith('landing:'));
         if (initial && (!allowInitialAutoSelect || !conversationsVisible || hasRealPane)) return;
         openPaneContent(snapshot);
+        if (!initial) changeConversationPopover(false);
       },
       onAddConversation: snapshot => {
         const existing = findExistingPaneInActiveLayout(identity(normalize(snapshot)));
         if (!existing && layoutEngine.countPanes(store.getLayout().root) >= SIDEBAR_PARALLEL_LIMIT) return;
         openPaneContent(snapshot, 'split');
+        changeConversationPopover(false);
       },
       onOpenPage: message => {
         if (message.placement === 'split' && !isFileSnapshot(normalize(message.snapshot))) {
@@ -1637,6 +1623,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
           if (!existing && layoutEngine.countPanes(store.getLayout().root) >= SIDEBAR_PARALLEL_LIMIT) return;
         }
         dispatchOpen(message, activePaneId(), 'navigation');
+        changeConversationPopover(false);
       },
       onConversationDrag: detail => {
         if (detail.phase === 'start' && detail.snapshot) {
@@ -1665,69 +1652,50 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       },
     });
     navigation.handle = handle || null;
-    const panel = window.WorkHubLayout.setupSidebarPanel(wrapper, resizeHandle, railWidth, renderedConversationListWidth, sidebarMaximum, () => setSidebarMode('expanded'));
-    navigation.panel = panel;
-    let detached = false, initialMode;
-    const resize = width => {
-      const expanded = sidebarExpanded();
-      previewMode = width === railWidth() ? (initialMode === 'floating' ? 'floating' : 'collapsed') : 'expanded';
-      liveListWidth = previewMode === 'expanded' ? width : undefined;
-      wrapper.hidden = previewMode === 'collapsed';
-      paintConversationListWidth();
-      if (expanded !== sidebarExpanded()) renderChrome();
-    };
-    const commit = () => {
-      const width = liveListWidth;
-      const mode = panel.commitDetach() ? 'floating' : previewMode;
-      previewMode = liveListWidth = undefined;
-      if (mode === 'expanded' && width !== undefined) {
-        if (sharedListWidth) { sharedListWidth.resize(width); sharedListWidth.save(); }
-        else {
-          conversationListWidth = width;
-          try { localStorage.setItem('workhub:conversation-list-width:v1', String(width)); } catch {}
-        }
-      }
-      if (mode) setSidebarMode(mode);
+    const rememberScroll = event => { if (event.target.id === 'sessionBrowserList' && !wrapper.hidden && (sidebarExpanded() || wrapper.closest('.sidebar-conversation-popover'))) navigation.scrollTop = event.target.scrollTop; };
+    wrapper.addEventListener('scroll',rememberScroll,true);
+    let pendingFloating = false, initialWidth;
+    const saveWidth = width => {
+      sidebarState = {...sidebarState,dockedWidth:width};
+      if (sharedListWidth) { sharedListWidth.resize(width); sharedListWidth.save(); }
+      saveSidebarState();
     };
     const dispose = window.WorkHubLayout.setupSplitResize({
       handle: resizeHandle, container: document.body, panel: wrapper, axis: 'x',
-      bounds: () => ({min:railWidth(), max:Math.max(railWidth(),sidebarMaximum())}),
+      bounds: () => sidebarExpanded() ? {min:sidebar.expandedMinWidth, max:Math.max(sidebar.expandedMinWidth,sidebarMaximum())} : null,
       measure: navigationWidth,
-      before: () => { initialMode = sidebarMode(); },
+      before: () => { initialWidth = renderedConversationListWidth(); },
       cancelOnBlur: true,
-      beforePointer: pointer => {
-        panel.begin(pointer);
-        resizeHandle.dataset.dragging = '';
-        startReaderResize();
-      },
-      pointerSize: (raw, previous, pointer) => {
-        const next = window.WorkHubLayout.sidebarPreview(raw, railWidth(), sidebarMaximum(), previous, detached);
-        detached = next.detach;
-        panel.preview(raw,pointer,detached,next.limit,next.width);
+      beforePointer: () => { resizeHandle.dataset.dragging = ''; startReaderResize(); },
+      pointerSize: raw => {
+        const next = window.WorkHubLayout.sidebarPreview(raw,sidebarMaximum());
+        pendingFloating = next.floating;
+        resizeHandle.toggleAttribute('data-floating-preview',pendingFloating);
+        resizeHandle.setAttribute('aria-description',pendingFloating ? uiText('松开以切换悬浮工具栏') : '');
         return next.width;
       },
-      keyboardSize: (size,key) => {
-        const max = sidebarMaximum();
-        if (max < sidebar.expandedMinWidth || (key === 'ArrowLeft' && size < sidebar.expandedMinWidth)) return railWidth();
-        return Math.max(sidebar.expandedMinWidth,Math.min(size,max));
+      resize: width => { liveListWidth = width; paintConversationListWidth(); },
+      commitUnchanged: () => pendingFloating,
+      commit: () => {
+        saveWidth(pendingFloating ? initialWidth : liveListWidth ?? initialWidth);
+        liveListWidth = undefined;
+        if (pendingFloating) setSidebarMode('floating');
       },
-      resize, commit, commitUnchanged: () => detached,
       after: () => {
-        if (resizeHandle.hasAttribute('data-dragging')) resizeHandle.blur();
-        panel.clear();
-        detached = false;
-        if (previewMode) {
-          previewMode = liveListWidth = undefined;
-          renderLayout();
-        }
+        resizeHandle.removeAttribute('data-dragging');
+        resizeHandle.removeAttribute('data-floating-preview');
+        resizeHandle.removeAttribute('aria-description');
+        pendingFloating = false;
+        liveListWidth = undefined;
         endReaderResize();
+        renderLayout();
       },
     });
     resizeHandle.addEventListener('dblclick', toggleSidebar);
     resizeHandle.addEventListener('keydown', event => {
       if (!resizeHandle.hasAttribute('data-dragging') && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggleSidebar(); }
     });
-    navigation.dispose = () => { dispose?.(); panel.dispose(); };
+    navigation.dispose = () => { dispose?.(); wrapper.removeEventListener('scroll',rememberScroll,true); };
   }
 
   function canClose(page) {
@@ -2085,8 +2053,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   });
   window.addEventListener('workhub:desktop-chrome', renderLayout);
   window.addEventListener('storage', event => {
-    if (event.key !== null && event.key !== sidebarStorageKey && event.key !== collapsedModeKey) return;
-    readSidebarMode();
+    if (event.key !== null && event.key !== sidebarStorageKey) return;
+    sidebarState = window.WorkHubLayout.readSidebarLayout(localStorage);
+    preferredMode = sidebarState.mode;
+    sharedListWidth?.resize(sidebarState.dockedWidth);
+    conversationPopoverOpen = false;
     renderLayout();
   });
   window.addEventListener('pagehide', event => {

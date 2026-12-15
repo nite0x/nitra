@@ -354,6 +354,8 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
 /* Only the top-right Windows page reserves space for native system buttons.
    The host updates this inset as panes and the resource workspace change. */
 /* Only the upper-left title shares the native 76px traffic-light inset. */
+#workspaceRightPanel[data-traffic-lights] > .right-panel-header,
+.pane-layout-pane[data-traffic-lights] .pane-layout-header,
 .workspace-page[data-traffic-lights] :is(.conversation-surface-header.chat-panel-header,.resource-list-header,.resource-detail-header,.desktop-pane-header,.task-page-header,.page-heading,.rc-page-header) {
   padding-inline-start: calc(76px - var(--workspace-navigation-width) + 4px);
 }

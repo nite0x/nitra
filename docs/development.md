@@ -212,6 +212,15 @@ WORKTREE_HUB_TEST_INSTALLED_CODEX=1 go test ./internal/session \
   -run '^TestInstalledCodexSessionProtocol$' -v
 ```
 
+After upgrading the shared daemon, verify a selected model through both the model
+picker API and new-conversation send path. This opt-in sends one real, tool-free
+request in an ephemeral Codex thread using temporary Yolu data and directories:
+
+```bash
+WORKTREE_HUB_TEST_CODEX_TURN=1 WORKTREE_HUB_TEST_CODEX_MODEL=gpt-6.3-astra \
+  go test ./internal/session -run '^TestInstalledCodexSelectedModelConversation$' -v
+```
+
 ## Native installers
 
 | Platform | Rust target | Exported formats |
