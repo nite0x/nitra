@@ -80,8 +80,8 @@
 .session-browser-workspaces .session-browser-group { min-width: 0; }
 .session-browser-workspaces .session-browser-group + .session-browser-group { margin-top: 2px; }
 .session-browser-workspaces .session-browser-group:has(.session-browser-items) + .session-browser-group { margin-top: 10px; }
-.session-browser-workspaces .session-recent-group { margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
-.session-browser-workspaces .session-recent-group:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.session-browser-workspaces .session-recent-group { margin-bottom: 10px; }
+.session-browser-workspaces .session-recent-group:last-child { margin-bottom: 0; }
 .session-browser-workspaces .session-recent-group .session-browser-items { margin-inline-start: 0; }
 .session-browser-workspaces .session-browser-items { gap: 2px; }
 .session-browser-workspaces [data-collection] .session-browser-items {

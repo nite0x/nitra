@@ -121,7 +121,7 @@ export function SettingsPage() {
     ),
     piKeyHeading: (
       <form id="piKeyForm" autoComplete="off">
-        <SectionHeading className="settings-card-heading" id="piKeyHeading" title="Pi API Key">
+        <SectionHeading className="settings-card-heading" id="piKeyHeading" title="Pi & OpenCode API Key">
           {uiText(
             "密钥以明文保存在本机 Pi 的 auth.json 中，与 Pi CLI 共用。保存会替换该提供商原有的 API Key。",
           )}
@@ -131,7 +131,7 @@ export function SettingsPage() {
             <Input
               id="piProvider"
               list="piProviders"
-              placeholder="openai"
+              defaultValue="openai"
               required
               spellCheck={false}
               autoCapitalize="none"
@@ -145,6 +145,13 @@ export function SettingsPage() {
           <Field id="piKey" label="API Key">
             <Input id="piKey" type="password" autoComplete="new-password" required spellCheck={false} />
           </Field>
+        </div>
+        <div id="openCodeSyncRow">
+          <Check
+            id="openCodeSync"
+            defaultChecked
+            label={uiText("同时保存到 OpenCode，并切换到 Nitra 的 OpenAI 账号")}
+          />
         </div>
         <div className="detail-actions codex-diagnostic-actions">
           <Button type="submit" size="sm">

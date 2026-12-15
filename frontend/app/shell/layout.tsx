@@ -5,7 +5,7 @@ import {uiText} from "@/shared/i18n"
 import type {Root} from "react-dom/client"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
 import {flushSync} from "react-dom"
-import {FolderGit2, ListTodo, PanelLeftClose, PanelLeftOpen, PanelRight, Search, Settings, SquarePen, Ticket} from "lucide-react"
+import {ChevronsDownUp, FolderGit2, ListTodo, PanelLeftClose, PanelLeftOpen, PanelRight, Search, Settings, SquarePen, Ticket} from "lucide-react"
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/shared/ui/primitives/tooltip"
 import {setupSplitResize} from "@/shared/lib/split-resize"
 import {LayoutRoot, type LayoutRootProps} from "@/app/pane-layout/components/layout-root"
@@ -52,6 +52,8 @@ interface WindowChromeProps {
   navigate: (view: Destination) => void
   createConversation?: (placement: "current" | "split") => void
   canCreateConversation?: boolean
+  canCollapseGroups?: boolean
+  collapseAllGroups?: () => void
   canSplitConversation?: boolean
   search?: (trigger: HTMLButtonElement) => void
   appMenu?: (trigger: HTMLButtonElement) => void
@@ -118,6 +120,13 @@ function WindowChrome(props: WindowChromeProps) {
         <TooltipContent side="right" className="window-header-tooltip">{sidebarLabel}</TooltipContent>
       </Tooltip>}
       <div className="window-conversation-actions" role="group" aria-label={uiText("快捷操作")}>
+        {props.sidebarExpanded && props.canCollapseGroups && props.collapseAllGroups && <Tooltip>
+          <TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={uiText("全部收起")}
+            onClick={props.collapseAllGroups}>
+            <ChevronsDownUp aria-hidden="true" />
+          </button></TooltipTrigger>
+          <TooltipContent side="bottom" className="window-header-tooltip">{uiText("全部收起")}</TooltipContent>
+        </Tooltip>}
         {props.search && <Tooltip>
           <TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={searchLabel}
             disabled={!props.ready} onClick={event => props.search?.(event.currentTarget)}>

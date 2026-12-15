@@ -50,6 +50,12 @@ export function createSidebarNavigation(
     get canCreateConversation() {
       return instance ? instance.canCreateConversation : !readOnly
     },
+    get canCollapseAllGroups() {
+      return instance ? instance.canCollapseAllGroups : false
+    },
+    collapseAllGroups() {
+      instance?.collapseAllGroups()
+    },
     setVisible(visible) {
       pendingVisible = visible
       instance?.setVisible(visible)

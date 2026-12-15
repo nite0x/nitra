@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
-for (const entry of ['browser', 'desktop-chrome']) test(entry + ' configures a local Pi key', async t => {
+for (const entry of ['browser', 'desktop-chrome']) test(entry + ' saves an OpenAI key to Pi and OpenCode', async t => {
   assert(process.env.NITRA_TEST_BINARY);
   const app = await startBrowserApp(process.env.NITRA_TEST_BINARY);
   t.after(() => app.close());
@@ -16,7 +16,20 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' configures a l
   await page.goto(app.url);
   await page.locator('.window-sidebar-footer [data-view="settings"]').click();
   await page.locator('[data-settings-section="settings-defaults"]').click();
-  await page.locator('#piProvider').fill('openai');
+  const cli = path.resolve(app.repository,'../bin/opencode');
+  await writeFile(cli, `#!/bin/sh
+case "$2" in
+  export) echo '[]' ;;
+  import) cat > "$HOME/import.json" ;;
+  switch) echo "$4" > "$HOME/active" ;;
+  *) exit 1 ;;
+esac
+`, {mode:0o700});
+  const provider = page.locator('#piProvider');
+  await provider.fill('anthropic');
+  await expect(page.locator('#openCodeSync')).toBeHidden();
+  await provider.fill('openai');
+  await expect(page.locator('#openCodeSync')).toBeChecked();
   const key = page.locator('#piKey');
   await expect(key).toHaveAttribute('type','password');
   await key.fill('fake-pi-test-key');
@@ -27,5 +40,21 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' configures a l
   await expect(page.locator('#piKeyStatus')).toContainText('openai');
   const file = path.resolve(app.repository,'../home/.pi/agent/auth.json');
   assert.equal(JSON.parse(await readFile(file,'utf8')).openai.key,'fake-pi-test-key');
+  const [account] = JSON.parse(await readFile(path.resolve(app.repository,'../home/import.json'),'utf8'));
+  assert.equal(account.integrationID,'openai');
+  assert.deepEqual(account.value,{type:'key',key:'fake-pi-test-key'});
+  assert.equal((await readFile(path.resolve(app.repository,'../home/active'),'utf8')).trim(),account.id);
+  await page.locator('#openCodeSync').uncheck();
+  await key.fill('fake-pi-only');
+  await page.locator('#piKeyForm button[type="submit"]').click();
+  await expect(key).toHaveValue('');
+  assert.equal(JSON.parse(await readFile(file,'utf8')).openai.key,'fake-pi-only');
+  assert.equal(JSON.parse(await readFile(path.resolve(app.repository,'../home/import.json'),'utf8'))[0].value.key,'fake-pi-test-key');
+  await page.locator('#openCodeSync').check();
+  await writeFile(cli,'#!/bin/sh\nexit 1\n');
+  await key.fill('fake-partial');
+  await page.locator('#piKeyForm button[type="submit"]').click();
+  await expect(page.locator('#piKeyStatus')).toContainText('Pi 已保存');
+  await expect(key).toHaveValue('');
   await page.locator('[data-settings-section="settings-general"]').click();
 });

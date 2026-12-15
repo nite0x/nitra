@@ -627,6 +627,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       activeTaskCount,
       assistantUnreadCount,
       canCreateConversation: ready && !!navigator?.canCreateConversation,
+      canCollapseGroups: ready && !!navigator?.canCollapseAllGroups,
+      collapseAllGroups: () => navigator?.collapseAllGroups?.(),
       canSplitConversation: canSplitActive(),
       createConversation: placement => {
         const current = currentPage();
@@ -1538,6 +1540,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         navigation.restored = true;
         navigation.wrapper.setAttribute('data-ready', '');
         renderLayout();
+      },
+      onCollapsibleStateChange: () => {
+        renderWindowHeader();
       },
       onSelectConversation: (snapshot, initial) => {
         const hasRealPane = [...panePages.values()].some(p => isPaneView(p.snapshot)) ||

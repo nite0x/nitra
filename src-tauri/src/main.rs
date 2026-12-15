@@ -24,6 +24,23 @@ struct Host {
     origin: Mutex<Option<String>>,
     working: AtomicBool,
     chinese: AtomicBool,
+    backend_stopped: AtomicBool,
+}
+
+fn stop_backend_once(app: &tauri::AppHandle) -> Result<(), String> {
+    let host = app.state::<Host>();
+    if host.backend_stopped.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    let mut options = host.options.clone();
+    if let Some(service) = host.service.lock().unwrap().as_ref() {
+        options.data = Some(service.data_dir.clone());
+    }
+    let result = backend::stop(&host.binary, &options);
+    if result.is_err() {
+        host.backend_stopped.store(false, Ordering::SeqCst);
+    }
+    result
 }
 
 #[cfg(any(target_os = "macos", windows))]
@@ -84,11 +101,7 @@ fn connect(app: tauri::AppHandle, stop: bool) {
     std::thread::spawn(move || {
         let host = app.state::<Host>();
         if stop {
-            let mut options = host.options.clone();
-            if let Some(service) = host.service.lock().unwrap().as_ref() {
-                options.data = Some(service.data_dir.clone());
-            }
-            match backend::stop(&host.binary, &options) {
+            match stop_backend_once(&app) {
                 Ok(()) => app.exit(0),
                 Err(message) => show_notice(&app, &message),
             }
@@ -166,21 +179,7 @@ fn show_app_menu(app: tauri::AppHandle, window: tauri::WebviewWindow, ready: boo
 
 fn menu(app: &tauri::AppHandle, chinese: bool) -> tauri::Result<Menu<tauri::Wry>> {
     let label = |zh, en| if chinese { zh } else { en };
-    let reconnect = MenuItem::with_id(app, "reconnect", label("重新连接后台", "Reconnect backend"), true, None::<&str>)?;
-    let close = MenuItem::with_id(
-        app,
-        "close",
-        label("关闭窗口（保留后台）", "Close window (keep backend)"),
-        true,
-        Some("CmdOrCtrl+Shift+W"),
-    )?;
-    let quit = MenuItem::with_id(
-        app,
-        "quit",
-        label("退出并停止后台", "Quit and stop backend"),
-        true,
-        Some("CmdOrCtrl+Q"),
-    )?;
+    let quit = PredefinedMenuItem::quit(app, Some(label("退出 Nitra", "Quit Nitra")))?;
     let edit = Submenu::with_items(
         app,
         label("编辑", "Edit"),
@@ -200,24 +199,12 @@ fn menu(app: &tauri::AppHandle, chinese: bool) -> tauri::Result<Menu<tauri::Wry>
         Menu::with_items(app, &[
             &home,
             &PredefinedMenuItem::separator(app)?,
-            &reconnect,
             &edit,
             &PredefinedMenuItem::separator(app)?,
-            &close,
             &quit,
         ])
     } else {
-        let work = Submenu::with_items(
-            app,
-            "Nitra",
-            true,
-            &[
-                &reconnect,
-                &PredefinedMenuItem::separator(app)?,
-                &close,
-                &quit,
-            ],
-        )?;
+        let work = Submenu::with_items(app, "Nitra", true, &[&quit])?;
         Menu::with_items(app, &[&work, &edit])
     }
 }
@@ -287,7 +274,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             let agent = app.path().resource_dir()?.join("agents").join(format!("nitra-linux-{}", if cfg!(target_arch = "aarch64") { "arm64" } else { "amd64" }));
             app.manage(Host { options, binary, agent: agent.is_file().then_some(agent),
-                service: Mutex::new(None), origin: Mutex::new(None), working: AtomicBool::new(false), chinese: AtomicBool::new(false) });
+                service: Mutex::new(None), origin: Mutex::new(None), working: AtomicBool::new(false), chinese: AtomicBool::new(false),
+                backend_stopped: AtomicBool::new(false) });
             app.add_capability(tauri::ipc::CapabilityBuilder::new("startup-ui-language")
                 .window("main").permission("allow-set-ui-language"))?;
             #[cfg(any(target_os = "macos", windows))]
@@ -337,23 +325,25 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let handle = app.handle().clone();
             window.on_window_event(move |event| {
                 if matches!(event, tauri::WindowEvent::Destroyed) {
-                    // Tauri exits; the detached Go backend intentionally outlives it.
                     handle.exit(0);
                 }
             });
             connect(app.handle().clone(), false);
             Ok(())
         })
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "reconnect" => connect(app.clone(), false),
-            "quit" => connect(app.clone(), true),
-            "close" => { if let Some(window) = app.get_webview_window("main") { let _ = window.close(); } }
-            "home" => { if let Some(window) = app.get_webview_window("main") {
-                let _ = window.eval("window.dispatchEvent(new Event('workhub:desktop-home'))");
-            } }
-            _ => (),
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == "home" {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.eval("window.dispatchEvent(new Event('workhub:desktop-home'))");
+                }
+            }
         })
-        .run(context)?;
+        .build(context)?
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                let _ = stop_backend_once(app);
+            }
+        });
     Ok(())
 }
 

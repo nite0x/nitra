@@ -299,29 +299,40 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
     views.pi,
   )
   const keyForm = document.querySelector<HTMLFormElement>("#piKeyForm")
+  const provider = keyForm?.querySelector<HTMLInputElement>("#piProvider")
+  const sync = keyForm?.querySelector<HTMLInputElement>("#openCodeSync")
+  const syncRow = keyForm?.querySelector<HTMLElement>("#openCodeSyncRow")
+  function updateSyncVisibility() {
+    if (syncRow) syncRow.hidden = provider?.value.trim() !== "openai"
+  }
+  provider?.addEventListener("input", updateSyncVisibility)
+  updateSyncVisibility()
   keyForm?.addEventListener("submit", async (event) => {
     event.preventDefault()
-    const provider = keyForm.querySelector<HTMLInputElement>("#piProvider")
     const key = keyForm.querySelector<HTMLInputElement>("#piKey")
     const status = keyForm.querySelector<HTMLElement>("#piKeyStatus")
     const button = keyForm.querySelector<HTMLButtonElement>("button[type=submit]")
-    if (!provider || !key || !status || !button || button.disabled) return
+    if (!sync || !provider || !key || !status || !button || button.disabled) return
     const id = provider.value.trim()
-    button.disabled = provider.disabled = key.disabled = true
+    const openCode = id === "openai" && sync.checked
+    sync.disabled = button.disabled = provider.disabled = key.disabled = true
     status.textContent = uiText("正在保存…")
     try {
       await host.request("/api/settings/pi/api-key", {
         method: "PUT",
         environment: "local",
-        body: JSON.stringify({provider: id, api_key: key.value.trim()}),
+        body: JSON.stringify({provider: id, api_key: key.value.trim(), opencode: openCode}),
       })
-      status.textContent = uiText("已保存 {0} 的密钥。请刷新可用模型。", id)
+      status.textContent = openCode
+        ? uiText("已将 openai 密钥保存到 Pi 和 OpenCode。请刷新可用模型。")
+        : uiText("已保存 {0} 的密钥。请刷新可用模型。", id)
+      if (openCode) host.broadcastDefaults("local", "opencode")
       host.broadcastDefaults("local", "pi")
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : uiText("保存失败")
     } finally {
       key.value = ""
-      button.disabled = provider.disabled = key.disabled = false
+      sync.disabled = button.disabled = provider.disabled = key.disabled = false
     }
   })
   $("#checkAllCodex").addEventListener("click", async () => {

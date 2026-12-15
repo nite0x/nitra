@@ -34,6 +34,7 @@ export interface SidebarGroupState {
 
 export interface SidebarNavigationHost {
   onReady?: () => void
+  onCollapsibleStateChange?: (canCollapseAll: boolean) => void
   onSelectConversation: (snapshot: PageSnapshot, initial?: boolean) => void
   onAddConversation: (snapshot: PageSnapshot) => void
   onOpenPage: (message: {
@@ -57,6 +58,8 @@ export interface SidebarNavigationHost {
 
 export interface SidebarNavigationHandle {
   canCreateConversation: boolean
+  canCollapseAllGroups: boolean
+  collapseAllGroups: () => void
   setVisible: (visible: boolean) => void
   setGroupState: (state: SidebarGroupState) => void
   setRoute: (route: string) => void
@@ -173,6 +176,7 @@ export function mountSidebarNavigation(
   let autoSelect = false
   let projectGroupOrder: string[] = []
   let projectGroups: ConversationGroup[] = []
+  let canCollapseAll = false
   let lastRenderKey = ""
   let scrollFrame = 0
   let pollTimer: ReturnType<typeof setInterval> | undefined
@@ -452,6 +456,11 @@ export function mountSidebarNavigation(
     projectGroups = groups
       .filter((row) => row.group.collection === "project")
       .map((row) => row.group)
+    const nextCanCollapseAll = groups.some((row) => !row.group.collapsed)
+    if (nextCanCollapseAll !== canCollapseAll) {
+      canCollapseAll = nextCanCollapseAll
+      host.onCollapsibleStateChange?.(canCollapseAll)
+    }
     const {loaded, start, end, before, after, scrollTarget} = listEngine.range(view)
     const showContext = new Set(items.map((item) => conversationPathKey(item.cwd))).size > 1
     listEl.setAttribute("aria-busy", String(initialLoading || view.loading))
@@ -822,7 +831,18 @@ export function mountSidebarNavigation(
       const previous = view.listRows || []
       view.locateSelection = null
       if (toggle) {
-        if (view.collapsedGroups.includes(key)) {
+        if (event.altKey) {
+          const allGroupKeys = previous
+            .filter((row) => row.kind === "group")
+            .map((row) => row.group.key)
+          const hasExpanded = previous.some((row) => row.kind === "group" && !row.group.collapsed)
+          if (hasExpanded) {
+            view.collapsedGroups = [...new Set([...view.collapsedGroups, ...allGroupKeys])]
+            for (const groupKey of allGroupKeys) delete view.groupLimits[groupKey]
+          } else {
+            view.collapsedGroups = view.collapsedGroups.filter((item) => !allGroupKeys.includes(item))
+          }
+        } else if (view.collapsedGroups.includes(key)) {
           view.collapsedGroups = view.collapsedGroups.filter((item) => item !== key)
         } else {
           view.collapsedGroups = [...view.collapsedGroups, key]
@@ -1078,6 +1098,21 @@ export function mountSidebarNavigation(
 
   return {
     canCreateConversation: !readOnly,
+    get canCollapseAllGroups() {
+      return canCollapseAll
+    },
+    collapseAllGroups() {
+      if (disposed || listMode !== "grouped") return
+      const groupKeys = (view.listRows || [])
+        .filter((row) => row.kind === "group")
+        .map((row) => row.group.key)
+      if (!groupKeys.length) return
+      view.locateSelection = null
+      view.collapsedGroups = [...new Set([...view.collapsedGroups, ...groupKeys])]
+      for (const groupKey of groupKeys) delete view.groupLimits[groupKey]
+      renderList()
+      rememberView()
+    },
     setVisible(nextVisible) {
       const becameVisible = !visible && nextVisible
       visible = nextVisible

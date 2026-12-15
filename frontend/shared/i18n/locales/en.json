@@ -1,4 +1,6 @@
 {
+  "同时保存到 OpenCode，并切换到 Nitra 的 OpenAI 账号": "Also save to OpenCode and switch to the Nitra OpenAI account",
+  "已将 openai 密钥保存到 Pi 和 OpenCode。请刷新可用模型。": "OpenAI key saved to Pi and OpenCode. Refresh available models.",
   "密钥以明文保存在本机 Pi 的 auth.json 中，与 Pi CLI 共用。保存会替换该提供商原有的 API Key。": "Pi stores keys in plain text in its local auth.json file, shared with the Pi CLI. Saving replaces the provider’s existing API key.",
   "已保存 {0} 的密钥。请刷新可用模型。": "Key saved for {0}. Refresh available models.",
   "保存失败": "Save failed",

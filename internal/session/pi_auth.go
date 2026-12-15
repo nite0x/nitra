@@ -4,10 +4,15 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
+	"sync"
 
 	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/opencode"
 	"github.com/nite0x/nitra/internal/pi"
 )
+
+var keySaveMu sync.Mutex
 
 func (a *Service) PiAPIKeyHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -16,6 +21,7 @@ func (a *Service) PiAPIKeyHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		OpenCode bool   `json:"opencode"`
 		Provider string `json:"provider"`
 		Key      string `json:"api_key"`
 	}
@@ -25,11 +31,27 @@ func (a *Service) PiAPIKeyHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 400, "请求格式不正确")
 		return
 	}
+	if req.OpenCode && strings.TrimSpace(req.Provider) != "openai" {
+		httpx.WriteError(w, 400, "仅支持将 openai 密钥同步到 OpenCode")
+		return
+	}
+	keySaveMu.Lock()
+	defer keySaveMu.Unlock()
 	switch pi.SaveAPIKey(req.Provider, req.Key) {
 	case nil:
 		a.piCatalogMu.Lock()
 		a.piCatalog = nil
 		a.piCatalogMu.Unlock()
+		if req.OpenCode {
+			err := opencode.SaveOpenAIKey(r.Context(), strings.TrimSpace(req.Key))
+			a.openCodeCatalogMu.Lock()
+			a.openCodeCatalog = nil
+			a.openCodeCatalogMu.Unlock()
+			if err != nil {
+				httpx.WriteError(w, 502, "Pi 已保存。"+err.Error())
+				return
+			}
+		}
 		httpx.WriteJSON(w, 200, map[string]bool{"saved": true})
 	case pi.ErrInvalidKey:
 		httpx.WriteError(w, 400, "请检查提供商 ID 和 API Key，仅支持直接输入密钥")

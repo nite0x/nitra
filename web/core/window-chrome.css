@@ -52,8 +52,7 @@ html[data-workhub-platform=macos] .window-header-leading { padding-inline-start:
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 5px 8px 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--nitra-border) 70%, transparent);
+  padding: 5px 8px 10px;
 }
 .window-nav-slot {
   display: flex;
@@ -110,7 +109,6 @@ html[data-workhub-platform=macos] .window-header-leading { padding-inline-start:
   align-items: center;
   gap: 4px;
   background: var(--nitra-rail-canvas,var(--nitra-subtle));
-  border-top: 1px solid color-mix(in srgb, var(--nitra-border) 70%, transparent);
   border-inline-end: 1px solid var(--nitra-border);
   z-index: 18;
 }
