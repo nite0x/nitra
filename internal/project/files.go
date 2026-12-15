@@ -3,8 +3,8 @@ package project
 import (
 	"net/http"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 func (a *Service) FilesHandler(w http.ResponseWriter, r *http.Request) {

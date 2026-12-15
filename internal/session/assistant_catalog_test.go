@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 func TestAssistantDiscoveryReusesNativeCatalogAndPreservesSavedIndexOnFailure(t *testing.T) {

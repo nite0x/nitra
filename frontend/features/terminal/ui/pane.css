@@ -12,8 +12,8 @@
   height: 100%;
   overflow: hidden;
   container: chat-panel / inline-size;
-  background: var(--yolu-surface, #fff);
-  color: var(--yolu-foreground, #334155);
+  background: var(--nitra-surface, #fff);
+  color: var(--nitra-foreground, #334155);
   user-select: text;
 }
 .terminal-pane-host .terminal-pane-surface {
@@ -22,9 +22,9 @@
 .terminal-pane-host .terminal-pane-feedback {
   margin: 0;
   padding: 10px 16px;
-  background: var(--yolu-warning-soft, #fff7ed);
-  color: var(--yolu-warning, #9a3412);
-  border-bottom: 1px solid var(--yolu-warning-border, #fed7aa);
+  background: var(--nitra-warning-soft, #fff7ed);
+  color: var(--nitra-warning, #9a3412);
+  border-bottom: 1px solid var(--nitra-warning-border, #fed7aa);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -34,7 +34,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding: var(--conversation-content-gutter, 16px) 0 24px;
-  background: var(--yolu-surface, #fff);
+  background: var(--nitra-surface, #fff);
 }
 .terminal-pane-host .terminal-launch-content {
   width: 100%;
@@ -53,8 +53,8 @@
   min-width: 0;
 }
 .terminal-pane-host .terminal-field-label {
-  color: var(--muted-foreground, var(--yolu-muted-ink));
-  font-size: var(--yolu-font-size-label);
+  color: var(--muted-foreground, var(--nitra-muted-ink));
+  font-size: var(--nitra-font-size-label);
   font-weight: 400;
   line-height: 18px;
 }
@@ -71,20 +71,20 @@
   min-height: 40px;
   min-width: 0;
   padding: 6px 10px;
-  border: 1px solid var(--yolu-border);
+  border: 1px solid var(--nitra-border);
   border-radius: 8px;
-  background: var(--yolu-surface);
-  color: var(--yolu-foreground);
+  background: var(--nitra-surface);
+  color: var(--nitra-foreground);
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
-  font-size: var(--yolu-font-size-compact);
+  font-size: var(--nitra-font-size-compact);
   font-weight: 500;
   transition: background-color .12s, border-color .12s;
 }
 .terminal-pane-host .terminal-tool:hover:enabled {
-  background: var(--yolu-subtle);
-  border-color: var(--yolu-border-strong, var(--yolu-border));
+  background: var(--nitra-subtle);
+  border-color: var(--nitra-border-strong, var(--nitra-border));
 }
 .terminal-pane-host .terminal-tool:disabled {
   opacity: .45;
@@ -97,8 +97,8 @@
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  color: var(--yolu-primary-ink);
-  background: var(--yolu-selected);
+  color: var(--nitra-primary-ink);
+  background: var(--nitra-selected);
 }
 .terminal-pane-host .terminal-tool svg {
   width: 14px;
@@ -107,12 +107,12 @@
 .terminal-pane-host .terminal-tool-arrow {
   margin-inline-start: auto;
   flex: none;
-  color: var(--yolu-muted-ink);
+  color: var(--nitra-muted-ink);
   opacity: .7;
 }
 .terminal-pane-host .terminal-disclosure {
   max-width: 640px;
-  border: 1px solid var(--yolu-border);
+  border: 1px solid var(--nitra-border);
   border-radius: 8px;
 }
 .terminal-pane-host .terminal-disclosure > summary {
@@ -120,11 +120,11 @@
   padding: 8px 12px;
   border-radius: inherit;
   cursor: pointer;
-  font-size: var(--yolu-font-size-compact);
-  color: var(--yolu-foreground);
+  font-size: var(--nitra-font-size-compact);
+  color: var(--nitra-foreground);
 }
 .terminal-pane-host .terminal-disclosure > summary:hover {
-  background: var(--yolu-subtle);
+  background: var(--nitra-subtle);
 }
 .terminal-pane-host .terminal-unavailable {
   margin-block-start: 4px;
@@ -133,12 +133,12 @@
 .terminal-pane-host .terminal-unavailable > summary {
   min-height: 28px;
   padding: 4px 2px;
-  font-size: var(--yolu-font-size-label);
-  color: var(--yolu-muted-ink);
+  font-size: var(--nitra-font-size-label);
+  color: var(--nitra-muted-ink);
 }
 .terminal-pane-host .terminal-unavailable > summary:hover {
   background: transparent;
-  color: var(--yolu-foreground);
+  color: var(--nitra-foreground);
 }
 .terminal-pane-host .terminal-unavailable ul {
   display: grid;
@@ -146,8 +146,8 @@
   list-style: none;
   margin: 4px 0 0;
   padding: 0 2px;
-  font-size: var(--yolu-font-size-label);
-  color: var(--yolu-muted-ink);
+  font-size: var(--nitra-font-size-label);
+  color: var(--nitra-muted-ink);
 }
 .terminal-pane-host .terminal-unavailable li {
   display: flex;
@@ -170,17 +170,17 @@
 .terminal-pane-host .terminal-custom-fields label {
   display: grid;
   gap: 6px;
-  font-size: var(--yolu-font-size-label);
+  font-size: var(--nitra-font-size-label);
   font-weight: 500;
 }
 .terminal-pane-host .terminal-custom-fields :is(input, select, textarea) {
   width: 100%;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid var(--yolu-border-strong, var(--yolu-border));
+  border: 1px solid var(--nitra-border-strong, var(--nitra-border));
   border-radius: 6px;
-  color: var(--yolu-foreground);
-  background: var(--yolu-surface);
+  color: var(--nitra-foreground);
+  background: var(--nitra-surface);
   font: inherit;
 }
 .terminal-pane-host .terminal-custom-fields textarea {
@@ -199,22 +199,22 @@
 .terminal-pane-host .terminal-existing-refresh,
 .terminal-pane-host .terminal-stop-dialog button {
   padding: 6px 10px;
-  border: 1px solid var(--yolu-border);
+  border: 1px solid var(--nitra-border);
   border-radius: 6px;
-  background: var(--yolu-surface);
-  color: var(--yolu-foreground);
-  font-size: var(--yolu-font-size-label);
+  background: var(--nitra-surface);
+  color: var(--nitra-foreground);
+  font-size: var(--nitra-font-size-label);
 }
 .terminal-pane-host .terminal-form-footer button.primary {
-  color: var(--yolu-surface);
-  background: var(--yolu-primary);
-  border-color: var(--yolu-primary);
+  color: var(--nitra-surface);
+  background: var(--nitra-primary);
+  border-color: var(--nitra-primary);
 }
 .terminal-pane-host .terminal-launch-feedback {
   margin: 0;
   padding: 8px 12px;
   border-radius: 6px;
-  background: var(--yolu-subtle);
+  background: var(--nitra-subtle);
   overflow-wrap: anywhere;
 }
 .terminal-pane-host .terminal-existing {
@@ -222,7 +222,7 @@
   max-width: calc(var(--conversation-content-width, 820px) - 32px);
   margin: 20px auto 0;
   flex-shrink: 0;
-  color: var(--yolu-muted-ink);
+  color: var(--nitra-muted-ink);
   font-size: 12px;
 }
 .terminal-pane-host .terminal-existing > summary {
@@ -238,7 +238,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 12px 0;
-  border-top: 1px solid var(--yolu-border);
+  border-top: 1px solid var(--nitra-border);
 }
 .terminal-pane-host .terminal-row > div:first-child {
   min-width: 0;
@@ -247,7 +247,7 @@
 }
 .terminal-pane-host .terminal-row strong {
   font-size: 12px;
-  color: var(--yolu-foreground);
+  color: var(--nitra-foreground);
 }
 .terminal-pane-host .terminal-row small {
   overflow: hidden;
@@ -264,7 +264,7 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: var(--yolu-terminal-background, #1c2130);
+  background: var(--nitra-terminal-background, #1c2130);
   color-scheme: dark;
   box-shadow: inset 0 1px #ffffff05;
 }
@@ -304,9 +304,9 @@
   z-index: 10;
   min-width: 140px;
   padding: 6px;
-  border: 1px solid var(--yolu-border);
+  border: 1px solid var(--nitra-border);
   border-radius: 10px;
-  background: var(--yolu-surface);
+  background: var(--nitra-surface);
   box-shadow: 0 8px 24px #25324d1f;
 }
 .terminal-pane-host .terminal-action-menu > div button {
@@ -319,10 +319,10 @@
   font-size: 12px;
 }
 .terminal-pane-host .terminal-action-menu > div button:hover {
-  background: var(--yolu-hover);
+  background: var(--nitra-hover);
 }
 .terminal-pane-host .danger {
-  color: var(--yolu-danger, #b45345);
+  color: var(--nitra-danger, #b45345);
 }
 .terminal-pane-host .terminal-appearance-panel {
   min-width: 176px;
@@ -337,19 +337,19 @@
   justify-content: space-between;
   gap: 12px;
   padding: 6px;
-  border: 1px solid var(--yolu-border);
+  border: 1px solid var(--nitra-border);
   border-radius: 8px;
-  background: var(--yolu-subtle);
+  background: var(--nitra-subtle);
 }
 .terminal-pane-host .terminal-font-controls output {
   font-variant-numeric: tabular-nums;
-  color: var(--yolu-foreground);
+  color: var(--nitra-foreground);
 }
 .terminal-pane-host .terminal-appearance-panel > button {
   padding: 4px 8px;
   border: 0;
   background: transparent;
-  color: var(--yolu-muted-ink);
+  color: var(--nitra-muted-ink);
   font-size: 12px;
 }
 .terminal-pane-host .terminal-search-bar {
@@ -362,29 +362,29 @@
   flex: 1;
   min-width: 0;
   padding: 5px 8px;
-  border: 1px solid var(--yolu-border-strong, var(--yolu-border));
+  border: 1px solid var(--nitra-border-strong, var(--nitra-border));
   border-radius: 6px;
-  background: var(--yolu-surface);
-  color: var(--yolu-foreground);
+  background: var(--nitra-surface);
+  color: var(--nitra-foreground);
   font-size: 12px;
 }
 .terminal-pane-host .terminal-search-bar > button:not(.conversation-icon-button) {
   font-size: 12px;
   padding: 4px 8px;
-  border: 1px solid var(--yolu-border);
+  border: 1px solid var(--nitra-border);
   border-radius: 6px;
-  background: var(--yolu-surface);
+  background: var(--nitra-surface);
 }
 .terminal-pane-host .terminal-stop-dialog {
   width: min(440px, calc(100vw - 32px));
-  border: 1px solid var(--yolu-border-strong, var(--yolu-border));
+  border: 1px solid var(--nitra-border-strong, var(--nitra-border));
   border-radius: 12px;
   padding: 20px;
-  background: var(--yolu-surface);
-  color: var(--yolu-foreground);
+  background: var(--nitra-surface);
+  color: var(--nitra-foreground);
 }
 .terminal-pane-host .terminal-stop-dialog::backdrop {
-  background: var(--yolu-backdrop, #171a2b4d);
+  background: var(--nitra-backdrop, #171a2b4d);
 }
 .terminal-pane-host .terminal-stop-dialog h2 {
   margin: 0 0 8px;
@@ -393,7 +393,7 @@
 }
 .terminal-pane-host .terminal-stop-dialog p {
   margin: 0 0 16px;
-  color: var(--yolu-muted-ink);
+  color: var(--nitra-muted-ink);
   font-size: 13px;
   line-height: 1.6;
 }

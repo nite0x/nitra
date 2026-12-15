@@ -1,5 +1,5 @@
 package main
 
-import "worktree-hub/internal/app"
+import "github.com/nite0x/nitra/internal/app"
 
 func main() { app.Run() }

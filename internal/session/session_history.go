@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // Only user-visible messages and command records cross the HTTP boundary.
@@ -355,7 +355,7 @@ func (a *Service) SessionHistoryHandler(w http.ResponseWriter, r *http.Request) 
 	if cached, err := a.Execution.Store.Session(s.ID); err == nil {
 		s.Name = cached.Name
 	}
-	s.YoluAssistant = record.YoluAssistant
+	s.NitraAssistant = record.NitraAssistant
 	history, err := readSessionHistory(c, s, r.URL.Query().Get("cursor"))
 	if err != nil {
 		httpx.WriteError(w, 503, "无法读取对话历史："+err.Error())

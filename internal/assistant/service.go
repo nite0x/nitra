@@ -8,12 +8,12 @@ import (
 	"strings"
 	"sync"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/agy"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/cursor"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/agy"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/cursor"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 const maxSegmentTurns = 24
@@ -230,11 +230,11 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		return TimelineItem{}, TimelineItem{}, errors.New("Yolu 助手正在关闭")
+		return TimelineItem{}, TimelineItem{}, errors.New("Nitra 助手正在关闭")
 	}
 	if s.run != nil {
 		s.mu.Unlock()
-		return TimelineItem{}, TimelineItem{}, errors.New("Yolu 助手正在处理上一条消息，请稍候")
+		return TimelineItem{}, TimelineItem{}, errors.New("Nitra 助手正在处理上一条消息，请稍候")
 	}
 	s.mu.Unlock()
 
@@ -243,7 +243,7 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 		return TimelineItem{}, TimelineItem{}, err
 	}
 	if len(s.MCPCommand) == 0 {
-		return TimelineItem{}, TimelineItem{}, errors.New("当前执行环境无法启动 Yolu 助手内置工具")
+		return TimelineItem{}, TimelineItem{}, errors.New("当前执行环境无法启动 Nitra 助手内置工具")
 	}
 
 	seg, fresh, err := s.resolveSegment(ctx, profile)
@@ -283,7 +283,7 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 	if s.closed || s.run != nil {
 		s.mu.Unlock()
 		cancel()
-		return TimelineItem{}, TimelineItem{}, errors.New("Yolu 助手当前忙碌，请稍候")
+		return TimelineItem{}, TimelineItem{}, errors.New("Nitra 助手当前忙碌，请稍候")
 	}
 	s.run = run
 	s.state.Busy = true
@@ -337,7 +337,7 @@ func (s *Service) resolveSegment(ctx context.Context, profile Profile) (Segment,
 	return seg, true, nil
 }
 
-// ExecuteTool validates a short-lived turn grant and runs a built-in Yolu
+// ExecuteTool validates a short-lived turn grant and runs a built-in Nitra
 // Assistant MCP tool in the running backend.
 func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest) (any, int, error) {
 	s.mu.Lock()
@@ -345,7 +345,7 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 	closed := s.closed
 	s.mu.Unlock()
 	if closed || !ok || grant == nil {
-		return nil, 403, errors.New("Yolu 助手工具授权已失效")
+		return nil, 403, errors.New("Nitra 助手工具授权已失效")
 	}
 
 	switch req.Tool {
@@ -503,7 +503,7 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 		return map[string]any{"deleted_id": mem.ID, "title": mem.Title}, 200, nil
 
 	default:
-		return nil, 400, errors.New("未知的 Yolu 助手工具：" + req.Tool)
+		return nil, 400, errors.New("未知的 Nitra 助手工具：" + req.Tool)
 	}
 }
 

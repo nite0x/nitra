@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 func TestComposerSkillsScope(t *testing.T) {

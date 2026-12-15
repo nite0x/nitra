@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"worktree-hub/internal/issue"
-	"worktree-hub/internal/task"
+	"github.com/nite0x/nitra/internal/issue"
+	"github.com/nite0x/nitra/internal/task"
 )
 
 type taskTrackerFixture struct {
@@ -83,8 +83,8 @@ func deliveryTaskFixture(t *testing.T, count int) (*App, task.Task, *taskTracker
 	if err := a.Issues.Registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("YOLU_TEST_TASK_DELIVERY", "task-fixture-credential")
-	connection, err := a.Issues.SaveConnection(t.Context(), issue.Connection{ProviderID: "github", Name: "Controlled tracker", CredentialRef: "env:YOLU_TEST_TASK_DELIVERY", Enabled: true, AllowWrite: true, SyncIntervalSeconds: 0}, "")
+	t.Setenv("NITRA_TEST_TASK_DELIVERY", "task-fixture-credential")
+	connection, err := a.Issues.SaveConnection(t.Context(), issue.Connection{ProviderID: "github", Name: "Controlled tracker", CredentialRef: "env:NITRA_TEST_TASK_DELIVERY", Enabled: true, AllowWrite: true, SyncIntervalSeconds: 0}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

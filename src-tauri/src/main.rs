@@ -63,7 +63,7 @@ fn show_notice(app: &tauri::AppHandle, message: &str) {
         "notice",
         WebviewUrl::External(status_url(app, message)),
     )
-    .title(if app.state::<Host>().chinese.load(Ordering::SeqCst) { "Yolu · 提示" } else { "Yolu · Notice" })
+    .title(if app.state::<Host>().chinese.load(Ordering::SeqCst) { "Nitra · 提示" } else { "Nitra · Notice" })
     .inner_size(720.0, 420.0)
     .build();
 }
@@ -209,7 +209,7 @@ fn menu(app: &tauri::AppHandle, chinese: bool) -> tauri::Result<Menu<tauri::Wry>
     } else {
         let work = Submenu::with_items(
             app,
-            "Yolu",
+            "Nitra",
             true,
             &[
                 &reconnect,
@@ -297,7 +297,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 // Let the shared HTML composer receive file drops in every frame.
                 .disable_drag_drop_handler()
-                .title(app.config().product_name.as_deref().unwrap_or("Yolu")).inner_size(1380.0, 900.0).min_inner_size(900.0, 600.0).center()
+                .title(app.config().product_name.as_deref().unwrap_or("Nitra")).inner_size(1380.0, 900.0).min_inner_size(900.0, 600.0).center()
                 .initialization_script_for_all_frames(format!("{}({:?});", include_str!("window-chrome.js"), std::env::consts::OS));
             #[cfg(windows)]
             let builder = builder.decorations(false).visible(false);
@@ -359,7 +359,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("Yolu: {error}");
+        eprintln!("Nitra: {error}");
         std::process::exit(1);
     }
 }

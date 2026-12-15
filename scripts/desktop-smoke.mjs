@@ -10,7 +10,7 @@ import path from 'node:path';
 const execute = promisify(execFile);
 const binary = path.resolve(process.argv[2]);
 const host = process.argv[3] ? path.resolve(process.argv[3]) : null;
-const temporary = await mkdtemp(path.join(os.tmpdir(), 'yolu-desktop-'));
+const temporary = await mkdtemp(path.join(os.tmpdir(), 'nitra-desktop-'));
 const data = path.join(temporary, "数据 ' & spaces");
 const root = path.join(temporary, 'workspaces');
 const run = (file, args) => execute(file, args, { timeout: 30000, maxBuffer: 1024 * 1024 });

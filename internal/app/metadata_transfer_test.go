@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 func TestMetadataSnapshotPreservesSessionDirectoriesAndImportsTransactionally(t *testing.T) {

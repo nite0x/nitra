@@ -1,4 +1,4 @@
-.git-dialog{width:min(1050px,calc(100vw - 32px))}.git-section{padding:19px 0;border-bottom:1px solid var(--yolu-border,#e1e3ee)}.git-section:last-child{border-bottom:0}.git-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:15px;margin-bottom:16px}.git-section-title h3{font-size:15px;font-weight:600;margin:0;color:var(--yolu-foreground,#404665)}.git-section-title>span{font-size:13px;color:var(--yolu-muted-ink,#797d97)}.git-inline{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.git-inline .field{margin-bottom:0}.git-inline .grow{flex:1;min-width:200px}.git-help{font-size:13px;line-height:1.8;color:var(--yolu-muted-ink,#71809e);display:block;margin-top:12px}.git-result{margin-top:18px;background:var(--yolu-subtle,#ecedf5);border:1px solid var(--yolu-border-strong,#d2d5e7);border-radius:6px;padding:13px 15px}.git-result strong{font-size:14px;font-weight:550;color:var(--yolu-primary-ink,#475082)}.git-result pre{font:13px/1.8 Consolas,monospace;color:var(--yolu-secondary-ink,#5e627e);white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow-y:auto;margin:8px 0 0}.git-result pre:empty{display:none}.git-dialog .field{margin-bottom:14px}.git-dialog .git-inline .field{margin-bottom:0}.git-dialog td .path{max-width:500px}.git-dialog .form-grid{margin-bottom:0}.git-dialog th{font-size:13px}.git-dialog .branch{margin-bottom:5px}@media(max-width:760px){.git-section-title{align-items:flex-start;flex-direction:column;gap:7px}.git-inline .grow{min-width:100%}.git-dialog .field{margin-bottom:14px}}
+.git-dialog{width:min(1050px,calc(100vw - 32px))}.git-section{padding:19px 0;border-bottom:1px solid var(--nitra-border,#e1e3ee)}.git-section:last-child{border-bottom:0}.git-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:15px;margin-bottom:16px}.git-section-title h3{font-size:15px;font-weight:600;margin:0;color:var(--nitra-foreground,#404665)}.git-section-title>span{font-size:13px;color:var(--nitra-muted-ink,#797d97)}.git-inline{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.git-inline .field{margin-bottom:0}.git-inline .grow{flex:1;min-width:200px}.git-help{font-size:13px;line-height:1.8;color:var(--nitra-muted-ink,#71809e);display:block;margin-top:12px}.git-result{margin-top:18px;background:var(--nitra-subtle,#ecedf5);border:1px solid var(--nitra-border-strong,#d2d5e7);border-radius:6px;padding:13px 15px}.git-result strong{font-size:14px;font-weight:550;color:var(--nitra-primary-ink,#475082)}.git-result pre{font:13px/1.8 Consolas,monospace;color:var(--nitra-secondary-ink,#5e627e);white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow-y:auto;margin:8px 0 0}.git-result pre:empty{display:none}.git-dialog .field{margin-bottom:14px}.git-dialog .git-inline .field{margin-bottom:0}.git-dialog td .path{max-width:500px}.git-dialog .form-grid{margin-bottom:0}.git-dialog th{font-size:13px}.git-dialog .branch{margin-bottom:5px}@media(max-width:760px){.git-section-title{align-items:flex-start;flex-direction:column;gap:7px}.git-inline .grow{min-width:100%}.git-dialog .field{margin-bottom:14px}}
 
 #gitError{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}#gitAuthHelp{display:flex;align-items:center;justify-content:space-between;gap:12px}#gitAuthHelp[hidden]{display:none}.git-progress{position:sticky;top:0;z-index:1;margin:10px 0!important}.git-result{margin:12px 0}.git-dialog #gitAuthHelp{flex-wrap:wrap}
 
@@ -22,10 +22,10 @@
 .git-workspace-directory > button { margin-bottom: 0; flex-shrink: 0; height: 36px; }
 .git-workspace-context .git-context-summary {
   margin-top: 10px;
-  border: 1px solid var(--yolu-border);
+  border: 1px solid var(--nitra-border);
   border-radius: 9px;
   padding: 9px 12px;
-  background: var(--yolu-subtle);
+  background: var(--nitra-subtle);
   color: var(--muted-foreground);
   font-size: 12px;
   line-height: 1.65;
@@ -76,30 +76,30 @@
   width: fit-content;
   border: 0;
   border-radius: 8px;
-  background: var(--yolu-subtle);
+  background: var(--nitra-subtle);
 }
 .git-section-navigation a {
   padding: 4px 12px;
   border: 0;
   border-radius: 6px;
-  color: var(--yolu-muted-ink);
-  font-size: var(--yolu-font-size-label);
+  color: var(--nitra-muted-ink);
+  font-size: var(--nitra-font-size-label);
   font-weight: 500;
   text-decoration: none;
   transition: background-color .12s, color .12s;
 }
-.git-section-navigation a:hover { color: var(--yolu-foreground); text-decoration: none; }
+.git-section-navigation a:hover { color: var(--nitra-foreground); text-decoration: none; }
 .git-section-navigation a[aria-current="location"] {
-  background: var(--yolu-surface);
-  color: var(--yolu-foreground);
+  background: var(--nitra-surface);
+  color: var(--nitra-foreground);
   font-weight: 600;
-  box-shadow: var(--yolu-elevation-sm);
+  box-shadow: var(--nitra-elevation-sm);
   text-decoration: none;
 }
 .git-sections { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .git-operation-section { overflow: visible; scroll-margin-top: 12px; }
 body.project-tool-page main > :not(#gitDialog):not(#worktreeDialog) { display: none !important; }
-body.project-tool-page main { padding: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--yolu-surface); }
+body.project-tool-page main { padding: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--nitra-surface); }
 body.project-tool-page main > dialog[open] {
   position: static;
   inset: auto;
@@ -125,10 +125,10 @@ body.project-tool-page main > dialog[open] > .dialog-header {
   min-height: 44px;
   padding: 6px 16px;
   align-items: center;
-  border-bottom: 1px solid color-mix(in srgb, var(--yolu-border) 70%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--nitra-border) 70%, transparent);
 }
 body.project-tool-page main > dialog[open] > .dialog-header h2 {
-  font-size: var(--yolu-font-size-row);
+  font-size: var(--nitra-font-size-row);
   font-weight: 600;
   line-height: 20px;
   letter-spacing: -.01em;
@@ -160,7 +160,7 @@ body.project-tool-page main > #worktreeDialog[open] > :not(.dialog-header) {
 }
 body.project-tool-page main > #worktreeDialog[open] > #worktreeProject { margin: 14px 0 12px; font-family: var(--font-mono, monospace); font-size: 12px; }
 body.project-tool-page main > #worktreeDialog[open] > #worktreeForm { flex: 1; overflow: auto; padding-bottom: 40px; }
-body.project-tool-page main > #worktreeDialog[open] .dialog-footer { border-top: 1px solid var(--yolu-border); padding-top: 14px; margin-top: 18px; }
+body.project-tool-page main > #worktreeDialog[open] .dialog-footer { border-top: 1px solid var(--nitra-border); padding-top: 14px; margin-top: 18px; }
 @media (max-width: 760px) {
   body.project-tool-page .git-workspace-context,
   body.project-tool-page .git-sections { padding-inline: 16px; }

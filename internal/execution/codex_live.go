@@ -6,8 +6,8 @@ import (
 	"os"
 	"os/exec"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // A dedicated pipe preserves all events and leaves workspace RPCs free while

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // chatRuntime owns in-memory turns and their title workers. Connection adapters
@@ -196,7 +196,7 @@ func (a *chatRuntime) CloseChats() {
 		title.cancel()
 	}
 	for _, run := range runs {
-		// Cloud work belongs to the remote service. Closing Yolu detaches
+		// Cloud work belongs to the remote service. Closing Nitra detaches
 		// its observer without interrupting a remote turn.
 		if run.provider == model.ProviderCodexCloud {
 			run.cancel()

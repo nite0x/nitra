@@ -5,7 +5,7 @@ import (
 
 	"strings"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 // Send only label and reference fields to the composer. Server configurations,

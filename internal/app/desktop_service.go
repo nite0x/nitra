@@ -14,8 +14,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 const desktopProtocol = 1

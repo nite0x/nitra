@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"worktree-hub/internal/terminal"
+	"github.com/nite0x/nitra/internal/terminal"
 )
 
 func freeBrowserPort(t *testing.T) int {

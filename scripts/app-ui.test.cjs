@@ -509,7 +509,7 @@ test('send shortcut settings save immediately on selection and revert on failure
   h.click('#sendShortcutGroup input[value="ctrlEnter"]');
   await settle();
   assert.equal(selectedShortcut(), 'ctrlEnter');
-  assert.equal(h.window.YoluChatInput.current(), 'ctrlEnter');
+  assert.equal(h.window.NitraChatInput.current(), 'ctrlEnter');
   assert.match(h.$('#chatInputStatus').textContent, /已保存并应用/);
   const save = h.requests.find(r => r.url === '/api/settings/chat-input');
   assert.deepEqual(save.body, {send_shortcut:'ctrlEnter'});
@@ -520,7 +520,7 @@ test('send shortcut settings save immediately on selection and revert on failure
   h.setIntercept(url => url === '/api/settings/chat-input' ? {ok:false,json:async()=>({error:'Save failed'})} : undefined);
   h.click('#sendShortcutGroup input[value="enter"]');
   await settle();
-  assert.equal(h.window.YoluChatInput.current(), 'ctrlEnter');
+  assert.equal(h.window.NitraChatInput.current(), 'ctrlEnter');
   assert.equal(selectedShortcut(), 'ctrlEnter');
   assert.equal(h.$('#chatInputError').hidden, false);
   assert.match(h.$('#chatInputError').textContent, /Save failed/);
@@ -537,13 +537,13 @@ test('appearance palettes apply immediately with rollback on failure, and langua
   h.click('#colorThemeGroup input[value="dark"]');
   await settle();
   assert.equal(selectedTheme(), 'dark');
-  assert.equal(h.window.YoluTheme.current(), 'dark');
+  assert.equal(h.window.NitraTheme.current(), 'dark');
   assert.match(h.$('#appearanceStatus').textContent, /已保存/);
   assert.deepEqual(h.requests.findLast(r => r.url === '/api/settings/appearance').body, {color_theme:'dark'});
   h.setIntercept(url => url === '/api/settings/appearance' ? {ok:false,json:async()=>({error:'Palette write failed'})} : undefined);
   h.click('#colorThemeGroup input[value="light"]');
   await settle();
-  assert.equal(h.window.YoluTheme.current(), 'dark');
+  assert.equal(h.window.NitraTheme.current(), 'dark');
   assert.equal(selectedTheme(), 'dark');
   assert.equal(h.$('#appearanceError').hidden, false);
   assert.match(h.$('#appearanceError').textContent, /Palette write failed/);
@@ -2823,14 +2823,14 @@ test('Cloud conversations appear in Cloud environments below recent and projects
   assert.match(nav.$(row).textContent,/Codex Cloud · apix/);
 });
 
-test('project group ordering defaults to Yolu, preserves hidden slots and survives reopening', async t => {
+test('project group ordering defaults to Nitra, preserves hidden slots and survives reopening', async t => {
   const host = pageHost(t);
   async function open(projectOrder) {
     const nav = await harness(t,false,{pageHost:host.window,projectOrder});
-    nav.data.projects.push({id:'yolu',name:'yolu',path:'/repo/yolu',worktrees:[]});
+    nav.data.projects.push({id:'nitra',name:'nitra',path:'/repo/nitra',worktrees:[]});
     nav.sessions.push(
       {id:'backend-session',name:'Backend planning',cwd:'/repo/backend',primary_project_id:'backend'},
-      {id:'yolu-session',name:'Yolu review',cwd:'/repo/yolu',primary_project_id:'yolu'},
+      {id:'nitra-session',name:'Nitra review',cwd:'/repo/nitra',primary_project_id:'nitra'},
     );
     const post = data => nav.window.dispatchEvent(new nav.window.MessageEvent('message',{source:host.window,origin:'http://localhost:4317',data}));
     post({type:'workhub:page-navigation'});
@@ -2841,15 +2841,15 @@ test('project group ordering defaults to Yolu, preserves hidden slots and surviv
   const names = nav => [...nav.document.querySelectorAll('[data-collection="project"] .session-workspace-name')].map(node => node.textContent);
   const project = (nav, name) => nav.$(`[data-collection="project"][aria-label="${name}"]`);
   const nav = await open();
-  assert.deepEqual(names(nav),['yolu','App','Backend']);
+  assert.deepEqual(names(nav),['nitra','App','Backend']);
   project(nav,'Backend').querySelector('[data-conversation-group-toggle]').click();
   const list = nav.$('#sessionBrowserList');
   const box = (top,bottom) => ({left:0,right:280,top,bottom,height:bottom-top});
   list.getBoundingClientRect = () => box(0,250);
-  project(nav,'yolu').getBoundingClientRect = () => box(0,65);
+  project(nav,'nitra').getBoundingClientRect = () => box(0,65);
   project(nav,'App').getBoundingClientRect = () => box(75,140);
   project(nav,'Backend').getBoundingClientRect = () => box(150,182);
-  const source = project(nav,'yolu').querySelector('[data-project-reorder]');
+  const source = project(nav,'nitra').querySelector('[data-project-reorder]');
   const pointer = (node, type, y) => {
     const event = new nav.window.MouseEvent(type,{bubbles:true,cancelable:true,clientX:50,clientY:y});
     Object.defineProperty(event,'pointerId',{value:1});
@@ -2861,41 +2861,41 @@ test('project group ordering defaults to Yolu, preserves hidden slots and surviv
   pointer(list,'pointermove',188);
   assert.equal(project(nav,'Backend').dataset.projectDrop,'after');
   pointer(list,'pointercancel',188);
-  assert.deepEqual(names(nav),['yolu','App','Backend']);
+  assert.deepEqual(names(nav),['nitra','App','Backend']);
   assert.equal(nav.$('[data-project-drop], [data-project-dragging]'),null);
   pointer(source,'pointerdown',10);
   pointer(list,'pointermove',188);
   assert.equal(project(nav,'Backend').dataset.projectDrop,'after');
   pointer(list,'pointerup',188);
-  assert.deepEqual(names(nav),['App','Backend','yolu']);
+  assert.deepEqual(names(nav),['App','Backend','nitra']);
   assert.equal(project(nav,'Backend').querySelector('[data-conversation-group-toggle]').getAttribute('aria-expanded'),'false');
-  const movedTitle = project(nav,'yolu').querySelector('[data-project-reorder]');
+  const movedTitle = project(nav,'nitra').querySelector('[data-project-reorder]');
   const click = () => movedTitle.dispatchEvent(new nav.window.MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
   click();
   assert.equal(movedTitle.getAttribute('aria-expanded'),'true');
   movedTitle.dispatchEvent(new nav.window.Event('pointerdown',{bubbles:true}));
   click();
-  assert.equal(project(nav,'yolu').querySelector('[data-project-reorder]').getAttribute('aria-expanded'),'false');
+  assert.equal(project(nav,'nitra').querySelector('[data-project-reorder]').getAttribute('aria-expanded'),'false');
   assert.equal(nav.$('[data-project-drop], [data-project-dragging]'),null);
 
   nav.input('#sessionBrowserSearch','billing');
   assert.deepEqual(names(nav),['App']);
   assert.equal(nav.$('[data-project-reorder]'),null);
   nav.input('#sessionBrowserSearch','review');
-  assert.deepEqual(names(nav),['App','yolu']);
+  assert.deepEqual(names(nav),['App','nitra']);
   const title = project(nav,'App').querySelector('[data-project-reorder]');
   title.focus();
   title.dispatchEvent(new nav.window.KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true,cancelable:true}));
-  assert.deepEqual(names(nav),['yolu','App']);
+  assert.deepEqual(names(nav),['nitra','App']);
   assert.equal(nav.document.activeElement,project(nav,'App').querySelector('[data-conversation-group-toggle]'));
   nav.input('#sessionBrowserSearch','');
-  assert.deepEqual(names(nav),['yolu','Backend','App']);
+  assert.deepEqual(names(nav),['nitra','Backend','App']);
   await settle();
   const writes = nav.requests.filter(request => request.url === '/api/settings/conversation-project-order');
   assert.equal(writes.length,2);
   assert.equal(writes[1].options.method,'PUT');
   const reopened = await open(writes[1].body.order);
-  assert.deepEqual(names(reopened),['yolu','Backend','App']);
+  assert.deepEqual(names(reopened),['nitra','Backend','App']);
 });
 
 test('grouped navigation expands in five-row steps, resets the preview and shares one list with independent conversations', async t => {
@@ -3465,7 +3465,7 @@ test('directory scan invalidates results on input changes and retains failed sca
 test('resource icons edit only the active detail, persist without browser storage and retain failed drafts', async t => {
   const saved = {local:{icons:{'project:app':{icon:'code',color:'theme'}}}};
   const h = await harness(t, false, {pins:saved, storageUnavailable:true});
-  assert.equal(h.$('#conversationShortcuts, #shortcutIconSettings, #openYoluAssistant'), null);
+  assert.equal(h.$('#conversationShortcuts, #shortcutIconSettings, #openNitraAssistant'), null);
   const trigger = h.$('.project-detail-title [data-resource-icon-edit]') || h.$('.project-detail-heading [data-resource-icon-edit]');
   trigger.focus();trigger.click();await settle();
   assert(h.$('.shortcut-icon-dialog').open);
@@ -3507,7 +3507,7 @@ test('creation directory choices show primary repositories and search all roots 
         {path: '/workspaces/wt-gamma', branch: 'codex/feature-a'},
       ],
     },
-    {id: 'yolu', name: 'yolu', path: '/repos/yolu', worktrees: [{path: '/repos/yolu', branch: 'main'}]},
+    {id: 'nitra', name: 'nitra', path: '/repos/nitra', worktrees: [{path: '/repos/nitra', branch: 'main'}]},
     {id: 'mcp', name: 'noah-mind-mcp', path: '/repos/mcp', worktrees: [{path: '/repos/mcp', branch: 'main'}]},
     {id: 'svc', name: 'noah-mind-svc', path: '/repos/svc', worktrees: [{path: '/repos/svc', branch: 'main'}]},
   ];

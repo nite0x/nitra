@@ -89,7 +89,7 @@ function VisualizationCard({path, title}: {path: string; title?: string}) {
   useEffect(() => {
     if (!open || !src) return;
     const receive = (event: MessageEvent) => {
-      if (event.origin !== "null" || event.source !== frame.current?.contentWindow || event.data?.type !== "yolu-visualization") return;
+      if (event.origin !== "null" || event.source !== frame.current?.contentWindow || event.data?.type !== "nitra-visualization") return;
       if (event.data.unavailable === true) setResult("unavailable");
       else if (typeof event.data.height === "number" && Number.isFinite(event.data.height)) {
         const height = Math.max(80, Math.min(1200, event.data.height));

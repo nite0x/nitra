@@ -12,7 +12,7 @@ import (
 func TestAppearancePersistsAcrossPortsEnvironmentsAndPageKinds(t *testing.T) {
 	a := testApp(t)
 	if a.uiColorTheme() != "mint" {
-		t.Fatal("installations without a saved choice should use the Yolu mint palette")
+		t.Fatal("installations without a saved choice should use the Nitra mint palette")
 	}
 	for _, theme := range []string{"classic", "light", "dark", "system", "mint"} {
 		if code, raw := call(t, a, "PUT", "/api/settings/appearance", map[string]string{"color_theme": theme}); code != http.StatusOK {

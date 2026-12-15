@@ -37,7 +37,7 @@ bash scripts/run.sh --headless --listen 127.0.0.1:4317 \
   --data /path/to/test-data --root /path/to/test-worktrees
 ```
 
-Open `http://127.0.0.1:4317`. The script builds both frontend bundles before building and running `bin/yolu`. An installed or separately built Go binary can use the same flags. The primary `--listen` address accepts loopback addresses. Enable the separate LAN listener through **Settings → Connections and access → Browser access**. It defaults to port `4318` and serves the same embedded UI, API and terminal streams after pairing.
+Open `http://127.0.0.1:4317`. The script builds both frontend bundles before building and running `bin/nitra`. An installed or separately built Go binary can use the same flags. The primary `--listen` address accepts loopback addresses. Enable the separate LAN listener through **Settings → Connections and access → Browser access**. It defaults to port `4318` and serves the same embedded UI, API and terminal streams after pairing.
 
 The desktop DEB and AppImage packages include browser access through their existing Go sidecar. The desktop handshake continues to discover the primary loopback endpoint. Browser access configuration is saved atomically to `browser-access.json` in the application data directory with owner-only file permissions, independently of environment metadata exports. Startup restores an enabled listener. A port conflict leaves the desktop endpoint available and appears in Settings for correction.
 
@@ -149,8 +149,8 @@ Core CI and each native desktop packaging job run the pinned `govulncheck` comma
 Core CI also runs the isolated conversation workflow and race checks:
 
 ```bash
-go build -o bin/yolu-backend .
-node scripts/desktop-workflow-smoke.mjs bin/yolu-backend
+go build -o bin/nitra-backend .
+node scripts/desktop-workflow-smoke.mjs bin/nitra-backend
 go test -race ./internal/acp ./internal/codex ./internal/store ./internal/project \
   ./internal/session ./internal/terminal ./internal/execution ./internal/app \
   ./internal/issue ./internal/task
@@ -163,7 +163,7 @@ These checks use temporary repositories, local Git remotes, separate data direct
 Core checks run `node scripts/engram-core/test.mjs` in an independent job. This
 uses the packaging source lock, validates the pinned Engram protocol and legacy
 store compatibility, then runs the real MCP-to-SQLite integration with
-`YOLU_TEST_ENGRAM_CORE` and `YOLU_REQUIRE_ENGRAM_CORE=1`. A missing core fails this
+`NITRA_TEST_ENGRAM_CORE` and `NITRA_REQUIRE_ENGRAM_CORE=1`. A missing core fails this
 gate. Local `go test` retains the optional integration skip; use the script to
 exercise the required path without building a desktop installer.
 
@@ -172,15 +172,15 @@ exercise the required path without building a desktop installer.
 ```bash
 npx playwright install --with-deps chromium
 npm run build
-go build -o bin/yolu-browser-backend .
-YOLU_TEST_BINARY="$PWD/bin/yolu-browser-backend" npm run browser:test
+go build -o bin/nitra-browser-backend .
+NITRA_TEST_BINARY="$PWD/bin/nitra-browser-backend" npm run browser:test
 ```
 
 These Linux/macOS tests start an isolated backend with temporary Git repositories,
 SQLite data and the deterministic Codex daemon fixture. They exercise draft
 retention, split panes, navigation, offline editing, approval recovery and narrow
 layouts in Chromium. They do not send model requests. To use an existing Chromium
-installation, set `YOLU_BROWSER_EXECUTABLE` to its absolute path. Native title-bar
+installation, set `NITRA_BROWSER_EXECUTABLE` to its absolute path. Native title-bar
 commands and platform webview differences still require desktop verification.
 The suite runs at most two test files concurrently to bound the independent
 Chromium and backend processes, keeping operation deadlines and assertions intact
@@ -199,8 +199,8 @@ A Linux x64 lifecycle example after preparing/building the corresponding artifac
 
 ```bash
 node scripts/desktop-smoke.mjs \
-  src-tauri/binaries/yolu-backend-x86_64-unknown-linux-gnu \
-  src-tauri/target/debug/yolu
+  src-tauri/binaries/nitra-backend-x86_64-unknown-linux-gnu \
+  src-tauri/target/debug/nitra
 ```
 
 Use the actual host path if building into a target-specific directory. Adapt the binary suffix and target triple for other platforms. The smoke checks cover backend startup, authentication, reuse, path conflicts, safe shutdown and retained data. `desktop-workflow-smoke.mjs` can retain its isolated sample with `--keep`; stop that backend when inspection is complete.
@@ -237,15 +237,15 @@ npm run desktop:package -- --debug
 
 The version in `package.json` is authoritative. Tauri reads it directly; `src-tauri/Cargo.toml` must match. Commit the corresponding `Cargo.lock` update when changing a version. The backend identity combines the application version with a source fingerprint.
 
-Output is collected under `dist/desktop/<version>/<target>/release/`, or `debug/` for debug packages. It includes installers, the English README, `GUIDE.md`, `DEVELOPMENT.md`, `MIGRATION.md`, `yolu.png`, `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `release.json` and `SHA256SUMS`. Exported documentation links are rewritten to exported files or the source commit. The installer also carries project and third-party license texts.
+Output is collected under `dist/desktop/<version>/<target>/release/`, or `debug/` for debug packages. It includes installers, the English README, `GUIDE.md`, `DEVELOPMENT.md`, `MIGRATION.md`, `nitra.png`, `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `release.json` and `SHA256SUMS`. Exported documentation links are rewritten to exported files or the source commit. The installer also carries project and third-party license texts.
 
-Actions uploads Linux DEB and AppImage as separate downloads, named `yolu-x86_64-unknown-linux-gnu-deb` and `yolu-x86_64-unknown-linux-gnu-appimage`. Each includes the shared documents and its own `release.json` and `SHA256SUMS`, covering only that download's files.
+Actions uploads Linux DEB and AppImage as separate downloads, named `nitra-x86_64-unknown-linux-gnu-deb` and `nitra-x86_64-unknown-linux-gnu-appimage`. Each includes the shared documents and its own `release.json` and `SHA256SUMS`, covering only that download's files.
 
-Windows releases additionally include `Upgrade.cmd`, `Upgrade-Yolu.ps1` and `yolu-upgrade.exe`. The upgrade script verifies the complete release, safely stops the default backend, backs up application data and installed files, verifies database backup hashes, then installs. It does not relocate repositories, worktrees or Codex history.
+Windows releases additionally include `Upgrade.cmd`, `Upgrade-Nitra.ps1` and `nitra-upgrade.exe`. The upgrade script verifies the complete release, safely stops the default backend, backs up application data and installed files, verifies database backup hashes, then installs. It does not relocate repositories, worktrees or Codex history.
 
 ### Engram Core sidecar
 
-The [source lock](../scripts/engram-core/upstream.json) records the official Engram repository, release tag and exact commit. The build verifies the tag's commit in a temporary checkout, copies the Yolu-owned adapter to `cmd/engram-core`, and builds that package with its linked Go dependencies. Tauri receives the tested executable and its separate license notices through a packaging-only configuration. The checkout is removed after compilation and the staging directory is removed after the packaging attempt. `release.json` records the Core protocol version and upstream revision.
+The [source lock](../scripts/engram-core/upstream.json) records the official Engram repository, release tag and exact commit. The build verifies the tag's commit in a temporary checkout, copies the Nitra-owned adapter to `cmd/engram-core`, and builds that package with its linked Go dependencies. Tauri receives the tested executable and its separate license notices through a packaging-only configuration. The checkout is removed after compilation and the staging directory is removed after the packaging attempt. `release.json` records the Core protocol version and upstream revision.
 
 The Core takes an absolute `--data-dir` and one versioned JSON request on stdin, returns one JSON response on stdout, and exits. The host supplies the project and, for saves, the session and stable operation ID. Packaging runs the target executable, so its target architecture must be runnable on the build machine. The compatibility check exercises save, search, cross-project isolation, exact retries, conflicting retries, and reading and writing a database created by Engram v3.7.1. That fixture was generated from the official `engram_3.7.1_darwin_amd64.tar.gz` with a synthetic observation, normalized to a placeholder workspace path, and checked with SQLite `integrity_check`. Subsequent upgrades should also test a database created by the last shipped Core before changing the lock.
 
@@ -255,9 +255,9 @@ The Core takes an absolute `--data-dir` and one versioned JSON request on stdin,
 npm run desktop:package -- --preview
 ```
 
-Preview packages are macOS-only and use `Yolu Preview` with application ID `dev.work-hub.desktop.preview`. Output uses `release-preview/` or `debug-preview/`. Finder launches use independent `data/` and `workspaces/` under `~/Library/Application Support/dev.work-hub.desktop.preview/`.
+Preview packages are macOS-only and use `Nitra Preview` with application ID `dev.work-hub.desktop.preview`. Output uses `release-preview/` or `debug-preview/`. Finder launches use independent `data/` and `workspaces/` under `~/Library/Application Support/dev.work-hub.desktop.preview/`.
 
-Keep the preview separate from `/Applications/Yolu.app`. Preview `--stop` and `--backend-info` commands require an explicit `--data` so a diagnostic cannot accidentally operate on the normal backend.
+Keep the preview separate from `/Applications/Nitra.app`. Preview `--stop` and `--backend-info` commands require an explicit `--data` so a diagnostic cannot accidentally operate on the normal backend.
 
 ## Signing and publication
 
@@ -272,7 +272,7 @@ This rejects missing signing credentials, a dirty/untracked source tree and `--d
 | Platform | Local configuration | Additional CI secrets |
 | --- | --- | --- |
 | macOS | Developer ID certificate in the keychain; `APPLE_SIGNING_IDENTITY`; notarization via `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`, or `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_KEY_PATH` | `APPLE_CERTIFICATE` (base64 P12), `APPLE_CERTIFICATE_PASSWORD`, signing identity and the Apple ID notarization secrets used by the workflow |
-| Windows | Code-signing certificate in the current user's certificate store; `YOLU_WINDOWS_CERTIFICATE_THUMBPRINT` | `WINDOWS_CERTIFICATE` (base64 PFX), `WINDOWS_CERTIFICATE_PASSWORD`; the workflow imports the certificate and supplies its thumbprint |
+| Windows | Code-signing certificate in the current user's certificate store; `NITRA_WINDOWS_CERTIFICATE_THUMBPRINT` | `WINDOWS_CERTIFICATE` (base64 PFX), `WINDOWS_CERTIFICATE_PASSWORD`; the workflow imports the certificate and supplies its thumbprint |
 
 The old Windows thumbprint variable `WORK_HUB_WINDOWS_CERTIFICATE_THUMBPRINT` remains a fallback. Windows signing uses SHA-256 and a timestamp. Hardware tokens or external signing services need separate `signCommand` configuration; the current workflow does not configure them. Never commit certificates, private keys or signing passwords.
 
@@ -282,17 +282,17 @@ See Tauri's [macOS signing](https://v2.tauri.app/distribute/sign/macos/) and [Wi
 
 The full Web/Chat suite runs in Core checks for branch commits. Manual packaging runs type checks, packaging contracts, the Go vulnerability scan, backend upgrade safety tests, Rust launcher tests and native lifecycle/installer checks. Tag builds also repeat the full Web/Chat suite on the native runners. Successful jobs upload Actions artifacts. GitHub Releases are published separately.
 
-Use the [release checklist](open-source-release.md) to record the actual target commit, artifacts, signing status and native results before publication. Yolu has no automatic update server or in-app updater.
+Use the [release checklist](open-source-release.md) to record the actual target commit, artifacts, signing status and native results before publication. Nitra has no automatic update server or in-app updater.
 
 ## Legacy Windows Go host
 
-`scripts/build-desktop.sh` and `scripts/install-desktop.ps1` are retained compatibility tools for the earlier Go/WebView2 host. They are not the current Tauri release pipeline. The script builds `bin/windows-amd64/Yolu.exe`, its Linux WSL helper and `Install.cmd`/`Install.ps1`.
+`scripts/build-desktop.sh` and `scripts/install-desktop.ps1` are retained compatibility tools for the earlier Go/WebView2 host. They are not the current Tauri release pipeline. The script builds `bin/windows-amd64/Nitra.exe`, its Linux WSL helper and `Install.cmd`/`Install.ps1`.
 
-The legacy installation directory remains `%LOCALAPPDATA%\Programs\WorktreeHub`; business data remains `%LOCALAPPDATA%\WorktreeHub`. Do not confuse that layout with the current NSIS default `%LOCALAPPDATA%\Yolu`. See the [migration guide](brand/yolu/migration.md) before mixing an older script installation with a Tauri installation.
+The legacy installation directory remains `%LOCALAPPDATA%\Programs\WorktreeHub`; business data remains `%LOCALAPPDATA%\nitra-data`. Do not confuse that layout with the current NSIS default `%LOCALAPPDATA%\Nitra`. See the [migration guide](brand/nitra/migration.md) before mixing an older script installation with a Tauri installation.
 
 ## Design and brand resources
 
-Follow the [brand reference](brand/yolu/README.md) and regenerate platform assets with `npm run brand:icons` after editing `web/yolu.svg`.
+Follow the [brand reference](brand/nitra/README.md) and regenerate platform assets with `npm run brand:icons` after editing `web/nitra.svg`.
 
 
 ## Shared UI implementation
@@ -319,12 +319,12 @@ The ACP lifecycle parity test runs the same create, stream, approval, replay, ma
 ```bash
 go test ./internal/acp ./internal/agy ./internal/cursor ./internal/session ./internal/execution
 npm run chat:test
-YOLU_TEST_BINARY=bin/yolu npm run browser:test
+NITRA_TEST_BINARY=bin/nitra npm run browser:test
 ```
 
 An explicit opt-in check uses the installed and authenticated Cursor Agent for real file read/write, native history after a fresh service connection, contextual continuation and cancellation. It makes small model requests in a temporary Git worktree:
 
 ```bash
-YOLU_TEST_CURSOR_TURN=1 go test ./internal/session \
+NITRA_TEST_CURSOR_TURN=1 go test ./internal/session \
   -run '^TestInstalledCursorConversationLifecycle$' -count=1 -v -timeout 6m
 ```

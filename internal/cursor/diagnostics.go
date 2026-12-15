@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
 type Diagnostics = acp.Diagnostics

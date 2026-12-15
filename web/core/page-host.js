@@ -1,5 +1,5 @@
 'use strict';
-var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
+var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
 
 // Retained React roots stay in place while the layout tree changes their geometry.
 (() => {
@@ -205,7 +205,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
 
   const isDirectMainRoute = route => !!window.WorkHubLayout.isDirectMainRoute?.(route);
   function defaultDirectTitle(route) {
-    if (route.startsWith('/assistant')) return uiText("Yolu 助手");
+    if (route.startsWith('/assistant')) return uiText("Nitra 助手");
     if (route.startsWith('/projects')) return uiText("项目");
     if (route.startsWith('/runs')) return uiText("运行中心");
     if (route.startsWith('/tasks')) return uiText("任务");
@@ -416,9 +416,9 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
         const url = new URL(location.href);
         url.searchParams.delete('environment');
         url.hash = '/sessions';
-        if (!restoringVisit) history.replaceState({...history.state, yoluNavigation:{id:historyID, index:Math.max(0, visitIndex)}}, '', url);
+        if (!restoringVisit) history.replaceState({...history.state, nitraNavigation:{id:historyID, index:Math.max(0, visitIndex)}}, '', url);
         appliedURL = location.href;
-        document.title = uiText("对话") + ' · Yolu';
+        document.title = uiText("对话") + ' · Nitra';
       }
       return;
     }
@@ -437,11 +437,11 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
         visitIndex = visits.length;
       }
       visits[visitIndex] = {key, snapshot:snapshotCopy, pageID:page.id, initialLanding:!!page.initialLanding};
-      const state = {...history.state, yoluNavigation:{id:historyID, index:visitIndex}};
+      const state = {...history.state, nitraNavigation:{id:historyID, index:visitIndex}};
       history[changed && visitIndex > 0 ? 'pushState' : 'replaceState'](state, '', url);
     }
     appliedURL = location.href;
-    document.title = snapshot.title + ' · Yolu';
+    document.title = snapshot.title + ' · Nitra';
   }
 
   function currentPage() {
@@ -666,7 +666,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
       projectId: snap.terminal?.projectID || snap.conversation?.session?.primary_project_id || (scope.kind === 'project' ? scope.id : undefined),
       sessionId: snap.conversation?.session?.id,
       cwd: snap.terminal?.cwd || snap.conversation?.session?.cwd || snap.conversation?.creationDirectory || snap.conversation?.directory || undefined,
-      yoluAssistant: !!(snap.conversation?.creatingYoluAssistant || snap.conversation?.session?.yolu_assistant),
+      nitraAssistant: !!(snap.conversation?.creatingNitraAssistant || snap.conversation?.session?.yolu_assistant),
       cloud: snap.conversation?.session?.provider === 'codex-cloud',
       scope,
     };
@@ -685,7 +685,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
   }
 
   function draftConversationSnapshot(context) {
-    const canInherit = !context?.yoluAssistant && !context?.cloud;
+    const canInherit = !context?.nitraAssistant && !context?.cloud;
     const hasProject = canInherit && !!context?.projectId;
     const env = context?.environment || 'local';
     const scope = hasProject ? {kind: 'project', id: context.projectId, environment: env} : {kind: 'all'};
@@ -725,7 +725,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
       }
       const page = panePages.get(pane.id);
       if (!page) return {paneId: pane.id, label: uiText("对话")};
-      const title = page.snapshot.conversation?.creating && !page.snapshot.draftTitle && !page.snapshot.conversation.creatingYoluAssistant
+      const title = page.snapshot.conversation?.creating && !page.snapshot.draftTitle && !page.snapshot.conversation.creatingNitraAssistant
         ? uiText("新对话 {0}", index + 1)
         : page.snapshot.title;
       return {paneId: pane.id, label: [title, page.snapshot.context].filter(Boolean).join(' · ')};
@@ -1159,7 +1159,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
     }
     if (event.altKey && event.shiftKey && !event.metaKey && !event.ctrlKey && event.code === 'KeyY') {
       event.preventDefault();
-      openPage({route:'/assistant', environment:'local', title:uiText("Yolu 助手")}, true);
+      openPage({route:'/assistant', environment:'local', title:uiText("Nitra 助手")}, true);
       return;
     }
     if (event.key === 'Escape' && (store.getInteraction().draggingPaneId || externalDrag)) {
@@ -1319,7 +1319,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
           if (!title || directMain.snapshot.title === title) return;
           directMain.snapshot = {...directMain.snapshot, title};
           if (directMain.visible) {
-            document.title = title + ' · Yolu';
+            document.title = title + ' · Nitra';
             search.remember(directMain.snapshot);
           }
         },
@@ -1981,7 +1981,7 @@ var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.t
   });
 
   function followURL() {
-    const destination = history.state?.yoluNavigation;
+    const destination = history.state?.nitraNavigation;
     if (destination?.id === historyID && destination.index !== visitIndex && visits[destination.index]) {
       const previous = visitIndex, visit = visits[destination.index];
       historyPending = false;

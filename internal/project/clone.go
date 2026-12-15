@@ -8,9 +8,9 @@ import (
 	"path"
 	"strings"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func validCloneSource(source string) bool {

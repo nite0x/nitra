@@ -45,11 +45,11 @@ func (i *Inspector) Begin(session, purpose, method string, params map[string]any
 		if text == plan.Text() {
 			entry.Fragments = append(entry.Fragments, plan.Fragments...)
 		} else {
-			entry.Fragments = append(entry.Fragments, Fragment{"yolu", "context", 1, text, "developerInstructions"})
+			entry.Fragments = append(entry.Fragments, Fragment{"nitra", "context", 1, text, "developerInstructions"})
 		}
 	}
 	if text, _ := params["baseInstructions"].(string); text != "" {
-		entry.Fragments = append(entry.Fragments, Fragment{"yolu", FeatureFor(text), 1, text, "baseInstructions"})
+		entry.Fragments = append(entry.Fragments, Fragment{"nitra", FeatureFor(text), 1, text, "baseInstructions"})
 	}
 	if ctx, ok := params["additionalContext"].(map[string]any); ok {
 		keys := make([]string, 0, len(ctx))
@@ -59,12 +59,12 @@ func (i *Inspector) Begin(session, purpose, method string, params map[string]any
 		sort.Strings(keys)
 		for _, key := range keys {
 			if value, ok := ctx[key].(map[string]string); ok {
-				entry.Fragments = append(entry.Fragments, Fragment{"yolu", key, 1, value["value"], "additionalContext." + key})
+				entry.Fragments = append(entry.Fragments, Fragment{"nitra", key, 1, value["value"], "additionalContext." + key})
 			}
 		}
 	}
 	if text, _ := params["prompt"].(string); text != "" {
-		entry.Fragments = append(entry.Fragments, Fragment{"yolu", "voice", 1, text, "prompt"})
+		entry.Fragments = append(entry.Fragments, Fragment{"nitra", "voice", 1, text, "prompt"})
 	}
 	if input := params["input"]; input != nil {
 		// Only textual input is retained; image/base64 content is not prompt text.

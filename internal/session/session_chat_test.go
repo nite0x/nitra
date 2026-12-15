@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 type fakeLiveClient struct {
@@ -304,7 +304,7 @@ func TestTerminalReappearingDoesNotInterruptPageTurn(t *testing.T) {
 	// The old process watcher interrupted at its next one-second tick.
 	select {
 	case <-a.ChatFor("session").finished:
-		t.Fatal("opening a terminal interrupted the Yolu turn")
+		t.Fatal("opening a terminal interrupted the Nitra turn")
 	case <-time.After(1200 * time.Millisecond):
 	}
 	c.event("turn/completed", map[string]any{"turn": map[string]any{"id": "turn", "status": "completed"}})

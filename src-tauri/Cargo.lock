@@ -4577,7 +4577,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "yolu-desktop"
+name = "nitra-desktop"
 version = "0.1.0"
 dependencies = [
  "serde",

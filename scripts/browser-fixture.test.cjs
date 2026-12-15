@@ -6,7 +6,7 @@ const path = require('node:path');
 const {protocol} = require('./fixtures/desktop-codex.cjs');
 
 test('provider snapshot readers see complete JSON even during a write truncation interval', t => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yolu-fixture-atomic-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nitra-fixture-atomic-'));
   t.after(() => fs.rmSync(directory, {recursive:true,force:true}));
   const file = path.join(directory, 'provider.json');
   const log = path.join(directory, 'rpc.log');

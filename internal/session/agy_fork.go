@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func (a *Service) forkBindings(source, target string) ([]model.SessionProjectBinding, error) {

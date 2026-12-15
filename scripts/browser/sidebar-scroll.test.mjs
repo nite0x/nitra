@@ -7,10 +7,10 @@ import {startBrowserApp} from '../fixtures/browser-app.mjs';
 // Layout and scroll clamping are browser behavior; fixed-height jsdom fixtures
 // cannot catch visible rows being evicted or windows oscillating in tall views.
 test('sidebar scrolling retains visible rows through batch loading and window shifts', {timeout:90000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Set YOLU_TEST_BINARY to the built Go executable.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
-  const browser = await (process.env.YOLU_WEBKIT ? webkit : chromium).launch({headless:true, ...(!process.env.YOLU_WEBKIT && process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await (process.env.NITRA_WEBKIT ? webkit : chromium).launch({headless:true, ...(!process.env.NITRA_WEBKIT && process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const state = await app.request('/api/state');
   for (const scenario of [

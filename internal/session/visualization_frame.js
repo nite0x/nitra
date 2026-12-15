@@ -27,7 +27,7 @@ window.lucide = {
 
 window.addEventListener('DOMContentLoaded', () => {
   window.lucide.createIcons();
-  const resize = () => parent.postMessage({type: 'yolu-visualization', height: Math.ceil(document.body.getBoundingClientRect().height)}, '*');
+  const resize = () => parent.postMessage({type: 'nitra-visualization', height: Math.ceil(document.body.getBoundingClientRect().height)}, '*');
   new ResizeObserver(resize).observe(document.body);
   resize();
 });

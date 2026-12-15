@@ -15,12 +15,12 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 const (
-	GrantEnv   = "YOLU_MEMORY_GRANT"
+	GrantEnv   = "NITRA_MEMORY_GRANT"
 	SearchTool = "memory_search"
 	SaveTool   = "memory_save"
 )
@@ -101,7 +101,7 @@ type Grant struct {
 	cancel    context.CancelFunc
 	binding   model.SessionProjectBinding
 	allowSave bool
-	session   string // Set only after Yolu publishes the saved session and its bindings.
+	session   string // Set only after Nitra publishes the saved session and its bindings.
 	operation string
 }
 
@@ -175,6 +175,7 @@ func (s *Service) Call(ctx context.Context, token string, call Call) (Result, *P
 	if g.ctx.Err() != nil {
 		return Result{}, &Problem{"forbidden", "This conversation's memory authorization is inactive"}
 	}
+	// Persisted Engram namespace. Changing this would hide existing project memories.
 	project := fmt.Sprintf("yolu-%x", sha256.Sum256([]byte(g.binding.ProjectID)))
 	req := coreRequest{Version: 1, Project: project}
 	var result Result

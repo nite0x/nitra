@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func Availability(settings model.TerminalSettings) model.TerminalAvailability {

@@ -58,7 +58,7 @@ func requestJSON(ctx context.Context, client *http.Client, method, url, token st
 		} else {
 			req.Header.Set("Authorization", token)
 		}
-		req.Header.Set("User-Agent", "Yolu/issue-source")
+		req.Header.Set("User-Agent", "Nitra/issue-source")
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}

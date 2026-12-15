@@ -41,7 +41,7 @@ func ReadQuota(ctx context.Context) ([]QuotaGroup, error) {
 	defer cancel()
 	// Keep startup diagnostics private and scoped to this query. The CLI's global
 	// log contains unrelated conversations and must never be sent to the browser.
-	log, err := os.CreateTemp("", "yolu-agy-quota-*.log")
+	log, err := os.CreateTemp("", "nitra-agy-quota-*.log")
 	if err != nil {
 		return nil, ErrQuotaCLI
 	}

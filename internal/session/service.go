@@ -9,16 +9,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/agentprompt"
-	"worktree-hub/internal/agy"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/cursor"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/memory"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/agy"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/cursor"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/memory"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 type Service struct {

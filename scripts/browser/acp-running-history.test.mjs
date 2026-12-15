@@ -5,14 +5,14 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser','desktop-chrome']) test(`${entry} keeps ACP history, live activity and line diffs coherent across pane changes`, {timeout:90000}, async t => {
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
   const {session} = await app.request('/api/sessions/new','POST',{provider:'cursor',project_id:app.project.id,cwd:app.repository,text:'Earlier saved turn',request_id:'earlier-acp',allow_shared:true});
   const base = '/api/sessions/'+session.id;
   await expect.poll(async () => (await app.request(base+'/chat')).status).toBe('completed');
   await app.request(base+'/chat','POST',{text:'[snapshot-edit]',request_id:'acp-edit',allow_shared:true});
   await expect.poll(async () => (await app.request(base+'/chat')).entries.some(e => e.kind==='change')).toBe(true);
-  const browser=await chromium.launch({headless:true,executablePath:process.env.YOLU_BROWSER_EXECUTABLE});
+  const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
   t.after(() => browser.close());
   const context=await browser.newContext({viewport:{width:1240,height:860},locale:'zh-CN'});
   if(entry==='desktop-chrome') await context.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
@@ -49,13 +49,13 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} keeps ACP histo
 });
 
 for (const entry of ['browser','desktop-chrome']) test(`${entry} clears a missed completion when reopening a pane after the run expires`, {timeout:60000}, async t => {
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
   const {session} = await app.request('/api/sessions/new','POST',{provider:'cursor',project_id:app.project.id,cwd:app.repository,text:'Keep this completed turn',request_id:'expired-acp',allow_shared:true});
   const base = '/api/sessions/'+session.id;
   await expect.poll(async () => (await app.request(base+'/chat')).status).toBe('completed');
   const completed = await app.request(base+'/chat');
-  const browser = await chromium.launch({headless:true,executablePath:process.env.YOLU_BROWSER_EXECUTABLE});
+  const browser = await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
   t.after(() => browser.close());
   const page = await browser.newPage({viewport:{width:1240,height:860},locale:'zh-CN'});
   if (entry==='desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});

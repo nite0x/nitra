@@ -7,15 +7,15 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
 // CLI aliases differ from ACP model IDs (for example auto versus default[]).
 // Read the exact supported values from ACP without sending a model prompt.
 func DiscoverCatalog(ctx context.Context, open func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)) (acp.OptionCatalog, error) {
-	dir, err := os.MkdirTemp("", "yolu-cursor-options-")
+	dir, err := os.MkdirTemp("", "nitra-cursor-options-")
 	if err != nil {
 		return acp.OptionCatalog{}, err
 	}
@@ -40,9 +40,9 @@ func DiscoverCatalog(ctx context.Context, open func(context.Context, ...string) 
 }
 
 // Option discovery may leave an empty native record on agents without a delete
-// operation. These private probes are never user conversations in Yolu's index.
+// operation. These private probes are never user conversations in Nitra's index.
 func IsOptionsDirectory(directory string) bool {
-	if !strings.HasPrefix(filepath.Base(directory), "yolu-cursor-options-") {
+	if !strings.HasPrefix(filepath.Base(directory), "nitra-cursor-options-") {
 		return false
 	}
 	parent := filepath.Dir(directory)

@@ -11,13 +11,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"worktree-hub/internal/assistant"
+	"github.com/nite0x/nitra/internal/assistant"
 )
 
 func assistantMCPGrant() (string, error) {
 	grant := os.Getenv(assistant.GrantEnv)
 	if grant == "" {
-		return "", errors.New("Yolu Assistant MCP tools require an active turn grant")
+		return "", errors.New("Nitra Assistant MCP tools require an active turn grant")
 	}
 	return grant, nil
 }
@@ -26,15 +26,15 @@ type assistantToolEnvelope map[string]any
 
 func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
-		Name:    "yolu_assistant",
-		Title:   "Yolu Personal Assistant",
+		Name:    "nitra_assistant",
+		Title:   "Nitra Personal Assistant",
 		Version: BuildVersion,
 	}, nil)
 
 	invoke := func(ctx context.Context, toolName string, input any) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		info, err := readDesktopService(dataDir)
 		if err != nil || !info.Ready {
-			return nil, nil, errors.New("could not reach the running Yolu assistant service")
+			return nil, nil, errors.New("could not reach the running Nitra assistant service")
 		}
 		rawIn, _ := json.Marshal(input)
 		body, _ := json.Marshal(assistant.ToolRequest{Tool: toolName, Input: rawIn})
@@ -46,7 +46,7 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 		req.Header.Set(assistant.GrantHeader, grant)
 		res, err := client.Do(req)
 		if err != nil {
-			return nil, nil, errors.New("Yolu assistant service did not respond")
+			return nil, nil, errors.New("Nitra assistant service did not respond")
 		}
 		defer res.Body.Close()
 		decoder := json.NewDecoder(io.LimitReader(res.Body, 4<<20))
@@ -55,7 +55,7 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 			if decoder.Decode(&problem) == nil && problem.Error != "" {
 				return nil, nil, errors.New(problem.Error)
 			}
-			return nil, nil, errors.New("Yolu rejected the assistant tool request")
+			return nil, nil, errors.New("Nitra rejected the assistant tool request")
 		}
 		var out assistantToolEnvelope
 		if err := decoder.Decode(&out); err != nil {
@@ -111,17 +111,17 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 	}
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "list_projects", Description: "List registered Yolu projects across execution environments.", Annotations: readOnly,
+		Name: "list_projects", Description: "List registered Nitra projects across execution environments.", Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listProjectsInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "list_projects", in)
 	})
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "get_project", Description: "Read a Yolu project's worktrees, branches, Git status, open_url and worktree_links.", Annotations: readOnly,
+		Name: "get_project", Description: "Read a Nitra project's worktrees, branches, Git status, open_url and worktree_links.", Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getProjectToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "get_project", in)
 	})
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "list_sessions", Description: "List conversations across Yolu with live running/waiting/failed status and open_url links.", Annotations: readOnly,
+		Name: "list_sessions", Description: "List conversations across Nitra with live running/waiting/failed status and open_url links.", Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listSessionsToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "list_sessions", in)
 	})
@@ -136,17 +136,17 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 		return invoke(ctx, "search_conversations", in)
 	})
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "list_tasks", Description: "List active Yolu tasks with status, stage and open_url links.", Annotations: readOnly,
+		Name: "list_tasks", Description: "List active Nitra tasks with status, stage and open_url links.", Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listTasksToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "list_tasks", in)
 	})
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "get_task", Description: "Read detailed context, subtasks, dependencies and linked conversations for a Yolu task.", Annotations: readOnly,
+		Name: "get_task", Description: "Read detailed context, subtasks, dependencies and linked conversations for a Nitra task.", Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getTaskToolInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "get_task", in)
 	})
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "list_issues", Description: "Search cached external issues synced into Yolu.", Annotations: readOnly,
+		Name: "list_issues", Description: "Search cached external issues synced into Nitra.", Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in queryLimitInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "list_issues", in)
 	})

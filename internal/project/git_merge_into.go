@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // mergeIntoTarget revalidates both the branch and its checkout before publishing
@@ -84,7 +84,7 @@ func (a *Service) mergeInto(ctx context.Context, p model.Project, v GitOverview,
 			_, err = execution.GitOperation(ctx, targetPath, "-c", "merge.autoStash=false", "merge", "--ff-only", "--commit", "--no-squash", "--no-edit", "--no-autostash", "--no-overwrite-ignore", "--", commit)
 		} else {
 			// Compare-and-swap protects an unoccupied branch from concurrent updates.
-			_, err = execution.Git(ctx, p.Path, "update-ref", "-m", "worktree-hub: merge "+source.Branch+" into "+target.Name, target.Ref, commit, target.Commit)
+			_, err = execution.Git(ctx, p.Path, "update-ref", "-m", "nitra: merge "+source.Branch+" into "+target.Name, target.Ref, commit, target.Commit)
 		}
 	}
 	if err != nil {
@@ -97,7 +97,7 @@ func (a *Service) mergeInto(ctx context.Context, p model.Project, v GitOverview,
 }
 
 func (a *Service) prepareMergeInto(ctx context.Context, p model.Project, source model.Worktree, target GitBranch) (commit, output string, resultErr error) {
-	path := platform.JoinWorkspacePath(p.CommonDir, "yolu-merge-"+model.NewID())
+	path := platform.JoinWorkspacePath(p.CommonDir, "nitra-merge-"+model.NewID())
 	if err := execution.Mkdir(ctx, path, 0700, false); err != nil {
 		return "", "", err
 	}

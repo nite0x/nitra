@@ -14,7 +14,7 @@ const quote = value => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 // Real HTTP, Git and SQLite with deterministic provider responses. No user
 // projects, authentication files or paid model requests are involved.
 export async function startBrowserApp(binary, fixtureRoot = os.tmpdir(), paths = {}) {
-  const directory = await realpath(await mkdtemp(path.join(fixtureRoot, 'yolu-browser-')));
+  const directory = await realpath(await mkdtemp(path.join(fixtureRoot, 'nitra-browser-')));
   const data = paths.data || path.join(directory, 'data');
   const worktrees = paths.worktrees || path.join(directory, 'worktrees');
   const repository = path.join(directory, 'repository');
@@ -50,7 +50,7 @@ export async function startBrowserApp(binary, fixtureRoot = os.tmpdir(), paths =
   };
   try {
     await run('/usr/bin/git', ['-C',repository,'init','-b','main']);
-    await run('/usr/bin/git', ['-C',repository,'config','user.name','Yolu Browser Test']);
+    await run('/usr/bin/git', ['-C',repository,'config','user.name','Nitra Browser Test']);
     await run('/usr/bin/git', ['-C',repository,'config','user.email','fixture@example.invalid']);
     await writeFile(path.join(repository,'README.md'), 'Browser regression fixture\n');
     await run('/usr/bin/git', ['-C',repository,'add','.']);

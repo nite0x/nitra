@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 type resourceIcon struct {

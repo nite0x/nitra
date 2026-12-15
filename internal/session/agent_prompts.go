@@ -9,10 +9,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"worktree-hub/internal/agentprompt"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 const agentInstructionsKey = "agent_instructions:v1"
@@ -114,7 +114,7 @@ func (a *Service) AgentPromptPreviewHandler(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		input.Provider = record.Provider
-		input.Assistant = record.YoluAssistant
+		input.Assistant = record.NitraAssistant
 		input.Cwd = record.Cwd
 		if input.Permission == "" {
 			input.Permission = record.Permission
@@ -134,7 +134,7 @@ func (a *Service) AgentPromptPreviewHandler(w http.ResponseWriter, r *http.Reque
 	if supported {
 		plan = agentprompt.Conversation(user, input.Assistant)
 		if a.TrackBackground != nil && a.Execution.Remote == nil && !a.Execution.ReadOnlySessions {
-			plan.Fragments = append(plan.Fragments, agentprompt.Fragment{Owner: "yolu", Feature: "background", Version: 1, Text: agentprompt.Background, Destination: "additionalContext.yolu-background"})
+			plan.Fragments = append(plan.Fragments, agentprompt.Fragment{Owner: "nitra", Feature: "background", Version: 1, Text: agentprompt.Background, Destination: "additionalContext.nitra-background"})
 		}
 		bindings := input.Bindings
 		if input.Session == "" && input.Cwd != "" {
@@ -145,12 +145,12 @@ func (a *Service) AgentPromptPreviewHandler(w http.ResponseWriter, r *http.Reque
 			bindings = append([]model.SessionProjectBinding{{Directory: input.Cwd, ProjectID: input.ProjectID, Role: "primary", Access: access}}, bindings...)
 		}
 		if len(bindings) > 0 {
-			plan.Fragments = append(plan.Fragments, agentprompt.Fragment{Owner: "yolu", Feature: "directories", Version: 1, Text: directoryPrompt(bindings, input.Permission), Destination: "additionalContext.yolu-directories"})
+			plan.Fragments = append(plan.Fragments, agentprompt.Fragment{Owner: "nitra", Feature: "directories", Version: 1, Text: directoryPrompt(bindings, input.Permission), Destination: "additionalContext.nitra-directories"})
 		}
 		if a.Memory != nil && a.Memory.Available() && len(a.AssistantMCP) > 0 && a.Execution.Remote == nil && !a.Execution.ReadOnlySessions && input.Permission != "full" {
 			for _, binding := range bindings {
 				if binding.Role == "primary" && binding.ProjectID != "" {
-					plan.Fragments = append(plan.Fragments, agentprompt.Fragment{Owner: "yolu", Feature: "memory", Version: 1, Text: agentprompt.Memory, Destination: "additionalContext.yolu-memory"})
+					plan.Fragments = append(plan.Fragments, agentprompt.Fragment{Owner: "nitra", Feature: "memory", Version: 1, Text: agentprompt.Memory, Destination: "additionalContext.nitra-memory"})
 					break
 				}
 			}

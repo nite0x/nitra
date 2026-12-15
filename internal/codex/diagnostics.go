@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 type DiagnosticCheck struct {
@@ -105,7 +105,7 @@ func diagnose(parent context.Context, openSessions func(context.Context) (Sessio
 		err = c.Call("thread/list", map[string]any{"limit": 1}, &page)
 	}
 	if err != nil {
-		add("sessions", "对话接口", "error", err.Error(), "检查 CLI 配置和上面的实际程序路径；若刚更新 CLI，请退出并停止 Yolu 后台后重试。")
+		add("sessions", "对话接口", "error", err.Error(), "检查 CLI 配置和上面的实际程序路径；若刚更新 CLI，请退出并停止 Nitra 后台后重试。")
 		add("auth", "登录状态", "skipped", "对话接口不可用，无法读取登录状态", "")
 	} else {
 		add("sessions", "对话接口", "ok", "已完成初始化并成功读取对话列表", "")

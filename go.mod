@@ -1,4 +1,4 @@
-module worktree-hub
+module github.com/nite0x/nitra
 
 go 1.26.11
 

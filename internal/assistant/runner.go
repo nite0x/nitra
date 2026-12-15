@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/agy"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/cursor"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/agy"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/cursor"
+	"github.com/nite0x/nitra/internal/model"
 )
 
-const assistantMCPServerName = "yolu_assistant"
+const assistantMCPServerName = "nitra_assistant"
 
 func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profile, fresh bool, text string) {
 	defer close(run.finished)
@@ -475,7 +475,7 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 	if isNewNative {
 		// Provide explicit system framing on fresh ACP segments so engines that
 		// do not preload AGENTS.md still get persona, tools and memory digest.
-		promptText = "<yolu_assistant_system>\n" + s.BuildSystemPrompt(ctx, fresh) + "\n</yolu_assistant_system>\n\n" + text
+		promptText = "<nitra_assistant_system>\n" + s.BuildSystemPrompt(ctx, fresh) + "\n</nitra_assistant_system>\n\n" + text
 	}
 
 	var (
@@ -499,7 +499,7 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 
 	_, err = acp.PromptSession(ctx, client, nativeID, []map[string]any{{"type": "text", "text": promptText}}, func(msg acp.Message) {
 		if len(msg.ID) > 0 {
-			_ = client.ReplyError(msg.ID, -32601, "Unsupported interactive approval in Yolu Assistant")
+			_ = client.ReplyError(msg.ID, -32601, "Unsupported interactive approval in Nitra Assistant")
 			return
 		}
 		upd, ok := acp.DecodeSessionUpdate(msg, nativeID)

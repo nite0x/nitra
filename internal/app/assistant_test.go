@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"worktree-hub/internal/assistant"
+	"github.com/nite0x/nitra/internal/assistant"
 )
 
 func TestAssistantHTTPAndMemoryRoutes(t *testing.T) {

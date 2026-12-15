@@ -21,13 +21,13 @@ test('explicit locale overrides system language and translates application label
  assert.equal(w.document.documentElement.lang,'en');
  assert.equal(w.document.querySelector('[data-view="sessions"]').getAttribute('aria-label'),'Conversations');
  assert.equal(w.document.querySelector('#panelTitle').textContent,'Projects');
- assert.equal(w.YoluI18n.text('查看 {0} 的目录详情','用户项目'),'View directory details for 用户项目');
+ assert.equal(w.NitraI18n.text('查看 {0} 的目录详情','用户项目'),'View directory details for 用户项目');
 });
 
 test('system locale follows Chinese variants and otherwise falls back to English', t => {
- assert.equal(open(t,'system',['zh-TW']).YoluI18n.locale,'zh-CN');
- assert.equal(open(t,'system',['en-GB']).YoluI18n.locale,'en');
- assert.equal(open(t,'system',['fr-FR']).YoluI18n.locale,'en');
+ assert.equal(open(t,'system',['zh-TW']).NitraI18n.locale,'zh-CN');
+ assert.equal(open(t,'system',['en-GB']).NitraI18n.locale,'en');
+ assert.equal(open(t,'system',['fr-FR']).NitraI18n.locale,'en');
  assert.equal(open(t,'zh-CN',['en-US']).document.querySelector('#panelTitle').textContent,'项目');
 });
 
@@ -36,7 +36,7 @@ test('localization does not rewrite user text, draft values or terminal contents
  const user=w.document.createElement('div'); user.textContent='工作区';
  const draft=w.document.createElement('textarea'); draft.value='项目：修复问题';
  const terminal=w.document.createElement('pre'); terminal.textContent='正在执行用户命令';
- w.document.body.append(user,draft,terminal);w.YoluI18n.applyStatic();
+ w.document.body.append(user,draft,terminal);w.NitraI18n.applyStatic();
  assert.equal(user.textContent,'工作区');assert.equal(draft.value,'项目：修复问题');assert.equal(terminal.textContent,'正在执行用户命令');
 });
 

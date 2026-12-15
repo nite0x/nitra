@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type AssistantSessionItem struct {

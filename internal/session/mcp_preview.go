@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/yosida95/uritemplate/v3"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 type mcpResource struct {

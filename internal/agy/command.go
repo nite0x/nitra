@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func binaryName() string {
@@ -122,7 +122,7 @@ func OpenACP(ctx context.Context, extraArgs ...string) (acp.Client, acp.Initiali
 	}
 	initCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	initRes, err := acp.Initialize(initCtx, client, acp.ClientInfo{Name: "yolu", Version: "0.1.0"})
+	initRes, err := acp.Initialize(initCtx, client, acp.ClientInfo{Name: "nitra", Version: "0.1.0"})
 	if err != nil {
 		client.Close()
 		return nil, acp.InitializeResult{}, fmt.Errorf("初始化 Antigravity ACP 失败：%w", err)

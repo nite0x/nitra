@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/search"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/search"
 )
 
 func TestMessageSearchDiscoversUnopenedHistoryAndRefreshes(t *testing.T) {

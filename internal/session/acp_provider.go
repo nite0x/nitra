@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/agy"
-	"worktree-hub/internal/cursor"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/agy"
+	"github.com/nite0x/nitra/internal/cursor"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func (a *Service) openACP(ctx context.Context, provider string, flags ...string) (acp.Client, acp.InitializeResult, error) {

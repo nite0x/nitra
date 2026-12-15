@@ -60,13 +60,13 @@ test('an environment switch rejects an ambient response even during JSON decodin
 
 test('API failures retain stable codes and correlation identity for native controllers', async () => {
   const api = createAPIClient({token:'token', context:() => ({environment:'local', revision:0}), text:t => t,
-    read:async () => Response.json({error:'Try again', code:'creation_uncertain', details:['Inspect the list'], command:'yolu'}, {status:409, headers:{'X-Request-ID':'correlation'}})})
+    read:async () => Response.json({error:'Try again', code:'creation_uncertain', details:['Inspect the list'], command:'nitra'}, {status:409, headers:{'X-Request-ID':'correlation'}})})
   await assert.rejects(api('/api/sessions/new', {method:'POST'}), error => {
     assert(error instanceof APIError)
     assert.equal(error.code, 'creation_uncertain')
     assert.equal(error.requestID, 'correlation')
     assert.equal(error.message, 'Try again\nInspect the list')
-    assert.equal(error.command, 'yolu')
+    assert.equal(error.command, 'nitra')
     return true
   })
 })

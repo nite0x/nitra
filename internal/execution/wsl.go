@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func ListWSLDistributions(parent context.Context) ([]string, error) {

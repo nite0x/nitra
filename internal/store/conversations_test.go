@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func TestSaveCreatedSessionPublishesRecordAndReceiptTogether(t *testing.T) {

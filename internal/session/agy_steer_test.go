@@ -3,7 +3,7 @@ package session
 import (
 	"encoding/json"
 	"testing"
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
 func TestSupplementEchoRequiresCompleteContent(t *testing.T) {

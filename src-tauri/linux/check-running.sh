@@ -7,8 +7,8 @@ case "${1:-}" in
     for entry in /proc/[0-9]*/exe; do
       executable=$(readlink "$entry" 2>/dev/null || true)
       case "$executable" in
-        /usr/bin/yolu|/usr/bin/yolu-backend|'/usr/bin/yolu (deleted)'|'/usr/bin/yolu-backend (deleted)'|/usr/bin/work-hub|/usr/bin/work-hub-backend|'/usr/bin/work-hub (deleted)'|'/usr/bin/work-hub-backend (deleted)')
-          echo 'Yolu is running. Choose "Exit and stop backend" in the application menu, then retry installation/removal.' >&2
+        /usr/bin/nitra|/usr/bin/nitra-backend|'/usr/bin/nitra (deleted)'|'/usr/bin/nitra-backend (deleted)'|/usr/bin/yolu|/usr/bin/yolu-backend|'/usr/bin/yolu (deleted)'|'/usr/bin/yolu-backend (deleted)'|/usr/bin/work-hub|/usr/bin/work-hub-backend|'/usr/bin/work-hub (deleted)'|'/usr/bin/work-hub-backend (deleted)')
+          echo 'Nitra is running. Choose "Exit and stop backend" in the application menu, then retry installation/removal.' >&2
           exit 1
           ;;
       esac

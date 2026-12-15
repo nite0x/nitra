@@ -7,7 +7,7 @@ import {checkFrontendArchitecture, importSpecifiers} from './frontend-architectu
 
 const rules = JSON.parse(await readFile(new URL('../frontend/architecture.json', import.meta.url), 'utf8'));
 async function fixture(t, sources, policy = rules) {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'yolu-module-check-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'nitra-module-check-'));
   t.after(() => rm(root, {recursive:true, force:true}));
   for (const [file, source] of Object.entries(sources)) {
     await mkdir(path.dirname(path.join(root, file)), {recursive:true});
@@ -91,7 +91,7 @@ test('a converging dependency graph and a literal dynamic import remain valid', 
 });
 
 test('relative imports cannot escape the checked source tree', async t => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), 'yolu-escape-check-'));
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'nitra-escape-check-'));
   t.after(() => rm(directory, {recursive:true, force:true}));
   const root = path.join(directory, 'frontend');
   await mkdir(path.join(root, 'shared'), {recursive:true});
@@ -124,7 +124,7 @@ test('the component catalog stays outside production dependencies and business f
 
 test('classic host adapters enforce declared bridges without scanning strings or generated bundles', async t => {
   const {checkHostAdapters} = await import('./frontend-architecture.mjs');
-  const root = await mkdtemp(path.join(os.tmpdir(), 'yolu-host-check-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'nitra-host-check-'));
   t.after(() => rm(root, {recursive:true,force:true}));
   for (const [file, source] of Object.entries({
     'core/page-host.js': 'window.WorkHubLayout.render();',

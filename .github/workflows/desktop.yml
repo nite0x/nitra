@@ -116,9 +116,9 @@ jobs:
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
         run: |
           if [[ -z "$APPLE_CERTIFICATE" ]]; then exit 0; fi
-          KEYCHAIN_PATH="$RUNNER_TEMP/yolu-signing.keychain-db"
+          KEYCHAIN_PATH="$RUNNER_TEMP/nitra-signing.keychain-db"
           KEYCHAIN_PASSWORD=$(openssl rand -hex 24)
-          export P12_PATH="$RUNNER_TEMP/yolu-signing.p12"
+          export P12_PATH="$RUNNER_TEMP/nitra-signing.p12"
           python3 -c 'import os,base64;open(os.environ["P12_PATH"],"wb").write(base64.b64decode(os.environ["APPLE_CERTIFICATE"]))'
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
@@ -136,10 +136,10 @@ jobs:
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
           if (-not $env:WINDOWS_CERTIFICATE) { exit 0 }
-          $pfx = Join-Path $env:RUNNER_TEMP 'yolu-signing.pfx'
+          $pfx = Join-Path $env:RUNNER_TEMP 'nitra-signing.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
           $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force)
-          "YOLU_WINDOWS_CERTIFICATE_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+          "NITRA_WINDOWS_CERTIFICATE_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
           Remove-Item -LiteralPath $pfx
       - name: Build native installers
         shell: bash
@@ -180,29 +180,29 @@ jobs:
           staging=$(mktemp -d)
           (cd "$staging" && "$image" --appimage-extract >/dev/null)
           [[ "$("$staging/squashfs-root/usr/bin/engram-core" --version)" == "engram-core protocol 1 (Engram "* ]]
-          node scripts/desktop-smoke.mjs "$staging/squashfs-root/usr/bin/yolu-backend" "$image"
+          node scripts/desktop-smoke.mjs "$staging/squashfs-root/usr/bin/nitra-backend" "$image"
       - name: Split Linux downloads by installer format
         if: runner.os == 'Linux'
         shell: bash
-        run: node scripts/split-linux-artifacts.mjs dist/desktop/*/${{ matrix.target }}/release "$RUNNER_TEMP/yolu-artifacts"
+        run: node scripts/split-linux-artifacts.mjs dist/desktop/*/${{ matrix.target }}/release "$RUNNER_TEMP/nitra-artifacts"
       - name: Upload Linux DEB
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: yolu-${{ matrix.target }}-deb
-          path: ${{ runner.temp }}/yolu-artifacts/deb/
+          name: nitra-${{ matrix.target }}-deb
+          path: ${{ runner.temp }}/nitra-artifacts/deb/
           if-no-files-found: error
       - name: Upload Linux AppImage
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: yolu-${{ matrix.target }}-appimage
-          path: ${{ runner.temp }}/yolu-artifacts/appimage/
+          name: nitra-${{ matrix.target }}-appimage
+          path: ${{ runner.temp }}/nitra-artifacts/appimage/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: runner.os != 'Linux'
         with:
-          name: yolu-${{ matrix.target }}
+          name: nitra-${{ matrix.target }}
           path: dist/desktop/*/${{ matrix.target }}/release/
           if-no-files-found: error
       - name: Remove temporary macOS signing keychain

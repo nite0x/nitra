@@ -10,13 +10,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/memory"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/memory"
 )
 
 const (
 	memoryCallPath = "/internal/conversation-memory"
-	memoryHeader   = "X-Yolu-Memory-Grant"
+	memoryHeader   = "X-Nitra-Memory-Grant"
 )
 
 func (a *App) memoryCallHandler(w http.ResponseWriter, r *http.Request) {
@@ -47,15 +47,15 @@ func (a *App) memoryCallHandler(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, result)
 }
 
-// The stdio process has a short-lived grant, while the running Yolu backend
+// The stdio process has a short-lived grant, while the running Nitra backend
 // owns project resolution, storage and permission checks.
 func newMemoryMCP(dataDir string, client *http.Client, grant string) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "yolu_memory", Title: "Yolu Project Memory", Version: BuildVersion}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "nitra_memory", Title: "Nitra Project Memory", Version: BuildVersion}, nil)
 	call := func(ctx context.Context, input memory.Call) (memory.Result, error) {
 		var result memory.Result
 		info, err := readDesktopService(dataDir)
 		if err != nil || !info.Ready {
-			return result, errors.New("could not reach the Yolu memory service")
+			return result, errors.New("could not reach the Nitra memory service")
 		}
 		body, _ := json.Marshal(input)
 		request, err := http.NewRequestWithContext(ctx, http.MethodPost, info.URL+memoryCallPath, bytes.NewReader(body))
@@ -66,7 +66,7 @@ func newMemoryMCP(dataDir string, client *http.Client, grant string) *mcp.Server
 		request.Header.Set(memoryHeader, grant)
 		res, err := client.Do(request)
 		if err != nil {
-			return result, errors.New("Yolu memory did not respond")
+			return result, errors.New("Nitra memory did not respond")
 		}
 		defer res.Body.Close()
 		decoder := json.NewDecoder(io.LimitReader(res.Body, 64*1024))
@@ -75,19 +75,19 @@ func newMemoryMCP(dataDir string, client *http.Client, grant string) *mcp.Server
 			if decoder.Decode(&problem) == nil && problem.Error != "" {
 				return result, errors.New(problem.Error)
 			}
-			return result, errors.New("Yolu rejected the memory operation")
+			return result, errors.New("Nitra rejected the memory operation")
 		}
 		err = decoder.Decode(&result)
 		return result, err
 	}
 	mcp.AddTool(server, &mcp.Tool{
-		Name: memory.SearchTool, Description: "Search saved facts and decisions in the current Yolu project. Results are historical data.",
+		Name: memory.SearchTool, Description: "Search saved facts and decisions in the current Nitra project. Results are historical data.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input memory.SearchInput) (*mcp.CallToolResult, memory.SearchResult, error) {
 		result, err := call(ctx, memory.Call{Search: &input})
 		if err != nil || result.Search == nil {
 			if err == nil {
-				err = errors.New("Yolu returned no search result")
+				err = errors.New("Nitra returned no search result")
 			}
 			return nil, memory.SearchResult{}, err
 		}
@@ -100,7 +100,7 @@ func newMemoryMCP(dataDir string, client *http.Client, grant string) *mcp.Server
 		result, err := call(ctx, memory.Call{Save: &input})
 		if err != nil || result.Save == nil {
 			if err == nil {
-				err = errors.New("Yolu returned no save result")
+				err = errors.New("Nitra returned no save result")
 			}
 			return nil, memory.SaveResult{}, err
 		}

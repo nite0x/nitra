@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 func historyEvent(sequence uint64, method, session string, params map[string]any) codex.Event {

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // A process boundary fixture: no real Codex data or model turns are used.

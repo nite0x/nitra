@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 func TestComposerPreviewScopeAndExpansion(t *testing.T) {

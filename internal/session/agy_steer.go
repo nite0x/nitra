@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
 // The original prompt owns the only ACP event reader. Keep it alive until

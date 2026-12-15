@@ -6,13 +6,13 @@ import {chromium,expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser','desktop-chrome']) test(entry+' background process stays separate from conversation turns', {timeout:60000,skip:!['linux','darwin'].includes(process.platform)}, async t => {
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
   const log = await open(path.join(app.repository,'test.log'),'w');
   const child = spawn('/bin/sleep',['90'],{stdio:['ignore',log.fd,'ignore']});
   t.after(async () => {child.kill(); await log.close()});
   await log.write('{"advanced":12,"batch_size":40}\n');
-  const browser = await chromium.launch({headless:true,executablePath:process.env.YOLU_BROWSER_EXECUTABLE || undefined});
+  const browser = await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined});
   t.after(() => browser.close());
   const page = await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
   if (entry==='desktop-chrome') {

@@ -2,7 +2,7 @@ package codex
 
 import (
 	"fmt"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // ListModels reads the complete model catalog from the current Codex runtime.

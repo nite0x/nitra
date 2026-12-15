@@ -10,7 +10,7 @@ import (
 // ComposerMethods reads the installed CLI's public request schema without
 // probing mutating RPCs on a real thread.
 func ComposerMethods(ctx context.Context) (map[string]bool, error) {
-	dir, err := os.MkdirTemp("", "yolu-codex-schema-")
+	dir, err := os.MkdirTemp("", "nitra-codex-schema-")
 	if err != nil {
 		return nil, err
 	}

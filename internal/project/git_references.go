@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func hasRemote(v GitOverview, name string) bool {

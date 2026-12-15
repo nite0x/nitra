@@ -1,18 +1,18 @@
 param([Parameter(Mandatory=$true)][string]$Installer)
 $ErrorActionPreference = 'Stop'
 $originalAppData = $env:LOCALAPPDATA
-$temporary = Join-Path ([IO.Path]::GetTempPath()) ('yolu-install-' + [guid]::NewGuid())
+$temporary = Join-Path ([IO.Path]::GetTempPath()) ('nitra-install-' + [guid]::NewGuid())
 $directory = Join-Path $temporary 'Install with spaces'
 $env:LOCALAPPDATA = Join-Path $temporary 'appdata'
-$data = Join-Path $env:LOCALAPPDATA 'WorktreeHub'
-$backend = Join-Path $directory 'yolu-backend.exe'
+$data = Join-Path $env:LOCALAPPDATA 'nitra-data'
+$backend = Join-Path $directory 'nitra-backend.exe'
 function Install-WorkHub {
     $p = Start-Process -FilePath $Installer -ArgumentList "/S /D=$directory" -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "NSIS installation failed: $($p.ExitCode)" }
 }
 try {
     Install-WorkHub
-    foreach ($file in @('yolu.exe', 'yolu-backend.exe', 'engram-core.exe', 'agents\worktree-hub-linux-amd64', 'notices\THIRD-PARTY-NOTICES.txt', 'notices\ENGRAM-CORE-NOTICES.txt')) {
+    foreach ($file in @('nitra.exe', 'nitra-backend.exe', 'engram-core.exe', 'agents\worktree-hub-linux-amd64', 'notices\THIRD-PARTY-NOTICES.txt', 'notices\ENGRAM-CORE-NOTICES.txt')) {
         if (-not (Test-Path -LiteralPath (Join-Path $directory $file))) { throw "Missing installed file: $file" }
     }
     $coreVersion = & (Join-Path $directory 'engram-core.exe') --version

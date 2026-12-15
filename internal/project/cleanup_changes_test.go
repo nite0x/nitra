@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func reviewWorktree(t *testing.T, a *App, projectID, path string) CleanupCandidate {

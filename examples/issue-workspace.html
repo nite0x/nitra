@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light"><title>Issues · Yolu</title>
+<meta name="color-scheme" content="dark light"><title>Issues · Nitra</title>
 <style>
 :root {
   --light-bg: #fafaf9;
@@ -843,7 +843,7 @@ textarea {
   <rect width="1024" height="1024" rx="224" fill="#203F42"/>
   <path fill="#9DD8CA" transform="translate(-232 48) scale(1.45)" d="M633 90C650 90 663 105 663 122C663 134 659 147 658 156C657 165 663 171 671 166L686 155C706 141 725 149 732 166C746 199 706 235 675 262L603 324C577 347 566 368 566 397V486C566 523 538 552 501 552C463 552 434 522 434 486V415C434 391 421 371 399 354L338 303C310 279 293 249 293 217C293 170 329 134 369 132C396 131 416 145 434 169L465 215C481 238 499 252 520 253C548 254 572 230 587 200C599 176 601 147 602 125C603 105 614 90 633 90Z"/>
 </svg>
-<span>Yolu</span></div><span class="barline"></span><div class="crumb"><span class="space-name">研发空间</span><span class="slash space-name">/</span><span id="projectMark"></span><strong>核心平台</strong></div><div class="tools"><label class="search"><span id="searchMark"></span><input id="query" aria-label="搜索 Issue 编号、标题、标签或负责人" type="search" placeholder="搜索 Issue…"><kbd>/</kbd></label><button id="theme" class="iconbtn"></button></div></header>
+<span>Nitra</span></div><span class="barline"></span><div class="crumb"><span class="space-name">研发空间</span><span class="slash space-name">/</span><span id="projectMark"></span><strong>核心平台</strong></div><div class="tools"><label class="search"><span id="searchMark"></span><input id="query" aria-label="搜索 Issue 编号、标题、标签或负责人" type="search" placeholder="搜索 Issue…"><kbd>/</kbd></label><button id="theme" class="iconbtn"></button></div></header>
 <main><section data-od-id="issue-list" id="list"><div class="intro"><div><div class="over"><b>SYS</b> &nbsp;/&nbsp; ENGINEERING</div><h1>Issues</h1><p class="lead">核心平台团队的问题与改进</p></div><div class="summary" id="summary"></div></div>
 <nav class="tabs" id="filters" aria-label="快捷筛选"></nav><div class="grid head" aria-hidden="true"><span class="issuecol">编号</span><span>标题</span><span class="tagscol">标签</span><span class="prhead">优先级</span><span class="owhead">负责人</span><span class="date">更新于</span></div><div id="groups"></div><footer class="foot"><span id="result" role="status"></span><span class="hint keyhint"><kbd>/</kbd> 搜索&nbsp; <kbd>Tab</kbd> 导航&nbsp; <kbd>↵</kbd> 打开</span></footer></section>
 <section data-od-id="issue-detail" id="reader" hidden><div class="trail"><button id="back" class="back"></button><span class="slash">/</span><span class="mono" id="crumbId"></span></div><div id="content"></div></section><p id="notice" role="status" class="muted"></p></main>
@@ -1008,7 +1008,7 @@ const raw = [
     ["整理归档后的行为", "编写安全清理示例", "复核命令与路径"],
   ],
 ]
-const K = "yolu.issue-study.v1",
+const K = "nitra.issue-study.v1",
   T = K + ".theme"
 function read(k) {
   try {
@@ -1351,7 +1351,7 @@ function showIssue(id) {
   if (active && !prev) scrollYList = window.scrollY
   $("#reader").hidden = !active
   $("#list").hidden = !!active
-  document.title = (active ? active.id + " · " + active.title : "Issues") + " · Yolu"
+  document.title = (active ? active.id + " · " + active.title : "Issues") + " · Nitra"
   if (active) {
     last = active.id
     detail()

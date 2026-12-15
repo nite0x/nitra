@@ -9,7 +9,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// A job retains ownership after the agent exits and also closes if Yolu exits.
+// A job retains ownership after the agent exits and also closes if Nitra exits.
 // Start suspended, assign the job, then resume: assigning a running agent would
 // let a fast-starting MCP child escape before it inherited the job.
 type processTree struct {

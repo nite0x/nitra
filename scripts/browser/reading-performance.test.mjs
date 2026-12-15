@@ -7,8 +7,8 @@ import fixture from '../fixtures/desktop-codex.cjs';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser', 'desktop-chrome']) test(`${entry} keeps long-thread scrolling bounded and restores readers across navigation`, {timeout:60000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Set YOLU_TEST_BINARY to the built Go executable.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
   const [first, second] = app.sessions.map(session => session.id);
   for (const id of [first, second]) await expect.poll(async () => (await app.request(`/api/sessions/${id}/chat`)).busy).toBe(false);
@@ -20,7 +20,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} keeps long-thr
   ]}));
   fixture.writeSnapshot(state, data);
 
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1440,height:900}, locale:'zh-CN'});
   if (entry === 'desktop-chrome') {

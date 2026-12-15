@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func TestTerminalCacheCoalescesSettingsAndRejectsStaleDiscovery(t *testing.T) {

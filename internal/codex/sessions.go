@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"time"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // Use the public app-server protocol instead of depending on Codex's private
@@ -32,7 +32,7 @@ type Session struct {
 	} `json:"status,omitempty"`
 	ID               string `json:"id"`
 	CloudEnvironment string `json:"cloud_environment,omitempty"`
-	YoluAssistant    bool   `json:"yolu_assistant,omitempty"`
+	NitraAssistant   bool   `json:"yolu_assistant,omitempty"`
 	Provider         string `json:"provider,omitempty"`
 	Name             string `json:"name"`
 	Preview          string `json:"preview"`

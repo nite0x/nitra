@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func TestSessionTitlesPreserveManualNamesAgainstStaleReads(t *testing.T) {
@@ -50,7 +50,7 @@ func TestSessionTitlesPreserveManualNamesAgainstStaleReads(t *testing.T) {
 	}
 }
 
-func TestYoluAssistantSessionSurvivesDiscoveryAndBackup(t *testing.T) {
+func TestNitraAssistantSessionSurvivesDiscoveryAndBackup(t *testing.T) {
 	dir := t.TempDir()
 	source, err := Open(dir)
 	if err != nil {
@@ -58,7 +58,7 @@ func TestYoluAssistantSessionSurvivesDiscoveryAndBackup(t *testing.T) {
 	}
 	defer source.DB.Close()
 	for _, record := range []model.Session{
-		{ID: "assistant", Cwd: "/repo", YoluAssistant: true},
+		{ID: "assistant", Cwd: "/repo", NitraAssistant: true},
 		{ID: "assistant", Cwd: "/repo", Source: "codex"},
 		{ID: "ordinary", Cwd: "/repo", Source: "codex"},
 	} {
@@ -80,7 +80,7 @@ func TestYoluAssistantSessionSurvivesDiscoveryAndBackup(t *testing.T) {
 	}
 	for _, id := range []string{"assistant", "ordinary"} {
 		record, err := target.Session(id)
-		if err != nil || record.YoluAssistant != (id == "assistant") {
+		if err != nil || record.NitraAssistant != (id == "assistant") {
 			t.Fatalf("unexpected restored session: %+v, %v", record, err)
 		}
 	}

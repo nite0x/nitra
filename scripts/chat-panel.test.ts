@@ -762,7 +762,7 @@ for (const busy of [false, true]) test(`Enter-to-send applies live and preserves
     await until(() => h.input());
     h.type('继续完成工作区');
     await tick();
-    (h.w as any).YoluChatInput.apply('enter');
+    (h.w as any).NitraChatInput.apply('enter');
     await until(() => h.input().title.includes('Shift+Enter'));
     for (const modifiers of [{shiftKey:true}, {isComposing:true}, {keyCode:229}]) {
       h.input().dispatchEvent(new h.w.KeyboardEvent('keydown', {key:'Enter', bubbles:true, cancelable:true, ...modifiers}));
@@ -2076,9 +2076,9 @@ test("voice dictation appends to the native draft, stops when hidden and preserv
 });
 
 test("sending multiple project mentions links them once and shows pending access in working details", async () => {
-  const backend = {id:"backend",name:"yolu-web",path:"/repos/backend",worktrees:[{path:"/repos/backend",branch:"main"}]};
-  const service = {id:"service",name:"yolu-svc",path:"/repos/service",worktrees:[]};
-  const similar = {id:"other",name:"yolu",path:"/repos/other",worktrees:[]};
+  const backend = {id:"backend",name:"nitra-web",path:"/repos/backend",worktrees:[{path:"/repos/backend",branch:"main"}]};
+  const service = {id:"service",name:"nitra-svc",path:"/repos/service",worktrees:[]};
+  const similar = {id:"other",name:"nitra",path:"/repos/other",worktrees:[]};
   const calls: {path:string; method?:string; body?:any}[] = [];
   const attached = {id:"secondary",project_id:backend.id,project_name:backend.name,directory:backend.path,branch:"main",status:"pending",role:"additional",access:"read"};
   let bindings: unknown[] = [];
@@ -2099,19 +2099,19 @@ test("sending multiple project mentions links them once and shows pending access
   const {document} = h.w;
   try {
     await until(h.input);
-    h.type("Check @yolu");
-    const choice = () => [...document.querySelectorAll<HTMLButtonElement>(".session-context-suggestion button")].find(button => button.querySelector("span")?.textContent === "@yolu-web");
+    h.type("Check @nitra");
+    const choice = () => [...document.querySelectorAll<HTMLButtonElement>(".session-context-suggestion button")].find(button => button.querySelector("span")?.textContent === "@nitra-web");
     await until(choice);
     assert.equal(calls.some(call => call.method === "POST"),false);
     choice()!.click();
-    await until(() => h.input().value.includes("@yolu-web"));
+    await until(() => h.input().value.includes("@nitra-web"));
     assert.equal(calls.some(call => call.method === "POST"),false);
-    h.type(h.input().value + "(@yolu-svc), @YOLU-WEB. support@yolu");
+    h.type(h.input().value + "(@nitra-svc), @NITRA-WEB. support@nitra");
     await tick();
     document.querySelector<HTMLButtonElement>(".aui-composer-send")!.click();
     await until(() => document.querySelector(".session-context-chip[data-status=pending]"));
     const binding = document.querySelector<HTMLButtonElement>(".session-context-chip[data-status=pending]")!;
-    assert.match(binding.textContent || "", /yolu-web.*main.*待配置/);
+    assert.match(binding.textContent || "", /nitra-web.*main.*待配置/);
     const workingDetails = binding.closest("details")!;
     assert.equal(workingDetails.open, false);
     workingDetails.open = true;
@@ -2126,7 +2126,7 @@ test("sending multiple project mentions links them once and shows pending access
 });
 
 test("the creation picker retains chosen directory grants and sends them with new project references", async () => {
-  const backend = {id:"backend",name:"yolu-web",path:"/repos/backend",worktrees:[]};
+  const backend = {id:"backend",name:"nitra-web",path:"/repos/backend",worktrees:[]};
   const service = {id:"service",name:"Service tools",path:"/repos/service",worktrees:[]};
   const starts: any[] = [];
   const changes: any[] = [];
@@ -2175,7 +2175,7 @@ test("the creation picker retains chosen directory grants and sends them with ne
 });
 
 test("a natural-language project reference is included in the first send", async () => {
-  const backend = {id:"backend",name:"yolu-web",path:"/repos/backend",worktrees:[]};
+  const backend = {id:"backend",name:"nitra-web",path:"/repos/backend",worktrees:[]};
   const starts: any[] = [];
   const h = mount(false, [], {
     overview:{projects:[backend]},
@@ -2189,7 +2189,7 @@ test("a natural-language project reference is included in the first send", async
   });
   try {
     await until(h.input);
-    const text = "Review changes in yolu-web";
+    const text = "Review changes in nitra-web";
     h.type(text); await tick();
     h.w.document.querySelector<HTMLButtonElement>(".aui-composer-send")!.click();
     await until(() => starts.length === 1);
@@ -2199,7 +2199,7 @@ test("a natural-language project reference is included in the first send", async
 });
 
 test("a writable binding can be confirmed without shared-directory approval", async () => {
-  const backend = {id:"backend",name:"yolu-web",path:"/repos/backend",worktrees:[]};
+  const backend = {id:"backend",name:"nitra-web",path:"/repos/backend",worktrees:[]};
   const writes: {directory:string; allow_shared?:boolean}[] = [];
   const h = mount(true, [], {
     overview:{projects:[backend]},
@@ -2301,7 +2301,7 @@ test("standalone directive markers render as compact status notes and untitled m
     {id: "u1", turn_id: "t1", kind: "user", text: "打开安装包"},
     {
       id: "a1", turn_id: "t1", kind: "assistant",
-      text: '::browser-complete{title="Opened the Yolu installer"}\n\n::internal-marker{status="ok"}\n\n已在访达中打开安装包。',
+      text: '::browser-complete{title="Opened the Nitra installer"}\n\n::internal-marker{status="ok"}\n\n已在访达中打开安装包。',
     },
   ];
   const h = mount(true, entries, {readOnly: true});
@@ -2309,7 +2309,7 @@ test("standalone directive markers render as compact status notes and untitled m
     await until(() => h.w.document.querySelector(".chat-directive-note"));
     const note = h.w.document.querySelector(".chat-directive-note")!;
     assert.equal(note.getAttribute("data-directive"), "browser-complete");
-    assert.equal(note.textContent, "Opened the Yolu installer");
+    assert.equal(note.textContent, "Opened the Nitra installer");
     const content = h.w.document.querySelector('[data-slot="aui_assistant-message-content"]')!.textContent || "";
     assert.ok(!content.includes("::browser-complete"), "raw directive syntax must not leak");
     assert.ok(!content.includes("::internal-marker"), "untitled directive must be omitted");
@@ -2621,8 +2621,8 @@ test("assistant-ui queues text separately from steering and releases only after 
       signal.addEventListener("abort",()=>stream.close(),{once:true});}
   }),{headers:{"Content-Type":"text/event-stream"}})});
   h.setChat(active);
-  const button=(name:string)=>[...h.w.document.querySelectorAll<HTMLButtonElement>(".yolu-queue button")].find(b=>b.textContent===name);
-  const rows=()=>h.w.document.querySelectorAll(".yolu-queue-row");
+  const button=(name:string)=>[...h.w.document.querySelectorAll<HTMLButtonElement>(".nitra-queue button")].find(b=>b.textContent===name);
+  const rows=()=>h.w.document.querySelectorAll(".nitra-queue-row");
   try{
     await until(()=>emit&&h.input());
     for(const text of ["first","second"]){

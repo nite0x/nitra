@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func (a *Service) LaunchCodexPlan(w http.ResponseWriter, p model.LaunchPlan) {

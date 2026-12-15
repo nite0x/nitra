@@ -10,7 +10,7 @@ for (const entry of ["browser", "desktop-chrome"])
     timeout: 60000,
     skip: !["darwin", "linux"].includes(process.platform),
   }, async (t) => {
-    const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY))
+    const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
     t.after(() => app.close())
     const session = app.sessions[0].id
     const log = await open(path.join(app.repository, "server.log"), "w")
@@ -30,7 +30,7 @@ for (const entry of ["browser", "desktop-chrome"])
     await app.request(`/api/sessions/${session}/background`, "POST", { pid: child.pid, title: "API server" })
     const browser = await chromium.launch({
       headless: true,
-      executablePath: process.env.YOLU_BROWSER_EXECUTABLE || undefined,
+      executablePath: process.env.NITRA_BROWSER_EXECUTABLE || undefined,
     })
     t.after(() => browser.close())
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" })

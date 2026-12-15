@@ -16,7 +16,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 // Each managed TUI uses a private relay. Revocation gates requests before the

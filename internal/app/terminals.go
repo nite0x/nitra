@@ -11,10 +11,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/project"
-	"worktree-hub/internal/terminal"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/project"
+	"github.com/nite0x/nitra/internal/terminal"
 )
 
 func (a *App) terminalRoutes(mux *http.ServeMux) {

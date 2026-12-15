@@ -7,10 +7,10 @@ import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser', 'desktop-chrome']) {
   test(`${entry} manages user instructions and inspects actual prompts`, {timeout:90000}, async t => {
-    assert(process.env.YOLU_TEST_BINARY, 'Set YOLU_TEST_BINARY to the built Go executable.');
-    const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+    assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+    const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
     t.after(() => app.close());
-    const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+    const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
     t.after(() => browser.close());
     const context = await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
     if (entry === 'desktop-chrome') {
@@ -52,9 +52,9 @@ for (const entry of ['browser', 'desktop-chrome']) {
     await pane.getByRole('button',{name:'上下文与设置',exact:true}).click();
     await pane.getByRole('button',{name:'查看 Agent 提示词',exact:true}).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading',{name:'Yolu 发给 Agent 的内容'})).toBeVisible();
+    await expect(dialog.getByRole('heading',{name:'Nitra 发给 Agent 的内容'})).toBeVisible();
     await expect(dialog.locator('section[aria-label="用户提示词"]').first()).toContainText(instruction);
-    await expect(dialog.locator('section[aria-label="Yolu 增强说明"]').first()).toContainText('request_user_input');
+    await expect(dialog.locator('section[aria-label="Nitra 增强说明"]').first()).toContainText('request_user_input');
     await dialog.getByRole('button',{name:'关闭',exact:true}).click();
     await pane.getByRole('button',{name:'关闭设置',exact:true}).click();
     await pane.locator('textarea.aui-composer-input').fill('Inspect using the configured instructions');

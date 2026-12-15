@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"worktree-hub/internal/project"
+	"github.com/nite0x/nitra/internal/project"
 )
 
 func gitView(t *testing.T, a *App, id string) project.GitOverview {

@@ -9,7 +9,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type Store struct{ DB *sql.DB }

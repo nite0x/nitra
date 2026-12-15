@@ -4,7 +4,7 @@ import (
 	"errors"
 	"sync"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 var ErrDirectoryChanging = errors.New("目录正在创建或被其他操作使用，请等待完成后重试")

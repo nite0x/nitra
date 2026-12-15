@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 const bindingColumns = `id,session_id,COALESCE(project_id,''),directory,branch,role,access,created_at,updated_at`

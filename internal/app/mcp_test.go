@@ -95,7 +95,7 @@ func connectTestMCP(t *testing.T, dataDir string) *mcp.ClientSession {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = serving.Close() })
-	session, err := mcp.NewClient(&mcp.Implementation{Name: "yolu-test", Version: "1"}, nil).Connect(t.Context(), clientTransport, nil)
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "nitra-test", Version: "1"}, nil).Connect(t.Context(), clientTransport, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

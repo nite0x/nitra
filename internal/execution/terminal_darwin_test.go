@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func TestMacTerminalDocumentPreservesPathsArgumentsAndBackendTools(t *testing.T) {

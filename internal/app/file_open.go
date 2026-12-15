@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/project"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/project"
 )
 
 func (a *App) canOpenWorkspaceFile(r *http.Request) bool {
@@ -17,7 +17,7 @@ func (a *App) canOpenWorkspaceFile(r *http.Request) bool {
 
 func (a *App) openWorkspaceFileHandler(w http.ResponseWriter, r *http.Request) {
 	if !a.canOpenWorkspaceFile(r) {
-		httpx.WriteError(w, http.StatusForbidden, "请在 Mac 上打开本地 Yolu 以使用此操作")
+		httpx.WriteError(w, http.StatusForbidden, "请在 Mac 上打开本地 Nitra 以使用此操作")
 		return
 	}
 	var input struct {

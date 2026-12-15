@@ -6,7 +6,7 @@ import (
 	"log"
 	"net/http"
 
-	"worktree-hub/internal/apitypes"
+	"github.com/nite0x/nitra/internal/apitypes"
 )
 
 func Decode(w http.ResponseWriter, r *http.Request, v any) bool {

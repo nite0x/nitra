@@ -14,7 +14,7 @@ scans the repository and discovers its existing worktrees.
 Choose **Scan directory and add in bulk**, select the execution environment and
 enter a parent directory, such as `~/project`. Local environments also support
 the system folder picker. Paths refer to the selected execution environment,
-including when using Yolu through a browser.
+including when using Nitra through a browser.
 
 Choose **Scan directory** to discover repositories recursively, including a
 repository at the selected root and nested repositories. Checkouts sharing a
@@ -48,13 +48,13 @@ Choose **Clone from Git** and supply:
 - A new folder name, initially suggested from the repository address.
 - An optional project name; otherwise the new folder name is used.
 
-The folder picker selects the parent directory. Yolu creates the new folder and
+The folder picker selects the parent directory. Nitra creates the new folder and
 runs a regular clone using the remote's default branch and the environment's
 existing Git credential helpers or SSH keys. It does not perform an interactive
 login. Configure authentication in that environment's terminal first if needed.
 The existing Git network timeout also applies to cloning.
 
-After cloning, Yolu registers the repository, scans its worktrees and selects
+After cloning, Nitra registers the repository, scans its worktrees and selects
 the new project. Network activity does not hold the environment's metadata mutation lock.
 
 An existing target directory, even an empty one, is rejected. Clone failures do

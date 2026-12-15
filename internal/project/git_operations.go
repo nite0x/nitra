@@ -12,10 +12,10 @@ import (
 	"runtime"
 	"strings"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 type GitBranch struct {
@@ -298,7 +298,7 @@ func (a *Service) LaunchGitTerminal(p model.Project, path, remote string) (model
 	script := "#!/usr/bin/env bash\nexport PATH=\"$HOME/.local/bin:$PATH\"\ncd -- " + platform.ShellQuote(path) + " || exit 1\n"
 	if remote != "" {
 		script += "printf '%s\\n' " + platform.ShellQuote(a.CredentialSupport().Message) + " '正在获取远端全部分支。如需认证，请根据 Git 提示在此终端输入用户名和密码或访问令牌。'\n" + command + "\nresult=$?\n" +
-			"if [ \"$result\" -eq 0 ]; then\n  printf '%s\\n' '获取完成，请返回 Yolu 点击“刷新列表”。'\nelse\n  printf '获取失败（退出码 %s），请查看上方 Git 错误。\\n' \"$result\"\nfi\n"
+			"if [ \"$result\" -eq 0 ]; then\n  printf '%s\\n' '获取完成，请返回 Nitra 点击“刷新列表”。'\nelse\n  printf '获取失败（退出码 %s），请查看上方 Git 错误。\\n' \"$result\"\nfi\n"
 	} else {
 		script += command + "\n"
 	}

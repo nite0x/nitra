@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 // Predictions belong to one completed turn, never to the saved draft/history.

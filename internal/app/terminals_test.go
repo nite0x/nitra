@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/project"
-	"worktree-hub/internal/terminal"
-	"worktree-hub/internal/testutil"
+	"github.com/nite0x/nitra/internal/project"
+	"github.com/nite0x/nitra/internal/terminal"
+	"github.com/nite0x/nitra/internal/testutil"
 )
 
 func TestCleanupProtectsEmbeddedTerminalsAndRechecksOldPreview(t *testing.T) {

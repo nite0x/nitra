@@ -6,14 +6,14 @@ import {chromium,expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for(const entry of ['browser','desktop-chrome']) test(`${entry} forks an agy conversation and continues the copy`,{timeout:60000},async t=>{
- const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY),path.resolve('bin'));
+ const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
  t.after(()=>app.close());
  const dir=path.dirname(app.repository);
  await writeFile(path.join(dir,'bin','agy'),`#!${process.execPath}\nprocess.argv.splice(2,0,${JSON.stringify(path.join(dir,'agy.json'))},'--fixture-agy');require(${JSON.stringify(path.resolve('scripts/fixtures/cursor-agent.cjs'))});`,{mode:0o700});
  const {session}=await app.request('/api/sessions/new','POST',{provider:'agy',project_id:app.project.id,cwd:app.repository,text:'Fork source text',request_id:'fork-source'});
  const base='/api/sessions/'+session.id;
  await expect.poll(async()=>(await app.request(base+'/chat')).status).toBe('completed');
- const browser=await chromium.launch({headless:true,executablePath:process.env.YOLU_BROWSER_EXECUTABLE});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
  t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:1240,height:860},locale:'zh-CN'});
  if(entry==='desktop-chrome')await context.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});

@@ -11,17 +11,17 @@ import type { Session } from "../frontend/entities/conversations/catalog"
 import { uiText } from "../frontend/shared/i18n/index"
 
 test("scope options group sources and shorten directories while preserving full paths and selection", () => {
-  const path = "D:\\Projects\\Yolu"
+  const path = "D:\\Projects\\Nitra"
   const scopes = [
     {kind: "all", name: "All conversations"},
-    {kind: "project", id: "project", environment: "remote", environmentName: "Remote", name: "Yolu"},
+    {kind: "project", id: "project", environment: "remote", environmentName: "Remote", name: "Nitra"},
     {kind: "directory", cwd: path, environment: "local", name: path},
   ]
-  const dom = new JSDOM(renderToStaticMarkup(createElement(ConversationScopes, {scopes, selected: {kind: "directory", cwd: "d:/projects/yolu/", environment: "local"}})))
+  const dom = new JSDOM(renderToStaticMarkup(createElement(ConversationScopes, {scopes, selected: {kind: "directory", cwd: "d:/projects/nitra/", environment: "local"}})))
   assert.deepEqual([...dom.window.document.querySelectorAll('.session-scope-group h3')].map(element => element.textContent), [uiText('项目'), uiText('工作目录')])
   const selected = dom.window.document.querySelector('[aria-current="true"]')!
   assert.equal(selected.getAttribute('title'), path)
-  assert.equal(selected.querySelector('.session-scope-option-title')?.textContent, 'Yolu')
+  assert.equal(selected.querySelector('.session-scope-option-title')?.textContent, 'Nitra')
   assert.equal(selected.querySelector('.session-scope-option-context')?.textContent, 'D:/Projects')
   assert.equal(JSON.parse(selected.getAttribute('data-conversation-scope')!).cwd, path)
   assert.match(dom.window.document.querySelectorAll('.session-scope-group')[0].textContent!, /Remote/)
@@ -77,7 +77,7 @@ test("compact conversation rows omit empty metadata and keep directory and envir
     ["plain", "Codex", "/agent-codex.png"],
     ["context", "Antigravity", "/agent-antigravity.svg"],
     ["cloud", "Codex Cloud", "/agent-codex.png"],
-    ["assistant", uiText("Yolu 助手"), "/yolu.svg"],
+    ["assistant", uiText("Nitra 助手"), "/nitra.svg"],
   ]) {
     const agent = dom.window.document.querySelector(`[data-conversation-session="${id}"] .session-browser-item-agent`)!
     assert.equal(agent.getAttribute("alt"),label)
@@ -155,7 +155,7 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
     {path: "/repo/worktrees/main", branch: "main"},
   ]}]}
   const sessions: Session[] = [
-    {id: "assistant-chat", name: "Assistant chat", cwd: "/tmp/yolu", yolu_assistant: true, updated_at: 60},
+    {id: "assistant-chat", name: "Assistant chat", cwd: "/tmp/nitra", yolu_assistant: true, updated_at: 60},
     {id: "main-chat", name: "Main chat", cwd: "/repo/app", primary_project_id: "app", updated_at: 40, context: conversationContext("/repo/app", overview, "app")},
     {id: "wt-chat", name: "Worktree chat", cwd: "/repo/worktrees/feat", primary_project_id: "app", updated_at: 30, context: conversationContext("/repo/worktrees/feat", overview, "app")},
     {id: "shared-chat", name: "Same branch", cwd: "/repo/worktrees/shared", primary_project_id: "app", updated_at: 29, context: conversationContext("/repo/worktrees/shared", overview, "app")},
@@ -172,7 +172,7 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
   const collapsed = [JSON.stringify(["local", "project", "api"]), JSON.stringify(["local", "project", "ops"])]
   const rows = conversationTree(sessions, {
     navigator: {directories},
-    limits: {}, collapsed, filtered: false, showRecent: true, showYoluAssistant: true,
+    limits: {}, collapsed, filtered: false, showRecent: true, showNitraAssistant: true,
   })
   const dom = new JSDOM(renderToStaticMarkup(createElement(ConversationList, {sessions, rows, showDirectory: true, sidebarMode: "grouped"})))
   const doc = dom.window.document

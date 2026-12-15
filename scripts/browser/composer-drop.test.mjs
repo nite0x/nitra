@@ -6,10 +6,10 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser', 'desktop-chrome']) test(`${entry} composer accepts file drops and keeps draft text out of titles`, {timeout:60000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Set YOLU_TEST_BINARY to the built Go executable.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1440,height:900}, locale:'zh-CN'});
   if (entry === 'desktop-chrome') {
@@ -23,7 +23,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} composer accep
   await expect(editor).toBeVisible();
   await editor.fill('Draft text must stay in the editor');
   await expect(reader.locator('.chat-panel-title')).toHaveText('新建对话');
-  await expect(page).toHaveTitle('新建对话 · Yolu');
+  await expect(page).toHaveTitle('新建对话 · Nitra');
   const transfer = await editor.evaluateHandle(() => {
     const data = new DataTransfer();
     data.items.add(new File(['dropped text'], 'dropped.txt', {type:'text/plain'}));

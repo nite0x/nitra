@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type requestContextKey struct{}

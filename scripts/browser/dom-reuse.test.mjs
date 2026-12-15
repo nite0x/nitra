@@ -8,13 +8,13 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reuses unchanged project DOM and resource renders`, {timeout:60000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Build frontend and Go before running this test.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend and Go before running this test.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
   const worktree = path.join(path.dirname(app.repository), 'retained-worktree');
   await promisify(execFile)('git', ['-C',app.repository,'worktree','add','-b','feature/retention',worktree]);
   await expect.poll(async () => (await app.request('/api/state?refresh=1')).projects.find(project => project.id === app.project.id)?.worktrees.length).toBe(2);
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1440,height:900}, locale:'zh-CN'});
   if (entry === 'desktop-chrome') {

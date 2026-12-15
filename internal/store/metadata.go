@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 type metadataTable struct{ Name, Columns string }

@@ -10,6 +10,14 @@ import (
 )
 
 func DefaultDataDir() string {
+	name := "nitra"
+	if runtime.GOOS == "windows" {
+		name = "nitra-data"
+	} // Keep the NSIS installation separate.
+	return filepath.Join(filepath.Dir(LegacyDataDir()), name)
+}
+
+func LegacyDataDir() string {
 	if runtime.GOOS == "windows" {
 		if dir := os.Getenv("LOCALAPPDATA"); dir != "" {
 			return filepath.Join(dir, "WorktreeHub")

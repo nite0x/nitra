@@ -8,7 +8,7 @@ test('shared component catalog supports validation, pending actions, keyboard di
   const server = await createServer({configFile:'vite.ui.config.mts', server:{open:false, port:0}});
   await server.listen();
   t.after(() => server.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1280,height:1000}});
   const page = await context.newPage();

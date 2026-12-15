@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/overview"
-	"worktree-hub/internal/testutil"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/overview"
+	"github.com/nite0x/nitra/internal/testutil"
 )
 
 type App struct {

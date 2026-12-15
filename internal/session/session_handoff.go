@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func (a *Service) DecorateHandoff(s *ChatState, session, cwd string) {

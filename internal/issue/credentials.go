@@ -30,7 +30,7 @@ func (SystemCredentials) Store(ctx context.Context, id, secret string) (string, 
 	case "darwin":
 		cmd = exec.CommandContext(ctx, "security", "add-generic-password", "-U", "-a", id, "-s", "yolu.issue-source", "-w", secret)
 	case "linux":
-		cmd = exec.CommandContext(ctx, "secret-tool", "store", "--label=Yolu issue source", "service", "yolu.issue-source", "connection", id)
+		cmd = exec.CommandContext(ctx, "secret-tool", "store", "--label=Nitra issue source", "service", "yolu.issue-source", "connection", id)
 		cmd.Stdin = strings.NewReader(secret)
 	default:
 		return "", errors.New("system credential storage unavailable; use an env:VARIABLE_NAME credential reference")

@@ -10,8 +10,8 @@ import (
 	"sort"
 	"strings"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 const sessionBindingMigrationVersion = "session_project_bindings_v1"

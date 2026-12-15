@@ -8,13 +8,13 @@ import {chromium,expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 const execute=promisify(execFile);
 for (const entry of ['browser','desktop-chrome']) test(`${entry} project hub filters, selection and missing-directory navigation`,{timeout:90000},async t=>{
- assert(process.env.YOLU_TEST_BINARY);
- const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+ assert(process.env.NITRA_TEST_BINARY);
+ const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
  t.after(()=>app.close());
  const missing=app.repository+'-missing';
  await execute('/usr/bin/git',['-C',app.repository,'worktree','add','-b','missing-hub',missing]);
  await rm(missing,{recursive:true});
- const browser=await chromium.launch({headless:true,...(process.env.YOLU_BROWSER_EXECUTABLE?{executablePath:process.env.YOLU_BROWSER_EXECUTABLE}:{})});
+ const browser=await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE?{executablePath:process.env.NITRA_BROWSER_EXECUTABLE}:{})});
  t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
  if(entry==='desktop-chrome') await context.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("windows");'});

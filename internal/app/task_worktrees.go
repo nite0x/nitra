@@ -7,11 +7,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/project"
-	"worktree-hub/internal/task"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/project"
+	"github.com/nite0x/nitra/internal/task"
 )
 
 type taskWorktreeInput struct {

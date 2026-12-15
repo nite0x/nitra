@@ -8,11 +8,11 @@ import (
 	"net/http"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/project"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/project"
 )
 
 // A scope is a query, never an owner of a session. A nil directory set lists all

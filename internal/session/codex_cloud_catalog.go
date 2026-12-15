@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/codexcloud"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/codexcloud"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 type cloudCatalogEntry struct {

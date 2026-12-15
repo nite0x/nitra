@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // The creation default is independent of each provider's model and permissions.

@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"net/http"
 
-	"worktree-hub/internal/apitypes"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/apitypes"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type CreateSessionInput = apitypes.CreateSessionInput

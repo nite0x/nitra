@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 // Async questions are agent messages, not outstanding JSON-RPC requests.

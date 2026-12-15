@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/web"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/web"
 )
 
 const uiColorThemeKey = "ui_color_theme:v1"

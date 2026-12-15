@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 const visualizationLimit = 1 << 20
@@ -119,7 +119,7 @@ func (a *Service) visualizationFrame(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `<!doctype html><meta charset="utf-8"><script>parent.postMessage({type:'yolu-visualization',unavailable:true},'*')</script>`)
+		_, _ = io.WriteString(w, `<!doctype html><meta charset="utf-8"><script>parent.postMessage({type:'nitra-visualization',unavailable:true},'*')</script>`)
 		return
 	}
 	scheme := "light"

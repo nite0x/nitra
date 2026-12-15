@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func TestWindowsTerminalCommandConflict(t *testing.T) {
@@ -58,7 +58,7 @@ func TestWindowsNativeTerminalConflictWithoutPowerShell(t *testing.T) {
 	// Run the real Windows APIs with a live, disposable codex.exe process.
 	// An empty PATH also catches any reintroduction of a PowerShell/WMI query.
 	t.Setenv("PATH", t.TempDir())
-	id := fmt.Sprintf("yolu-conflict-probe-%d", os.Getpid())
+	id := fmt.Sprintf("nitra-conflict-probe-%d", os.Getpid())
 	if err := nativeTerminalConflict(id, ""); err != nil {
 		t.Fatal(err)
 	}

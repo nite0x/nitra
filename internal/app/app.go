@@ -7,17 +7,17 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"worktree-hub/internal/assistant"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/issue"
-	"worktree-hub/internal/memory"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/project"
-	"worktree-hub/internal/session"
-	"worktree-hub/internal/task"
-	"worktree-hub/internal/terminal"
+	"github.com/nite0x/nitra/internal/assistant"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/issue"
+	"github.com/nite0x/nitra/internal/memory"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/project"
+	"github.com/nite0x/nitra/internal/session"
+	"github.com/nite0x/nitra/internal/task"
+	"github.com/nite0x/nitra/internal/terminal"
 )
 
 type App struct {

@@ -19,9 +19,9 @@ export interface DirectSettingsContext {
 
 interface HostGlobals {
   WorkHubResourcePanel?: SettingsHost["preferences"]["resourcePanel"]
-  YoluTheme?: {current(): string; apply(value: string): void}
-  YoluChatInput?: {current(): string; apply(value: string): void}
-  YoluI18n?: {language?: string}
+  NitraTheme?: {current(): string; apply(value: string): void}
+  NitraChatInput?: {current(): string; apply(value: string): void}
+  NitraI18n?: {language?: string}
 }
 
 interface EnvironmentsResponse {
@@ -269,9 +269,9 @@ function mountDirectSettings(container: HTMLElement, initial: DirectSettingsCont
     preferences: {
       resourcePanel: globals.WorkHubResourcePanel,
       sidebarList: sidebarListPreference,
-      theme: globals.YoluTheme || {current: () => "moss", apply: () => {}},
-      shortcut: globals.YoluChatInput || {current: () => "enter", apply: () => {}},
-      language: globals.YoluI18n?.language || "system",
+      theme: globals.NitraTheme || {current: () => "moss", apply: () => {}},
+      shortcut: globals.NitraChatInput || {current: () => "enter", apply: () => {}},
+      language: globals.NitraI18n?.language || "system",
       async flushDrafts() {
         const saves: Promise<boolean>[] = []
         for (const pane of document.querySelectorAll(".workspace-conversation-pane")) {

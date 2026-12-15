@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
 type stubACPClient struct {

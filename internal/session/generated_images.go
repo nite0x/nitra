@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func historyImageURL(value string) (string, error) {
@@ -60,7 +60,7 @@ func (a *Service) generatedImagePath(key string) (string, error) {
 	return filepath.Join(a.Execution.DataDir, "history-images", key), nil
 }
 
-// Cache on the Yolu host, including for remote sessions. Content addressing
+// Cache on the Nitra host, including for remote sessions. Content addressing
 // deduplicates refreshes; atomic replacement keeps concurrent readers safe.
 func (a *Service) cacheHistoryImage(value string) (key string, transient bool, err error) {
 	raw, _, err := decodeHistoryImage(value)

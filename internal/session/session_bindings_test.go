@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/project"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/project"
 )
 
 func getBindings(t *testing.T, a *App, id string) []bindingView {

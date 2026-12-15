@@ -1,4 +1,4 @@
-//go:build yolu_engram_core
+//go:build nitra_engram_core
 
 // This entry point is compiled inside the pinned upstream Engram module.
 package main

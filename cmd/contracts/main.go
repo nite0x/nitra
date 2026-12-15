@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"strings"
 
-	"worktree-hub/internal/apitypes"
+	"github.com/nite0x/nitra/internal/apitypes"
 )
 
 func main() {

@@ -37,7 +37,7 @@ import {HistoryFeedback, HistoryUnavailable} from "./history-feedback"
 import {TerminalCreationTools} from "./terminal-launcher"
 
 function ConversationDraftTitle({controller}: {controller: ChatController}) {
-  const title = uiText(controller.isYoluAssistant() ? "Yolu 助手" : "新建对话");
+  const title = uiText(controller.isNitraAssistant() ? "Nitra 助手" : "新建对话");
   return <span title={title}>{title}</span>;
 }
 
@@ -119,8 +119,8 @@ function ChatFileToggle() {
 
 function ConversationCreationSetup({controller, cloud, terminalMode, onTerminalMode, disabled, children}: {controller: ChatController; cloud: boolean; terminalMode: boolean; onTerminalMode: (enabled: boolean) => void; disabled: boolean; children?: React.ReactNode}) {
   const slot = useRef<HTMLDivElement>(null);
-  const canChooseCloud = controller.options.environment === "local" && !controller.isYoluAssistant();
-  const canChooseTerminal = controller.options.environment === "local" && !controller.isYoluAssistant();
+  const canChooseCloud = controller.options.environment === "local" && !controller.isNitraAssistant();
+  const canChooseTerminal = controller.options.environment === "local" && !controller.isNitraAssistant();
   useLayoutEffect(() => {
     if (controller.options.pane) return;
     const setup = document.getElementById("sessionCreationSetup");
@@ -292,7 +292,7 @@ export function ChatPanel({controller}: {controller: ChatController}) {
   };
   const state = useSyncExternalStore(controller.subscribe, controller.getViewSnapshot);
   const cloud = controller.isCloud();
-  const assistantDraft = !state.session && controller.isYoluAssistant();
+  const assistantDraft = !state.session && controller.isNitraAssistant();
   const activeTerminalMode = !readOnly && !state.session && !assistantDraft && controller.options.environment === "local" && terminalMode;
   useEffect(() => {
     if (state.session || assistantDraft || controller.options.environment !== "local") setTerminalMode(false);
@@ -451,7 +451,7 @@ export function ChatPanel({controller}: {controller: ChatController}) {
         composer: occupied || activeTerminalMode ? null : question ? <QuestionComposer key={questionDraftKey(question, state.chat.id)} approval={question} controller={controller} /> : undefined,
         composerControls: cloud || activeTerminalMode ? undefined : <ChatControls controller={controller} portal={panel} managedDirectories={directories.managed} />,
       }}
-      composerInput={{placeholder: uiText(state.session ? "补充说明、询问进展，或交代下一步…" : controller.isYoluAssistant() ? "询问项目、分支或工作树状态…" : "描述你要完成的任务…")}}
+      composerInput={{placeholder: uiText(state.session ? "补充说明、询问进展，或交代下一步…" : controller.isNitraAssistant() ? "询问项目、分支或工作树状态…" : "描述你要完成的任务…")}}
       composerPrediction={!readOnly && state.provider === "codex" && !state.submitting && !state.chat.busy && !state.chat.external && !state.session?.archived && !state.chat.blocked && state.chat.status === "completed" && state.chat.prediction?.source_turn_id === state.chat.turn_id && entries.at(-1)?.turn_id === state.chat.turn_id ? state.chat.prediction : undefined}
       onDismissPrediction={controller.dismissPrediction}
       afterThread={<>

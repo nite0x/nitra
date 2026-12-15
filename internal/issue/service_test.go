@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 type fixtureSource struct {
@@ -235,8 +235,8 @@ func TestWritebackRequiresExplicitConnectionPermissionAndDeduplicates(t *testing
 func TestCredentialsNeverPersistOrAppearInResponses(t *testing.T) {
 	provider := &fixtureSource{sync: func(context.Context, SyncRequest) (SyncPage, error) { return SyncPage{}, nil }}
 	s, c, _ := issueTestService(t, provider)
-	t.Setenv("YOLU_ISSUE_TEST_SECRET", "do-not-persist-me")
-	c.CredentialRef = "env:YOLU_ISSUE_TEST_SECRET"
+	t.Setenv("NITRA_ISSUE_TEST_SECRET", "do-not-persist-me")
+	c.CredentialRef = "env:NITRA_ISSUE_TEST_SECRET"
 	if _, err := s.SaveConnection(context.Background(), c, ""); err != nil {
 		t.Fatal(err)
 	}

@@ -9,13 +9,13 @@ import (
 
 	"github.com/rogpeppe/go-internal/diff"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/agy"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/cursor"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/agy"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/cursor"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 const (
@@ -458,7 +458,7 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 		}
 		if len(msg.ID) > 0 {
 			// Unknown server-to-client RPC: reject explicitly rather than hanging the turn.
-			_ = c.ReplyError(msg.ID, -32601, "Method not supported by Yolu client: "+msg.Method)
+			_ = c.ReplyError(msg.ID, -32601, "Method not supported by Nitra client: "+msg.Method)
 			return
 		}
 		if update, ok := acp.DecodeSessionUpdate(msg, run.session); ok {

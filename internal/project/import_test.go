@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/testutil"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/testutil"
 )
 
 func scanProjects(t *testing.T, a *App, path string) execution.RepositoryScan {

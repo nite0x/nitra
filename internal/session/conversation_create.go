@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strings"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type CreationResult struct {
@@ -40,12 +40,12 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 		return CreationResult{}, conversationFailure(400, "", "不支持的对话引擎")
 	}
 	provider := model.NormalizeProvider(input.Provider)
-	if input.YoluAssistant {
+	if input.NitraAssistant {
 		if provider != model.ProviderCodex || input.CloudEnvironment != "" || input.Purpose != "" || input.Settings.Permission == "full" {
-			return CreationResult{}, conversationFailure(400, "", "Yolu 助手需要本机 Codex 和受管目录权限")
+			return CreationResult{}, conversationFailure(400, "", "Nitra 助手需要本机 Codex 和受管目录权限")
 		}
 		if len(a.AssistantMCP) == 0 || a.Execution.Remote != nil {
-			return CreationResult{}, conversationFailure(503, "", "当前执行环境无法启动 Yolu 助手")
+			return CreationResult{}, conversationFailure(503, "", "当前执行环境无法启动 Nitra 助手")
 		}
 	}
 	if err := validateChatImages(input.Images); err != nil {
@@ -93,7 +93,7 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 		return CreationResult{}, conversationStorageFailure(err)
 	}
 	input.Settings = newConversationSettings(input.Settings, defaults)
-	if input.YoluAssistant && input.Settings.Permission == "full" {
+	if input.NitraAssistant && input.Settings.Permission == "full" {
 		input.Settings.Permission = "ask"
 	}
 	ctx = execution.WithClient(ctx, a.Execution.Remote)
@@ -122,7 +122,7 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 	if err := validateProviderBindings(provider, target.plan); err != nil {
 		return CreationResult{}, conversationFailure(409, "unsupported_bindings", err.Error())
 	}
-	target.plan.YoluAssistant = input.YoluAssistant
+	target.plan.NitraAssistant = input.NitraAssistant
 	releaseDirectories, err := a.reserveDirectories(target.plan)
 	if err != nil {
 		return CreationResult{}, err

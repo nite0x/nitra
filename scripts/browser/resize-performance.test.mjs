@@ -7,9 +7,9 @@ import {measureResize, resizeEntries} from '../fixtures/resize-history.mjs';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the navigator and split conversations while the pointer is held`, {timeout:60000}, async t => {
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(()=>app.close());
-  const browser=await chromium.launch({executablePath:process.env.YOLU_BROWSER_EXECUTABLE});
+  const browser=await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
   t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
   if(entry==='desktop-chrome') await context.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
@@ -72,10 +72,10 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the nav
 });
 
 // Opt in on an idle machine. Shared CI runners have no reliable frame budget.
-for(const entry of ['browser','desktop-chrome']) test(`${entry} long conversation drag frame budget`,{skip:process.env.YOLU_RESIZE_BENCHMARK!=='1',timeout:90000},async t=>{
-  const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+for(const entry of ['browser','desktop-chrome']) test(`${entry} long conversation drag frame budget`,{skip:process.env.NITRA_RESIZE_BENCHMARK!=='1',timeout:90000},async t=>{
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(()=>app.close());
-  const browser=await chromium.launch({executablePath:process.env.YOLU_BROWSER_EXECUTABLE});
+  const browser=await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
   t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
   if(entry==='desktop-chrome') await context.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});

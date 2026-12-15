@@ -1,15 +1,15 @@
 # Release preparation
 
-Product: **Yolu**. Repository: <https://github.com/nite0x/yolu>.
+Product: **Nitra**. Repository: <https://github.com/nite0x/yolu>.
 
 This is a maintainer checklist and draft release copy for 0.1.0. Checked items describe repository configuration, not proof of publication or native acceptance. Complete the remaining checks against the exact release commit.
 
 ## Repository preparation
 
-- [x] Use Yolu as the application and artifact name, with the approved SVG master and generated platform icons.
+- [x] Use Nitra as the application and artifact name, with the approved SVG master and generated platform icons.
 - [x] Adopt [Apache License 2.0](../LICENSE), update npm/Cargo/Tauri metadata, retain third-party notices and include license texts in the release pipeline.
-- [x] Provide an English [README](../README.md), [user guide](guide.md), [development guide](development.md), [migration guide](brand/yolu/migration.md), contribution/security policies and issue templates.
-- [x] Use the public Yolu repository URL and retain documented compatibility identifiers.
+- [x] Provide an English [README](../README.md), [user guide](guide.md), [development guide](development.md), [migration guide](brand/nitra/migration.md), contribution/security policies and issue templates.
+- [x] Use the public Nitra repository URL and retain documented compatibility identifiers.
 
 ## Release candidate checks
 

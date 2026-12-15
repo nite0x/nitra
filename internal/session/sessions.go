@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/agy"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/agy"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // Runtime activity is deliberately not persisted with session associations.
@@ -285,7 +285,7 @@ func (a *Service) ResumeSessionHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if record.Provider == model.ProviderCodexCloud {
-		httpx.WriteError(w, 409, "请在 Yolu 中继续 Codex Cloud 对话")
+		httpx.WriteError(w, 409, "请在 Nitra 中继续 Codex Cloud 对话")
 		return
 	}
 	id := record.ID

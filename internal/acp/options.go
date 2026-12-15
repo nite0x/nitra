@@ -3,7 +3,7 @@ package acp
 import (
 	"strings"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type OptionCatalog struct {

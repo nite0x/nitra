@@ -18,16 +18,16 @@ test('empty macOS CI secrets use ad-hoc signing without requesting notarization'
 });
 
 test('Linux downloads each contain one installer with complete matching integrity metadata', () => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'yolu-split-'));
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'nitra-split-'));
   try {
     const source = path.join(directory, 'release');
     const destination = path.join(directory, 'downloads');
     mkdirSync(source);
-    for (const name of ['yolu.deb', 'yolu.AppImage', 'LICENSE', 'README.md']) writeFileSync(path.join(source, name), name);
-    const files = writeChecksums(source, ['yolu.deb', 'yolu.AppImage', 'LICENSE', 'README.md']);
+    for (const name of ['nitra.deb', 'nitra.AppImage', 'LICENSE', 'README.md']) writeFileSync(path.join(source, name), name);
+    const files = writeChecksums(source, ['nitra.deb', 'nitra.AppImage', 'LICENSE', 'README.md']);
     writeFileSync(path.join(source, 'release.json'), JSON.stringify({ revision: 'fixture', files }));
     splitLinuxArtifacts(source, destination);
-    for (const [format, installer] of [['deb', 'yolu.deb'], ['appimage', 'yolu.AppImage']]) {
+    for (const [format, installer] of [['deb', 'nitra.deb'], ['appimage', 'nitra.AppImage']]) {
       const output = path.join(destination, format);
       assert.deepEqual(readdirSync(output).sort(), ['LICENSE', 'README.md', 'SHA256SUMS', 'release.json', installer].sort());
       const manifest = JSON.parse(readFileSync(path.join(output, 'release.json'), 'utf8'));
@@ -60,19 +60,19 @@ test('signed builds fail before compilation when publisher credentials are incom
   const plan = packagePlan(['--require-signing'], win, { WORK_HUB_WINDOWS_CERTIFICATE_THUMBPRINT: 'fixture' });
   assert.equal(plan.config.bundle.windows.digestAlgorithm, 'sha256');
   assert.equal(plan.config.bundle.windows.certificateThumbprint, 'fixture');
-  const renamed = packagePlan(['--require-signing'], win, { YOLU_WINDOWS_CERTIFICATE_THUMBPRINT: 'yolu', WORK_HUB_WINDOWS_CERTIFICATE_THUMBPRINT: 'legacy' });
-  assert.equal(renamed.config.bundle.windows.certificateThumbprint, 'yolu');
+  const renamed = packagePlan(['--require-signing'], win, { NITRA_WINDOWS_CERTIFICATE_THUMBPRINT: 'nitra', WORK_HUB_WINDOWS_CERTIFICATE_THUMBPRINT: 'legacy' });
+  assert.equal(renamed.config.bundle.windows.certificateThumbprint, 'nitra');
 });
 
 test('macOS preview gets a separate application identity without changing normal packages', () => {
   const preview = packagePlan(['--preview'], 'aarch64-apple-darwin', {});
   assert.equal(preview.preview, true);
-  assert.equal(preview.config.productName, 'Yolu Preview');
+  assert.equal(preview.config.productName, 'Nitra Preview');
   assert.equal(preview.config.identifier, 'dev.work-hub.desktop.preview');
   const labeled = packagePlan(['--preview-label', 'agy'], 'aarch64-apple-darwin', {});
   assert.equal(labeled.preview, true);
   assert.equal(labeled.previewLabel, 'agy');
-  assert.equal(labeled.config.productName, 'Yolu Preview AGY');
+  assert.equal(labeled.config.productName, 'Nitra Preview AGY');
   assert.equal(labeled.config.identifier, 'dev.work-hub.desktop.preview.agy');
   assert.deepEqual(packagePlan([], 'aarch64-apple-darwin', {}).config, {});
   assert.throws(() => packagePlan(['--preview'], 'x86_64-pc-windows-msvc', {}), /macOS only/);
@@ -80,7 +80,7 @@ test('macOS preview gets a separate application identity without changing normal
 });
 
 test('version drift is rejected and every exported installer has integrity metadata', () => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'yolu-package-'));
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'nitra-package-'));
   try {
     mkdirSync(path.join(directory, 'src-tauri'));
     writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ version: '1.2.3' }));

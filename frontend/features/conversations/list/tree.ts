@@ -4,7 +4,7 @@ import type {ShortcutIcon} from "@/shared/ui/resource-icons"
 import {conversationStatusMatches} from "@/entities/conversations/status"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 
-type CollectionKind = "project" | "independent" | "cloud" | "yolu-assistant" | "recent"
+type CollectionKind = "project" | "independent" | "cloud" | "nitra-assistant" | "recent"
 export const projectConversationPreview = 5
 export const projectConversationStep = 5
 export const recentConversationPreview = 5
@@ -46,7 +46,7 @@ interface TreeOptions {
   filtered: boolean
   recent?: boolean
   showRecent?: boolean
-  showYoluAssistant?: boolean
+  showNitraAssistant?: boolean
   navigator?: {
     directories: NavigatorDirectory[]
     projectOrder?: string[]
@@ -57,8 +57,8 @@ const sessionIdentity = (session: Session) => session.browser_key || conversatio
 const projectGroupKey = (directory: NavigatorDirectory) => JSON.stringify([directory.environment, "project", directory.projectID || conversationPathKey(directory.cwd)])
 
 export function conversationProjectOrder(directories: NavigatorDirectory[], saved: string[] = []) {
-  const isYolu = (directory: NavigatorDirectory) => (directory.projectName || directory.name).trim().toLowerCase() === "yolu"
-  const defaults = [...directories.filter(isYolu), ...directories.filter(directory => !isYolu(directory))]
+  const isNitra = (directory: NavigatorDirectory) => (directory.projectName || directory.name).trim().toLowerCase() === "nitra"
+  const defaults = [...directories.filter(isNitra), ...directories.filter(directory => !isNitra(directory))]
   return [...new Set([...saved, ...defaults.map(projectGroupKey)])]
 }
 

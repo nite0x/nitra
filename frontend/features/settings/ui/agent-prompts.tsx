@@ -197,8 +197,8 @@ export function AgentPromptSettings({host}: {host: SettingsHost}) {
       </Button>
       <div className="mt-5 space-y-3">
         <div className="flex items-center gap-2">
-          <h3 className="font-semibold text-sm">{uiText("Yolu 增强说明")}</h3>
-          <HelpTip id="agentEnhancementHelp" label={uiText("Yolu 增强说明")}>
+          <h3 className="font-semibold text-sm">{uiText("Nitra 增强说明")}</h3>
+          <HelpTip id="agentEnhancementHelp" label={uiText("Nitra 增强说明")}>
             {uiText("内置说明只读，按工具能力和本次功能启用。展开可查看完整模板；%s 代表运行时数据。")}
           </HelpTip>
         </div>

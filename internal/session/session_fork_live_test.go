@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 // Exercise the real fork handler and then resume its result through the runtime
@@ -46,9 +46,9 @@ func TestInstalledCodexForkCanResumeWithMetadataPoolOpen(t *testing.T) {
 			}
 		}
 	}()
-	command := "printf YOLU_FORK_PROBE"
+	command := "printf NITRA_FORK_PROBE"
 	if runtime.GOOS == "windows" {
-		command = "Write-Output YOLU_FORK_PROBE"
+		command = "Write-Output NITRA_FORK_PROBE"
 	}
 	if err := client.Call(ctx, "thread/shellCommand", map[string]any{"threadId": started.Thread.ID, "command": command, "timeoutMs": 5000}, nil); err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ persisted:
 		return
 	}
 	code, raw = call(t, a, "POST", "/api/sessions/"+result.Session.ID+"/chat", map[string]any{
-		"request_id": "fork-continuation-probe", "text": "Only reply YOLU_FORK_OK. Do not call tools or read files.",
+		"request_id": "fork-continuation-probe", "text": "Only reply NITRA_FORK_OK. Do not call tools or read files.",
 	})
 	if code != 202 {
 		t.Fatalf("continue fork: %d %s", code, raw)
@@ -103,7 +103,7 @@ persisted:
 			reply += entry.Text
 		}
 	}
-	if !strings.Contains(reply, "YOLU_FORK_OK") {
+	if !strings.Contains(reply, "NITRA_FORK_OK") {
 		t.Fatalf("fork continuation reply missing: %q", reply)
 	}
 }

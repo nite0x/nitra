@@ -13,14 +13,14 @@ export class RenderBoundary extends Component<Props, State> {
     return {failed: true}
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("Yolu pane render failed", error, info.componentStack)
+    console.error("Nitra pane render failed", error, info.componentStack)
   }
   retry = () => {
     try {
       this.props.onRetry?.()
       this.setState((state) => ({failed: false, attempt: state.attempt + 1}))
     } catch (error) {
-      console.error("Yolu pane recovery failed", error)
+      console.error("Nitra pane recovery failed", error)
     }
   }
   render() {

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 var errAgyListPending = errors.New("Antigravity 正在后台读取会话列表，当前显示已保存的对话")

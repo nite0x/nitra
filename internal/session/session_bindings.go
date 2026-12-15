@@ -11,12 +11,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"worktree-hub/internal/apitypes"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/project"
+	"github.com/nite0x/nitra/internal/apitypes"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/project"
 )
 
 type bindingInput = apitypes.DirectoryBindingInput
@@ -300,7 +300,7 @@ func (a *Service) resolveCreation(ctx context.Context, target SessionTarget, key
 // savedSessionPlan revalidates every grant on every run. The provider's original
 // cwd is metadata and may lag an explicit context switch until the next turn.
 func (a *Service) savedSessionPlan(ctx context.Context, record model.Session) (model.LaunchPlan, error) {
-	plan := model.LaunchPlan{Cwd: record.Cwd, AdditionalDirectories: []string{}, Permission: record.Permission, YoluAssistant: record.YoluAssistant}
+	plan := model.LaunchPlan{Cwd: record.Cwd, AdditionalDirectories: []string{}, Permission: record.Permission, NitraAssistant: record.NitraAssistant}
 	var err error
 	plan.ManagedBindings, err = a.Execution.Store.SessionBindingsManaged(record.ID)
 	if err != nil {

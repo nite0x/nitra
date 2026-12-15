@@ -8,7 +8,7 @@ import (
 )
 
 // Historical names and payloads remain readable through metadata import and
-// export. Live Yolu Assistant conversations use the native session index.
+// export. Live Nitra Assistant conversations use the native session index.
 var legacyAssistantTables = []metadataTable{
 	{"assistant_conversations", "id,title,created_at,updated_at"},
 	{"assistant_runs", "id,conversation_id,input,status,error_code"},

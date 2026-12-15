@@ -46,7 +46,7 @@ export interface ConversationView {
   draftId?: string
   targetEnvironment?: string
   creationDirectory?: string
-  creatingYoluAssistant?: boolean
+  creatingNitraAssistant?: boolean
   creationBindings?: Record<string, BindingInput[]>
   focusComposer?: boolean
   directSession?: Session

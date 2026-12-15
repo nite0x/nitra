@@ -1,9 +1,9 @@
 [package]
-name = "yolu-desktop"
+name = "nitra-desktop"
 version = "0.1.0"
 edition = "2021"
-default-run = "yolu-desktop"
-description = "Yolu — a personal development workspace for multiple repositories"
+default-run = "nitra-desktop"
+description = "Nitra — a personal development workspace for multiple repositories"
 repository = "https://github.com/nite0x/yolu"
 license = "Apache-2.0"
 

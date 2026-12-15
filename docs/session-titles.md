@@ -10,7 +10,7 @@ New-conversation headers and pane selectors retain their default labels while th
 
 For a new Codex session, preserve an existing formal title first. Otherwise leave its name empty while automatic topic naming runs; the UI uses its localized unnamed placeholder. Do not write the submitted input as a title before inference.
 
-After Codex accepts the first input of a Yolu-created session, the backend can attempt one topic-title generation in parallel with the main reply. It uses at most the first 4,000 Unicode characters of that input and an independent ephemeral model conversation, requesting a structured title of at most 28 characters with low reasoning effort. Image-only, code-only or context-only input is skipped; an assistant reply is not used as replacement input.
+After Codex accepts the first input of a Nitra-created session, the backend can attempt one topic-title generation in parallel with the main reply. It uses at most the first 4,000 Unicode characters of that input and an independent ephemeral model conversation, requesting a structured title of at most 28 characters with low reasoning effort. Image-only, code-only or context-only input is skipped; an assistant reply is not used as replacement input.
 
 The title-model setting is independent of the body model. Settings offers models from the current environment, with following the conversation model as the default. It is saved in that environment's `settings.session_title` and does not change global Codex configuration. A failed selected model does not silently switch to another model.
 
@@ -28,7 +28,7 @@ Manual renaming writes to Codex first and then saves `title_source=manual`. A se
 | --- | --- |
 | `initial` | Fallback title extracted from first input (also used by providers without topic inference) |
 | `generated` | Topic title generated from first input |
-| `manual` | Explicit rename through Yolu |
+| `manual` | Explicit rename through Nitra |
 | `codex` | Name read/notified by Codex |
 | `legacy` | Older nonempty name with unknown origin |
 | Empty string | No known name |
@@ -37,4 +37,4 @@ Manual renaming writes to Codex first and then saves `title_source=manual`. A se
 
 Provenance and timestamps are included in metadata backup/import. Older backups remain importable. Migration marks older nonempty names as `legacy`; it does not clear a name merely because it matches a localized placeholder.
 
-Codex's public rename API has no compare-and-set version parameter. Yolu serializes its own final title writes and rechecks state, but cannot eliminate the final cross-client check/write race.
+Codex's public rename API has no compare-and-set version parameter. Nitra serializes its own final title writes and rechecks state, but cannot eliminate the final cross-client check/write race.

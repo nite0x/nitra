@@ -5,10 +5,10 @@ import (
 	"crypto/subtle"
 	"net/http"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/overview"
-	"worktree-hub/internal/platform"
-	"worktree-hub/web"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/overview"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/web"
 )
 
 func (a *App) handler() http.Handler {

@@ -1,6 +1,6 @@
 # Application boundaries
 
-Yolu is a modular monolith: the Go backend serves both the browser UI and the
+Nitra is a modular monolith: the Go backend serves both the browser UI and the
 Tauri host. Each execution environment retains its own store, provider clients
 and directory coordination. Worktree lifetime remains independent of a
 conversation. See [session architecture](session-architecture.md) for identities,

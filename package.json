@@ -1,8 +1,8 @@
 {
-  "name": "yolu-desktop",
+  "name": "nitra-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Yolu — a multi-agent development conversation tool",
+  "description": "Nitra — a multi-agent development conversation tool",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

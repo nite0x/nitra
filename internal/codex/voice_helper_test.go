@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // The subprocess fixture implements controls only and never opens audio devices.
 func TestVoiceHelperProcess(t *testing.T) {
-	if os.Getenv("YOLU_VOICE_HELPER_TEST") != "1" {
+	if os.Getenv("NITRA_VOICE_HELPER_TEST") != "1" {
 		return
 	}
 	for {
@@ -87,7 +87,7 @@ func voiceHelperFixture(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := "#!/bin/sh\nYOLU_VOICE_HELPER_TEST=1 exec " + platform.ShellQuote(executable) + " -test.run=^TestVoiceHelperProcess$\n"
+	script := "#!/bin/sh\nNITRA_VOICE_HELPER_TEST=1 exec " + platform.ShellQuote(executable) + " -test.run=^TestVoiceHelperProcess$\n"
 	if err := os.WriteFile(filepath.Join(voice, "bin", "codex-voice-host"), []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}

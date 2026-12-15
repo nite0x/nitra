@@ -56,7 +56,7 @@ browser and message viewport more space.
 
 
 `Thread.composerControls` is an optional React node slot in the existing
-`ComposerAction` row, next to attachments. Yolu supplies its model/effort/mode
+`ComposerAction` row, next to attachments. Nitra supplies its model/effort/mode
 popover through that slot, keeping the registry composer and runtime intact.
 The popover opens above the composer and portals into the chat panel. Read-only
 history retains a header context control because it has no composer. Page scope
@@ -64,7 +64,7 @@ and execution-environment filters live in the conversation list; the environment
 picker is hidden when the inventory contains only one environment.
 
 `Thread.composer` replaces the composer in its existing viewport footer while a
-structured `item/tool/requestUserInput` request is pending. Yolu renders
+structured `item/tool/requestUserInput` request is pending. Nitra renders
 `chat/questions.tsx` there with radio options, custom answers and multi-question
 navigation. Synchronous replies use the pending request ID through the approval endpoint;
 asynchronous questions use the separate `/chat/question` endpoint.

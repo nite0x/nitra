@@ -6,10 +6,10 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const platform of ['browser', 'macos']) test(`${platform} settings links scroll content without displacing the header or navigator`, {timeout:90000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Build frontend assets and Go first.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go first.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:2293,height:1262},locale:'zh-CN'});
   if (platform === 'macos') {
@@ -76,9 +76,9 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
   await expect(popup.getByText(/已用 .*1\.00 \/ .*10\.00/)).toBeVisible();
   await expect(popup.getByText('已收录对话')).toHaveCount(0);
   await expect(popup.getByRole('link')).toHaveCount(0);
-  if (process.env.YOLU_TEST_ARTIFACT_DIR) {
-    await mkdir(process.env.YOLU_TEST_ARTIFACT_DIR,{recursive:true});
-    await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR,`${platform}-agent-usage.png`)});
+  if (process.env.NITRA_TEST_ARTIFACT_DIR) {
+    await mkdir(process.env.NITRA_TEST_ARTIFACT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,`${platform}-agent-usage.png`)});
   }
   await popup.hover();
   await page.locator('.window-sidebar-settings').hover();
@@ -117,7 +117,7 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
     await usage.focus();
     await usage.press('Enter');
     await expect(popup).toBeInViewport();
-    if (process.env.YOLU_TEST_ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR,`${platform}-agent-usage-${viewport.width}.png`)});
+    if (process.env.NITRA_TEST_ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,`${platform}-agent-usage-${viewport.width}.png`)});
     const bounds = await popup.boundingBox();
     assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height);
     await usage.press('Escape');
@@ -129,7 +129,7 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
     }
     const padding = await settings.locator('#settings-general .settings-card').first().evaluate(card => parseFloat(getComputedStyle(card).paddingTop));
     assert(padding > 0, 'Settings controls should have space inside their group');
-    const directory = process.env.YOLU_TEST_ARTIFACT_DIR;
+    const directory = process.env.NITRA_TEST_ARTIFACT_DIR;
     if (directory) {
       await mkdir(directory,{recursive:true});
       await page.screenshot({path:path.join(directory,`settings-${platform}-${viewport.width}.png`)});

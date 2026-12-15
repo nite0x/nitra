@@ -1,8 +1,8 @@
 @import "../../../shared/ui/pane-actions.css";
 
 .pane-layout-drop-preview[data-disabled] {
-  border-color: var(--yolu-danger, #b42318);
-  background: var(--yolu-canvas);
+  border-color: var(--nitra-danger, #b42318);
+  background: var(--nitra-canvas);
   cursor: not-allowed;
 }
 
@@ -86,7 +86,7 @@
   pointer-events: none;
 }
 
-/* Subtle 1px divider with centered 12px hit target matching Yolu's design tokens. */
+/* Subtle 1px divider with centered 12px hit target matching Nitra's design tokens. */
 .pane-layout-divider {
   position: absolute;
   z-index: 6;
@@ -114,7 +114,7 @@
 .pane-layout-divider::before {
   content: "";
   position: absolute;
-  background: var(--yolu-border, #e2e8e4);
+  background: var(--nitra-border, #e2e8e4);
   pointer-events: none;
   transition: background-color 0.15s;
 }
@@ -136,7 +136,7 @@
 .pane-layout-divider:hover::before,
 .pane-layout-divider:focus-visible::before,
 .pane-layout-divider[data-active]::before {
-  background: var(--yolu-primary-border, var(--yolu-primary, #1f5f5a));
+  background: var(--nitra-primary-border, var(--nitra-primary, #1f5f5a));
 }
 
 .pane-layout-divider::after {
@@ -164,14 +164,14 @@
 .pane-layout-divider:hover::after,
 .pane-layout-divider:focus-visible::after,
 .pane-layout-divider[data-active]::after {
-  background: color-mix(in srgb, var(--yolu-primary, #1f5f5a) 45%, transparent);
+  background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 45%, transparent);
 }
 
 .pane-layout-divider:focus-visible::after {
-  box-shadow: 0 0 0 2px var(--yolu-ring-soft, rgb(31 95 90 / 0.25));
+  box-shadow: 0 0 0 2px var(--nitra-ring-soft, rgb(31 95 90 / 0.25));
 }
 
-/* Empty pane surface matching Yolu conversation header & surface tokens. */
+/* Empty pane surface matching Nitra conversation header & surface tokens. */
 .pane-layout-empty {
   display: flex;
   flex-direction: column;
@@ -179,8 +179,8 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  background: var(--yolu-surface, #fff);
-  color: var(--yolu-foreground, #182a2b);
+  background: var(--nitra-surface, #fff);
+  color: var(--nitra-foreground, #182a2b);
   overflow: hidden;
 }
 
@@ -194,15 +194,15 @@
   gap: 8px;
   min-height: 44px;
   padding: 6px 12px;
-  background: var(--yolu-surface, #fff);
+  background: var(--nitra-surface, #fff);
   user-select: none;
 }
 
 .pane-layout-root[data-split] .pane-layout-header[data-focused] {
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--yolu-primary, #1f5f5a) 10%, var(--yolu-surface, #fff)),
-    var(--yolu-surface, #fff)
+    color-mix(in srgb, var(--nitra-primary, #1f5f5a) 10%, var(--nitra-surface, #fff)),
+    var(--nitra-surface, #fff)
   );
 }
 
@@ -218,18 +218,18 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--yolu-font-size-body, 15px);
+  font-size: var(--nitra-font-size-body, 15px);
   line-height: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: var(--yolu-muted-ink, #64748b);
+  color: var(--nitra-muted-ink, #64748b);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .pane-layout-header[data-focused] .pane-layout-header-title {
-  color: var(--yolu-foreground, #182a2b);
+  color: var(--nitra-foreground, #182a2b);
 }
 
 .pane-layout-header-actions {
@@ -261,7 +261,7 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--yolu-secondary-ink, #435856);
+  color: var(--nitra-secondary-ink, #435856);
   cursor: pointer;
 }
 
@@ -272,8 +272,8 @@
 }
 
 .pane-layout-icon-button:hover:enabled {
-  background: var(--yolu-hover, #e4ebe6);
-  color: var(--yolu-foreground, #182a2b);
+  background: var(--nitra-hover, #e4ebe6);
+  color: var(--nitra-foreground, #182a2b);
 }
 
 .pane-layout-icon-button:disabled {
@@ -282,7 +282,7 @@
 }
 
 .pane-layout-icon-button:focus-visible {
-  outline: 2px solid var(--yolu-ring, #1f5f5a);
+  outline: 2px solid var(--nitra-ring, #1f5f5a);
   outline-offset: 1px;
 }
 
@@ -297,10 +297,10 @@
   z-index: 30;
   min-width: 148px;
   padding: 4px;
-  border: 1px solid var(--yolu-border, #e2e8e4);
+  border: 1px solid var(--nitra-border, #e2e8e4);
   border-radius: 10px;
-  background: var(--yolu-surface, #fff);
-  box-shadow: var(--yolu-elevation-float, 0 10px 30px rgb(0 0 0 / 0.12));
+  background: var(--nitra-surface, #fff);
+  box-shadow: var(--nitra-elevation-float, 0 10px 30px rgb(0 0 0 / 0.12));
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -315,16 +315,16 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--yolu-foreground, #182a2b);
+  color: var(--nitra-foreground, #182a2b);
   font: inherit;
-  font-size: var(--yolu-font-size-compact, 13px);
+  font-size: var(--nitra-font-size-compact, 13px);
   text-align: left;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .pane-layout-menu button:hover:enabled {
-  background: var(--yolu-hover, #e4ebe6);
+  background: var(--nitra-hover, #e4ebe6);
 }
 
 .pane-layout-menu button:disabled {
@@ -333,7 +333,7 @@
 }
 
 .pane-layout-menu button:focus-visible {
-  outline: 2px solid var(--yolu-ring, #1f5f5a);
+  outline: 2px solid var(--nitra-ring, #1f5f5a);
   outline-offset: -2px;
 }
 
@@ -359,9 +359,9 @@
 
 .pane-layout-empty-hint {
   margin: 0;
-  font-size: var(--yolu-font-size-compact, 13px);
+  font-size: var(--nitra-font-size-compact, 13px);
   line-height: 1.5;
-  color: var(--yolu-muted-ink, #64748b);
+  color: var(--nitra-muted-ink, #64748b);
 }
 
 .pane-layout-empty-actions {
@@ -379,9 +379,9 @@
   gap: 6px;
   min-height: 34px;
   padding: 0 12px;
-  border-radius: var(--yolu-chip-radius, 9px);
+  border-radius: var(--nitra-chip-radius, 9px);
   font: inherit;
-  font-size: var(--yolu-font-size-compact, 13px);
+  font-size: var(--nitra-font-size-compact, 13px);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -397,34 +397,34 @@
 
 .pane-layout-empty-primary {
   border: 0;
-  background: var(--yolu-primary, #1f5f5a);
-  color: var(--yolu-surface, #fff);
-  box-shadow: var(--yolu-elevation-sm);
+  background: var(--nitra-primary, #1f5f5a);
+  color: var(--nitra-surface, #fff);
+  box-shadow: var(--nitra-elevation-sm);
 }
 
 .pane-layout-empty-primary:hover:enabled {
-  background: color-mix(in srgb, var(--yolu-primary, #1f5f5a) 88%, #000);
+  background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 88%, #000);
 }
 
 .pane-layout-empty-secondary {
-  border: 1px solid var(--yolu-border-strong, var(--yolu-border, #d6ddeb));
-  background: var(--yolu-surface, #fff);
-  color: var(--yolu-foreground, #182a2b);
+  border: 1px solid var(--nitra-border-strong, var(--nitra-border, #d6ddeb));
+  background: var(--nitra-surface, #fff);
+  color: var(--nitra-foreground, #182a2b);
 }
 
 .pane-layout-empty-secondary:hover:enabled {
-  background: var(--yolu-subtle, #f4f7f5);
+  background: var(--nitra-subtle, #f4f7f5);
 }
 
 .pane-layout-empty-cancel {
   border: 0;
   background: transparent;
-  color: var(--yolu-muted-ink, #64748b);
+  color: var(--nitra-muted-ink, #64748b);
 }
 
 .pane-layout-empty-cancel:hover:enabled {
-  background: var(--yolu-hover, #e4ebe6);
-  color: var(--yolu-foreground, #182a2b);
+  background: var(--nitra-hover, #e4ebe6);
+  color: var(--nitra-foreground, #182a2b);
 }
 
 .pane-layout-empty-primary:disabled {
@@ -435,7 +435,7 @@
 .pane-layout-empty-primary:focus-visible,
 .pane-layout-empty-secondary:focus-visible,
 .pane-layout-empty-cancel:focus-visible {
-  outline: 2px solid var(--yolu-ring, #1f5f5a);
+  outline: 2px solid var(--nitra-ring, #1f5f5a);
   outline-offset: 2px;
 }
 
@@ -444,15 +444,15 @@
   flex-direction: column;
   gap: 4px;
   padding-top: 6px;
-  border-top: 1px solid var(--yolu-border, #e2e8e4);
+  border-top: 1px solid var(--nitra-border, #e2e8e4);
   min-width: 0;
 }
 
 .pane-layout-empty-recent-title {
   margin: 0;
-  font-size: var(--yolu-font-size-label, 12px);
+  font-size: var(--nitra-font-size-label, 12px);
   font-weight: 600;
-  color: var(--yolu-muted-ink, #64748b);
+  color: var(--nitra-muted-ink, #64748b);
 }
 
 .pane-layout-empty-recent-list {
@@ -475,18 +475,18 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--yolu-foreground, #182a2b);
+  color: var(--nitra-foreground, #182a2b);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .pane-layout-empty-recent-item:hover {
-  background: var(--yolu-subtle, #f4f7f5);
+  background: var(--nitra-subtle, #f4f7f5);
 }
 
 .pane-layout-empty-recent-item:focus-visible {
-  outline: 2px solid var(--yolu-ring, #1f5f5a);
+  outline: 2px solid var(--nitra-ring, #1f5f5a);
   outline-offset: -2px;
 }
 
@@ -494,7 +494,7 @@
   width: 14px;
   height: 14px;
   flex: none;
-  color: var(--yolu-muted-ink, #64748b);
+  color: var(--nitra-muted-ink, #64748b);
 }
 
 .pane-layout-empty-recent-text {
@@ -512,13 +512,13 @@
 }
 
 .pane-layout-empty-recent-text strong {
-  font-size: var(--yolu-font-size-compact, 13px);
+  font-size: var(--nitra-font-size-compact, 13px);
   font-weight: 500;
 }
 
 .pane-layout-empty-recent-text small {
   font-size: 11px;
-  color: var(--yolu-muted-ink, #64748b);
+  color: var(--nitra-muted-ink, #64748b);
 }
 
 /* Drag-and-drop drop target preview overlay */
@@ -529,8 +529,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--yolu-primary, #1f5f5a) 16%, transparent);
-  border: 2px solid var(--yolu-primary, #1f5f5a);
+  background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 16%, transparent);
+  border: 2px solid var(--nitra-primary, #1f5f5a);
   transition: left 0.08s ease, top 0.08s ease, width 0.08s ease, height 0.08s ease;
 }
 
@@ -541,11 +541,11 @@
   white-space: nowrap;
   padding: 4px 10px;
   border-radius: 999px;
-  background: var(--yolu-primary, #1f5f5a);
-  color: var(--yolu-surface, #fff);
-  font-size: var(--yolu-font-size-label, 12px);
+  background: var(--nitra-primary, #1f5f5a);
+  color: var(--nitra-surface, #fff);
+  font-size: var(--nitra-font-size-label, 12px);
   font-weight: 600;
-  box-shadow: var(--yolu-elevation-sm);
+  box-shadow: var(--nitra-elevation-sm);
 }
 
 /* Resource headers share pane controls; project bodies remain retained iframes. */
@@ -555,8 +555,8 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  background: var(--yolu-surface);
-  color: var(--yolu-foreground);
+  background: var(--nitra-surface);
+  color: var(--nitra-foreground);
 }
 .pane-layout-resource[data-resource-type="project"] {
   pointer-events: none;

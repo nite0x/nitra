@@ -3,9 +3,9 @@ package session
 import (
 	"net/http"
 
-	"worktree-hub/internal/agentprompt"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 func (a *Service) UploadAttachmentHandler(w http.ResponseWriter, r *http.Request) {

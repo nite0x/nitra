@@ -7,15 +7,15 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 func (a *App) voiceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/voice/native/sessions", a.nativeVoiceHandler)
 	mux.HandleFunc("POST /api/voice/native/sessions/{id}/stop", func(w http.ResponseWriter, r *http.Request) {
 		if isBrowserRequest(r) || runtime.GOOS != "linux" {
-			httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Yolu 中执行此操作")
+			httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Nitra 中执行此操作")
 			return
 		}
 		if err := a.voice.StopNativeInput(r.PathValue("id")); err != nil {
@@ -54,7 +54,7 @@ func (a *App) voiceRoutes(mux *http.ServeMux) {
 
 func (a *App) nativeVoiceHandler(w http.ResponseWriter, r *http.Request) {
 	if isBrowserRequest(r) || runtime.GOOS != "linux" {
-		httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Yolu 中执行此操作")
+		httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Nitra 中执行此操作")
 		return
 	}
 	if a.Execution.ReadOnlySessions {

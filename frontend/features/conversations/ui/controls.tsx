@@ -100,7 +100,7 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
   const nextMode = s.settings.mode || context?.mode;
   const defaultLabel = uiText("默认");
   const scoped = managedDirectories && s.provider === "codex";
-  const assistant = controller.isYoluAssistant();
+  const assistant = controller.isNitraAssistant();
   const permissions = permissionChoices(s.provider).filter(choice => !assistant || choice.value !== "full");
   const permission = permissions.find(p => p.value === (s.session ? s.settings.permission : settings.permission));
   const effectivePermission = permission || permissions.find(p => p.value === (s.session ? contextPermission(context) : undefined));
@@ -143,7 +143,7 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
   return <Popover.Root onOpenChange={open => {if (open) void controller.loadDetailedOptions();}}>
     <Popover.Trigger asChild><Button type="button" variant="ghost" size="sm" className="chat-context-trigger chat-settings-trigger" aria-label={uiText("上下文与设置")}
       aria-description={summary} title={summary}>
-      <AgentIcon agent={assistant ? "yolu-assistant" : s.provider} size={13} decorative />
+      <AgentIcon agent={assistant ? "nitra-assistant" : s.provider} size={13} decorative />
       <span className="chat-settings-model-brief"><span className="chat-settings-model-prefix">{summaryModel.slice(0, -9)}</span><span className="chat-settings-model-suffix">{summaryModel.slice(-9)}</span></span>
       {summaryEffort && <span className="chat-settings-effort-brief">{summaryEffort}</span>}
       {!readOnly && <span className="chat-settings-state-icons" aria-hidden="true">
@@ -279,7 +279,7 @@ function ChatProviderPickerView({controller, onSelect}: {controller: ChatControl
   const bar = useRef<HTMLDivElement>(null);
   const pointerSelect = useRef(false);
   const name = useId();
-  const visible = !controller.options.readOnly && !s.session && !controller.isYoluAssistant() && !s.cloud;
+  const visible = !controller.options.readOnly && !s.session && !controller.isNitraAssistant() && !s.cloud;
   useEffect(() => {
     if (!visible || typeof document === "undefined") return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -287,7 +287,7 @@ function ChatProviderPickerView({controller, onSelect}: {controller: ChatControl
       if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey || event.code !== "KeyA") return;
       if (!bar.current?.isConnected || bar.current.closest("[hidden],[inert],.workspace-conversation-pane:not([data-workspace-focused])") || document.documentElement.hasAttribute("data-workspace-inactive") || document.querySelector("dialog[open]")) return;
       const snap = controller.getSnapshot();
-      if (snap.session || snap.submitting || snap.cloudEnvironment !== undefined || controller.isYoluAssistant()) return;
+      if (snap.session || snap.submitting || snap.cloudEnvironment !== undefined || controller.isNitraAssistant()) return;
       event.preventDefault();
       const index = creationProviders.indexOf(snap.provider);
       controller.setProvider(creationProviders[(index + 1) % creationProviders.length]);

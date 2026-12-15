@@ -12,7 +12,7 @@ import codexFixture from './fixtures/desktop-codex.cjs';
 const execute = promisify(execFile);
 const binary = path.resolve(process.argv[2]);
 const keep = process.argv.includes('--keep');
-const directory = await realpath(await mkdtemp(path.join('/tmp', 'yolu-workflow-')));
+const directory = await realpath(await mkdtemp(path.join('/tmp', 'nitra-workflow-')));
 const data = path.join(directory, "数据 ' & spaces");
 const worktreeRoot = path.join(directory, "Worktrees ' & spaces");
 const bin = path.join(directory, 'tools');
@@ -47,10 +47,10 @@ try {
   const descriptor = JSON.parse(await readFile(path.join(data, 'service.json'), 'utf8'));
   assert.equal(descriptor.read_only_sessions, false);
   const page = await (await fetch(host.url)).text();
-  assert.match(page, /<title>Yolu<\/title>/);
-  assert.match(page, /href="\/yolu.svg"/);
+  assert.match(page, /<title>Nitra<\/title>/);
+  assert.match(page, /href="\/nitra.svg"/);
   for (const extension of ['svg', 'png', 'ico']) {
-    const icon = await fetch(host.url + '/yolu.' + extension);
+    const icon = await fetch(host.url + '/nitra.' + extension);
     assert.equal(icon.status, 200);
     assert((await icon.arrayBuffer()).byteLength > 100);
   }
@@ -77,7 +77,7 @@ try {
     const repository = path.join(directory, name);
     await mkdir(seed);
     await git(seed, 'init', '-b', 'master');
-    await git(seed, 'config', 'user.name', 'Yolu Verification');
+    await git(seed, 'config', 'user.name', 'Nitra Verification');
     await git(seed, 'config', 'user.email', 'fixture@example.invalid');
     await writeFile(path.join(seed, 'README.md'), name + '\n');
     await git(seed, 'add', '.'); await git(seed, 'commit', '-m', 'baseline');

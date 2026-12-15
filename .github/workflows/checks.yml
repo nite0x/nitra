@@ -49,8 +49,8 @@ jobs:
       - run: go vet ./...
       - name: Isolated conversation workflow
         run: |
-          go build -o "$RUNNER_TEMP/yolu-backend" .
-          node scripts/desktop-workflow-smoke.mjs "$RUNNER_TEMP/yolu-backend"
+          go build -o "$RUNNER_TEMP/nitra-backend" .
+          node scripts/desktop-workflow-smoke.mjs "$RUNNER_TEMP/nitra-backend"
       - run: go test -race ./internal/acp ./internal/codex ./internal/store ./internal/project ./internal/session ./internal/terminal ./internal/execution ./internal/app ./internal/issue ./internal/task
 
   core:
@@ -77,15 +77,15 @@ jobs:
       - run: go vet ./...
       - name: Isolated conversation workflow
         run: |
-          go build -o "$RUNNER_TEMP/yolu-backend" .
-          node scripts/desktop-workflow-smoke.mjs "$RUNNER_TEMP/yolu-backend"
+          go build -o "$RUNNER_TEMP/nitra-backend" .
+          node scripts/desktop-workflow-smoke.mjs "$RUNNER_TEMP/nitra-backend"
       - run: go test -race ./internal/acp ./internal/codex ./internal/store ./internal/project ./internal/session ./internal/terminal ./internal/execution ./internal/app ./internal/issue ./internal/task
       - name: Install browser test runtime
         run: npx playwright install --with-deps chromium
       - name: Browser conversation workflows
         run: |
-          go build -o "$RUNNER_TEMP/yolu-browser-backend" .
-          YOLU_TEST_BINARY="$RUNNER_TEMP/yolu-browser-backend" npm run browser:test
+          go build -o "$RUNNER_TEMP/nitra-browser-backend" .
+          NITRA_TEST_BINARY="$RUNNER_TEMP/nitra-browser-backend" npm run browser:test
 
   ui-and-packaging:
     runs-on: ubuntu-22.04

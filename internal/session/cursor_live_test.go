@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/cursor"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/cursor"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // Opt-in: uses the installed/authenticated Cursor Agent and makes small model
 // requests in a temporary Git worktree. Never runs against a user repository.
 func TestInstalledCursorConversationLifecycle(t *testing.T) {
-	if os.Getenv("YOLU_TEST_CURSOR_TURN") != "1" {
+	if os.Getenv("NITRA_TEST_CURSOR_TURN") != "1" {
 		t.Skip("opt-in installed Cursor lifecycle test")
 	}
 	a, q, _, _ := chatFixture(t)
@@ -33,10 +33,10 @@ func TestInstalledCursorConversationLifecycle(t *testing.T) {
 		}
 	}
 	t.Logf("Cursor ACP model: %s", selectedModel)
-	if err := os.WriteFile(filepath.Join(q.Path, "cursor-input.txt"), []byte("YOLU_CURSOR_INPUT_731\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(q.Path, "cursor-input.txt"), []byte("NITRA_CURSOR_INPUT_731\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	code, raw := call(t, a, "POST", "/api/sessions/new", map[string]any{"provider": "cursor", "project_id": q.ProjectID, "cwd": q.Path, "request_id": "cursor-live-create", "text": "Integration test. Read cursor-input.txt and create cursor-output.txt containing the same marker. Do not modify other files. Reply YOLU_CURSOR_READY_731 when done.", "settings": map[string]string{"model": selectedModel, "permission": "ask"}})
+	code, raw := call(t, a, "POST", "/api/sessions/new", map[string]any{"provider": "cursor", "project_id": q.ProjectID, "cwd": q.Path, "request_id": "cursor-live-create", "text": "Integration test. Read cursor-input.txt and create cursor-output.txt containing the same marker. Do not modify other files. Reply NITRA_CURSOR_READY_731 when done.", "settings": map[string]string{"model": selectedModel, "permission": "ask"}})
 	if code != 202 {
 		t.Fatalf("create: %d %s", code, raw)
 	}
@@ -83,11 +83,11 @@ func TestInstalledCursorConversationLifecycle(t *testing.T) {
 		t.Fatalf("first turn: %s %s", first.Status, first.Error)
 	}
 	content, err := os.ReadFile(filepath.Join(q.Path, "cursor-output.txt"))
-	if err != nil || strings.TrimSpace(string(content)) != "YOLU_CURSOR_INPUT_731" {
+	if err != nil || strings.TrimSpace(string(content)) != "NITRA_CURSOR_INPUT_731" {
 		t.Fatalf("file result: %q %v", content, err)
 	}
 	code, raw = call(t, a, "GET", "/api/sessions/"+id+"/history", nil)
-	if code != 200 || !strings.Contains(string(raw), "YOLU_CURSOR_READY_731") {
+	if code != 200 || !strings.Contains(string(raw), "NITRA_CURSOR_READY_731") {
 		t.Fatalf("saved history: %d %s", code, raw)
 	}
 	// New service instance and fresh ACP subprocess prove native persistence.
@@ -112,7 +112,7 @@ func TestInstalledCursorConversationLifecycle(t *testing.T) {
 			text += entry.Text
 		}
 	}
-	if !strings.Contains(text, "YOLU_CURSOR_INPUT_731") {
+	if !strings.Contains(text, "NITRA_CURSOR_INPUT_731") {
 		t.Fatalf("resumed context missing: %s", text)
 	}
 	code, raw = call(t, a, "POST", "/api/sessions/"+id+"/chat", map[string]any{"text": "Write a long explanation of every integer from 1 to 10000. Do not use tools.", "request_id": "cursor-live-cancel"})

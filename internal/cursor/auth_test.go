@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
 // Run a real stdio peer through OpenACP, without using installed credentials or
 // opening a browser. Like Cursor, the peer loads its login state at startup and
 // would start interactive login if authenticate were called.
 func TestMain(m *testing.M) {
-	if os.Getenv("YOLU_CURSOR_AUTH_TEST_PROCESS") != "1" {
+	if os.Getenv("NITRA_CURSOR_AUTH_TEST_PROCESS") != "1" {
 		os.Exit(m.Run())
 	}
 	for _, arg := range os.Args[1:] {
@@ -26,7 +26,7 @@ func TestMain(m *testing.M) {
 			os.Exit(0)
 		}
 	}
-	log, err := os.OpenFile(os.Getenv("YOLU_CURSOR_AUTH_TEST_LOG"), os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0600)
+	log, err := os.OpenFile(os.Getenv("NITRA_CURSOR_AUTH_TEST_LOG"), os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0600)
 	if err != nil {
 		os.Exit(1)
 	}
@@ -48,7 +48,7 @@ func TestMain(m *testing.M) {
 		case "authenticate":
 			response["error"] = map[string]any{"code": -32603, "message": "Interactive browser login was requested"}
 		case "session/list", "session/new":
-			if os.Getenv("YOLU_CURSOR_AUTH_TEST_LOGGED_IN") != "1" {
+			if os.Getenv("NITRA_CURSOR_AUTH_TEST_LOGGED_IN") != "1" {
 				response["error"] = map[string]any{"code": -32000, "message": "Authentication required. Please run cursor-agent login first."}
 			} else if request.Method == "session/list" {
 				response["result"] = map[string]any{"sessions": []any{map[string]any{"sessionId": "existing", "cwd": "/workspace"}}}
@@ -78,9 +78,9 @@ func TestCursorDiscoveryNeverStartsInteractiveLogin(t *testing.T) {
 			}
 			log := filepath.Join(t.TempDir(), "rpc.log")
 			t.Setenv("CURSOR_AGENT_PATH", binary)
-			t.Setenv("YOLU_CURSOR_AUTH_TEST_PROCESS", "1")
-			t.Setenv("YOLU_CURSOR_AUTH_TEST_LOGGED_IN", state)
-			t.Setenv("YOLU_CURSOR_AUTH_TEST_LOG", log)
+			t.Setenv("NITRA_CURSOR_AUTH_TEST_PROCESS", "1")
+			t.Setenv("NITRA_CURSOR_AUTH_TEST_LOGGED_IN", state)
+			t.Setenv("NITRA_CURSOR_AUTH_TEST_LOG", log)
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 

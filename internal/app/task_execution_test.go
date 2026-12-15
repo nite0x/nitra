@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/session"
-	"worktree-hub/internal/task"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/session"
+	"github.com/nite0x/nitra/internal/task"
 )
 
 func executionTaskFixture(t *testing.T) (*App, task.Task, string) {

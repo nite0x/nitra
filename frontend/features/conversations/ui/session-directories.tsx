@@ -102,7 +102,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   const plannedRef = useRef(planned)
   const revision = useRef(0)
   const base = session ? `/api/sessions/${encodeURIComponent(session.id)}/bindings` : ""
-  const assistantDraft = !session && controller.isYoluAssistant()
+  const assistantDraft = !session && controller.isNitraAssistant()
   const { request, environment, overview, readOnly } = controller.options
   const projects = overview?.projects || []
   const bindings = data?.bindings || emptyBindings

@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"sync"
 	"time"
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type ChatApproval struct {

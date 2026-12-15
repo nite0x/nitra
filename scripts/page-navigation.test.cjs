@@ -511,7 +511,15 @@ test('macOS reserves its native buttons when the sidebar narrows or collapses', 
   const list = h.splitters.find(options => options.handle.className === 'workspace-shared-list-resize');
   list.resize(240);
   list.commit();
+  // Local navigation includes the 30px Run dock. Remote navigation omits it.
+  open(h,{...conversation('remote-reader'),environment:'remote'});
+  list.resize(240);
+  list.commit();
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '168px');
+  open(h,{...conversation('local-reader'),environment:'local'});
+  list.resize(240);
+  list.commit();
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '198px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '40px');
   h.chrome.at(-1).props.toggleSidebar();
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '84px');
@@ -521,11 +529,11 @@ test('macOS reserves its native buttons when the sidebar narrows or collapses', 
   Object.defineProperty(h.w, 'innerWidth', {value: 220, configurable: true});
   h.w.dispatchEvent(new h.w.Event('resize'));
   h.chrome.at(-1).props.toggleSidebar();
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '168px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '198px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '40px');
 });
 
-test('persistent Yolu Assistant opens as a primary workspace destination via route and Alt+Shift+Y', t => {
+test('persistent Nitra Assistant opens as a primary workspace destination via route and Alt+Shift+Y', t => {
   const h = harness(t, '#/assistant', {desktop:true});
   assert.equal(h.w.document.getElementById('workspaceAssistant'), null);
   assert.equal(h.w.location.hash,'#/assistant');

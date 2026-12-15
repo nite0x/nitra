@@ -18,7 +18,7 @@ type Queue = ReturnType<typeof createSettingsSaveQueue>
 type Props = {host: SettingsHost; saves: Queue}
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const themes = [
-  {value: "mint", label: "Yolu 薄荷", desc: "暖白 · 深青 · 薄荷绿", swatches: ["paper", "teal", "mint"]},
+  {value: "mint", label: "Nitra 薄荷", desc: "暖白 · 深青 · 薄荷绿", swatches: ["paper", "teal", "mint"]},
   {value: "classic", label: "经典蓝紫", desc: "冷白 · 蓝紫 · 淡紫", swatches: ["cool", "indigo", "lavender"]},
   {value: "light", label: "浅色", desc: "纯白 · 中性灰 · 蓝色", swatches: ["white", "gray", "blue"]},
   {value: "dark", label: "深色", desc: "深灰 · 石板 · 天蓝", swatches: ["night", "slate", "sky"]},
@@ -216,7 +216,7 @@ function Preference({host, saves, kind}: Props & {kind: "appearance" | "chat-inp
   const revision = useRef(0)
   useEffect(() => {
     const sync = () => setValue(adapter.current())
-    const event = kind === "appearance" ? "yolu:appearance" : "yolu:chat-input"
+    const event = kind === "appearance" ? "nitra:appearance" : "nitra:chat-input"
     window.addEventListener(event, sync)
     return () => window.removeEventListener(event, sync)
   }, [adapter, kind])

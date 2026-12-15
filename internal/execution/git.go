@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func Git(ctx context.Context, dir string, args ...string) (string, error) {

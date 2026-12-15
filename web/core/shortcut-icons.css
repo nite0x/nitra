@@ -2,45 +2,45 @@
   display:inline-flex; align-items:center; justify-content:center; flex:none;
   width:24px; height:24px; border:0; border-radius:0; box-shadow:none; line-height:1;
   background:transparent;
-  color:var(--yolu-secondary-ink, #435856);
+  color:var(--nitra-secondary-ink, #435856);
 }
 .shortcut-badge[data-tone="neutral"] {
   background:transparent;
-  color:var(--yolu-muted-ink, #667a76);
+  color:var(--nitra-muted-ink, #667a76);
 }
 .shortcut-badge svg { width:18px; height:18px; stroke-width:1.85; }
 :root[data-color-scheme="dark"] .shortcut-badge {
   background:transparent;
-  color:var(--yolu-secondary-ink, #c2cad3);
+  color:var(--nitra-secondary-ink, #c2cad3);
 }
 :root[data-color-scheme="dark"] .shortcut-badge[data-tone="neutral"] {
   background:transparent;
-  color:var(--yolu-muted-ink, #9198a1);
+  color:var(--nitra-muted-ink, #9198a1);
 }
-.shortcut-icon-dialog { width:min(420px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; padding:22px; border:1px solid var(--yolu-border,#d9e1f0); border-radius:12px; color:var(--yolu-foreground,#334155); background:var(--yolu-surface,#fff); box-shadow:0 15px 60px #17243b33; }
-.shortcut-icon-dialog::backdrop { background:var(--yolu-backdrop,#17243b55); }
+.shortcut-icon-dialog { width:min(420px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; padding:22px; border:1px solid var(--nitra-border,#d9e1f0); border-radius:12px; color:var(--nitra-foreground,#334155); background:var(--nitra-surface,#fff); box-shadow:0 15px 60px #17243b33; }
+.shortcut-icon-dialog::backdrop { background:var(--nitra-backdrop,#17243b55); }
 .shortcut-icon-dialog h2 { margin:0 0 18px; font-size:17px; }
 .shortcut-icon-dialog label,.shortcut-icon-dialog legend { font-size:12px; font-weight:600; }
-.shortcut-icon-dialog select { display:block; width:100%; min-width:0; margin-top:7px; padding:7px; border:1px solid var(--yolu-border,#d9e1f0); border-radius:6px; font:inherit; }
+.shortcut-icon-dialog select { display:block; width:100%; min-width:0; margin-top:7px; padding:7px; border:1px solid var(--nitra-border,#d9e1f0); border-radius:6px; font:inherit; }
 .shortcut-icon-preview { display:flex; align-items:center; gap:10px; margin:16px 0; overflow-wrap:anywhere; }
 .shortcut-icon-preview > span:not(.shortcut-badge) { flex:1; min-width:0; font-weight:500; }
 .shortcut-icon-dialog .shortcut-icon-random { display:inline-flex; align-items:center; gap:5px; flex:none; font-size:12px; padding:5px 9px; }
 .shortcut-icon-dialog .shortcut-icon-random svg { width:13px; height:13px; }
 .shortcut-icon-dialog fieldset { border:0; padding:0; margin:16px 0; min-width:0; }
 .shortcut-icon-options { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-.shortcut-icon-dialog button { font:inherit; cursor:pointer; border:1px solid var(--yolu-border,#d9e1f0); border-radius:6px; background:var(--yolu-surface,#fff); color:var(--yolu-secondary-ink,#475569); padding:7px 10px; }
+.shortcut-icon-dialog button { font:inherit; cursor:pointer; border:1px solid var(--nitra-border,#d9e1f0); border-radius:6px; background:var(--nitra-surface,#fff); color:var(--nitra-secondary-ink,#475569); padding:7px 10px; }
 .shortcut-icon-options button { display:flex; align-items:center; justify-content:center; min-width:38px; min-height:38px; padding:7px; }
 .shortcut-icon-options svg { width:18px; height:18px; }
-.shortcut-icon-options [aria-pressed="true"] { border-color:var(--yolu-primary,#5964cf); box-shadow:0 0 0 1px var(--yolu-primary,#5964cf); background:var(--yolu-selected,#f0f2ff); }
-.shortcut-icon-dialog button:focus-visible,.shortcut-icon-dialog select:focus-visible { outline:2px solid var(--yolu-ring,#818cf8); outline-offset:2px; }
+.shortcut-icon-options [aria-pressed="true"] { border-color:var(--nitra-primary,#5964cf); box-shadow:0 0 0 1px var(--nitra-primary,#5964cf); background:var(--nitra-selected,#f0f2ff); }
+.shortcut-icon-dialog button:focus-visible,.shortcut-icon-dialog select:focus-visible { outline:2px solid var(--nitra-ring,#818cf8); outline-offset:2px; }
 .shortcut-color-swatch { width:21px; height:21px; border-radius:50%; }
 .shortcut-icon-actions { display:flex; gap:8px; margin-top:20px; }
 .shortcut-icon-actions > span { flex:1; }
-.shortcut-icon-actions [type="submit"] { background:var(--yolu-primary,#5964cf); border-color:var(--yolu-primary,#5964cf); color:var(--yolu-surface,#fff); }
+.shortcut-icon-actions [type="submit"] { background:var(--nitra-primary,#5964cf); border-color:var(--nitra-primary,#5964cf); color:var(--nitra-surface,#fff); }
 
 .resource-icon-edit { display: inline-flex; align-items: center; justify-content: center; flex: none; padding: 3px; border: 1px solid transparent; border-radius: 9px; background: transparent; cursor: pointer; }
-.resource-icon-edit:hover { border-color: var(--yolu-border); background: var(--yolu-hover); }
-.resource-icon-edit:focus-visible { outline: 2px solid var(--yolu-ring); outline-offset: 2px; }
+.resource-icon-edit:hover { border-color: var(--nitra-border); background: var(--nitra-hover); }
+.resource-icon-edit:focus-visible { outline: 2px solid var(--nitra-ring); outline-offset: 2px; }
 .resource-icon-edit .shortcut-badge { width: 22px; height: 22px; }
 .shortcut-icon-dialog fieldset:disabled, .shortcut-icon-dialog button:disabled { opacity: .6; }
-.shortcut-icon-dialog [role="alert"] { color: var(--yolu-danger); font-size: 12px; }
+.shortcut-icon-dialog [role="alert"] { color: var(--nitra-danger); font-size: 12px; }

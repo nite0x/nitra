@@ -187,7 +187,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
         ["--composer-padding" as string]: "8px",
       }}
     >
-      {showComposer && <SelectionToolbarPrimitive.Root className="yolu-quote-toolbar">
+      {showComposer && <SelectionToolbarPrimitive.Root className="nitra-quote-toolbar">
         <SelectionToolbarPrimitive.Quote onClick={()=>requestAnimationFrame(()=>document.getElementById(quoteTarget)?.querySelector("textarea")?.focus())}>
           {uiText("引用")}
         </SelectionToolbarPrimitive.Quote>
@@ -472,7 +472,7 @@ export const Composer: FC<{
           data-slot="aui_composer-shell"
           className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
         >
-          <ComposerPrimitive.Quote className="yolu-composer-quote">
+          <ComposerPrimitive.Quote className="nitra-composer-quote">
             <ComposerPrimitive.QuoteText/>
             <ComposerPrimitive.QuoteDismiss aria-label={uiText("取消引用")}><XIcon size={14}/></ComposerPrimitive.QuoteDismiss>
           </ComposerPrimitive.Quote>
@@ -855,7 +855,7 @@ const UserMessage: FC = () => {
 
       <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0">
         <div className="aui-user-message-content peer bg-muted text-foreground rounded-(--composer-radius) px-4 py-2 wrap-break-word empty:hidden">
-          <MessagePrimitive.Quote>{quote=><blockquote className="yolu-message-quote">{quote.text}</blockquote>}</MessagePrimitive.Quote>
+          <MessagePrimitive.Quote>{quote=><blockquote className="nitra-message-quote">{quote.text}</blockquote>}</MessagePrimitive.Quote>
           <MessagePrimitive.Parts
             components={{ Text: UserText, File: UserFilePart, Image: UserImagePart }}
           />

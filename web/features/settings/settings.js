@@ -67,9 +67,9 @@ const settingsController = window.WorkHubUI.mountSettings({
   preferences: {
     resourcePanel: window.WorkHubResourcePanel,
     sidebarList: sidebarListPreference,
-    theme: window.YoluTheme,
-    shortcut: window.YoluChatInput,
-    language: window.YoluI18n?.language || 'system',
+    theme: window.NitraTheme,
+    shortcut: window.NitraChatInput,
+    language: window.NitraI18n?.language || 'system',
     async flushDrafts() {
       return window.WorkHubAssistant?.flushDraft?.() ?? true;
     },

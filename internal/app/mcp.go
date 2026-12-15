@@ -16,8 +16,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"worktree-hub/internal/memory"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/memory"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 type listProjectsInput struct {
@@ -39,7 +39,7 @@ type listProjectsOutput struct {
 type getProjectInput struct {
 	ProjectID     string `json:"project_id" jsonschema:"Project ID returned by list_projects."`
 	EnvironmentID string `json:"environment_id" jsonschema:"Environment ID returned by list_projects for this project."`
-	Refresh       bool   `json:"refresh,omitempty" jsonschema:"Request a fresh local Git status scan. Defaults to using Yolu's shared status cache."`
+	Refresh       bool   `json:"refresh,omitempty" jsonschema:"Request a fresh local Git status scan. Defaults to using Nitra's shared status cache."`
 }
 
 type getProjectOutput struct {
@@ -55,8 +55,8 @@ type projectMCP struct {
 }
 
 func runMCP(args []string) error {
-	flags := flag.NewFlagSet("yolu-backend --mcp", flag.ContinueOnError)
-	dataDir := flags.String("data", platform.DefaultDataDir(), "data directory of the running Yolu backend")
+	flags := flag.NewFlagSet("nitra-backend --mcp", flag.ContinueOnError)
+	dataDir := flags.String("data", platform.DefaultDataDir(), "data directory of the running Nitra backend")
 	memoryTools := flags.Bool("memory", false, "enable scoped conversation memory tools")
 	taskTools := flags.Bool("task", false, "enable scoped task context tools")
 	assistantTools := flags.Bool("assistant", false, "enable scoped personal assistant tools")
@@ -67,7 +67,7 @@ func runMCP(args []string) error {
 		return err
 	}
 	if flags.NArg() != 0 || *dataDir == "" {
-		return errors.New("usage: yolu-backend --mcp [--data DIRECTORY] [--memory | --task | --assistant]")
+		return errors.New("usage: nitra-backend --mcp [--data DIRECTORY] [--memory | --task | --assistant]")
 	}
 	scopedCount := 0
 	for _, enabled := range []bool{*memoryTools, *taskTools, *assistantTools} {
@@ -87,7 +87,7 @@ func runMCP(args []string) error {
 		client.Timeout = 10 * time.Second
 		grant := os.Getenv(memory.GrantEnv)
 		if grant == "" {
-			return errors.New("Yolu memory requires a conversation grant")
+			return errors.New("Nitra memory requires a conversation grant")
 		}
 		server = newMemoryMCP(*dataDir, client, grant)
 	}
@@ -115,13 +115,13 @@ func runMCP(args []string) error {
 }
 
 func (s *projectMCP) server() *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: mcpServerName, Title: "Yolu", Version: BuildVersion}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: mcpServerName, Title: "Nitra", Version: BuildVersion}, nil)
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)}
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "list_projects", Description: "Find Yolu projects and their execution environments.", Annotations: readOnly,
+		Name: "list_projects", Description: "Find Nitra projects and their execution environments.", Annotations: readOnly,
 	}, s.listProjects)
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "get_project", Description: "Read a Yolu project's worktrees, branches and local Git status. Check status_refreshing and each worktree's status_updated_at before using status counts.", Annotations: readOnly,
+		Name: "get_project", Description: "Read a Nitra project's worktrees, branches and local Git status. Check status_refreshing and each worktree's status_updated_at before using status counts.", Annotations: readOnly,
 	}, s.getProject)
 	return server
 }
@@ -161,7 +161,7 @@ func (s *projectMCP) getProject(ctx context.Context, _ *mcp.CallToolRequest, inp
 	}
 
 	// Wait briefly for the shared background scan. Slow scans keep running in
-	// Yolu and the last snapshot still tells the caller that status is pending.
+	// Nitra and the last snapshot still tells the caller that status is pending.
 	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	ticker := time.NewTicker(150 * time.Millisecond)
@@ -218,7 +218,7 @@ func (s *projectMCP) projectStatus(ctx context.Context, info desktopServiceInfo,
 func (s *projectMCP) connect() (desktopServiceInfo, error) {
 	info, err := readDesktopService(s.dataDir)
 	if err != nil || !info.Ready {
-		return desktopServiceInfo{}, errors.New("cannot connect to Yolu; start the desktop app or browser backend with the same data directory")
+		return desktopServiceInfo{}, errors.New("cannot connect to Nitra; start the desktop app or browser backend with the same data directory")
 	}
 	return info, nil
 }
@@ -236,11 +236,11 @@ func (s *projectMCP) inventory(ctx context.Context, info desktopServiceInfo, ref
 	request.Header.Set("X-CSRF-Token", info.Token)
 	response, err := s.client.Do(request)
 	if err != nil {
-		return inventory, fmt.Errorf("cannot read Yolu project inventory: %w", err)
+		return inventory, fmt.Errorf("cannot read Nitra project inventory: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return inventory, fmt.Errorf("Yolu project inventory returned HTTP %d", response.StatusCode)
+		return inventory, fmt.Errorf("Nitra project inventory returned HTTP %d", response.StatusCode)
 	}
 	err = json.NewDecoder(response.Body).Decode(&inventory)
 	return inventory, err

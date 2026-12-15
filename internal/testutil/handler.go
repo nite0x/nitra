@@ -3,10 +3,10 @@ package testutil
 import (
 	"net/http"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/overview"
-	"worktree-hub/web"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/overview"
+	"github.com/nite0x/nitra/web"
 )
 
 // Handler uses the same overview and security boundaries as the application,

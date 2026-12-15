@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode"
 
-	"worktree-hub/internal/agentprompt"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // Start once after the first input is accepted and the thread can be read from
@@ -111,7 +111,7 @@ func (a *Service) fallbackSessionTitle(ctx context.Context, run *ChatRun, record
 // writeSessionTitle reports whether the result was saved or superseded by a
 // protected title. False allows a local fallback after a provider failure.
 func (a *Service) writeSessionTitle(run *ChatRun, record model.Session, name, source string, call func(string, any, any) error) bool {
-	// Serialize the final check and write with Yolu's manual rename control.
+	// Serialize the final check and write with Nitra's manual rename control.
 	// Never hold this lock during inference.
 	releaseControl := a.lockSessionControl(run.session)
 	defer releaseControl()

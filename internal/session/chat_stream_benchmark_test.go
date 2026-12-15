@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type flushRecorder struct {

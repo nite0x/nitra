@@ -4,7 +4,7 @@ import (
 	"context"
 	"runtime"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 type CredentialSupport struct {

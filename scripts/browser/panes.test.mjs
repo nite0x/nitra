@@ -6,10 +6,10 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser','desktop-chrome']) test(`${entry} project title drag creates a project conversation and preserves drafts through compact mode`, {timeout:90000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Build the embedded frontend and backend first.');
-  const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY),path.resolve('bin'));
+  assert(process.env.NITRA_TEST_BINARY, 'Build the embedded frontend and backend first.');
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
   t.after(()=>app.close());
-  const browser=await chromium.launch({headless:true,...(process.env.YOLU_BROWSER_EXECUTABLE?{executablePath:process.env.YOLU_BROWSER_EXECUTABLE}:{})});
+  const browser=await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE?{executablePath:process.env.NITRA_BROWSER_EXECUTABLE}:{})});
   t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1800,height:1000},locale:'zh-CN'});
   if(entry==='desktop-chrome') {
@@ -96,9 +96,9 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   await expect(frames).toHaveCount(1);
   await page.setViewportSize({width:1800,height:1000});
   await expect(frames).toHaveCount(2);
-  if(process.env.YOLU_TEST_ARTIFACT_DIR) {
-    await mkdir(process.env.YOLU_TEST_ARTIFACT_DIR,{recursive:true});
-    await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR,`${entry}-project-drop.png`)});
+  if(process.env.NITRA_TEST_ARTIFACT_DIR) {
+    await mkdir(process.env.NITRA_TEST_ARTIFACT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,`${entry}-project-drop.png`)});
   }
   assert.deepEqual(errors,[]);
 });

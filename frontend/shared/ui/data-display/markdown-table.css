@@ -28,7 +28,7 @@
   cursor: row-resize;
 }
 .aui-md-column-resize:is(:hover, :focus-visible), .aui-md-row-resize:is(:hover, :focus-visible) {
-  background: var(--yolu-ring-soft);
+  background: var(--nitra-ring-soft);
   outline: 1px solid var(--ring);
   outline-offset: -1px;
 }

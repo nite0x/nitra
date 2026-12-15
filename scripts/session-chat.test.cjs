@@ -30,7 +30,7 @@ test('fallback composer defaults to Enter and respects saved shortcuts, newlines
   assert.equal(submits, 0);
   press({});
   assert.equal(submits, 1);
-  h.context.window.YoluChatInput = {current:() => 'ctrlEnter'};
+  h.context.window.NitraChatInput = {current:() => 'ctrlEnter'};
   press({});
   assert.equal(submits, 1);
   press({ctrlKey:true});

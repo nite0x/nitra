@@ -142,7 +142,7 @@ test("grouped navigation optionally prepends a collapsible recent section omitte
   assert.equal(filtered.some(row => row.group.collection === "recent"), false)
 })
 
-test("grouped navigation omits retired legacy Yolu Assistant sessions and puts recent before projects, unbound and cloud", () => {
+test("grouped navigation omits retired legacy Nitra Assistant sessions and puts recent before projects, unbound and cloud", () => {
   const items = [
     session("cloud-1", undefined, {provider: "codex-cloud", cloud_environment: "apix", updated_at: 90}),
     session("assistant-1", undefined, {yolu_assistant: true, updated_at: 80}),

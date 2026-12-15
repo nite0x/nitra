@@ -1,6 +1,6 @@
-# Yolu website
+# Nitra website
 
-A standalone, responsive application landing page. It introduces Yolu's conversation-centered development workflow without changing the desktop application's entry points or backend.
+A standalone, responsive application landing page. It introduces Nitra's conversation-centered development workflow without changing the desktop application's entry points or backend.
 
 ## Preview and build
 
@@ -10,7 +10,7 @@ From the repository root, with Node.js installed:
 npm run site:dev
 ```
 
-Open `http://127.0.0.1:4173`. Set `YOLU_SITE_PORT` to use a different port. The preview server binds only to loopback and is for local development.
+Open `http://127.0.0.1:4173`. Set `NITRA_SITE_PORT` to use a different port. The preview server binds only to loopback and is for local development.
 
 ```bash
 npm run site:build
@@ -24,7 +24,7 @@ Deploy the generated `website/dist/` directory to a static host. No package inst
 - A gallery of real production-UI captures showing conversations, Git diffs, and the integrated terminal, with a keyboard-accessible screenshot switcher and enlarged view. The Mint palette is labeled as a development build; the data comes from isolated sample repositories. See [capture provenance](screenshots.md).
 - OS-specific package guidance linking to GitHub Releases, rather than assuming an artifact exists.
 - Keyboard-accessible tabs, native FAQ disclosures, reduced-motion support, and a copyable Git clone command.
-- The approved `web/yolu.svg` master is copied to `assets/yolu.svg`; synchronize this copy if the master changes.
+- The approved `web/nitra.svg` master is copied to `assets/nitra.svg`; synchronize this copy if the master changes.
 
 Product claims are based on the repository README and user guide. Release availability is determined by GitHub Releases. Keep repository documentation in English; the public page supports both interface languages.
 

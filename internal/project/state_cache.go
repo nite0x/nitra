@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // Full inventories include every registered repository and worktree. Keep this

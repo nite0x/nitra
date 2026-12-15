@@ -9,26 +9,26 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/agentprompt"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 type codexPermissionProfile struct {
 	ID string `json:"id"`
 }
 
-const assistantMCPName = "yolu_builtin"
+const assistantMCPName = "nitra_builtin"
 
 func (a *Service) configureCodexThreadBase(ctx context.Context, client codex.LiveClient, params map[string]any, plan model.LaunchPlan, permission string) error {
-	if plan.YoluAssistant {
+	if plan.NitraAssistant {
 		if len(a.AssistantMCP) == 0 || a.Execution.Remote != nil {
-			return fmt.Errorf("当前执行环境无法启动 Yolu 助手")
+			return fmt.Errorf("当前执行环境无法启动 Nitra 助手")
 		}
 		if !plan.ManagedBindings || permission == "full" {
-			return fmt.Errorf("Yolu 助手需要本机 Codex 和受管目录权限")
+			return fmt.Errorf("Nitra 助手需要本机 Codex 和受管目录权限")
 		}
 	}
 	if !plan.ManagedBindings {
@@ -39,7 +39,7 @@ func (a *Service) configureCodexThreadBase(ctx context.Context, client codex.Liv
 	if err != nil {
 		return fmt.Errorf("无法读取用户提示词：%w", err)
 	}
-	promptPlan := agentprompt.Conversation(user, plan.YoluAssistant)
+	promptPlan := agentprompt.Conversation(user, plan.NitraAssistant)
 	params["developerInstructions"] = promptPlan.Text()
 	if inspector, ok := client.(interface{ SetPromptPlan(agentprompt.Plan) }); ok {
 		inspector.SetPromptPlan(promptPlan)
@@ -124,12 +124,12 @@ func (a *Service) configureCodexThreadBase(ctx context.Context, client codex.Liv
 	if err := client.Call(check, "config/read", map[string]any{"cwd": plan.Cwd}, &effective); err != nil {
 		return fmt.Errorf("无法检查 Codex 目录权限配置：%w", err)
 	}
-	if len(effective.Config.MCPServers) > 0 || plan.YoluAssistant {
+	if len(effective.Config.MCPServers) > 0 || plan.NitraAssistant {
 		servers := map[string]any{}
 		for name := range effective.Config.MCPServers {
 			servers[name] = map[string]bool{"enabled": false}
 		}
-		if plan.YoluAssistant {
+		if plan.NitraAssistant {
 			if _, exists := effective.Config.MCPServers[assistantMCPName]; exists {
 				return fmt.Errorf("Codex 配置已使用保留的 MCP 名称 %s", assistantMCPName)
 			}
@@ -187,5 +187,5 @@ func addCodexDirectoryContext(params map[string]any, bindings []model.SessionPro
 	if len(bindings) == 0 {
 		return
 	}
-	params["additionalContext"] = map[string]any{"yolu-directories": map[string]string{"kind": "application", "value": directoryPrompt(bindings, permission)}}
+	params["additionalContext"] = map[string]any{"nitra-directories": map[string]string{"kind": "application", "value": directoryPrompt(bindings, permission)}}
 }

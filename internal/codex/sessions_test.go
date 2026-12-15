@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // Spawn the test binary itself as a deterministic app-server stand-in. This

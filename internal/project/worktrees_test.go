@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func manualWorktree(t *testing.T, a *App, id string, in CreateWorktree) (int, []byte) {

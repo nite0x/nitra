@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 var DefaultModes = []string{"default", "plan", "accept-edits", "auto"}
@@ -26,9 +26,9 @@ func CatalogFromSetup(setup acp.SessionSetupResult) OptionCatalog {
 }
 
 // DiscoverCatalog reads model-specific options in a temporary ACP session
-// without sending a prompt or registering a Yolu conversation.
+// without sending a prompt or registering a Nitra conversation.
 func DiscoverCatalog(ctx context.Context, open func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)) (OptionCatalog, error) {
-	dir, err := os.MkdirTemp("", "yolu-agy-options-")
+	dir, err := os.MkdirTemp("", "nitra-agy-options-")
 	if err != nil {
 		return OptionCatalog{}, err
 	}
@@ -152,7 +152,7 @@ func ParseModelsOutput(output string) []model.ChatModel {
 }
 
 func IsOptionsDirectory(directory string) bool {
-	if !strings.HasPrefix(filepath.Base(directory), "yolu-agy-options-") {
+	if !strings.HasPrefix(filepath.Base(directory), "nitra-agy-options-") {
 		return false
 	}
 	parent := filepath.Dir(directory)

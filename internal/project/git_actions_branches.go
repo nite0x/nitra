@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func (a *Service) createGitBranch(ctx context.Context, p model.Project, v GitOverview, in GitAction) (map[string]any, error) {
@@ -136,7 +136,7 @@ func (a *Service) fastForwardGitBranch(ctx context.Context, p model.Project, v G
 		return nil, gitIssue(gitConflict, "分支存在分歧，不能快进；请在终端检查，不会覆盖本地提交")
 	}
 	// Expected-old-value prevents overwriting a concurrently updated branch.
-	output, err = execution.Git(ctx, p.Path, "update-ref", "-m", "worktree-hub: fast-forward", b.Ref, source.Commit, b.Commit)
+	output, err = execution.Git(ctx, p.Path, "update-ref", "-m", "nitra: fast-forward", b.Ref, source.Commit, b.Commit)
 	message = "已快进更新 " + b.Name + " 到 " + source.Name
 	return gitCommandResult(message, output, err)
 }

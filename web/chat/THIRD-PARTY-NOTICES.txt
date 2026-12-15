@@ -1,4 +1,4 @@
-Yolu conversation UI — browser dependency licenses
+Nitra conversation UI — browser dependency licenses
 
 Official assistant-ui registry sources
 MIT License

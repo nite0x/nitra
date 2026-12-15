@@ -29,7 +29,7 @@ export function EnvironmentForm() {
           placeholder={uiText("留空使用该用户的 ~/workspaces")}
         />
       </Field>
-      <Check id="environmentImport" label={uiText("导入该用户原有的 Yolu 项目与对话记录")} />
+      <Check id="environmentImport" label={uiText("导入该用户原有的 Nitra 项目与对话记录")} />
       <p className="dialog-description">
         {uiText(
           "导入会复制一份当前记录到 Windows；项目和 Worktree 保留原路径。之后可在桌面端查看项目与对话。",

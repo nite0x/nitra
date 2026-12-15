@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 const (

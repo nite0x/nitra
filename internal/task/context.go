@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func (s *Service) Context(ctx context.Context, id string) (Context, error) {

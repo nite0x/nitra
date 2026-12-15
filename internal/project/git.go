@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func ParseWorktrees(raw string) []model.Worktree {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 func asyncQuestionItem() map[string]any {

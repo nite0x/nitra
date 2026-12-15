@@ -6,12 +6,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"worktree-hub/internal/agentprompt"
-	"worktree-hub/internal/memory"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/memory"
+	"github.com/nite0x/nitra/internal/model"
 )
 
-const memoryMCPName = "yolu_project_memory"
+const memoryMCPName = "nitra_project_memory"
 
 func (a *Service) configureCodexMemory(ctx context.Context, params map[string]any, plan model.LaunchPlan, settings TurnSettings, text string) *memory.Grant {
 	if a.Memory == nil || !a.Memory.Available() || len(a.AssistantMCP) == 0 || a.Execution.Remote != nil || a.Execution.ReadOnlySessions || !plan.ManagedBindings || settings.Permission == "full" {
@@ -71,7 +71,7 @@ func addCodexMemoryContext(params map[string]any) {
 		context = map[string]any{}
 		params["additionalContext"] = context
 	}
-	context["yolu-memory"] = map[string]string{
+	context["nitra-memory"] = map[string]string{
 		"kind":  "application",
 		"value": agentprompt.Memory,
 	}

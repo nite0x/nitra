@@ -143,7 +143,7 @@ test("disposal restores the DOM adapter and releases document listeners", async 
   const count = h.messages.length, reads = h.requests.length
   h.w.document.dispatchEvent(new h.w.Event("pointerdown",{bubbles:true}))
   h.w.document.dispatchEvent(new h.w.Event("focusin",{bubbles:true}))
-  h.w.dispatchEvent(new h.w.Event("yolu:appearance"))
+  h.w.dispatchEvent(new h.w.Event("nitra:appearance"))
   h.restore("two")
   await tick(); await tick()
   assert.equal(h.messages.length,count)

@@ -156,7 +156,7 @@
     const layer = document.createElement('div');
     layer.className = 'workhub-drag-hotspots';
     layer.setAttribute('aria-hidden', 'true');
-    const text = message => window.YoluI18n?.text(message) || message;
+    const text = message => window.NitraI18n?.text(message) || message;
     const surfaces = [{element:document.body, pane:false}, ...[...document.querySelectorAll(paneHeaders)].map(element => ({element, pane:true}))];
     for (const {element:header, pane:conversationSurface} of surfaces) {
       const geometry = dragGeometry(header, !conversationSurface);
@@ -296,7 +296,7 @@
     drag.className = 'workhub-window-drag';
     if (overlay) {
       document.documentElement.setAttribute('data-workhub-window-overlay', '');
-      drag.setAttribute('aria-label', window.YoluI18n?.text('窗口标题栏') || '窗口标题栏');
+      drag.setAttribute('aria-label', window.NitraI18n?.text('窗口标题栏') || '窗口标题栏');
     }
     const controls = document.getElementById('workhubWindowControls') || document.createElement('div');
     controls.id = 'workhubWindowControls';
@@ -310,7 +310,7 @@
         menu.type = 'button';
         menu.className = 'window-utility-button window-app-menu';
         menu.textContent = '⋯';
-        const label = window.YoluI18n?.text('应用菜单') || '应用菜单';
+        const label = window.NitraI18n?.text('应用菜单') || '应用菜单';
         menu.setAttribute('aria-label', label);
         menu.title = label;
         menu.setAttribute('aria-haspopup', 'menu');
@@ -331,7 +331,7 @@
         control.type = 'button';
         control.className = 'workhub-window-action';
         control.dataset.windowAction = action;
-        const text = window.YoluI18n?.text(label) || label;
+        const text = window.NitraI18n?.text(label) || label;
         control.setAttribute('aria-label', text);
         control.title = text;
         const icon = document.createElement('span');
@@ -350,7 +350,7 @@
           if (current !== revision) return;
           maximize.dataset.maximized = String(!!maximized);
           const label = maximized ? '还原' : '最大化';
-          const text = window.YoluI18n?.text(label) || label;
+          const text = window.NitraI18n?.text(label) || label;
           maximize.setAttribute('aria-label', text);
           maximize.title = text;
         } catch (error) { console.error('Window state failed:', error); }

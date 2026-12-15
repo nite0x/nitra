@@ -1,11 +1,11 @@
 name: Bug report
-description: Report a reproducible problem in Yolu
+description: Report a reproducible problem in Nitra
 body:
   - type: input
     id: environment
     attributes:
       label: Environment
-      description: OS, CPU architecture, Yolu version, and Codex CLI version if relevant
+      description: OS, CPU architecture, Nitra version, and Codex CLI version if relevant
     validations:
       required: true
   - type: textarea

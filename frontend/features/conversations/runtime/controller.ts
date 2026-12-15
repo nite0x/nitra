@@ -182,7 +182,7 @@ export class ChatController {
     for (;;) {
       try {
         await this.options.request(`${this.base()}/resume`, {method: "POST",body:JSON.stringify(flags)});
-        if (this.snapshot.provider === "agy") this.update({nativeResumeNotice:uiText("已请求在终端继续。Yolu 无法读取 Antigravity 终端的运行状态，请在终端确认本轮已结束后再从这里发送。")});
+        if (this.snapshot.provider === "agy") this.update({nativeResumeNotice:uiText("已请求在终端继续。Nitra 无法读取 Antigravity 终端的运行状态，请在终端确认本轮已结束后再从这里发送。")});
         return;
       } catch (error) {
         const {code,message} = error as {code?:string;message:string};
@@ -213,7 +213,7 @@ export class ChatController {
     this.setCloudEnvironment(execution === "cloud" ? this.lastCloudEnvironment : undefined, persist);
   };
   setCloudEnvironment = (cloudEnvironment?: string, persist = true) => {
-    if (this.snapshot.session || this.snapshot.submitting || this.options.readOnly || this.options.environment !== "local" || this.isYoluAssistant()) return;
+    if (this.snapshot.session || this.snapshot.submitting || this.options.readOnly || this.options.environment !== "local" || this.isNitraAssistant()) return;
     this.draftExecution = cloudEnvironment === undefined ? "local" : "cloud";
     if (cloudEnvironment !== undefined) this.lastCloudEnvironment = cloudEnvironment;
     if (this.snapshot.cloudEnvironment === cloudEnvironment) return;
@@ -221,10 +221,10 @@ export class ChatController {
     if (persist) this.draftChanged();
   };
   isCloud = () => isCloudSession(this.snapshot.session) || this.snapshot.cloudEnvironment !== undefined;
-  isYoluAssistant = () => !!(this.snapshot.session?.yolu_assistant || !this.snapshot.session && this.options.target?.yolu_assistant);
+  isNitraAssistant = () => !!(this.snapshot.session?.yolu_assistant || !this.snapshot.session && this.options.target?.yolu_assistant);
   setProvider = (provider: AgentProvider) => {
     this.providerChosen = true;
-    if (this.snapshot.session || this.snapshot.submitting || this.isYoluAssistant()) return;
+    if (this.snapshot.session || this.snapshot.submitting || this.isNitraAssistant()) return;
     const normalized = normalizeProvider(provider);
     if (normalized === this.snapshot.provider) return;
     if (this.snapshot.optionsLoading) this.defaultsRefreshPending = true;
@@ -432,7 +432,7 @@ export class ChatController {
   }
   nativeCommand(text:string) {
     const s=this.snapshot;
-    if(!s.session||this.isCloud()||this.isYoluAssistant()) return;
+    if(!s.session||this.isCloud()||this.isNitraAssistant()) return;
     const token=text.trimStart().split(/\s/u,1)[0];
     return s.composer?.native?.find(item=>token===`/${item.name}`)?.name;
   }
@@ -491,7 +491,7 @@ export class ChatController {
             return await this.options.request<{session: Session; chat: ChatState}>(`/api/session-creations/${encodeURIComponent(pending.request_id)}`);
           } catch (receiptError) {
             if ((receiptError as {code?: string})?.code === "agy_creation_timeout") throw receiptError;
-            throw new Error(uiText("与 Yolu 的连接中断，无法确认首条消息是否已发送。请先刷新对话列表，避免重复发送。"));
+            throw new Error(uiText("与 Nitra 的连接中断，无法确认首条消息是否已发送。请先刷新对话列表，避免重复发送。"));
           }
         });
         const createdProvider = normalizeProvider(result.session.provider || createProvider);
@@ -541,8 +541,8 @@ export class ChatController {
       if (key.startsWith('["async",') && draft && typeof draft === "object") this.questionDrafts.set(key, draft);
     }
     if (record.provider) this.providerChosen = true;
-    const restoredProvider = !this.snapshot.session && !this.isYoluAssistant() && record.provider ? normalizeProvider(record.provider) : this.snapshot.provider;
-    const cloudAllowed = !this.snapshot.session && !this.isYoluAssistant() && this.options.environment === "local";
+    const restoredProvider = !this.snapshot.session && !this.isNitraAssistant() && record.provider ? normalizeProvider(record.provider) : this.snapshot.provider;
+    const cloudAllowed = !this.snapshot.session && !this.isNitraAssistant() && this.options.environment === "local";
     const savedCloud = typeof record.cloudEnvironment === "string" ? record.cloudEnvironment : undefined;
     if (cloudAllowed && savedCloud !== undefined) this.lastCloudEnvironment = savedCloud;
     const cloudEnvironment = cloudAllowed && (this.draftExecution === "cloud" || this.draftExecution === undefined && savedCloud !== undefined) ? this.lastCloudEnvironment : undefined;
@@ -567,7 +567,7 @@ export class ChatController {
     if(this.snapshot.optionsLoading) return;
     this.defaultsRefreshPending = false;
     this.update({optionsLoading:true});
-    if (!this.snapshot.session && !this.defaultAgentLoaded && !this.providerChosen && !this.options.readOnly && !this.isYoluAssistant()) {
+    if (!this.snapshot.session && !this.defaultAgentLoaded && !this.providerChosen && !this.options.readOnly && !this.isNitraAssistant()) {
       this.defaultAgentLoaded = true;
       try {
         const preferred = await this.options.request<{provider?:AgentProvider}>("/api/settings/default-agent");

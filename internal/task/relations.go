@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strings"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func requireEditable(ctx context.Context, tx *sql.Tx, id string) error {

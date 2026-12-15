@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/session"
-	"worktree-hub/internal/terminal"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/session"
+	"github.com/nite0x/nitra/internal/terminal"
 )
 
 type backgroundTrack struct {

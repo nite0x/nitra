@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func writeLegacyDatabase(t *testing.T) (string, string, string) {

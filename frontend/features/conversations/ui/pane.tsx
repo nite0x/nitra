@@ -163,7 +163,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       if (valid()) props.onRefresh()
     }
     let lastStatus = props.snapshot.status
-    const target = view?.creatingYoluAssistant ? {yolu_assistant: true} : {cwd, project_id: project}
+    const target = view?.creatingNitraAssistant ? {yolu_assistant: true} : {cwd, project_id: project}
     const pane = {
       host,
       command: (name: string) => props.onPaneCommand(name),
