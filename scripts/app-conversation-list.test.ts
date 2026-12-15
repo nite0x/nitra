@@ -142,8 +142,7 @@ test("grouped list omits project chevrons, middle-truncates long branch and dire
   assert.equal(unboundGroup.querySelector(".session-collection-details"), null)
   assert.equal(unboundGroup.querySelector("details.session-collection-menu"), null)
   assert(unboundGroup.querySelector("button.session-collection-create[data-conversation-standalone='true']"))
-  assert.equal(doc.querySelector('[data-sidebar-section="projects"]')?.textContent, uiText("项目"))
-  assert.equal(doc.querySelector('[data-sidebar-section="cloud"]'), null)
+  assert.equal(doc.querySelector('[data-sidebar-section]'), null)
   dom.window.close()
 })
 
@@ -154,15 +153,17 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
     {path: "/repo/worktrees/shared", branch: "develop"},
     {path: "/repo/worktrees/main", branch: "main"},
   ]}]}
+  const now = 1_750_000_000_000
+  const nowSec = Math.floor(now / 1000)
   const sessions: Session[] = [
-    {id: "assistant-chat", name: "Assistant chat", cwd: "/tmp/nitra", yolu_assistant: true, updated_at: 60},
-    {id: "main-chat", name: "Main chat", cwd: "/repo/app", primary_project_id: "app", updated_at: 40, context: conversationContext("/repo/app", overview, "app")},
-    {id: "wt-chat", name: "Worktree chat", cwd: "/repo/worktrees/feat", primary_project_id: "app", updated_at: 30, context: conversationContext("/repo/worktrees/feat", overview, "app")},
-    {id: "shared-chat", name: "Same branch", cwd: "/repo/worktrees/shared", primary_project_id: "app", updated_at: 29, context: conversationContext("/repo/worktrees/shared", overview, "app")},
-    {id: "other-main-chat", name: "Different main branch", cwd: "/repo/worktrees/main", primary_project_id: "app", updated_at: 28, context: conversationContext("/repo/worktrees/main", overview, "app")},
-    {id: "unread-chat", name: "Unread chat", cwd: "/repo/api", primary_project_id: "api", updated_at: 20, unread: true},
-    {id: "waiting-chat", name: "Waiting chat", cwd: "/repo/ops", primary_project_id: "ops", updated_at: 15, chat_status: "waiting", unread: true},
-    {id: "cloud-chat", name: "Cloud chat", cwd: "", provider: "codex-cloud", cloud_environment: "apix", updated_at: 50},
+    {id: "assistant-chat", name: "Assistant chat", cwd: "/tmp/nitra", yolu_assistant: true, updated_at: nowSec - 10},
+    {id: "main-chat", name: "Main chat", cwd: "/repo/app", primary_project_id: "app", updated_at: nowSec - 30, context: conversationContext("/repo/app", overview, "app")},
+    {id: "wt-chat", name: "Worktree chat", cwd: "/repo/worktrees/feat", primary_project_id: "app", updated_at: nowSec - 40, context: conversationContext("/repo/worktrees/feat", overview, "app")},
+    {id: "shared-chat", name: "Same branch", cwd: "/repo/worktrees/shared", primary_project_id: "app", updated_at: nowSec - 41, context: conversationContext("/repo/worktrees/shared", overview, "app")},
+    {id: "other-main-chat", name: "Different main branch", cwd: "/repo/worktrees/main", primary_project_id: "app", updated_at: nowSec - 42, context: conversationContext("/repo/worktrees/main", overview, "app")},
+    {id: "unread-chat", name: "Unread chat", cwd: "/repo/api", primary_project_id: "api", updated_at: nowSec - 50, unread: true},
+    {id: "waiting-chat", name: "Waiting chat", cwd: "/repo/ops", primary_project_id: "ops", updated_at: nowSec - 55, chat_status: "waiting", unread: true},
+    {id: "cloud-chat", name: "Cloud chat", cwd: "", provider: "codex-cloud", cloud_environment: "apix", updated_at: nowSec - 20},
   ]
   const directories = [
     {key: "local:/repo/app", cwd: "/repo/app", environment: "local", environmentName: "Local", name: "App", projectID: "app", projectName: "App", projectRoot: true},
@@ -172,16 +173,14 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
   const collapsed = [JSON.stringify(["local", "project", "api"]), JSON.stringify(["local", "project", "ops"])]
   const rows = conversationTree(sessions, {
     navigator: {directories},
-    limits: {}, collapsed, filtered: false, showRecent: true, showNitraAssistant: true,
+    limits: {}, collapsed, filtered: false, showRecent: true, showNitraAssistant: true, now,
   })
-  const dom = new JSDOM(renderToStaticMarkup(createElement(ConversationList, {sessions, rows, showDirectory: true, sidebarMode: "grouped"})))
+  const dom = new JSDOM(renderToStaticMarkup(createElement(ConversationList, {sessions, rows, showDirectory: true, sidebarMode: "grouped", now})))
   const doc = dom.window.document
-  const sections = [...doc.querySelectorAll(".session-browser-workspaces > *")].map(el =>
-    el.getAttribute("data-sidebar-section") ? `section:${el.getAttribute("data-sidebar-section")}` : `group:${el.getAttribute("data-collection")}`,
-  )
-  assert.deepEqual(sections, ["group:recent", "section:projects", "group:project", "group:project", "group:project", "section:cloud", "group:cloud"])
+  const sections = [...doc.querySelectorAll(".session-browser-workspaces > *")].map(el => `group:${el.getAttribute("data-collection")}`)
+  assert.deepEqual(sections, ["group:recent", "group:project", "group:project", "group:project", "group:cloud"])
   assert.equal(doc.querySelector('[data-conversation-session="assistant-chat"]'), null)
-  assert.equal(doc.querySelector('[data-sidebar-section="cloud"]')?.textContent, uiText("云环境"))
+  assert.equal(doc.querySelector('[data-sidebar-section]'), null)
   assert.equal(doc.querySelector("details.session-collection-menu"), null)
   const appGroup = doc.querySelector('[data-collection="project"][aria-label="App"]')!
   assert(appGroup.querySelector('.session-collection-actions > a.session-collection-details'))
@@ -192,13 +191,17 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
   assert(appGroup.querySelector('[data-conversation-session="shared-chat"] .session-browser-item-location'))
   assert.equal(appGroup.querySelector('[data-conversation-session="other-main-chat"] .session-browser-item-branch')?.textContent, "main")
 
+  const cloudGroup = doc.querySelector('[data-collection="cloud"][data-conversation-group="codex-cloud:apix"]')!
+  assert.equal(cloudGroup.querySelector('.session-workspace-name')?.textContent, "apix")
+  assert.equal(cloudGroup.querySelector('[data-conversation-session="cloud-chat"] .session-browser-item-meta'), null)
+
   const apiGroup = doc.querySelector('[data-collection="project"][aria-label="API"]')!
   assert(apiGroup.querySelector('.session-workspace-unread.session-browser-unread-dot'))
   const opsGroup = doc.querySelector('[data-collection="project"][aria-label="Ops"]')!
   assert.equal(opsGroup.querySelector('.session-workspace-status')?.getAttribute('data-state'), 'waiting')
 
   const recentGroup = doc.querySelector('[data-collection="recent"]')!
-  assert.equal(recentGroup.querySelector('.session-recent-toggle')?.textContent, uiText("最近"))
+  assert.equal(recentGroup.querySelector('h3'), null)
   assert.equal(recentGroup.querySelector('[data-conversation-session="wt-chat"] .session-browser-item-meta'), null)
   assert(recentGroup.querySelector('[data-conversation-session="wt-chat"] .session-browser-item-badge-worktree'))
   assert.equal(recentGroup.querySelector('[data-conversation-session="main-chat"] .session-browser-item-badge-worktree'), null)
@@ -206,10 +209,10 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
   dom.window.close()
 })
 
-test("patching conversation list preserves distinct section labels and open session item menus across refreshes", () => {
+test("patching conversation list preserves flat groups and open session item menus across refreshes", () => {
   const dom = new JSDOM('<div id="list"></div>')
   const list = dom.window.document.getElementById("list")!
-  const markup = (name: string) => `<div class="session-browser-groups"><div class="session-sidebar-section-label" data-sidebar-section="projects"><span>项目</span></div><section class="session-browser-group" data-conversation-group="project"><h3 class="session-workspace-heading"><button>Project</button><span class="session-collection-actions"><button class="session-collection-create" data-action="project-conversation-new">New conversation</button></span></h3><ul class="session-browser-items"><li><button data-conversation-session="one">${name}</button><details class="session-item-menu"><summary>More</summary><button>Archive</button></details></li></ul></section><div class="session-sidebar-section-label" data-sidebar-section="cloud"><span>云环境</span></div><section class="session-browser-group" data-conversation-group="codex-cloud"><h3 class="session-workspace-heading"><button>Codex Cloud</button></h3></section></div>`
+  const markup = (name: string) => `<div class="session-browser-groups"><section class="session-browser-group" data-conversation-group="project"><h3 class="session-workspace-heading"><button>Project</button><span class="session-collection-actions"><button class="session-collection-create" data-action="project-conversation-new">New conversation</button></span></h3><ul class="session-browser-items"><li><button data-conversation-session="one">${name}</button><details class="session-item-menu"><summary>More</summary><button>Archive</button></details></li></ul></section><section class="session-browser-group" data-conversation-group="codex-cloud:apix"><h3 class="session-workspace-heading"><button>apix</button></h3></section></div>`
   patchConversationList(list, markup("Original title"))
   const menu = list.querySelector<HTMLDetailsElement>("details.session-item-menu")!
   const trigger = dom.window.document.createElement("span")
@@ -222,23 +225,6 @@ test("patching conversation list preserves distinct section labels and open sess
   assert.equal(menu.open, true)
   assert.equal(menu.previousElementSibling, trigger)
   assert.equal(list.querySelector("[data-conversation-session]")?.textContent, "Updated title")
-  assert.deepEqual([...list.querySelectorAll("[data-sidebar-section]")].map(node => node.getAttribute("data-sidebar-section")), ["projects", "cloud"])
+  assert.deepEqual([...list.querySelectorAll("[data-conversation-group]")].map(node => node.getAttribute("data-conversation-group")), ["project", "codex-cloud:apix"])
   dom.window.close()
-})
-
-test("virtual slices keep section labels attached to their original project heading", () => {
-  const sessions: Session[] = ["app", "api", "web"].map(id => ({id, name: id, cwd: `/repo/${id}`, primary_project_id: id}))
-  const rows = conversationTree(sessions, {
-    navigator: {directories: sessions.map(session => ({key: `local:${session.cwd}`, cwd: session.cwd, environment: "local", name: session.name, projectID: session.id, projectRoot: true}))},
-    limits: {}, collapsed: [], filtered: false,
-  })
-  const render = (start: number) => {
-    const dom = new JSDOM(renderToStaticMarkup(createElement(ConversationList, {sessions, rows: rows.slice(start), showDirectory: true, sidebarMode: "grouped"})))
-    const count = dom.window.document.querySelectorAll('[data-sidebar-section="projects"]').length
-    dom.window.close()
-    return count
-  }
-  assert.equal(render(0), 1)
-  assert.equal(render(1), 0, "scrolling past the first heading must not insert a new label between visible groups")
-  assert.equal(render(2), 0)
 })

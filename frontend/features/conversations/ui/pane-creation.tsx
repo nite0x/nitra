@@ -1,5 +1,6 @@
 import {useLayoutEffect, useRef} from "react"
 import {uiText} from "@/shared/i18n"
+import {conversationPathKey} from "@/shared/lib/workspace-identity"
 import {ConversationCreationIntro} from "@/shared/ui/conversation-surface"
 import {renderCreationChoices, resetCreationChoices} from "@/shared/ui/creation-choices"
 import type {ChatController} from "../runtime/controller"
@@ -23,9 +24,16 @@ export function PaneCreation({
   const local = environment === "local" && !controller.isNitraAssistant()
   const paths = new Map<string, {id?: string; name: string; branch?: string}>()
   for (const project of overview?.projects || []) {
-    paths.set(project.path, {id: project.id, name: project.name})
+    if (project.error) continue
+    const mainTree = project.worktrees?.find(
+      (tree) => conversationPathKey(tree.path) === conversationPathKey(project.path),
+    )
+    if (!mainTree?.missing && !mainTree?.error && !mainTree?.prunable) {
+      paths.set(project.path, {id: project.id, name: project.name})
+    }
     for (const tree of project.worktrees || [])
-      if (!tree.missing) paths.set(tree.path, {id: project.id, name: project.name, branch: tree.branch})
+      if (!tree.missing && !tree.error && !tree.prunable)
+        paths.set(tree.path, {id: project.id, name: project.name, branch: tree.branch})
   }
   if (target?.cwd && !paths.has(target.cwd)) paths.set(target.cwd, {name: target.cwd})
   // biome-ignore lint/correctness/useExhaustiveDependencies: Synchronize the native options after React updates the select.

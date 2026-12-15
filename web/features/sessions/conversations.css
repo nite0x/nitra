@@ -80,20 +80,9 @@
 .session-browser-workspaces .session-browser-group { min-width: 0; }
 .session-browser-workspaces .session-browser-group + .session-browser-group { margin-top: 2px; }
 .session-browser-workspaces .session-browser-group:has(.session-browser-items) + .session-browser-group { margin-top: 10px; }
-.session-sidebar-section-label,
-.session-browser-workspaces .session-recent-heading > .session-recent-toggle {
-  display: flex; align-items: center; justify-content: space-between; width: 100%;
-  min-height: 28px; padding: 2px 8px; margin: 0 0 2px; border: 0; border-radius: 6px;
-  background: transparent; color: var(--muted-foreground); font: inherit; text-align: start;
-  cursor: pointer; user-select: none;
-}
-.session-sidebar-section-label:not(:first-child) { margin-top: 8px; }
-.session-sidebar-section-label:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
-.session-sidebar-section-label:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-:is(.session-sidebar-section-label, .session-recent-toggle) > svg { width: 14px; height: 14px; }
-:is(.session-sidebar-section-label, .session-recent-toggle)[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.session-browser-workspaces .session-recent-group { margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
+.session-browser-workspaces .session-recent-group:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 .session-browser-workspaces .session-recent-group .session-browser-items { margin-inline-start: 0; }
-.session-browser-workspaces .session-recent-group .session-workspace-preview { margin-inline-start: 0; }
 .session-browser-workspaces .session-browser-items { gap: 2px; }
 .session-browser-workspaces [data-collection] .session-browser-items {
   margin-inline-start: max(0px, calc(var(--session-project-indent) - var(--session-agent-column)));
@@ -336,6 +325,6 @@ html[data-workspace-conversation] .ui-narrow-list{display:none!important}
 }
 @media (hover: none) and (pointer: coarse) {
   .session-browser-groups, .session-browser-items-flat { --session-row-action-size: 44px; }
-  .session-sidebar-section-label, .session-browser-workspaces .session-recent-heading > .session-recent-toggle, .session-browser-workspaces .session-workspace-heading > button, .session-workspace-preview button { min-height: 44px; }
+  .session-browser-workspaces .session-workspace-heading > button, .session-workspace-preview button { min-height: 44px; }
   .session-collection-actions :is(a, button) { min-inline-size: 44px; }
 }

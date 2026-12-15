@@ -1,7 +1,7 @@
 import {uiText, uiLocale} from "@/shared/i18n"
 import {ConversationCreationIntro} from "@/shared/ui/conversation-surface"
 import {ShortcutBadge} from "@/shared/ui/resource-icons"
-import {Search, ArrowLeft, LayoutDashboard, X, ChevronDown, ChevronUp, Pin, GitBranch, Cloud, RotateCw, Folder, FolderOpen, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, SquarePen, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
+import {Search, ArrowLeft, LayoutDashboard, X, ChevronUp, Pin, GitBranch, Cloud, RotateCw, Folder, FolderOpen, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, SquarePen, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {ListCreateButton, ListFilter, ListSearch} from "@/shared/ui/list-controls"
 import {Button} from "@/shared/ui/primitives/button"
@@ -139,7 +139,8 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
     const showProjectDirectory = collection === "project" && !!s.cwd && conversationPathKey(s.cwd) !== conversationPathKey(row?.group.projectPath || "")
     const showPath = collection === "independent" || showProjectDirectory || !collection && showDirectory && directoryContext && !s.context?.project
     const environmentName = sidebarMode && s.environment_id === "local" ? undefined : s.environment_name
-    const location = cloud ? [collection === "cloud" ? "" : "Codex Cloud", s.cloud_environment || s.cwd].filter(Boolean).join(" · ") : environmentName
+    const isSpecificCloudGroup = collection === "cloud" && row?.group.key !== "codex-cloud"
+    const location = cloud ? [collection === "cloud" ? "" : "Codex Cloud", isSpecificCloudGroup ? "" : (s.cloud_environment || s.cwd)].filter(Boolean).join(" · ") : environmentName
     const showEnvironment = !isRecentSection && !!location && !row?.group.environmentName
     const isParallel = parallel && parallelSessions.includes(s.browser_key || s.id)
     const general = isGeneralConversationDirectory(s.cwd)
@@ -202,11 +203,6 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
     }
     const sectionList = [...sections.values()]
     return <div className="session-browser-groups session-browser-workspaces">{sectionList.map(({group, rows}) => {
-      if (group.sectionLabel) return <button key={group.key} type="button" className="session-sidebar-section-label"
-        data-sidebar-section={group.sectionLabel} data-conversation-group-toggle={group.key}
-        data-conversation-list-row={group.key} aria-expanded={!group.collapsed}>
-        <span>{group.name}</span><ChevronDown aria-hidden="true" />
-      </button>
       const environmentName = sidebarMode && group.environment === "local" ? undefined : group.environmentName
       const collection = !!group.collection
       const isRecentSection = group.collection === "recent"
@@ -230,23 +226,22 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
       const count = !isRecentSection && <span className={collection ? "session-workspace-count session-collection-count" : "session-workspace-count"} title={countLabel}>{group.total}</span>
       const usesDefaultFolder = group.collection === "project" && (!group.icon?.icon || group.icon.icon === "folder" || group.icon.icon === "auto")
       const sectionElement = <section className={isRecentSection ? "session-browser-group session-recent-group" : "session-browser-group"} key={group.key} data-conversation-group={group.key} data-collection={group.collection} aria-label={[group.name, environmentName].filter(Boolean).join(" · ") || undefined}>
-      {rows.filter(row => row.kind === "group").map(row => <h3 className={isRecentSection ? "session-workspace-heading session-recent-heading" : collection ? "session-workspace-heading session-collection-heading" : "session-workspace-heading"} key={row.key}>
+      {rows.filter(row => row.kind === "group").map(row => <h3 className={collection ? "session-workspace-heading session-collection-heading" : "session-workspace-heading"} key={row.key}>
         <button type="button" data-conversation-group-toggle={group.key} data-conversation-list-row={row.key} aria-expanded={!group.collapsed}
           data-project-reorder={sortable ? "" : undefined} aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
           data-project-drag={group.collection === "project" && canCreate ? "" : undefined}
           data-current-conversation={group.collapsed && group.containsSelection || undefined}
           aria-description={description || undefined}
-          aria-label={isRecentSection ? uiText("展开或折叠最近对话") : collection ? uiText("展开或折叠 {0} 的对话", group.name) : undefined}
-          className={isRecentSection ? "session-recent-toggle" : collection ? "session-collection-toggle" : undefined}
+          aria-label={collection ? uiText("展开或折叠 {0} 的对话", group.name) : undefined}
+          className={collection ? "session-collection-toggle" : undefined}
           title={[group.name, reorderHint].filter(Boolean).join("\n")}>
-          {!isRecentSection && collection && (group.collection === "cloud"
+          {collection && (group.collection === "cloud"
             ? <AgentIcon agent="codex-cloud" className="session-collection-fallback-icon" decorative />
             : usesDefaultFolder ? <span className="shortcut-badge" data-icon="folder" data-tone="neutral" aria-hidden="true">{group.collapsed ? <Folder /> : <FolderOpen />}</span>
             : group.identity ? <ShortcutBadge name={group.iconName || group.name} identity={group.identity} appearance={group.icon} /> : <Folder className="session-collection-fallback-icon" aria-hidden="true" />)}
           <span className="session-workspace-name">{group.name}</span>
-          {isRecentSection && <ChevronDown aria-hidden="true" />}
           {environmentName && <small>{environmentName}</small>}
-          {!isRecentSection && (collapsedStatus || count) && <span className="session-collection-trailing">
+          {(collapsedStatus || count) && <span className="session-collection-trailing">
             {collapsedStatus && (collapsedStatus.state === "unread"
               ? <span className="session-workspace-unread session-browser-unread-dot" aria-hidden="true" title={collapsedStatus.label} />
               : <span className={`${collapsedStatus.className} session-browser-item-status`} data-state={collapsedStatus.state} aria-hidden="true" title={collapsedStatus.label}>
@@ -255,7 +250,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
             {count}
           </span>}
         </button>
-        {collection && !isRecentSection && (group.href || group.collection !== "cloud") && <span className="session-collection-actions">
+        {collection && (group.href || group.collection !== "cloud") && <span className="session-collection-actions">
           {group.href && <Button asChild variant="ghost" size="icon-sm" className="session-collection-details transition-colors">
             <a href={group.href} data-collection-href={group.href} data-collection-environment={group.environment} data-collection-name={group.name}
               aria-label={uiText("打开项目详情：{0}", group.name)} title={uiText("打开项目详情：{0}", group.name)}><LayoutDashboard aria-hidden="true" /></a>

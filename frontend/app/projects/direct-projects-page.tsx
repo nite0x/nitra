@@ -178,6 +178,82 @@ function projectRouteWithDirectory(id: string, directory?: string) {
   return `${base}?${new URLSearchParams({directory})}`
 }
 
+function syncProjectDialogPicker(dlg: HTMLDialogElement) {
+  const envSelect = dlg.querySelector<HTMLSelectElement>("#projectEnvironmentSelect")
+  const remote = (envSelect?.value || "local") !== "local"
+  const button = dlg.querySelector<HTMLButtonElement>("#chooseProjectDirectory")
+  if (button) button.disabled = remote
+  const hint = dlg.querySelector<HTMLElement>("#projectDirectoryHint")
+  if (hint) hint.hidden = !remote
+  const pathInput = dlg.querySelector<HTMLInputElement>("#projectPath")
+  pathInput?.setAttribute(
+    "aria-describedby",
+    remote ? "projectPath-help projectDirectoryHint" : "projectPath-help",
+  )
+}
+
+function syncProjectDialogSource(
+  dlg: HTMLDialogElement,
+  scanResult: React.ComponentProps<typeof ProjectScanResults> | null,
+) {
+  const source = dlg.querySelector<HTMLSelectElement>("#projectSource")?.value || "local"
+  const clone = source === "clone"
+  const scan = source === "scan"
+  const cloneFields = dlg.querySelector<HTMLElement>("#projectCloneFields")
+  if (cloneFields) cloneFields.hidden = !clone
+  for (const fieldId of ["projectCloneURL", "projectCloneDirectory"]) {
+    const input = dlg.querySelector<HTMLInputElement>(`#${fieldId}`)
+    if (input) {
+      input.disabled = !clone
+      input.required = clone
+    }
+  }
+  const nameField = dlg.querySelector<HTMLElement>("#projectNameField")
+  if (nameField) nameField.hidden = scan
+  const nameInput = dlg.querySelector<HTMLInputElement>("#projectName")
+  if (nameInput) nameInput.disabled = scan
+
+  const fields = {
+    local: {
+      label: uiText("仓库目录 *"),
+      help: uiText("选择本机 Git 仓库主目录，或填写项目所在环境中的绝对路径。"),
+      placeholder: uiText("填写仓库主目录的绝对路径"),
+    },
+    clone: {
+      label: uiText("存放目录 *"),
+      help: uiText("选择已存在的父目录，仓库将克隆到其下的新文件夹中。"),
+      placeholder: uiText("填写存放目录的绝对路径"),
+    },
+    scan: {
+      label: uiText("扫描目录 *"),
+      help: uiText("递归扫描所选环境中的全部仓库，跳过目录符号链接和 Git 元数据。"),
+      placeholder: uiText("例如 ~/project"),
+    },
+  }[source as "local" | "clone" | "scan"]
+  if (fields) {
+    const label = dlg.querySelector<HTMLElement>("#projectPath-label")
+    if (label) label.textContent = fields.label
+    const help = dlg.querySelector<HTMLElement>("#projectPath-help")
+    if (help) help.textContent = fields.help
+    const pathInput = dlg.querySelector<HTMLInputElement>("#projectPath")
+    if (pathInput) pathInput.placeholder = fields.placeholder
+  }
+
+  const selected = scanResult?.repositories.filter((r) => r.selected && !r.project_id) || []
+  const rescanBtn = dlg.querySelector<HTMLButtonElement>("#projectRescan")
+  if (rescanBtn) rescanBtn.hidden = !scan || !scanResult
+  const submitBtn = dlg.querySelector<HTMLButtonElement>("#projectSubmit")
+  if (submitBtn) {
+    const labels: Record<string, string> = {
+      local: uiText("添加并扫描"),
+      clone: uiText("克隆并添加"),
+      scan: scanResult ? uiText("登记所选仓库（{0}）", selected.length) : uiText("扫描目录"),
+    }
+    submitBtn.textContent = labels[source] || uiText("添加并扫描")
+    submitBtn.disabled = scan && !!scanResult && !selected.length
+  }
+}
+
 function DirectProjectsView(props: DirectProjectsPageContext) {
   const {active, route, environment, surface, initialViewState} = props
   const latest = useRef(props)
@@ -187,6 +263,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const worktreeDialogRef = useRef<HTMLDialogElement>(null)
   const gitDialogRef = useRef<HTMLDialogElement>(null)
   const switcherDialogRef = useRef<HTMLDialogElement>(null)
+  const suggestedCloneDirRef = useRef("")
   const sessionRequests = useMemo(() => createSessionRequests(), [])
 
   const parsed = useMemo(() => parseProjectRoute(route), [route])
@@ -635,6 +712,43 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     [environment, gitOverview, gitSelectedPath, loadState, request],
   )
 
+  const handlePickAddProjectDirectory = useCallback(async () => {
+    const dlg = addDialogRef.current
+    if (!dlg || dlg.dataset.mutation) return
+    const envSel = dlg.querySelector<HTMLSelectElement>("#projectEnvironmentSelect")
+    if ((envSel?.value || "local") !== "local") return
+    const button = dlg.querySelector<HTMLButtonElement>("#chooseProjectDirectory")
+    const errEl = dlg.querySelector<HTMLElement>("#projectError")
+    if (errEl) errEl.hidden = true
+    if (button) {
+      button.disabled = true
+      button.textContent = uiText("正在选择…")
+    }
+    try {
+      const result = await request<{path?: string}>("/api/dialogs/directory", {
+        environment: "local",
+        method: "POST",
+        body: "{}",
+      })
+      if (result.path && (envSel?.value || "local") === "local") {
+        const pathInput = dlg.querySelector<HTMLInputElement>("#projectPath")
+        if (pathInput) {
+          pathInput.value = result.path
+          pathInput.dispatchEvent(new Event("input", {bubbles: true}))
+          pathInput.focus()
+        }
+      }
+    } catch (cause) {
+      if (errEl) {
+        errEl.textContent = cause instanceof Error ? cause.message : String(cause)
+        errEl.hidden = false
+      }
+    } finally {
+      if (button) button.textContent = uiText("选择文件夹…")
+      syncProjectDialogPicker(dlg)
+    }
+  }, [request])
+
   // Delegated click & change handlers scoped to this Projects instance
   useEffect(() => {
     const container = rootRef.current
@@ -643,6 +757,17 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     const onClick = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target : null
       if (!target) return
+
+      if (target.closest("#chooseProjectDirectory")) {
+        void handlePickAddProjectDirectory()
+        return
+      }
+      if (target.closest("#projectRescan")) {
+        setScanResult(null)
+        const dlg = addDialogRef.current
+        if (dlg) syncProjectDialogSource(dlg, null)
+        return
+      }
 
       const closeDialogBtn = target.closest<HTMLElement>(".close-dialog")
       if (closeDialogBtn) {
@@ -856,6 +981,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       }
       if (action === "new-project") {
         setScanResult(null)
+        suggestedCloneDirRef.current = ""
         const dlg = addDialogRef.current
         if (dlg) {
           dlg.querySelector<HTMLFormElement>("#projectForm")?.reset()
@@ -868,6 +994,8 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
               .join("")
             envSel.value = environment
           }
+          syncProjectDialogSource(dlg, null)
+          syncProjectDialogPicker(dlg)
           dlg.showModal()
         }
         return
@@ -963,6 +1091,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     environments,
     gitOverview,
     gitSelectedPath,
+    handlePickAddProjectDirectory,
     listMode,
     loadActivity,
     loadProjectSessions,
@@ -986,17 +1115,27 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
 
   const status = !loaded ? "loading" : !projects.length ? "empty" : undefined
 
-  const handleProjectFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    const dlg = addDialogRef.current
+    if (dlg?.open) syncProjectDialogSource(dlg, scanResult)
+  }, [scanResult])
+
+  const handleProjectFormSubmit = async (
+    event: React.FormEvent,
+    form: HTMLFormElement,
+  ) => {
     event.preventDefault()
     const dlg = addDialogRef.current
-    if (!dlg) return
-    const form = event.currentTarget
+    if (!dlg || dlg.dataset.mutation) return
     const errEl = dlg.querySelector<HTMLElement>("#projectError")
     if (errEl) errEl.hidden = true
+    const submitBtn = dlg.querySelector<HTMLButtonElement>("#projectSubmit")
     const source = dlg.querySelector<HTMLSelectElement>("#projectSource")?.value || "local"
     const targetEnv = dlg.querySelector<HTMLSelectElement>("#projectEnvironmentSelect")?.value || environment
-    const data = new FormData(form)
+    dlg.dataset.mutation = "1"
+    if (submitBtn) submitBtn.disabled = true
     try {
+      const data = new FormData(form)
       if (source === "scan") {
         if (!scanResult) {
           const result = await request<React.ComponentProps<typeof ProjectScanResults>>("/api/projects/scan", {
@@ -1004,10 +1143,12 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
             method: "POST",
             body: JSON.stringify({path: String(data.get("path") || "").trim()}),
           })
-          setScanResult({
+          const nextScan = {
             ...result,
             repositories: result.repositories.map((r) => ({...r, selected: !r.project_id})),
-          })
+          }
+          setScanResult(nextScan)
+          syncProjectDialogSource(dlg, nextScan)
           return
         }
         const selected = scanResult.repositories.filter((r) => r.selected && !r.project_id)
@@ -1052,6 +1193,10 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         errEl.textContent = cause instanceof Error ? cause.message : String(cause)
         errEl.hidden = false
       }
+    } finally {
+      delete dlg.dataset.mutation
+      if (dlg.open) syncProjectDialogSource(dlg, scanResult)
+      else if (submitBtn) submitBtn.disabled = false
     }
   }
 
@@ -1177,14 +1322,62 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         id="projectDialog"
         className="shadcn-scope"
         aria-labelledby="projectDialogTitle"
+        onChange={(e) => {
+          const dlg = addDialogRef.current
+          if (!dlg) return
+          const target = e.target as HTMLElement
+          if (target.id === "projectSource") {
+            setScanResult(null)
+            const errEl = dlg.querySelector<HTMLElement>("#projectError")
+            if (errEl) errEl.hidden = true
+            syncProjectDialogSource(dlg, null)
+            return
+          }
+          if (target.id === "projectEnvironmentSelect") {
+            setScanResult(null)
+            syncProjectDialogPicker(dlg)
+            syncProjectDialogSource(dlg, null)
+            return
+          }
+          if (target.id === "projectScanSelectAll" && scanResult) {
+            const checked = (target as HTMLInputElement).checked
+            setScanResult({
+              ...scanResult,
+              repositories: scanResult.repositories.map((r) => (r.project_id ? r : {...r, selected: checked})),
+            })
+            return
+          }
+          if (target.hasAttribute("data-scan-select") && scanResult) {
+            const idx = Number(target.getAttribute("data-scan-select"))
+            const checked = (target as HTMLInputElement).checked
+            setScanResult({
+              ...scanResult,
+              repositories: scanResult.repositories.map((r, i) => (i === idx ? {...r, selected: checked} : r)),
+            })
+          }
+        }}
+        onInput={(e) => {
+          const dlg = addDialogRef.current
+          if (!dlg) return
+          const target = e.target as HTMLElement
+          if (target.id === "projectCloneURL") {
+            const dirField = dlg.querySelector<HTMLInputElement>("#projectCloneDirectory")
+            const sourceURL = (target as HTMLInputElement).value.trim().split(/[?#]/)[0].replace(/\/+$/, "")
+            const suggested = sourceURL.split(/[/:]/).pop()?.replace(/\.git$/, "") || ""
+            if (dirField && (!dirField.value || dirField.value === suggestedCloneDirRef.current)) {
+              dirField.value = suggested
+            }
+            suggestedCloneDirRef.current = suggested
+          }
+        }}
         onSubmit={(e) => {
           const form = (e.target as HTMLElement).closest("form")
-          if (form?.id === "projectForm") void handleProjectFormSubmit(e as unknown as React.FormEvent<HTMLFormElement>)
+          if (form?.id === "projectForm") void handleProjectFormSubmit(e, form)
         }}
       >
         <ProjectForm />
         {scanResult && (
-          <div className="mt-3">
+          <div className="mt-3 px-6 pb-4">
             <ProjectScanResults {...scanResult} />
           </div>
         )}

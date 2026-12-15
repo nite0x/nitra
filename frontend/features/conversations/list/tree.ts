@@ -8,6 +8,7 @@ type CollectionKind = "project" | "independent" | "cloud" | "nitra-assistant" | 
 export const projectConversationPreview = 5
 export const projectConversationStep = 5
 export const recentConversationPreview = 5
+export const recentConversationWindowMs = 24 * 60 * 60 * 1000
 
 export interface ConversationGroup {
   key: string
@@ -19,7 +20,6 @@ export interface ConversationGroup {
   identity?: string
   iconName?: string
   collection?: CollectionKind
-  sectionLabel?: "projects" | "cloud"
   projectID?: string
   projectPath?: string
   containsSelection?: boolean
@@ -47,6 +47,7 @@ interface TreeOptions {
   recent?: boolean
   showRecent?: boolean
   showNitraAssistant?: boolean
+  now?: number
   navigator?: {
     directories: NavigatorDirectory[]
     projectOrder?: string[]
@@ -108,20 +109,62 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       collection:"project", projectID, projectPath:cwd, href, icon:projectBadgeAppearance(directory), identity:projectID ? `project:${projectID}` : directory.key, iconName:directory.name,
       containsSelection:(options.selectedSession ? matchesDirectory(options.selectedSession) : false) || matching.some(isHighlighted)}, sessions:matching})
   }
+  const appendCloudGroups = (checkHighlighted: (session: Session) => boolean) => {
+    const byCloudEnv = new Map<string, {name: string; sessions: Session[]}>()
+    for (const session of cloud) {
+      const env = (session.cloud_environment || "").trim()
+      const key = env ? `codex-cloud:${env}` : "codex-cloud"
+      let bucket = byCloudEnv.get(key)
+      if (!bucket) {
+        bucket = {name: env || "Codex Cloud", sessions: []}
+        byCloudEnv.set(key, bucket)
+      }
+      bucket.sessions.push(session)
+    }
+    const sortedCloud = [...byCloudEnv.entries()].map(([key, bucket]) => {
+      bucket.sessions.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
+      return [key, bucket] as const
+    }).sort((a, b) => (b[1].sessions[0]?.updated_at || 0) - (a[1].sessions[0]?.updated_at || 0) || a[1].name.localeCompare(b[1].name))
+    for (const [key, bucket] of sortedCloud) {
+      groups.set(key, {
+        group: {
+          key, name: bucket.name, collection: "cloud", environment: "",
+          containsSelection: bucket.sessions.some(checkHighlighted),
+          collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
+        },
+        sessions: bucket.sessions,
+      })
+    }
+  }
   if (options.navigator) {
     if (options.showRecent && !options.filtered && visibleSessions.length) {
-      const key = "recent"
-      const recentSessions = [...visibleSessions].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
-      groups.set(key, {group: {
-        key, name: uiText("最近"), collection: "recent", environment: "",
-        containsSelection: recentSessions.some(isHighlighted),
-        collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
-      }, sessions: recentSessions})
+      const sorted = [...visibleSessions].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
+      const cutoffSeconds = (options.now ?? Date.now()) / 1000 - recentConversationWindowMs / 1000
+      const isActiveRecent = (session: Session) =>
+        conversationStatusMatches(session, "running") ||
+        conversationStatusMatches(session, "waiting") ||
+        conversationStatusMatches(session, "unread") ||
+        !!session.terminal?.attached
+      const recentSet = new Set(sorted.filter(isActiveRecent))
+      for (const session of sorted) {
+        if (recentSet.size >= recentConversationPreview) break
+        if ((session.updated_at || 0) >= cutoffSeconds) recentSet.add(session)
+      }
+      const recentSessions = sorted.filter(session => recentSet.has(session))
+      if (recentSessions.length) {
+        const key = "recent"
+        groups.set(key, {group: {
+          key, name: uiText("最近对话"), collection: "recent", environment: "",
+          containsSelection: recentSessions.some(isHighlighted),
+          collapsed: false, total: recentSessions.length, shown: recentSessions.length, showContext: false,
+        }, sessions: recentSessions})
+      }
     }
     for (const key of conversationProjectOrder(directories, options.navigator.projectOrder)) {
       const project = projectGroups.get(key)
       if (project) groups.set(key, project)
     }
+    appendCloudGroups(isHighlighted)
     const independent = visibleSessions.filter(session => !filed.has(sessionIdentity(session)))
       .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
     if (independent.length) {
@@ -130,14 +173,6 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       groups.set(key, {group:{key, name, collection:"independent", environment:"", icon:{icon:"folder", color:"slate"}, identity:key, iconName:name,
         containsSelection:(options.selectedSession ? options.selectedSession.provider !== "codex-cloud" && !options.selectedSession.yolu_assistant && !selectedInProject : false) || independent.some(isHighlighted),
         collapsed:options.collapsed.includes(key), total:0, shown:0, showContext:true}, sessions:independent})
-    }
-    if (cloud.length) {
-      const key = "codex-cloud"
-      groups.set(key, { group: {
-        key, name: "Codex Cloud", collection: "cloud", environment: "",
-        containsSelection: cloud.some(isHighlighted),
-        collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
-      }, sessions: cloud })
     }
   } else {
     for (const session of visibleSessions) {
@@ -153,46 +188,31 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       }
       entry.sessions.push(session)
     }
-    if (cloud.length) {
-      const key = "codex-cloud"
-      groups.set(key, { group: {
-        key, name: "Codex Cloud", collection: "cloud", environment: "",
-        containsSelection: cloud.some(session => sessionIdentity(session) === options.selected),
-        collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
-      }, sessions: cloud })
-    }
+    appendCloudGroups(session => sessionIdentity(session) === options.selected)
   }
   const rows: ConversationTreeRow[] = []
-  const sectionOf = (group: ConversationGroup) => group.collection === "cloud" ? "cloud"
-    : group.collection === "project" || group.collection === "independent" ? "projects" : undefined
   const revealed = options.reveal && [...groups.values()].find(({group, sessions}) =>
     group.collection !== "recent" && sessions.some(session => sessionIdentity(session) === options.reveal))
-  let section: ConversationGroup | undefined
   for (const { group, sessions } of groups.values()) {
-    const label = options.navigator && sectionOf(group)
-    if (label && label !== section?.sectionLabel) {
-      const key = "section:" + label
-      section = {
-        key, sectionLabel: label, name: label === "projects" ? uiText("项目") : uiText("云环境"),
-        collapsed: options.collapsed.includes(key) && !(revealed && sectionOf(revealed.group) === label),
-        environment: "", total: 0, shown: 0, showContext: false,
-      }
-      rows.push({key, kind: "group", group: section})
-    }
-    if (label && section?.collapsed) continue
     const isRecent = group.collection === "recent"
     group.running = sessions.some(session => conversationStatusMatches(session, "running"))
     group.waiting = sessions.some(session => conversationStatusMatches(session, "waiting"))
     group.failed = sessions.some(session => session.chat_status === "failed" || !!session.error)
     group.unread = sessions.some(session => conversationStatusMatches(session, "unread"))
+    if (isRecent) {
+      group.total = sessions.length
+      group.shown = sessions.length
+      group.showContext = false
+      for (const session of sessions) rows.push({ key: JSON.stringify(["session", group.key, sessionIdentity(session)]), kind: "session", group, session, projectName: session.context?.project })
+      continue
+    }
     if (revealed && revealed.group === group) group.collapsed = false
-    const basePreview = isRecent ? recentConversationPreview : projectConversationPreview
-    const limit = options.limits[group.key] || basePreview
-    const preview = new Set(isRecent ? [] : sessions.filter(session => {
+    const limit = options.limits[group.key] || projectConversationPreview
+    const preview = new Set(sessions.filter(session => {
       const identity = sessionIdentity(session)
       return identity === options.selected || parallelSet.has(identity) || identity === options.reveal || conversationStatusMatches(session, "running")
     }))
-    const previewSize = Math.max(basePreview, preview.size)
+    const previewSize = Math.max(projectConversationPreview, preview.size)
     const showAll = options.filtered
     if (!showAll) {
       for (const session of sessions) {
@@ -203,10 +223,10 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     const visible = showAll ? sessions : sessions.filter(session => preview.has(session))
     group.total = sessions.length
     group.shown = visible.length
-    group.showContext = group.collection === "independent" || (!isRecent && new Set(sessions.map(session => conversationPathKey(session.cwd))).size > 1)
+    group.showContext = group.collection === "independent" || new Set(sessions.map(session => conversationPathKey(session.cwd))).size > 1
     rows.push({ key: JSON.stringify(["group", group.key]), kind: "group", group })
     if (group.collapsed) continue
-    for (const session of visible) rows.push({ key: JSON.stringify(["session", group.key, sessionIdentity(session)]), kind: "session", group, session, projectName: isRecent ? session.context?.project : undefined })
+    for (const session of visible) rows.push({ key: JSON.stringify(["session", group.key, sessionIdentity(session)]), kind: "session", group, session })
     const showLess = !showAll && visible.length > previewSize
     if (visible.length < sessions.length || showLess) rows.push({ key: JSON.stringify(["more", group.key]), kind: "more", group, showLess })
   }

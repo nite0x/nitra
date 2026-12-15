@@ -2706,6 +2706,7 @@ for (const scope of [{kind:'directory',cwd:'/workspace/workspace/app',environmen
 
 test('grouped navigation expands by project name, saves display preferences and opens project actions', async t => {
   const host = pageHost(t), nav = await harness(t,false,{pageHost:host.window});
+  nav.sessions[0].updated_at = Math.floor(Date.now() / 1000);
   const post = (h,data) => h.window.dispatchEvent(new h.window.MessageEvent('message',{source:host.window,origin:'http://localhost:4317',data}));
   post(nav,{type:'workhub:page-navigation'});
   post(nav,{type:'workhub:page-restore',active:true,snapshot:{route:'/sessions',environment:'local',conversation:{scope:{kind:'all'},pane:'list'}}});
@@ -2806,27 +2807,26 @@ test('grouped navigation expands by project name, saves display preferences and 
   assert.equal(nav.$('[data-conversation-session="new-session"]'),null);
 });
 
-test('Cloud conversations appear in Cloud environments below recent and projects', async t => {
+test('Cloud environments appear as flat project-like groups without section placeholders', async t => {
   const host = pageHost(t), nav = await harness(t,false,{pageHost:host.window});
-  nav.sessions.push({id:'cloud-task',provider:'codex-cloud',cloud_environment:'apix',name:'Cloud task',cwd:'/repo/app',updated_at:1});
+  const recentTime = Math.floor(Date.now() / 1000);
+  nav.sessions.push({id:'cloud-task',provider:'codex-cloud',cloud_environment:'apix',name:'Cloud task',cwd:'/repo/app',updated_at:recentTime});
   const post = data => nav.window.dispatchEvent(new nav.window.MessageEvent('message',{source:host.window,origin:'http://localhost:4317',data}));
   post({type:'workhub:page-navigation'});
   post({type:'workhub:page-restore',active:true,snapshot:{route:'/sessions',environment:'local',conversation:{scope:{kind:'all'},pane:'list'}}});
   await settle(); await settle();
-  const children = [...nav.document.querySelectorAll('#sessionBrowserList .session-browser-workspaces > *')].map(el =>
-    el.dataset.sidebarSection ? `section:${el.dataset.sidebarSection}` : `group:${el.dataset.collection}`);
-  assert.deepEqual(children, ['group:recent','section:projects','group:project','section:cloud','group:cloud']);
-  assert.equal(nav.$('[data-sidebar-section="cloud"]').textContent, '云环境');
-  const group = () => nav.$('#sessionBrowserList [data-conversation-group="codex-cloud"]');
-  assert.equal(group().dataset.conversationGroup,'codex-cloud');
-  assert.equal(group().querySelector('.session-workspace-name').textContent,'Codex Cloud');
+  const children = [...nav.document.querySelectorAll('#sessionBrowserList .session-browser-workspaces > *')].map(el => `group:${el.dataset.collection}`);
+  assert.deepEqual(children, ['group:recent','group:project','group:cloud']);
+  assert.equal(nav.$('[data-sidebar-section]'), null);
+  const group = () => nav.$('#sessionBrowserList [data-conversation-group="codex-cloud:apix"]');
+  assert.equal(group().dataset.conversationGroup,'codex-cloud:apix');
+  assert.equal(group().querySelector('.session-workspace-name').textContent,'apix');
   const row = '[data-conversation-session="cloud-task"]';
   assert.equal(group().querySelectorAll(row).length,1);
-  assert.match(group().querySelector(row).textContent,/apix/);
-  nav.click('[data-conversation-group-toggle="codex-cloud"]');
+  nav.click('[data-conversation-group-toggle="codex-cloud:apix"]');
   assert.equal(group().querySelector(row),null);
   assert(nav.$(`[data-collection="recent"] ${row}`));
-  nav.click('[data-conversation-group-toggle="codex-cloud"]');
+  nav.click('[data-conversation-group-toggle="codex-cloud:apix"]');
   group().querySelector(row).click(); await settle();
   assert.equal(host.messages.findLast(message=>message.type==='workhub:conversation-select').snapshot.conversation.selected,'cloud-task');
   nav.window.dispatchEvent(new nav.window.CustomEvent('workhub:sidebar-display',{detail:{mode:'recent'}}));
@@ -2972,6 +2972,7 @@ test('grouped navigation expands in five-row steps, resets the preview and share
 
 test('search group overrides preserve saved expansion, explain matches and support keyboard browsing', async t => {
   const host = pageHost(t), nav = await harness(t,false,{pageHost:host.window});
+  nav.sessions[0].updated_at = Math.floor(Date.now() / 1000);
   nav.sessions.push({id:'backend-session', name:'Service review', cwd:'/repo/backend', primary_project_id:'backend'});
   const post = data => nav.window.dispatchEvent(new nav.window.MessageEvent('message',{source:host.window,origin:'http://localhost:4317',data}));
   post({type:'workhub:page-navigation'});
@@ -2995,7 +2996,7 @@ test('search group overrides preserve saved expansion, explain matches and suppo
   assert.match(group('App').getAttribute('aria-description'),/^当前对话所在项目 · \d+ 个对话 · 拖动标题排序或拖到面板新建对话；Alt 加上、下方向键排序$/);
   assert.equal(session(),null);
   nav.$('#sessionBrowserSearch').focus(); move('ArrowDown');
-  assert.equal(nav.document.activeElement,nav.$('[data-sidebar-section="projects"]'));
+  assert.equal(nav.document.activeElement,group('App'));
 
   search('');
   assert.equal(group('App').getAttribute('aria-expanded'),'true');
@@ -3144,6 +3145,7 @@ test('delegated navigation leaves the workspace intact and shared reader layout 
 
 test('resizing a shared list with 738 conversations does not regenerate its rows', async t => {
  const host = pageHost(t), h = await harness(t,false,{pageHost:host.window});
+ h.sessions[0].updated_at = Math.floor(Date.now() / 1000);
  for (let index=1; index<738; index++) h.sessions.push({...h.sessions[0],id:`large-${index}`,name:`对话 ${index}`});
  const post = data => h.window.dispatchEvent(new h.window.MessageEvent('message',{source:host.window,origin:'http://localhost:4317',data}));
  post({type:'workhub:page-navigation'});

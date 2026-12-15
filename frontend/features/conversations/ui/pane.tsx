@@ -270,11 +270,27 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
     void request<ConversationOverview>("/api/state")
       .then((data) => {
         if (!valid()) return
-        controller.options.overview = {
-          projects: (data.projects || []).map((p) => ({...p, worktrees: p.worktrees || []})),
+        const loadedProjects = (data.projects || []).map((p) => ({...p, worktrees: p.worktrees || []}))
+        controller.options.overview = {projects: loadedProjects}
+        if (!controller.getSnapshot().session && controller.options.target) {
+          const currentTarget = controller.options.target
+          const matched =
+            (currentTarget.project_id ? loadedProjects.find((p) => p.id === currentTarget.project_id) : undefined) ||
+            (currentTarget.cwd
+              ? loadedProjects.find((p) => conversationPathKey(p.path) === conversationPathKey(currentTarget.cwd || ""))
+              : undefined)
+          const mainTree = matched?.worktrees.find(
+            (tree) => conversationPathKey(tree.path) === conversationPathKey(matched.path),
+          )
+          const unavailable = !!matched && (!!matched.error || !!mainTree?.missing || !!mainTree?.error || !!mainTree?.prunable)
+          if (unavailable) {
+            currentTarget.project_id = undefined
+            currentTarget.cwd = undefined
+            controller.setProject("")
+          } else if (project && !currentTarget.cwd && currentTarget.project_id === project && matched) {
+            currentTarget.cwd = matched.path
+          }
         }
-        if (project && !controller.options.target?.cwd && controller.options.target?.project_id === project)
-          controller.options.target.cwd = data.projects.find((p) => p.id === project)?.path
         draw()
       })
       .catch(() => {})

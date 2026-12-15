@@ -146,7 +146,6 @@ export function patchConversationList(list: HTMLElement, markup: string) {
   const template = list.ownerDocument.createElement("template")
   template.innerHTML = markup
   const key = (node: HTMLElement) => {
-    if (node.dataset.sidebarSection) return `section:${node.dataset.sidebarSection}`
     if (node.matches(".session-browser-group")) return "group:" + (node.dataset.conversationGroup || node.getAttribute("aria-label"))
     if (node.matches("details.session-item-menu")) return "item-menu"
     if (node.tagName === "LI") return "session:" + node.querySelector<HTMLElement>("[data-conversation-session]")?.dataset.conversationSession

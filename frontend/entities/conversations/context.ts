@@ -2,7 +2,13 @@ import {uiText} from "@/shared/i18n"
 import {conversationPathKey} from "@/shared/lib/workspace-identity"
 
 export interface ConversationOverview {
-  projects: {id: string; name: string; path: string; worktrees: {path: string; branch?: string; detached?: boolean; missing?: boolean}[]}[]
+  projects: {
+    id: string
+    name: string
+    path: string
+    error?: string
+    worktrees: {path: string; branch?: string; detached?: boolean; missing?: boolean; error?: string; prunable?: boolean}[]
+  }[]
 }
 
 export function conversationContext(cwd: string, overview?: ConversationOverview, primaryProjectID?: string) {

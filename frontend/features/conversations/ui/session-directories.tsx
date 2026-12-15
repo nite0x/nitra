@@ -104,7 +104,11 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   const base = session ? `/api/sessions/${encodeURIComponent(session.id)}/bindings` : ""
   const assistantDraft = !session && controller.isNitraAssistant()
   const { request, environment, overview, readOnly } = controller.options
-  const projects = overview?.projects || []
+  const projects = (overview?.projects || []).filter(project => {
+    if (project.error) return false
+    const mainTree = project.worktrees?.find(tree => conversationPathKey(tree.path) === conversationPathKey(project.path))
+    return !mainTree?.missing && !mainTree?.error && !mainTree?.prunable
+  })
   const bindings = data?.bindings || emptyBindings
   const target = {...controller.options.target}
   const sessionID = session?.id
