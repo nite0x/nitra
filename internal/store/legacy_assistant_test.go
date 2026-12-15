@@ -40,7 +40,7 @@ func TestLegacyAssistantRestartAndMetadataTransfer(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	source := filepath.Join(dir, "worktree-hub.db")
+	source := filepath.Join(dir, "nitra.db")
 	snapshot, err := ExportMetadata(context.Background(), source)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestLegacyAssistantRestartAndMetadataTransfer(t *testing.T) {
 	if err := imported.ImportMetadata(snapshot); err != nil {
 		t.Fatal(err)
 	}
-	for name, path := range map[string]string{"restart": source, "import": filepath.Join(destination, "worktree-hub.db")} {
+	for name, path := range map[string]string{"restart": source, "import": filepath.Join(destination, "nitra.db")} {
 		t.Run(name, func(t *testing.T) {
 			got, err := ExportMetadata(context.Background(), path)
 			if err != nil {

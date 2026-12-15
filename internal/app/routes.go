@@ -14,7 +14,7 @@ import (
 func (a *App) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Worktree-Hub-Instance")), []byte(a.token)) != 1 {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Nitra-Instance")), []byte(a.token)) != 1 {
 			httpx.WriteError(w, 403, "实例认证失败")
 			return
 		}

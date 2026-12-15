@@ -3,7 +3,7 @@
   "productName": "Nitra",
   "version": "../package.json",
   "mainBinaryName": "nitra",
-  "identifier": "dev.work-hub.desktop",
+  "identifier": "dev.nitra.desktop",
   "build": {
     "beforeDevCommand": {
       "script": "node scripts/prepare-desktop.mjs",

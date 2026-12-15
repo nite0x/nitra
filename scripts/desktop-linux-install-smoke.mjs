@@ -37,7 +37,7 @@ try {
   assert.equal((await response.json()).terminal.settings.kind, 'auto');
   run(backend, ['--prepare-upgrade', '--data', data]);
   run('sudo', ['dpkg', '--remove', name]);
-  assert(existsSync(path.join(data, 'worktree-hub.db')));
+  assert(existsSync(path.join(data, 'nitra.db')));
   console.log('Linux package contents, active-process upgrade guard, saved settings and uninstall retention passed.');
 } finally {
   if (existsSync(backend)) { try { run(backend, ['--prepare-upgrade', '--data', data]); } catch {} }

@@ -5,7 +5,7 @@ Start with the [project README](../README.md) for an overview and installation e
 ## Using Nitra
 
 - [User guide](guide.md): projects, conversations, terminals, environments, backups and installation.
-- [Work Hub migration](brand/nitra/migration.md): upgrades and intentionally retained compatibility identifiers.
+- [Nitra installation and data](brand/nitra/migration.md) covers upgrades and backups.
 - [Security reporting](../SECURITY.md): how to report vulnerabilities without exposing private development data.
 
 ## Developing and releasing

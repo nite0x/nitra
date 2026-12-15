@@ -7,7 +7,7 @@ mkdir -p "$output/agents"
 # Embed the same multi-resolution icon used by the web UI.
 go run github.com/tc-hib/go-winres@v0.3.3 make --arch amd64 --in winres/winres.json
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags '-s -w -H windowsgui' -o "$output/Nitra.exe" .
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$output/agents/worktree-hub-linux-amd64" .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$output/agents/nitra-linux-amd64" .
 printf '\357\273\277' > "$output/Install.ps1"
 cat scripts/install-desktop.ps1 >> "$output/Install.ps1"
 cp scripts/install-desktop.cmd "$output/Install.cmd"

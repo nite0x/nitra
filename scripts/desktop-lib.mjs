@@ -54,7 +54,7 @@ export function packagePlan(args, host, env = process.env) {
     if (definition.platform !== 'darwin') throw new Error('--preview currently supports macOS only');
     const displayLabel = normalizedLabel ? normalizedLabel.toUpperCase() : '';
     config.productName = displayLabel ? `Nitra Preview ${displayLabel}` : 'Nitra Preview';
-    config.identifier = normalizedLabel ? `dev.work-hub.desktop.preview.${normalizedLabel.replaceAll('-', '.')}` : 'dev.work-hub.desktop.preview';
+    config.identifier = normalizedLabel ? `dev.nitra.desktop.preview.${normalizedLabel.replaceAll('-', '.')}` : 'dev.nitra.desktop.preview';
   }
   if (definition.platform === 'darwin' && requireSigning) {
     if (!env.APPLE_SIGNING_IDENTITY || env.APPLE_SIGNING_IDENTITY === '-') throw new Error('A Developer ID APPLE_SIGNING_IDENTITY is required');
@@ -63,7 +63,7 @@ export function packagePlan(args, host, env = process.env) {
     if (!notary) throw new Error('Apple notarization credentials are required');
   }
   if (definition.platform === 'win32') {
-    const thumbprint = env.NITRA_WINDOWS_CERTIFICATE_THUMBPRINT || env.YOLU_WINDOWS_CERTIFICATE_THUMBPRINT || env.WORK_HUB_WINDOWS_CERTIFICATE_THUMBPRINT;
+    const thumbprint = env.NITRA_WINDOWS_CERTIFICATE_THUMBPRINT;
     if (thumbprint) {
       config.bundle = { windows: { certificateThumbprint: thumbprint, digestAlgorithm: 'sha256', timestampUrl: 'http://timestamp.digicert.com', tsp: true } };
     } else if (requireSigning) throw new Error('NITRA_WINDOWS_CERTIFICATE_THUMBPRINT is required');

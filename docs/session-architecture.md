@@ -33,7 +33,7 @@ history through their supported protocol. Remote ACP history retains its existin
 availability limits.
 
 Each environment's data directory contains a rebuildable `conversation-search.db`
-beside `worktree-hub.db`. WSL environment databases remain in the host-side
+beside `nitra.db`. WSL environment databases remain in the host-side
 `environments/<id>` directory. The search database holds visible user and assistant
 message text, native/display message identities, account ownership, and indexing
 checkpoints. FTS5 uses an external-content trigram index over the message table

@@ -10,21 +10,15 @@ import (
 )
 
 func DefaultDataDir() string {
-	name := "nitra"
-	if runtime.GOOS == "windows" {
-		name = "nitra-data"
-	} // Keep the NSIS installation separate.
-	return filepath.Join(filepath.Dir(LegacyDataDir()), name)
-}
-
-func LegacyDataDir() string {
-	if runtime.GOOS == "windows" {
-		if dir := os.Getenv("LOCALAPPDATA"); dir != "" {
-			return filepath.Join(dir, "WorktreeHub")
-		}
-	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".local", "share", "worktree-hub")
+	if runtime.GOOS == "windows" {
+		dir := os.Getenv("LOCALAPPDATA")
+		if dir == "" {
+			dir = filepath.Join(home, "AppData", "Local")
+		}
+		return filepath.Join(dir, "nitra-data")
+	}
+	return filepath.Join(home, ".local", "share", "nitra")
 }
 
 // Remote Linux paths must not be interpreted using Windows filepath semantics.

@@ -23,7 +23,7 @@ INSERT INTO settings VALUES('terminal','{"kind":"windows-terminal"}')`, director
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := store.ExportMetadata(context.Background(), filepath.Join(source.Execution.DataDir, "worktree-hub.db"))
+	snapshot, err := store.ExportMetadata(context.Background(), filepath.Join(source.Execution.DataDir, "nitra.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -159,7 +159,7 @@ func StartWebSocketWithCapabilities(parent context.Context, conn *websocket.Conn
 	}()
 	initCtx, end := context.WithTimeout(ctx, 10*time.Second)
 	defer end()
-	params := map[string]any{"clientInfo": map[string]string{"name": "worktree_hub", "version": "0.1.0"}}
+	params := map[string]any{"clientInfo": map[string]string{"name": "nitra", "version": "0.1.0"}}
 	if capabilities != nil {
 		params["capabilities"] = capabilities
 	}
@@ -197,7 +197,7 @@ func StartWire(parent context.Context, cmd *exec.Cmd) (LiveClient, error) {
 	go w.read(out)
 	callCtx, end := context.WithTimeout(ctx, 10*time.Second)
 	defer end()
-	if err := w.Call(callCtx, "initialize", map[string]any{"clientInfo": map[string]string{"name": "worktree_hub", "version": "0.1.0"}, "capabilities": map[string]bool{"mcpServerOpenaiFormElicitation": true, "experimentalApi": true}}, nil); err != nil {
+	if err := w.Call(callCtx, "initialize", map[string]any{"clientInfo": map[string]string{"name": "nitra", "version": "0.1.0"}, "capabilities": map[string]bool{"mcpServerOpenaiFormElicitation": true, "experimentalApi": true}}, nil); err != nil {
 		w.Close()
 		return nil, err
 	}

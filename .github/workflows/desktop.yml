@@ -127,7 +127,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
           rm -f "$P12_PATH"
-          echo "WORK_HUB_KEYCHAIN=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+          echo "NITRA_KEYCHAIN=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
       - name: Import optional Windows signing certificate
         if: runner.os == 'Windows'
         shell: pwsh
@@ -209,4 +209,4 @@ jobs:
         if: always() && runner.os == 'macOS'
         shell: bash
         run: |
-          if [[ -n "${WORK_HUB_KEYCHAIN:-}" ]]; then security delete-keychain "$WORK_HUB_KEYCHAIN"; fi
+          if [[ -n "${NITRA_KEYCHAIN:-}" ]]; then security delete-keychain "$NITRA_KEYCHAIN"; fi

@@ -223,8 +223,8 @@ fn menu(app: &tauri::AppHandle, chinese: bool) -> tauri::Result<Menu<tauri::Wry>
 }
 
 fn is_preview_identifier(identifier: &str) -> bool {
-    identifier == "dev.work-hub.desktop.preview"
-        || identifier.starts_with("dev.work-hub.desktop.preview.")
+    identifier == "dev.nitra.desktop.preview"
+        || identifier.starts_with("dev.nitra.desktop.preview.")
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -285,7 +285,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 options.data.get_or_insert_with(|| preview.join("data"));
                 options.root.get_or_insert_with(|| preview.join("workspaces"));
             }
-            let agent = app.path().resource_dir()?.join("agents").join(format!("worktree-hub-linux-{}", if cfg!(target_arch = "aarch64") { "arm64" } else { "amd64" }));
+            let agent = app.path().resource_dir()?.join("agents").join(format!("nitra-linux-{}", if cfg!(target_arch = "aarch64") { "arm64" } else { "amd64" }));
             app.manage(Host { options, binary, agent: agent.is_file().then_some(agent),
                 service: Mutex::new(None), origin: Mutex::new(None), working: AtomicBool::new(false), chinese: AtomicBool::new(false) });
             app.add_capability(tauri::ipc::CapabilityBuilder::new("startup-ui-language")

@@ -66,7 +66,7 @@ func TestDesktopHandshakeAuthenticatesAndChecksLiveIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ := http.NewRequest("GET", server.URL+"/healthz", nil)
-	r.Header.Set("X-Worktree-Hub-Instance", a.token)
+	r.Header.Set("X-Nitra-Instance", a.token)
 	response, err := desktopHTTPClient(2e9).Do(r)
 	if err != nil {
 		t.Fatal(err)

@@ -27,7 +27,7 @@ Nitra uses Tauri, Go and SQLite. Application records stay in a local data direct
 3. Register a Git repository in Projects and choose **New conversation**.
 4. Send a request in the current checkout or choose a different worktree. Use **Add project or directory** in the conversation to expand its context.
 
-Installed Nitra packages do not require Go, Rust or Node.js to run. See the [user guide](docs/guide.md) for platform requirements, permissions, backups and upgrades. Existing Yolu and Work Hub users should read the [migration guide](docs/brand/nitra/migration.md); saved data and worktree locations remain compatible.
+Installed Nitra packages do not require Go, Rust or Node.js to run. See the [user guide](docs/guide.md) for platform requirements, permissions, backups and upgrades. See [installation and data](docs/brand/nitra/migration.md) for profile isolation and backups.
 
 ## Build from source
 

@@ -255,7 +255,7 @@ The Core takes an absolute `--data-dir` and one versioned JSON request on stdin,
 npm run desktop:package -- --preview
 ```
 
-Preview packages are macOS-only and use `Nitra Preview` with application ID `dev.work-hub.desktop.preview`. Output uses `release-preview/` or `debug-preview/`. Finder launches use independent `data/` and `workspaces/` under `~/Library/Application Support/dev.work-hub.desktop.preview/`.
+Preview packages are macOS-only and use `Nitra Preview` with application ID `dev.nitra.desktop.preview`. Output uses `release-preview/` or `debug-preview/`. Finder launches use independent `data/` and `workspaces/` under `~/Library/Application Support/dev.nitra.desktop.preview/`.
 
 Keep the preview separate from `/Applications/Nitra.app`. Preview `--stop` and `--backend-info` commands require an explicit `--data` so a diagnostic cannot accidentally operate on the normal backend.
 
@@ -274,7 +274,7 @@ This rejects missing signing credentials, a dirty/untracked source tree and `--d
 | macOS | Developer ID certificate in the keychain; `APPLE_SIGNING_IDENTITY`; notarization via `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`, or `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_KEY_PATH` | `APPLE_CERTIFICATE` (base64 P12), `APPLE_CERTIFICATE_PASSWORD`, signing identity and the Apple ID notarization secrets used by the workflow |
 | Windows | Code-signing certificate in the current user's certificate store; `NITRA_WINDOWS_CERTIFICATE_THUMBPRINT` | `WINDOWS_CERTIFICATE` (base64 PFX), `WINDOWS_CERTIFICATE_PASSWORD`; the workflow imports the certificate and supplies its thumbprint |
 
-The old Windows thumbprint variable `WORK_HUB_WINDOWS_CERTIFICATE_THUMBPRINT` remains a fallback. Windows signing uses SHA-256 and a timestamp. Hardware tokens or external signing services need separate `signCommand` configuration; the current workflow does not configure them. Never commit certificates, private keys or signing passwords.
+Windows signing uses SHA-256 and a timestamp. Hardware tokens or external signing services need separate `signCommand` configuration; the current workflow does not configure them. Never commit certificates, private keys or signing passwords.
 
 See Tauri's [macOS signing](https://v2.tauri.app/distribute/sign/macos/) and [Windows signing](https://v2.tauri.app/distribute/sign/windows/) documentation for platform setup. An unsigned or ad-hoc local build does not demonstrate notarization or publisher verification. Linux packages have checksums; `--require-signing` is not a Linux packaging mode.
 
@@ -288,7 +288,7 @@ Use the [release checklist](open-source-release.md) to record the actual target 
 
 `scripts/build-desktop.sh` and `scripts/install-desktop.ps1` are retained compatibility tools for the earlier Go/WebView2 host. They are not the current Tauri release pipeline. The script builds `bin/windows-amd64/Nitra.exe`, its Linux WSL helper and `Install.cmd`/`Install.ps1`.
 
-The legacy installation directory remains `%LOCALAPPDATA%\Programs\WorktreeHub`; business data remains `%LOCALAPPDATA%\nitra-data`. Do not confuse that layout with the current NSIS default `%LOCALAPPDATA%\Nitra`. See the [migration guide](brand/nitra/migration.md) before mixing an older script installation with a Tauri installation.
+The legacy installation directory remains `%LOCALAPPDATA%\Programs\Nitra`; business data remains `%LOCALAPPDATA%\nitra-data`. Do not confuse that layout with the current NSIS default `%LOCALAPPDATA%\Nitra`. See the [migration guide](brand/nitra/migration.md) before mixing an older script installation with a Tauri installation.
 
 ## Design and brand resources
 

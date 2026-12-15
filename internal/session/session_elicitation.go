@@ -150,7 +150,7 @@ func makeElicitation(a *ChatApproval) {
 		compiler := jsonschema.NewCompiler()
 		compiler.UseLoader(localSchemaLoader{})
 		compiler.AssertFormat()
-		const location = "https://worktree-hub.invalid/elicitation.json"
+		const location = "https://nitra.invalid/elicitation.json"
 		if err = compiler.AddResource(location, doc); err == nil {
 			e.schema, err = compiler.Compile(location)
 		}

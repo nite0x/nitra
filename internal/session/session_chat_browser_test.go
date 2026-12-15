@@ -208,7 +208,7 @@ func TestBrowserChatFixture(t *testing.T) {
 			tick := time.NewTicker(200 * time.Millisecond)
 			defer tick.Stop()
 			for range tick.C {
-				if _, err := os.Stat("/tmp/worktree-hub-finish-terminal-turn"); err == nil {
+				if _, err := os.Stat("/tmp/nitra-finish-terminal-turn"); err == nil {
 					b.mu.Lock()
 					b.active = false
 					b.mu.Unlock()
@@ -219,7 +219,7 @@ func TestBrowserChatFixture(t *testing.T) {
 		return nil
 	}
 	a.terminalConflict = func(string, string) error {
-		if _, err := os.Stat("/tmp/worktree-hub-chat-terminal-busy"); err == nil {
+		if _, err := os.Stat("/tmp/nitra-chat-terminal-busy"); err == nil {
 			return &execution.SessionConflictError{Message: "此工作目录仍有 Codex 终端打开，请先退出终端中的 Codex"}
 		}
 		return nil

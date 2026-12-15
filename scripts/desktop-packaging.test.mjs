@@ -57,23 +57,21 @@ test('signed builds fail before compilation when publisher credentials are incom
   assert.throws(() => packagePlan(['--require-signing'], mac, { APPLE_SIGNING_IDENTITY: '-' }), /Developer ID/);
   assert.throws(() => packagePlan(['--require-signing'], mac, { APPLE_SIGNING_IDENTITY: 'Developer ID Application: Test' }), /notarization/);
   assert.throws(() => packagePlan(['--require-signing'], win, {}), /THUMBPRINT/);
-  const plan = packagePlan(['--require-signing'], win, { WORK_HUB_WINDOWS_CERTIFICATE_THUMBPRINT: 'fixture' });
+  const plan = packagePlan(['--require-signing'], win, { NITRA_WINDOWS_CERTIFICATE_THUMBPRINT: 'fixture' });
   assert.equal(plan.config.bundle.windows.digestAlgorithm, 'sha256');
   assert.equal(plan.config.bundle.windows.certificateThumbprint, 'fixture');
-  const renamed = packagePlan(['--require-signing'], win, { NITRA_WINDOWS_CERTIFICATE_THUMBPRINT: 'nitra', WORK_HUB_WINDOWS_CERTIFICATE_THUMBPRINT: 'legacy' });
-  assert.equal(renamed.config.bundle.windows.certificateThumbprint, 'nitra');
 });
 
 test('macOS preview gets a separate application identity without changing normal packages', () => {
   const preview = packagePlan(['--preview'], 'aarch64-apple-darwin', {});
   assert.equal(preview.preview, true);
   assert.equal(preview.config.productName, 'Nitra Preview');
-  assert.equal(preview.config.identifier, 'dev.work-hub.desktop.preview');
+  assert.equal(preview.config.identifier, 'dev.nitra.desktop.preview');
   const labeled = packagePlan(['--preview-label', 'agy'], 'aarch64-apple-darwin', {});
   assert.equal(labeled.preview, true);
   assert.equal(labeled.previewLabel, 'agy');
   assert.equal(labeled.config.productName, 'Nitra Preview AGY');
-  assert.equal(labeled.config.identifier, 'dev.work-hub.desktop.preview.agy');
+  assert.equal(labeled.config.identifier, 'dev.nitra.desktop.preview.agy');
   assert.deepEqual(packagePlan([], 'aarch64-apple-darwin', {}).config, {});
   assert.throws(() => packagePlan(['--preview'], 'x86_64-pc-windows-msvc', {}), /macOS only/);
   assert.throws(() => packagePlan(['--preview-label', 'bad/name'], 'aarch64-apple-darwin', {}), /alphanumeric/);
@@ -114,4 +112,9 @@ test('signed release packaging requires committed source and an optimized build'
 test('main webview delegates file drops to the shared HTML composer', () => {
   const source = readFileSync(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8');
   assert.match(source, /WebviewWindowBuilder::new\(app, "main"[\s\S]*?\.disable_drag_drop_handler\(\)/);
+});
+
+test('release uses the standalone Nitra application identity', () => {
+  const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+  assert.equal(config.identifier, 'dev.nitra.desktop');
 });

@@ -21,7 +21,7 @@ try {
   info = await start(['--root', root]);
   const credentials = JSON.parse(await readFile(path.join(data, 'service.json'), 'utf8'));
   const health = async () => {
-    const response = await fetch(info.url + '/healthz', { headers: { 'X-Worktree-Hub-Instance': credentials.token } });
+    const response = await fetch(info.url + '/healthz', { headers: { 'X-Nitra-Instance': credentials.token } });
     assert.equal(response.status, 200);
     return response.json();
   };

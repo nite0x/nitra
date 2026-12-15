@@ -12,7 +12,7 @@ import (
 func TestFinderPathDiscoveryIsBoundedAndPreservesExplicitTools(t *testing.T) {
 	root := t.TempDir()
 	shell := filepath.Join(root, "login-shell")
-	if err := os.WriteFile(shell, []byte("#!/bin/sh\nprintf 'profile noise\\000WORK_HUB_PATH\\000/opt/tools/bin:/usr/bin:relative::/opt/tools/bin\\000'\n"), 0700); err != nil {
+	if err := os.WriteFile(shell, []byte("#!/bin/sh\nprintf 'profile noise\\000NITRA_PATH\\000/opt/tools/bin:/usr/bin:relative::/opt/tools/bin\\000'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SHELL", shell)

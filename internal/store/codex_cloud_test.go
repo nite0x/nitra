@@ -91,7 +91,7 @@ func TestCloudMetadataRoundTripPreservesAccountScopeAndConfirmedInput(t *testing
 	if err := s.ConfirmInputAndTouchSession(ctx, record.ID, "message", 2); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := ExportMetadata(ctx, filepath.Join(source, "worktree-hub.db"))
+	snapshot, err := ExportMetadata(ctx, filepath.Join(source, "nitra.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

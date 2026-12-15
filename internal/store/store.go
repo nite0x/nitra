@@ -19,7 +19,7 @@ func (s *Store) Close() error { return s.DB.Close() }
 // OpenReadOnly reads saved environment metadata without running migrations or
 // starting its execution environment.
 func OpenReadOnly(dataDir string) (*Store, error) {
-	dbPath := filepath.ToSlash(filepath.Join(dataDir, "worktree-hub.db"))
+	dbPath := filepath.ToSlash(filepath.Join(dataDir, "nitra.db"))
 	if !strings.HasPrefix(dbPath, "/") {
 		dbPath = "/" + dbPath
 	}
@@ -38,7 +38,7 @@ func OpenReadOnly(dataDir string) (*Store, error) {
 
 // Open initializes the local metadata database.
 func Open(dataDir string) (*Store, error) {
-	dbPath := filepath.ToSlash(filepath.Join(dataDir, "worktree-hub.db"))
+	dbPath := filepath.ToSlash(filepath.Join(dataDir, "nitra.db"))
 	if !strings.HasPrefix(dbPath, "/") {
 		dbPath = "/" + dbPath
 	}

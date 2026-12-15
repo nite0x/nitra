@@ -45,7 +45,7 @@ type bridgeCall struct {
 type bridgePeerKey struct{}
 
 func (a *Service) NewTerminalBridge(cwd string) (*terminalBridge, error) {
-	dir, err := os.MkdirTemp("", "worktree-hub-terminal-")
+	dir, err := os.MkdirTemp("", "nitra-terminal-")
 	if err != nil {
 		return nil, err
 	}

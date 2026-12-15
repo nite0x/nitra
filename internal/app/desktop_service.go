@@ -38,7 +38,7 @@ type desktopServiceInfo struct {
 }
 
 func (a *App) desktopInfo(address string) desktopServiceInfo {
-	return desktopServiceInfo{URL: address, Token: a.token, Name: "worktree-hub", PID: os.Getpid(),
+	return desktopServiceInfo{URL: address, Token: a.token, Name: "nitra", PID: os.Getpid(),
 		Protocol: desktopProtocol, Version: BuildVersion, DataDir: a.Execution.DataDir,
 		Root: a.Execution.Root, ReadOnly: a.Execution.ReadOnlySessions, Ready: !a.Execution.Closing.Load()}
 }
@@ -82,7 +82,7 @@ func readDesktopService(dataDir string) (desktopServiceInfo, error) {
 	client := desktopHTTPClient(time.Second)
 	defer client.CloseIdleConnections()
 	r, _ := http.NewRequest("GET", info.URL+"/healthz", nil)
-	r.Header.Set("X-Worktree-Hub-Instance", info.Token)
+	r.Header.Set("X-Nitra-Instance", info.Token)
 	response, err := client.Do(r)
 	if err != nil {
 		return info, err
@@ -95,7 +95,7 @@ func readDesktopService(dataDir string) (desktopServiceInfo, error) {
 	if err := json.NewDecoder(io.LimitReader(response.Body, 64*1024)).Decode(&live); err != nil {
 		return info, err
 	}
-	if live.Name != "worktree-hub" || live.PID != info.PID {
+	if live.Name != "nitra" || live.PID != info.PID {
 		return info, fmt.Errorf("后台实例身份不符")
 	}
 	if live.Protocol != 0 {

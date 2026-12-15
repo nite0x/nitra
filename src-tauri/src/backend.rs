@@ -100,7 +100,7 @@ pub fn start(
 ) -> Result<Service, String> {
     let mut command = options.command(binary, false);
     if let Some(agent) = agent {
-        command.env("WORKTREE_HUB_AGENT", agent);
+        command.env("NITRA_AGENT", agent);
     }
     let output = command
         .output()

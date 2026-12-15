@@ -87,17 +87,11 @@ func Run() {
 		}
 		return
 	}
-	rootExplicit, listenExplicit, dataExplicit := false, false, false
+	rootExplicit, listenExplicit := false, false
 	flag.Visit(func(f *flag.Flag) {
-		dataExplicit = dataExplicit || f.Name == "data"
 		rootExplicit = rootExplicit || f.Name == "root"
 		listenExplicit = listenExplicit || f.Name == "listen"
 	})
-	if !dataExplicit && !*stopService {
-		if err := migrateProfile(platform.LegacyDataDir(), *data); err != nil {
-			log.Fatalf("Nitra profile migration failed. Quit Yolu and retry, or select a profile with --data: %v", err)
-		}
-	}
 	if *desktopStart {
 		if *stopService || *interactive {
 			log.Fatal("desktop-start 不能与 stop 或 interactive-sessions 同时使用")

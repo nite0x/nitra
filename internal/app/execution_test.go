@@ -51,10 +51,10 @@ func TestRemoteExecutionCoreFlow(t *testing.T) {
 			t.Fatalf("worktree escaped root: %s", item)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(data, "worktree-hub.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(data, "nitra.db")); err != nil {
 		t.Fatal("host metadata missing", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "worktree-hub.db")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, "nitra.db")); !os.IsNotExist(err) {
 		t.Fatal("helper must not create a business database")
 	}
 	if err := os.WriteFile(filepath.Join(tree.Path, "changed.txt"), []byte("dirty"), 0644); err != nil {

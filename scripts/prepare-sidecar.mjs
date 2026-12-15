@@ -49,7 +49,7 @@ if (os === 'windows') {
   const { rmSync } = await import('node:fs');
   rmSync(agents, { recursive: true, force: true });
   mkdirSync(agents, { recursive: true });
-  run('go', ['build', '-trimpath', '-ldflags', flags, '-o', path.join(agents, `worktree-hub-linux-${architecture}`), '.'], { GOOS: 'linux', GOARCH: architecture, CGO_ENABLED: '0' });
+  run('go', ['build', '-trimpath', '-ldflags', flags, '-o', path.join(agents, `nitra-linux-${architecture}`), '.'], { GOOS: 'linux', GOARCH: architecture, CGO_ENABLED: '0' });
 }
 writeFileSync(path.join(root, 'src-tauri', 'backend-version.txt'), version + '\n');
 console.log(`Prepared Go backend ${version} for ${triple}`);

@@ -17,7 +17,7 @@ This is a maintainer checklist and draft release copy for 0.1.0. Checked items d
 - [ ] Run the core checks in [.github/workflows/checks.yml](../.github/workflows/checks.yml) for that commit. Check that the English instructions and exported documentation match the source.
 - [ ] Confirm the release uses the Go version declared in `go.mod` and that the reachable-vulnerability checks pass for each native packaging target. Review reported dependency findings even when they have no reachable call path.
 - [ ] Run [.github/workflows/desktop.yml](../.github/workflows/desktop.yml) for Apple Silicon macOS, Intel macOS, Windows x64 and Linux x64. Record each native installer/lifecycle result and retain the matching artifacts.
-- [ ] Verify a safe upgrade from Work Hub with temporary data, including Windows uninstall registration and Linux package replacement. Confirm repositories, worktrees and conversation bindings are retained.
+- [ ] Verify a clean install and a Nitra upgrade with temporary data. Confirm other applications and profiles remain untouched.
 - [ ] Verify macOS Developer ID signing/notarization and Windows publisher signing for production artifacts. Label unsigned manual builds as test artifacts; tag builds require signing on those platforms.
 - [ ] Inspect `release.json` for the expected version, revision, source status and signing requirement. Verify the exported files and `SHA256SUMS` against the artifacts intended for publication.
 - [ ] Verify `LICENSE` and third-party notices are present in both the exported release directory and installed resources. Review notices for the locked dependency set.

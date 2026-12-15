@@ -75,7 +75,7 @@ func OpenSessionClient(ctx context.Context) (SessionClient, error) {
 		return nil, fmt.Errorf("无法读取 Codex 对话，请检查服务环境中的 Codex CLI：%w", err)
 	}
 	c := &codexClient{cmd: cmd, in: in, out: bufio.NewReader(out), cancel: cancel}
-	if err := c.Call("initialize", map[string]any{"clientInfo": map[string]string{"name": "worktree_hub", "version": "0.1.0"}, "capabilities": map[string]bool{"experimentalApi": true}}, nil); err != nil {
+	if err := c.Call("initialize", map[string]any{"clientInfo": map[string]string{"name": "nitra", "version": "0.1.0"}, "capabilities": map[string]bool{"experimentalApi": true}}, nil); err != nil {
 		c.Close()
 		return nil, err
 	}

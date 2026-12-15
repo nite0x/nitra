@@ -2,7 +2,7 @@
 
 Nitra is a desktop and browser app for multi-agent development across repositories and local directories. Conversations keep their own project bindings, execution directory and history.
 
-[Project overview](../README.md) · [Development and packaging](development.md) · [Yolu and Work Hub migration](brand/nitra/migration.md)
+[Project overview](../README.md) · [Development and packaging](development.md) · [Nitra installation and data](brand/nitra/migration.md)
 
 The interface supports English and Simplified Chinese. It follows the system language by default, using English when the system language is not Chinese. Documentation is maintained in English.
 
@@ -272,7 +272,7 @@ The saved LAN setting is restored when the backend starts. Closing the desktop w
 | New worktrees | `~/workspaces` in the execution environment |
 | Backend log | `desktop.log` in the application data directory |
 
-The retained Work Hub names are intentional compatibility identifiers. See the [migration guide](brand/nitra/migration.md).
+Nitra uses its own profile and opens `nitra.db` without importing other profiles. See the [migration guide](brand/nitra/migration.md).
 
 The Tauri window and Go backend have separate lifetimes. Closing the window leaves the backend running. Choose **Quit and stop backend** from the application menu to stop it safely. Active Git writes can prevent shutdown; finish them and retry. Desktop hosts also accept `--stop` and `--data`:
 
@@ -311,7 +311,7 @@ Install Git and, for conversations, the Codex CLI separately. Installed Nitra pa
 - **Linux DEB:** install with `sudo apt install ./nitra_<version>_x86_64-unknown-linux-gnu.deb`. Stop the backend before upgrading or removing with `sudo apt remove nitra`. Maintenance scripts refuse replacement while installed host/backend processes remain active.
 - **Linux AppImage:** store it in a stable location, make it executable with `chmod +x`, and run it. Stop the backend before replacing or deleting it. It does not automatically register a launcher or a systemd service.
 
-Uninstalling does not remove worktrees, repositories or application data. Read the [migration guide](brand/nitra/migration.md) before replacing an older Yolu or Work Hub installation.
+Uninstalling does not remove worktrees, repositories or application data. Read the [migration guide](brand/nitra/migration.md) before replacing an older Nitra installation.
 
 Release directories include `SHA256SUMS` and source information in `release.json`. Check file integrity with `sha256sum -c SHA256SUMS` on Linux, `shasum -a 256 -c SHA256SUMS` on macOS, or `Get-FileHash -Algorithm SHA256` on Windows. Checksums do not establish publisher identity; check the release's stated signing and notarization status.
 

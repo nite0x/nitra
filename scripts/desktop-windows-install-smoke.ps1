@@ -12,7 +12,7 @@ function Install-WorkHub {
 }
 try {
     Install-WorkHub
-    foreach ($file in @('nitra.exe', 'nitra-backend.exe', 'engram-core.exe', 'agents\worktree-hub-linux-amd64', 'notices\THIRD-PARTY-NOTICES.txt', 'notices\ENGRAM-CORE-NOTICES.txt')) {
+    foreach ($file in @('nitra.exe', 'nitra-backend.exe', 'engram-core.exe', 'agents\nitra-linux-amd64', 'notices\THIRD-PARTY-NOTICES.txt', 'notices\ENGRAM-CORE-NOTICES.txt')) {
         if (-not (Test-Path -LiteralPath (Join-Path $directory $file))) { throw "Missing installed file: $file" }
     }
     $coreVersion = & (Join-Path $directory 'engram-core.exe') --version
@@ -33,7 +33,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $directory 'uninstall.exe') -Destination $uninstaller
     $p = Start-Process -FilePath $uninstaller -ArgumentList "/S _?=$directory" -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw 'Uninstallation failed' }
-    if (-not (Test-Path -LiteralPath (Join-Path $data 'worktree-hub.db'))) { throw 'Uninstaller removed user data' }
+    if (-not (Test-Path -LiteralPath (Join-Path $data 'nitra.db'))) { throw 'Uninstaller removed user data' }
     if (Test-Path -LiteralPath (Join-Path $data 'service.json')) { throw 'Uninstaller left the backend running' }
     Write-Host 'Windows install, running-backend upgrade, saved settings and uninstall retention passed.'
 } finally {
