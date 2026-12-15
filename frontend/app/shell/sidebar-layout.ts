@@ -5,7 +5,7 @@ export const SIDEBAR_LAYOUT = {
   collapsedWidth: 74, macWidth: 76,
   expandedMinWidth: 220, expandedDefaultWidth: 260, expandedMaxWidth: 360,
   collapseThreshold: 150, expandThreshold: 180,
-  detachDistance: 40, snapDistance: 24, unsnapDistance: 36,
+  detachDistance: 40, snapDistance: 24, unsnapDistance: 36, dockIntent: 6,
   floatingDefaultWidth: 320, floatingMinWidth: 240, floatingMaxWidth: 480,
   floatingMinHeight: 180, floatingHeightRatio: 0.86, margin: 8, dividerHitWidth: 8,
 }
@@ -27,13 +27,19 @@ export function sidebarPreview(raw: number, rail: number, max: number, previous:
   }
 }
 
-export function shouldDock(distance: number, active: boolean) {
-  return active ? Math.abs(distance) <= layout.unsnapDistance : Math.abs(distance) < layout.snapDistance
+// Leave room for the rail even when dragging back to the detach cancellation boundary.
+export function panelMinimum(rail: number, max: number) {
+  const available = Math.max(layout.expandedMinWidth, max) + layout.snapDistance - rail - layout.dividerHitWidth
+  return Math.min(layout.floatingMinWidth, available)
 }
 
-export function fitPanel(bounds: Bounds, viewport: {width:number; height:number}, railRight: number, top = layout.margin): Bounds {
+export function shouldDock(distance: number, active: boolean, leftwardTravel: number) {
+  return active ? Math.abs(distance) <= layout.unsnapDistance : leftwardTravel >= layout.dockIntent && Math.abs(distance) < layout.snapDistance
+}
+
+export function fitPanel(bounds: Bounds, viewport: {width:number; height:number}, railRight: number, top = layout.margin, minimum = layout.floatingMinWidth): Bounds {
   const left = Math.min(railRight + layout.dividerHitWidth, Math.max(layout.margin, viewport.width - layout.margin - 1))
-  const width = clamp(bounds.width, layout.floatingMinWidth, Math.max(1, viewport.width - left - layout.margin))
+  const width = clamp(bounds.width, minimum, Math.max(1, viewport.width - left - layout.margin))
   const height = clamp(bounds.height, layout.floatingMinHeight, Math.max(1, viewport.height - top - layout.margin))
   return {
     x: clamp(bounds.x, left, viewport.width - width - layout.margin),

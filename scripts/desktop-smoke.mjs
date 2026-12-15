@@ -19,6 +19,8 @@ const start = async (extra = []) => JSON.parse((await run(host || binary,
 let info;
 try {
   info = await start(['--root', root]);
+  const firstInstance = info.instance;
+  assert.match(firstInstance, /^[0-9a-f]{64}$/);
   const credentials = JSON.parse(await readFile(path.join(data, 'service.json'), 'utf8'));
   const health = async () => {
     const response = await fetch(info.url + '/healthz', { headers: { 'X-Nitra-Instance': credentials.token } });
@@ -46,6 +48,8 @@ try {
   info = concurrent[0];
   assert(concurrent.every(candidate => candidate.pid === info.pid));
   assert.notEqual(info.pid, credentials.pid);
+  assert.notEqual(info.instance, firstInstance);
+  await assert.rejects(run(binary, ['--stop', '--data', data, '--stop-instance', firstInstance]), /实例已更换/);
   const beforeUpgrade = JSON.parse(await readFile(path.join(data, 'service.json'), 'utf8'));
   assert.equal((await fetch(info.url + '/api/settings/terminal', { method: 'PUT', headers: { 'X-CSRF-Token': beforeUpgrade.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'auto' }) })).status, 200);
   await run(binary, ['--prepare-upgrade', '--data', data]);
@@ -54,7 +58,7 @@ try {
   const afterUpgrade = JSON.parse(await readFile(path.join(data, 'service.json'), 'utf8'));
   const state = await (await fetch(info.url + '/api/state', { headers: { 'X-CSRF-Token': afterUpgrade.token } })).json();
   assert.equal(state.terminal.settings.kind, 'auto');
-  await run(binary, ['--prepare-upgrade', '--data', data]);
+  await run(binary, ['--stop', '--data', data, '--stop-instance', info.instance]);
   info = null;
   console.log('Desktop lifecycle passed: detached survival, authenticated API, reuse, root conflict, safe stop, stale recovery, concurrent startup, idempotent upgrade preparation and retained database.');
 } finally {

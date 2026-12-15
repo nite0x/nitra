@@ -245,7 +245,10 @@ func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.Laun
 			select {
 			case ev, open := <-events:
 				if !open {
-					if !run.stopRequested && promptErr == nil {
+					run.mu.Lock()
+					stopping = run.stopRequested
+					run.mu.Unlock()
+					if !stopping && promptErr == nil {
 						promptErr = errors.New("Pi 进程意外退出")
 					}
 					break loop
@@ -276,8 +279,14 @@ func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.Laun
 						run.change(func(s *ChatState) {
 							s.Retrying = ""
 						})
-						if !retry.Success && retry.FinalError != "" {
+						switch {
+						case retry.Success:
+							// The failed attempt already emitted message_end.
+							promptErr = nil
+						case retry.FinalError != "":
 							promptErr = errors.New(retry.FinalError)
+						case promptErr == nil:
+							promptErr = errors.New("Pi 自动重试失败")
 						}
 					}
 				case "agent_settled":

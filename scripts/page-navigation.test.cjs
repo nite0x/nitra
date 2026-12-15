@@ -518,6 +518,37 @@ for (const width of [1800, 760]) test(`sidebar collapse retains navigation, read
   assert(reader.isConnected && !reader.hidden);
 });
 
+test('sidebar drag reuses the split minimum and keeps a stable preview label', t => {
+  const h = harness(t, '#/sessions', {width:1440});
+  open(h,conversation('one')); h.settle();
+  const engine = h.w.WorkHubLayout.paneLayout;
+  const compute = engine.computeMinSubtreeSize;
+  let calls = 0;
+  engine.computeMinSubtreeSize = (...args) => { calls++; return compute(...args); };
+  open(h,conversation('two'),'split'); h.settle();
+  const list = h.splitters.find(options => options.handle.className === 'workspace-shared-list-resize');
+  Object.defineProperty(h.w, 'innerWidth', {value:1000, configurable:true});
+  assert.equal(list.bounds().max,280);
+  assert(calls > 0);
+  calls = 0;
+  const pointer = {clientY:450};
+  list.before();
+  list.beforePointer(pointer);
+  list.pointerSize(330,280,pointer);
+  const hint = h.w.document.querySelector('.sidebar-preview span');
+  const label = hint.firstChild;
+  assert(label);
+  for (let x=331; x<451; x++) list.pointerSize(x,280,pointer);
+  assert.equal(hint.firstChild,label);
+  assert.equal(calls,0);
+  list.after();
+  Object.defineProperty(h.w, 'innerWidth', {value:980, configurable:true});
+  assert.equal(list.bounds().max,260);
+  engine.constraints.minPaneWidth += 10;
+  assert.equal(list.bounds().max,240);
+  assert.equal(calls,1);
+});
+
 test('macOS reserves its native buttons when the sidebar narrows or collapses', t => {
   const h = harness(t, '#/sessions', {desktop:true});
   h.w.document.documentElement.setAttribute('data-workhub-platform', 'macos');

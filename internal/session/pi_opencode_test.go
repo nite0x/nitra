@@ -404,3 +404,65 @@ func TestPiDirectNativeLifecycle(t *testing.T) {
 		t.Fatalf("fork pi session failed: %d %s", code, raw)
 	}
 }
+
+func TestPiRetryOutcome(t *testing.T) {
+	for _, tc := range []struct {
+		name, retryEnd, status, failure string
+		processExit                     bool
+	}{
+		{"recovered", `{"success":true}`, "completed", "", false},
+		{"exhausted", `{"success":false,"finalError":"retry exhausted"}`, "failed", "retry exhausted", false},
+		{"no final message", `{"success":false}`, "failed", "temporary failure", false},
+		{"process exited after retry", `{"success":true}`, "failed", "Pi 进程意外退出", true},
+		{"stopped during retry", `{"success":false}`, "interrupted", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, q, _, _ := chatFixture(t)
+			a.piSessionDir = t.TempDir()
+			fake := newFakePiRPCClient(q.Path, a.piSessionDir, "pi-retry")
+			fake.events = make(chan pi.Event)
+			a.openPi = func(context.Context, string, ...string) (pi.RPCClient, error) { return fake, nil }
+			code, raw := call(t, a, "POST", "/api/sessions/new", map[string]any{
+				"provider": model.ProviderPi, "project_id": q.ProjectID, "cwd": q.Path,
+				"text": "retry test", "request_id": "retry-1",
+			})
+			if code != 202 {
+				t.Fatalf("create: %d %s", code, raw)
+			}
+			emit := func(kind, data string) {
+				select {
+				case fake.events <- pi.Event{Type: kind, Raw: json.RawMessage(data)}:
+				case <-time.After(3 * time.Second):
+					t.Fatalf("turn did not consume %s", kind)
+				}
+			}
+			emit("message_end", `{"message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"temporary failure"}}`)
+			emit("auto_retry_start", `{"attempt":1,"maxAttempts":3}`)
+			if tc.status == "completed" {
+				emit("message_end", `{"message":{"role":"assistant","content":[{"type":"text","text":"success after retry"}],"stopReason":"stop"}}`)
+			}
+			emit("auto_retry_end", tc.retryEnd)
+			if tc.status == "interrupted" {
+				if started, _ := a.ChatFor("pi-retry").beginStop(); !started {
+					t.Fatal("stop request rejected")
+				}
+			}
+			if tc.processExit {
+				close(fake.events)
+			} else {
+				emit("agent_settled", `{"aborted":false}`)
+			}
+			for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+				code, raw = call(t, a, "GET", "/api/sessions/pi-retry/chat", nil)
+				var st ChatState
+				if code == 200 && json.Unmarshal(raw, &st) == nil && !st.Busy && st.Status != "" {
+					if st.Status != tc.status || st.Error != tc.failure || st.Retrying != "" || (tc.status == "completed" && !strings.Contains(string(raw), "success after retry")) {
+						t.Fatalf("unexpected outcome: %s", raw)
+					}
+					return
+				}
+			}
+			t.Fatalf("turn did not settle: %s", raw)
+		})
+	}
+}

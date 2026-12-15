@@ -71,6 +71,7 @@ impl Options {
 pub struct Service {
     pub url: String,
     pub pid: u32,
+    pub instance: String,
     pub protocol: u32,
     pub version: String,
     pub data_dir: PathBuf,
@@ -119,6 +120,7 @@ pub fn start(
         || url.path() != "/"
         || url.query().is_some()
         || url.fragment().is_some()
+        || service.instance.is_empty()
         || service.protocol != 1
         || service.version != env!("WORK_HUB_BACKEND_VERSION")
         || !service.ready
@@ -128,9 +130,18 @@ pub fn start(
     Ok(service)
 }
 
-pub fn stop(binary: &PathBuf, options: &Options) -> Result<(), String> {
-    let output = options
-        .command(binary, true)
+pub fn stop(binary: &PathBuf, options: &Options, connected: Option<&Service>) -> Result<(), String> {
+    let mut command = match connected {
+        Some(service) => {
+            let mut target = options.clone();
+            target.data = Some(service.data_dir.clone());
+            let mut command = target.command(binary, true);
+            command.arg("--stop-instance").arg(&service.instance);
+            command
+        }
+        None => options.command(binary, true), // Explicit CLI --stop.
+    };
+    let output = command
         .output()
         .map_err(|e| e.to_string())?;
     if !output.status.success() {

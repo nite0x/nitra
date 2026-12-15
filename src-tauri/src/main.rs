@@ -29,14 +29,14 @@ struct Host {
 
 fn stop_backend_once(app: &tauri::AppHandle) -> Result<(), String> {
     let host = app.state::<Host>();
+    // Closing a startup error window must never stop an unrelated service.
+    let Some(service) = host.service.lock().unwrap().clone() else {
+        return Ok(());
+    };
     if host.backend_stopped.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
-    let mut options = host.options.clone();
-    if let Some(service) = host.service.lock().unwrap().as_ref() {
-        options.data = Some(service.data_dir.clone());
-    }
-    let result = backend::stop(&host.binary, &options);
+    let result = backend::stop(&host.binary, &host.options, Some(&service));
     if result.is_err() {
         host.backend_stopped.store(false, Ordering::SeqCst);
     }
@@ -138,9 +138,10 @@ fn connect(app: tauri::AppHandle, stop: bool) {
                                 url.set_fragment(old.fragment());
                             }
                         }
-                        *host.service.lock().unwrap() = Some(service);
                         if let Err(error) = window.navigate(url) {
                             show_error(&app, &error.to_string());
+                        } else {
+                            *host.service.lock().unwrap() = Some(service);
                         }
                     }
                 }
@@ -233,7 +234,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let binary = backend::binary_path()?;
     if options.stop {
-        backend::stop(&binary, &options)?;
+        backend::stop(&binary, &options, None)?;
         return Ok(());
     }
     if options.backend_info {

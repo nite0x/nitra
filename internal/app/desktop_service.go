@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -251,10 +252,22 @@ func prepareDesktopUpgrade(dataDir string) error {
 	return nil
 }
 
+// Bind desktop exit to the handshake without passing the authentication token in argv.
+func (info desktopServiceInfo) instanceID() string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(info.Token)))
+}
+
 func stopDesktopService(dataDir string) error {
+	return stopDesktopInstance(dataDir, "")
+}
+
+func stopDesktopInstance(dataDir, expected string) error {
 	info, err := readDesktopService(dataDir)
 	if err != nil {
 		return fmt.Errorf("没有可连接的后台服务：%w", err)
+	}
+	if expected != "" && expected != info.instanceID() {
+		return fmt.Errorf("后台实例已更换，已取消停止操作")
 	}
 	r, _ := http.NewRequest("POST", info.URL+"/api/service/stop", nil)
 	r.Header.Set("X-CSRF-Token", info.Token)

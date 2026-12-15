@@ -4,7 +4,7 @@ import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {uiText} from "@/shared/i18n"
 import {createResizeFrame} from "@/shared/lib/resize-frame"
 import {setupSplitResize} from "@/shared/lib/split-resize"
-import {type Bounds, fitPanel, shouldDock, SIDEBAR_LAYOUT as layout} from "./sidebar-layout"
+import {type Bounds, fitPanel, panelMinimum, shouldDock, SIDEBAR_LAYOUT as layout} from "./sidebar-layout"
 
 const storageKey = "workhub:sidebar-floating-bounds:v1"
 
@@ -22,7 +22,7 @@ function place(node: HTMLElement, {x,y,width,height}: Bounds) {
   Object.assign(node.style, {left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`})
 }
 
-export function setupSidebarPanel(panel: HTMLElement, divider: HTMLElement, railWidth: () => number, preferredWidth: () => number, pin: () => void) {
+export function setupSidebarPanel(panel: HTMLElement, divider: HTMLElement, railWidth: () => number, preferredWidth: () => number, maximum: () => number, pin: () => void) {
   const events = new AbortController()
   const {signal} = events
   const title = document.createElement("div")
@@ -45,6 +45,14 @@ export function setupSidebarPanel(panel: HTMLElement, divider: HTMLElement, rail
   ghost.className = "sidebar-preview"
   ghost.hidden = true
   document.body.append(ghost)
+  function showPreview(kind: "detach" | "dock", value: Bounds) {
+    if (ghost.hidden || ghost.dataset.kind !== kind) {
+      ghost.dataset.kind = kind
+      hint.textContent = kind === "detach" ? uiText("松开以悬浮") : uiText("松开以固定")
+      ghost.hidden = false
+    }
+    place(ghost,value)
+  }
   // The list's own left changes while floating. Only fixed surfaces define the dock.
   let inset = 0
   const railRight = () => {
@@ -52,10 +60,11 @@ export function setupSidebarPanel(panel: HTMLElement, divider: HTMLElement, rail
     if (fixed) inset = Number.parseFloat(getComputedStyle(fixed).left) || 0
     return inset + railWidth()
   }
+  const minimum = () => panelMinimum(railWidth(), maximum())
   const fit = (value: Bounds, right = railRight()) => {
     const platform = document.documentElement.dataset.workhubPlatform
     const top = platform === "windows" ? 36 : platform === "macos" && innerWidth < right + layout.floatingMinWidth + 16 ? 44 : layout.margin
-    return fitPanel(value, {width:innerWidth,height:innerHeight}, right, top)
+    return fitPanel(value, {width:innerWidth,height:innerHeight}, right, top, minimum())
   }
   let saved = readBounds()
   const current = () => {
@@ -75,16 +84,17 @@ export function setupSidebarPanel(panel: HTMLElement, divider: HTMLElement, rail
     panel.toggleAttribute("data-sidebar-limit",limit)
     divider.style.setProperty("--preview-offset", `${raw - width}px`)
     divider.toggleAttribute("data-preview",!detached && !limit && raw > railWidth() && raw < layout.expandedMinWidth)
-    ghost.hidden = !detached
-    if (!detached) { detach = undefined; return }
+    if (!detached) {
+      if (detach) ghost.hidden = true
+      detach = undefined
+      return
+    }
     const box = origin.bounds
     // At a constrained maximum the default width may not fit between the rail and pointer.
-    const widthAtPointer = Math.min(box.width, Math.max(layout.floatingMinWidth, raw - railWidth() - layout.dividerHitWidth))
+    const widthAtPointer = Math.min(box.width, Math.max(minimum(), raw - railWidth() - layout.dividerHitWidth))
     const x = origin.right - railWidth() + raw - widthAtPointer
     detach = fit({...box,width:widthAtPointer,x,y:box.y+pointer.clientY-origin.y},origin.right)
-    ghost.dataset.kind = "detach"
-    hint.textContent = uiText("松开以悬浮")
-    place(ghost, detach)
+    showPreview("detach",detach)
   }
   function clear() {
     ghost.hidden = true
@@ -94,18 +104,17 @@ export function setupSidebarPanel(panel: HTMLElement, divider: HTMLElement, rail
     origin = detach = undefined
   }
 
-  let move: {id:number; x:number; y:number; start:Bounds; right:number; snap:boolean; moved:boolean} | undefined
+  let move: {id:number; x:number; y:number; start:Bounds; right:number; furthestX:number; snap:boolean; moved:boolean} | undefined
   const frame = createResizeFrame(window, x => {
     if (!move) return
     bounds = fit({...move.start,x,y:pendingY},move.right)
     place(panel,bounds)
-    move.snap = !button.disabled && shouldDock(bounds.x - move.right, move.snap)
-    ghost.hidden = !move.snap
+    // Measure intent before clamping so the user can pin even at the left limit.
+    move.furthestX = Math.max(move.furthestX,x)
+    move.snap = !button.disabled && shouldDock(bounds.x - move.right, move.snap, move.furthestX-x)
     if (move.snap) {
-      ghost.dataset.kind = "dock"
-      hint.textContent = uiText("松开以固定")
-      place(ghost,{x:move.right-railWidth(),y:layout.margin,width:preferredWidth(),height:innerHeight-layout.margin*2})
-    }
+      showPreview("dock",{x:move.right-railWidth(),y:layout.margin,width:preferredWidth(),height:innerHeight-layout.margin*2})
+    } else if (!ghost.hidden) ghost.hidden = true
   })
   let pendingY = 0
   function sample(event: PointerEvent) {
@@ -134,7 +143,7 @@ export function setupSidebarPanel(panel: HTMLElement, divider: HTMLElement, rail
     if (event.target !== title || event.button !== 0 || move || resizing) return
     event.preventDefault()
     title.setPointerCapture(event.pointerId)
-    move = {id:event.pointerId,x:event.clientX,y:event.clientY,start:bounds,right:railRight(),snap:false,moved:false}
+    move = {id:event.pointerId,x:event.clientX,y:event.clientY,start:bounds,right:railRight(),furthestX:bounds.x,snap:false,moved:false}
     document.body.dataset.sidebarMoving = ""
   },{signal})
   title.addEventListener("pointermove",sample,{signal})
@@ -164,7 +173,7 @@ export function setupSidebarPanel(panel: HTMLElement, divider: HTMLElement, rail
       bounds: () => {
         if (!panel.hasAttribute("data-floating") || move) return null
         const max = horizontal ? Math.min(layout.floatingMaxWidth, innerWidth-bounds.x-layout.margin) : innerHeight-bounds.y-layout.margin
-        return {min:Math.min(max,horizontal ? layout.floatingMinWidth : layout.floatingMinHeight),max}
+        return {min:Math.min(max,horizontal ? minimum() : layout.floatingMinHeight),max}
       },
       before: () => { resizing = true },
       resize: size => {

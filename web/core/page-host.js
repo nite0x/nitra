@@ -283,9 +283,20 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   }
   const sharedLayout = () => innerWidth > 760;
   const railWidth = () => document.documentElement.dataset.workhubPlatform === 'macos' ? sidebar.macWidth : sidebar.collapsedWidth;
+  // The store replaces the root on tree edits. Keep viewport and drawer calculations live.
+  let readerMinimum;
+  function minimumReaderWidth() {
+    const {minPaneWidth} = constraints;
+    if (!conversationsVisible) return minPaneWidth;
+    const {root} = store.getLayout();
+    if (readerMinimum?.root !== root || readerMinimum.minPaneWidth !== minPaneWidth) {
+      readerMinimum = {root, minPaneWidth, width:layoutEngine.computeMinSubtreeSize(root, constraints).width};
+    }
+    return readerMinimum.width;
+  }
   function sidebarMaximum() {
     const st = rightPanelStore.getState();
-    const required = conversationsVisible ? layoutEngine.computeMinSubtreeSize(store.getLayout().root, constraints).width : constraints.minPaneWidth;
+    const required = minimumReaderWidth();
     // An existing drawer overlays the readers and does not consume split width.
     const reserve = rightPanelVisible() && st.docked && st.displayMode !== 'focus' &&
       innerWidth - railWidth() - st.width >= constraints.minPaneWidth ? st.width : 0;
@@ -1654,7 +1665,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       },
     });
     navigation.handle = handle || null;
-    const panel = window.WorkHubLayout.setupSidebarPanel(wrapper, resizeHandle, railWidth, renderedConversationListWidth, () => setSidebarMode('expanded'));
+    const panel = window.WorkHubLayout.setupSidebarPanel(wrapper, resizeHandle, railWidth, renderedConversationListWidth, sidebarMaximum, () => setSidebarMode('expanded'));
     navigation.panel = panel;
     let detached = false, initialMode;
     const resize = width => {

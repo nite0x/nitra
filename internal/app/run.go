@@ -74,6 +74,7 @@ func Run() {
 	headless := flag.Bool("headless", runtime.GOOS != "windows", "run without the desktop window")
 	interactive := flag.Bool("interactive-sessions", false, "enable agent chat (enabled by default; retained for compatibility)")
 	readOnly := flag.Bool("read-only-sessions", false, "disable agent chat and show session history only")
+	stopInstance := flag.String("stop-instance", "", "limit --stop to the desktop handshake instance")
 	stopService := flag.Bool("stop", false, "stop the background service when no Git operation is running")
 	prepareUpgrade := flag.Bool("prepare-upgrade", false, "safely stop an existing backend before replacing installed files; succeed when already stopped")
 	desktopStart := flag.Bool("desktop-start", false, "start or reuse the desktop backend and print its JSON handshake")
@@ -103,13 +104,16 @@ func Run() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		if err := json.NewEncoder(os.Stdout).Encode(info); err != nil {
+		if err := json.NewEncoder(os.Stdout).Encode(struct {
+			desktopServiceInfo
+			Instance string `json:"instance"`
+		}{info, info.instanceID()}); err != nil {
 			log.Fatal(err)
 		}
 		return
 	}
 	if *stopService {
-		if err := stopDesktopService(*data); err != nil {
+		if err := stopDesktopInstance(*data, *stopInstance); err != nil {
 			log.Fatal(err)
 		}
 		return
