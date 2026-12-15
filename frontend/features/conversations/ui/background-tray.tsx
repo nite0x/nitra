@@ -36,7 +36,7 @@ function LogTail({output}: {output: string}) {
   }}>{output || uiText("等待日志输出")}</section>
 }
 
-export function BackgroundTray({controller, session}: {controller: ChatController; session: string}) {
+export function BackgroundTray({controller, session, setTrackProcess}: {controller: ChatController; session: string; setTrackProcess: React.Dispatch<React.SetStateAction<(() => void) | undefined>>}) {
   const [open, setOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const [tail, setTail] = useState("")
@@ -62,6 +62,7 @@ export function BackgroundTray({controller, session}: {controller: ChatControlle
         if (current.signal.aborted) return
         if (!Array.isArray(result?.tracks) || !Array.isArray(result.terminals)) throw new Error()
         setData(result)
+        if (!result.tracks.length && !result.terminals.length && !adding) setOpen(false)
         setOffline(false)
       }).catch(() => {if (!current.signal.aborted) setOffline(true)}).finally(() => {
         if (!current.signal.aborted) timer = setTimeout(load, open ? 3000 : 15000)
@@ -77,7 +78,18 @@ export function BackgroundTray({controller, session}: {controller: ChatControlle
       document.removeEventListener("visibilitychange", load)
       host.removeEventListener("workhub:page-visibility", load)
     }
-  }, [base, request, pane, open, tail, revision, registered])
+  }, [base, request, pane, open, adding, tail, revision, registered])
+
+  const pidInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!data?.can_track) return
+    setTrackProcess(() => () => {
+      setOpen(true)
+      setAdding(true)
+      requestAnimationFrame(() => pidInput.current?.focus())
+    })
+    return () => setTrackProcess(undefined)
+  }, [data?.can_track, setTrackProcess])
 
   const change = async (id: string, body?: FormData) => {
     setSaving(true)
@@ -87,6 +99,7 @@ export function BackgroundTray({controller, session}: {controller: ChatControlle
         const result = await request<{id: string}>(base, {method: "POST", body: JSON.stringify({pid: Number(body.get("pid")), title: body.get("title")})})
         setTail(result.id)
         setAdding(false)
+        setOpen(true)
       } else {
         await request(`${base}/${encodeURIComponent(id)}`, {method: "DELETE"})
         if (tail === id) setTail("")
@@ -95,24 +108,24 @@ export function BackgroundTray({controller, session}: {controller: ChatControlle
     } catch (e) {setError(String(e))}
     finally {setSaving(false)}
   }
-  if (!data && !offline) return null
-  if (data && !data.can_track && !data.terminals.length && !data.tracks.length) return null
-  const running = data ? data.terminals.length + data.tracks.filter(t => t.state === "running").length : 0
-  const count = data ? data.terminals.length + data.tracks.length : 0
-  const form = data?.can_track && (!count || adding)
+  if (!data) return null
+  const count = data.terminals.length + data.tracks.length
+  const form = data.can_track && adding
+  if (!count && !form) return null
+  const running = data.terminals.length + data.tracks.filter(t => t.state === "running").length
   return <section className="background-tray min-w-0 text-xs text-muted-foreground" data-open={open}>
     <div className="flex flex-wrap items-center justify-between gap-1.5">
-      <Button className="text-muted-foreground" type="button" variant="ghost" size="xs" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {count > 0 && <Button className="text-muted-foreground" type="button" variant="ghost" size="xs" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Activity aria-hidden="true"/>{uiText("后台任务")}
-        {offline ? uiText("状态不可用") : count > 0 && <span>{uiText("{0} 个运行中", running)} / {count}</span>}
+        {offline ? uiText("状态不可用") : <span>{uiText("{0} 个运行中", running)} / {count}</span>}
         <ChevronDown className={open ? "rotate-180" : ""} aria-hidden="true"/>
-      </Button>
-      {open && data?.can_track && count > 0 && <Button variant="ghost" size="xs" type="button" onClick={() => setAdding(!adding)}>{adding ? uiText("取消") : uiText("添加跟踪")}</Button>}
+      </Button>}
+      {open && data.can_track && <Button variant="ghost" size="xs" type="button" onClick={() => setAdding(!adding)}>{adding ? uiText("取消") : uiText("添加跟踪")}</Button>}
     </div>
     {open && <div className="background-list max-h-[min(38vh,350px)] overflow-auto overscroll-contain px-1.5">
       {form && <form onSubmit={e => {e.preventDefault(); void change("", new FormData(e.currentTarget))}}>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Input className="h-8 min-w-24 max-w-25 flex-1 text-xs" name="pid" aria-label="PID" placeholder="PID" type="number" min={1} max={2147483647} required/>
+          <Input ref={pidInput} className="h-8 min-w-24 max-w-25 flex-1 text-xs" name="pid" aria-label="PID" placeholder="PID" type="number" min={1} max={2147483647} required/>
           <Input className="h-8 min-w-24 flex-1 text-xs" name="title" aria-label={uiText("任务名称（可选）")} placeholder={uiText("任务名称（可选）")} maxLength={60}/>
           <Button type="submit" size="sm" disabled={saving}>{uiText("跟踪进程")}</Button>
         </div>

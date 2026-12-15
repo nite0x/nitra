@@ -89,11 +89,15 @@ async function exerciseNativeReaders(ids, measure) {
   }
   const retained = readers();
   const visible = selector => document.querySelector(selector)?.getClientRects().length;
-  document.querySelector('.window-nav-item[data-view="projects"]').click();
+  document.querySelector('.window-functions').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+  await wait(()=>visible('.window-functions-menu [data-view="projects"]'));
+  document.querySelector('.window-functions-menu [data-view="projects"]').click();
   await wait(()=>visible('#workspaceMainView [data-action="select-project"]'));
   document.querySelector('.window-sidebar-settings').click();
   await wait(()=>visible('#workspaceMainView #appearanceTitle'));
-  document.querySelector('.window-nav-item[data-view="projects"]').click();
+  document.querySelector('.window-functions').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+  await wait(()=>visible('.window-functions-menu [data-view="projects"]'));
+  document.querySelector('.window-functions-menu [data-view="projects"]').click();
   await wait(()=>visible('#workspaceMainView [data-action="new-project"]'));
   nav().querySelector(`[data-conversation-session="${ids[1]}"]`).click();
   await wait(()=>readers().length===2 && retained.every(pane=>pane.isConnected && !pane.hidden));

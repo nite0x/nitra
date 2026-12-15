@@ -1,6 +1,6 @@
 import {uiText} from "@/shared/i18n"
 import {memo, useEffect, useImperativeHandle, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject} from "react"
-import {ArchiveIcon, ArchiveRestoreIcon, ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, GaugeIcon, ListTodo, GitForkIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, RefreshCwIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldIcon, ShieldQuestionMarkIcon, XIcon, ZapIcon} from "lucide-react"
+import {Activity, ArchiveIcon, ArchiveRestoreIcon, ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, GaugeIcon, ListTodo, GitForkIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, RefreshCwIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldIcon, ShieldQuestionMarkIcon, XIcon, ZapIcon} from "lucide-react"
 import {Collapsible, DropdownMenu, Popover} from "radix-ui"
 import {TooltipIconButton} from "../components/assistant-ui/elements/tooltip-icon-button"
 import {Button} from "@/shared/ui/primitives/button"
@@ -194,13 +194,13 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
 }
 
 export type SessionEditor = (mode:"rename"|"fork") => void
-export function ChatSessionMenu({controller, portal, onSearch, editorRef}: ControlsProps & {onSearch: () => void; editorRef?:RefObject<SessionEditor|null>}) {
+export function ChatSessionMenu({controller, portal, onSearch, onTrack, editorRef}: ControlsProps & {onTrack?: () => void; onSearch: () => void; editorRef?:RefObject<SessionEditor|null>}) {
   const s = useSyncExternalStore(controller.subscribe, controller.getViewSnapshot);
   const [editor, setEditor] = useState<"rename" | "fork" | null>(null);
   const [name, setName] = useState("");
   const [turn, setTurn] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
-  const searchSelected = useRef(false);
+  const skipMenuFocus = useRef(false);
   const title = useId();
   const turns = [...new Set(mergeEntries(s.entries, s.chat.entries).filter(e => e.kind === "assistant" && e.turn_id && e.status !== "inProgress").map(e => e.turn_id))];
   const readOnly = !!controller.options.readOnly;
@@ -215,9 +215,10 @@ export function ChatSessionMenu({controller, portal, onSearch, editorRef}: Contr
   return <Popover.Root open={!!editor} onOpenChange={open => {if (!open && !s.managing) setEditor(null);}}>
     <Popover.Anchor asChild><span className="inline-flex"><DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild><TooltipIconButton ref={trigger} data-chat-menu-trigger tooltip={uiText("更多对话操作")} aria-label={uiText("更多对话操作")} disabled={s.managing}><MoreHorizontalIcon /></TooltipIconButton></DropdownMenu.Trigger>
-      <DropdownMenu.Portal container={portal.current}><DropdownMenu.Content className={`${overlayClass} chat-session-menu`} align="end" sideOffset={8} collisionPadding={12} onCloseAutoFocus={event => {if (editor || searchSelected.current) event.preventDefault(); searchSelected.current = false;}}>
-        <DropdownMenu.Item className="chat-menu-item" onSelect={() => {searchSelected.current = true; onSearch();}}><SearchIcon />{uiText("查找消息")}</DropdownMenu.Item>
+      <DropdownMenu.Portal container={portal.current}><DropdownMenu.Content className={`${overlayClass} chat-session-menu`} align="end" sideOffset={8} collisionPadding={12} onCloseAutoFocus={event => {if (editor || skipMenuFocus.current) event.preventDefault(); skipMenuFocus.current = false;}}>
+        <DropdownMenu.Item className="chat-menu-item" onSelect={() => {skipMenuFocus.current = true; onSearch();}}><SearchIcon />{uiText("查找消息")}</DropdownMenu.Item>
         <DropdownMenu.Item className="chat-menu-item" disabled={s.loading} onSelect={() => void controller.history()}><RefreshCwIcon />{uiText("刷新历史")}</DropdownMenu.Item>
+        {onTrack && <DropdownMenu.Item className="chat-menu-item" onSelect={() => {skipMenuFocus.current = true; onTrack();}}><Activity />{uiText("跟踪进程")}</DropdownMenu.Item>}
         {!readOnly && controller.options.openTask && <DropdownMenu.Item className="chat-menu-item" onSelect={() => controller.options.openTask?.()}><ListTodo />{uiText("从对话创建任务")}</DropdownMenu.Item>}
         {!readOnly && <>
         <DropdownMenu.Separator className="my-1 border-t" />

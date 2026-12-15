@@ -515,7 +515,7 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 
 	_, err = acp.PromptSession(ctx, client, nativeID, []map[string]any{{"type": "text", "text": promptText}}, func(msg acp.Message) {
 		if len(msg.ID) > 0 {
-			_ = client.ReplyError(msg.ID, -32601, "Unsupported interactive approval in Nitra Assistant")
+			_ = client.ReplyError(msg.ID, -32601, "Unsupported interactive approval in Bot")
 			return
 		}
 		upd, ok := acp.DecodeSessionUpdate(msg, nativeID)

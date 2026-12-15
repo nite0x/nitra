@@ -17,7 +17,7 @@ import (
 func assistantMCPGrant() (string, error) {
 	grant := os.Getenv(assistant.GrantEnv)
 	if grant == "" {
-		return "", errors.New("Nitra Assistant MCP tools require an active turn grant")
+		return "", errors.New("Bot MCP tools require an active turn grant")
 	}
 	return grant, nil
 }
@@ -34,7 +34,7 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 	invoke := func(ctx context.Context, toolName string, input any) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		info, err := readDesktopService(dataDir)
 		if err != nil || !info.Ready {
-			return nil, nil, errors.New("could not reach the running Nitra assistant service")
+			return nil, nil, errors.New("could not reach the running Bot service")
 		}
 		rawIn, _ := json.Marshal(input)
 		body, _ := json.Marshal(assistant.ToolRequest{Tool: toolName, Input: rawIn})
@@ -46,7 +46,7 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 		req.Header.Set(assistant.GrantHeader, grant)
 		res, err := client.Do(req)
 		if err != nil {
-			return nil, nil, errors.New("Nitra assistant service did not respond")
+			return nil, nil, errors.New("Bot service did not respond")
 		}
 		defer res.Body.Close()
 		decoder := json.NewDecoder(io.LimitReader(res.Body, 4<<20))

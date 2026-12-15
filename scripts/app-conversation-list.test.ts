@@ -77,7 +77,7 @@ test("compact conversation rows omit empty metadata and keep directory and envir
     ["plain", "Codex", "/agent-codex.png"],
     ["context", "Antigravity", "/agent-antigravity.svg"],
     ["cloud", "Codex Cloud", "/agent-codex.png"],
-    ["assistant", uiText("Nitra 助手"), "/nitra.svg"],
+    ["assistant", uiText("Bot"), "/nitra.svg"],
   ]) {
     const agent = dom.window.document.querySelector(`[data-conversation-session="${id}"] .session-browser-item-agent`)!
     assert.equal(agent.getAttribute("alt"),label)
@@ -146,7 +146,7 @@ test("grouped list omits project chevrons, middle-truncates long branch and dire
   dom.window.close()
 })
 
-test("grouped list keeps main-branch project rows single-line, aggregates collapsed status signals, and renders compact recent badges", () => {
+test("grouped list keeps main-branch project rows single-line, aggregates collapsed status signals without duplicate rows", () => {
   const overview = {projects: [{id: "app", name: "App", path: "/repo/app", worktrees: [
     {path: "/repo/app/", branch: "develop"},
     {path: "/repo/worktrees/feat", branch: "feature/ui"},
@@ -173,12 +173,12 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
   const collapsed = [JSON.stringify(["local", "project", "api"]), JSON.stringify(["local", "project", "ops"])]
   const rows = conversationTree(sessions, {
     navigator: {directories},
-    limits: {}, collapsed, filtered: false, showRecent: true, showNitraAssistant: true, now,
+    limits: {}, collapsed, filtered: false, showNitraAssistant: true,
   })
   const dom = new JSDOM(renderToStaticMarkup(createElement(ConversationList, {sessions, rows, showDirectory: true, sidebarMode: "grouped", now})))
   const doc = dom.window.document
   const sections = [...doc.querySelectorAll(".session-browser-workspaces > *")].map(el => `group:${el.getAttribute("data-collection")}`)
-  assert.deepEqual(sections, ["group:recent", "group:project", "group:project", "group:project", "group:cloud"])
+  assert.deepEqual(sections, ["group:project", "group:project", "group:project", "group:cloud"])
   assert.equal(doc.querySelector('[data-conversation-session="assistant-chat"]'), null)
   assert.equal(doc.querySelector('[data-sidebar-section]'), null)
   assert.equal(doc.querySelector("details.session-collection-menu"), null)
@@ -200,12 +200,10 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
   const opsGroup = doc.querySelector('[data-collection="project"][aria-label="Ops"]')!
   assert.equal(opsGroup.querySelector('.session-workspace-status')?.getAttribute('data-state'), 'waiting')
 
-  const recentGroup = doc.querySelector('[data-collection="recent"]')!
-  assert.equal(recentGroup.querySelector('h3'), null)
-  assert.equal(recentGroup.querySelector('[data-conversation-session="wt-chat"] .session-browser-item-meta'), null)
-  assert(recentGroup.querySelector('[data-conversation-session="wt-chat"] .session-browser-item-badge-worktree'))
-  assert.equal(recentGroup.querySelector('[data-conversation-session="main-chat"] .session-browser-item-badge-worktree'), null)
-  assert(recentGroup.querySelector('[data-conversation-session="cloud-chat"] .session-browser-item-badge'))
+  assert.equal(doc.querySelector('[data-collection="recent"]'), null)
+  for (const id of ["wt-chat", "main-chat", "cloud-chat"]) {
+    assert.equal(doc.querySelectorAll(`[data-conversation-session="${id}"]`).length, 1)
+  }
   dom.window.close()
 })
 

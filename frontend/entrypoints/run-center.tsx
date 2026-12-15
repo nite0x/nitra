@@ -6,7 +6,7 @@ import "@/features/runs/center.css"
 export function mount(container: HTMLElement, open: (snapshot: PageSnapshot) => void) {
   const root = createRecoverableRoot(container)
   return {
-    render: (target: HTMLElement | null) => root.render(<RunCenter navigate={open} target={target} />),
+    render: (target: HTMLElement | null, side: "left" | "right" | "bottom" | "top") => root.render(<RunCenter side={side} navigate={open} target={target} />),
     unmount: () => root.unmount(),
   }
 }

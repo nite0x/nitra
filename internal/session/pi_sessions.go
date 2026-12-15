@@ -174,6 +174,11 @@ func (a *Service) readPiSessionHistory(ctx context.Context, record model.Session
 func piEntriesFromSession(parsed *pi.ParsedSession, fullText bool) []HistoryEntry {
 	r := newPiLiveReducer()
 	r.fullText = fullText
+	return r.loadHistory(parsed)
+}
+
+// Keep the replayed sequence counters, but publish only new entries in live updates.
+func (r *piLiveReducer) loadHistory(parsed *pi.ParsedSession) []HistoryEntry {
 	for _, entry := range parsed.Entries {
 		switch entry.Type {
 		case "message":
@@ -191,7 +196,10 @@ func piEntriesFromSession(parsed *pi.ParsedSession, fullText bool) []HistoryEntr
 			}
 		}
 	}
-	entries := r.entries()
+	entries := r.list
+	r.list = nil
+	clear(r.byID)
+	clear(r.blockIDs)
 	for i := range entries {
 		if entries[i].Status == "inProgress" {
 			if entries[i].Kind == "assistant" || entries[i].Kind == "reasoning" {
@@ -463,28 +471,31 @@ func (r *piLiveReducer) applyLiveEvent(ev pi.Event) (changedTitle string, toolEn
 		}
 		ae := u.AssistantMessageEvent
 		switch ae.Type {
-		case "text_start":
-			r.upsertBlock(ae.ContentIndex, "assistant")
-		case "text_delta":
-			e := r.upsertBlock(ae.ContentIndex, "assistant")
-			e.Text += ae.Delta
-		case "text_end":
-			e := r.upsertBlock(ae.ContentIndex, "assistant")
-			if ae.Content != "" {
-				e.Text = ae.Content
+		case "text_delta", "thinking_delta", "text_end", "thinking_end":
+			// Replay skips empty blocks. Allocate an ID only once a block has content.
+			kind := "assistant"
+			if strings.HasPrefix(ae.Type, "thinking_") {
+				kind = "reasoning"
 			}
-			e.Status = "completed"
-		case "thinking_start":
-			r.upsertBlock(ae.ContentIndex, "reasoning")
-		case "thinking_delta":
-			e := r.upsertBlock(ae.ContentIndex, "reasoning")
-			e.Text += ae.Delta
-		case "thinking_end":
-			e := r.upsertBlock(ae.ContentIndex, "reasoning")
-			if ae.Content != "" {
-				e.Text = ae.Content
+			delta := strings.HasSuffix(ae.Type, "_delta")
+			text := ae.Content
+			if delta {
+				text = ae.Delta
 			}
-			e.Status = "completed"
+			if _, started := r.blockIDs[ae.ContentIndex]; !started {
+				if text == "" || (kind == "reasoning" && strings.TrimSpace(text) == "") {
+					break
+				}
+			}
+			e := r.upsertBlock(ae.ContentIndex, kind)
+			if delta {
+				e.Text += text
+			} else {
+				if text != "" {
+					e.Text = text
+				}
+				e.Status = "completed"
+			}
 		case "toolcall_start":
 			if ae.ID != "" {
 				e := r.upsertTool(ae.ID, ae.ToolName, nil)
@@ -513,7 +524,7 @@ func (r *piLiveReducer) applyLiveEvent(ev pi.Event) (changedTitle string, toolEn
 							e.Status = "completed"
 						}
 					case "thinking":
-						if b.Thinking != "" {
+						if strings.TrimSpace(b.Thinking) != "" {
 							e := r.upsertBlock(i, "reasoning")
 							e.Text = b.Thinking
 							e.Status = "completed"

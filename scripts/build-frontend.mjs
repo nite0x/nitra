@@ -37,6 +37,7 @@ if (watch) {
 }
 
 const layoutOptions = {
+  inject: watch ? ['./scripts/panel-inspector.js'] : [],
   absWorkingDir: fileURLToPath(new URL('../', import.meta.url)),
   entryPoints: ['frontend/entrypoints/layout.ts'],
   outfile: 'web/ui/page-layout.js', bundle: true, format: 'iife',

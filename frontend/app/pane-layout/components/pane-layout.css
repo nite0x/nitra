@@ -86,7 +86,7 @@
   pointer-events: none;
 }
 
-/* Subtle 1px divider with centered 12px hit target matching Nitra's design tokens. */
+/* Center the hit area on the logical split, even when the gap is zero. */
 .pane-layout-divider {
   position: absolute;
   z-index: 6;
@@ -98,7 +98,7 @@
 .pane-layout-divider[data-direction="horizontal"] {
   top: 0;
   bottom: 0;
-  width: 12px;
+  width: var(--layout-resize-hit-size, 8px);
   transform: translateX(-50%);
   cursor: col-resize;
 }
@@ -106,37 +106,9 @@
 .pane-layout-divider[data-direction="vertical"] {
   left: 0;
   right: 0;
-  height: 12px;
+  height: var(--layout-resize-hit-size, 8px);
   transform: translateY(-50%);
   cursor: row-resize;
-}
-
-.pane-layout-divider::before {
-  content: "";
-  position: absolute;
-  background: var(--nitra-border, #e2e8e4);
-  pointer-events: none;
-  transition: background-color 0.15s;
-}
-
-.pane-layout-divider[data-direction="horizontal"]::before {
-  top: 0;
-  bottom: 0;
-  left: calc(50% - var(--workspace-pane-gap, 1px) / 2);
-  width: var(--workspace-pane-gap, 1px);
-}
-
-.pane-layout-divider[data-direction="vertical"]::before {
-  left: 0;
-  right: 0;
-  top: calc(50% - var(--workspace-pane-gap, 1px) / 2);
-  height: var(--workspace-pane-gap, 1px);
-}
-
-.pane-layout-divider:hover::before,
-.pane-layout-divider:focus-visible::before,
-.pane-layout-divider[data-active]::before {
-  background: var(--nitra-primary-border, var(--nitra-primary, #1f5f5a));
 }
 
 .pane-layout-divider::after {

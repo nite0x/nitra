@@ -1,0 +1,182 @@
+/* Application canvas and shared work surfaces. Floating surfaces keep their own elevation. */
+:root {
+  --layout-background: #f2f3f5;
+  --layout-padding: 6px;
+  --layout-gap: 6px;
+  --layout-resize-hit-size: 8px;
+  --layout-separator: transparent;
+  --panel-surface: #fff;
+  --panel-background: var(--panel-surface);
+  --panel-radius: 14px;
+  --panel-border-width: 1px;
+  --panel-ink: 0 0 0;
+  --panel-border-color: rgb(var(--panel-ink) / 5.5%);
+  --panel-shadow: 0 1px 3px rgb(0 0 0 / 2.5%);
+  --panel-active-border-color: rgb(var(--panel-ink) / 10%);
+  --panel-active-shadow: 0 1px 4px rgb(0 0 0 / 4%);
+  --panel-divider-color: rgb(var(--panel-ink) / 8%);
+  --panel-divider-width: 1px;
+  --panel-header-height: 36px;
+  --panel-header-padding-x: 12px;
+  /* Unset lets the reading header keep its scroll fade. */
+  --panel-header-background: initial;
+  --panel-padding: 0px;
+  --panel-edge: var(--layout-padding);
+  --selection-radius: 8px;
+  --toolbar-radius: 20px;
+  --button-radius: 7px;
+}
+:root[data-color-scheme=dark] {
+  --layout-background: color-mix(in srgb, var(--nitra-surface) 72%, black);
+  --panel-surface: var(--nitra-surface, #202124);
+  --panel-ink: 255 255 255;
+  --panel-border-color: rgb(var(--panel-ink) / 6%);
+  --panel-active-border-color: rgb(var(--panel-ink) / 12%);
+  --panel-shadow: none;
+  --panel-active-shadow: none;
+}
+html[data-workhub-desktop], html[data-workhub-desktop] body {
+  background: var(--layout-background);
+}
+body {
+  --half-gap: calc(var(--layout-gap) / 2);
+  --sidebar-edge: var(--sidebar-panel-edge, var(--panel-edge));
+  --resource-edge: var(--resource-panel-edge, var(--panel-edge));
+  --sidebar-row: var(--sidebar-panel-header-height, var(--panel-header-height));
+}
+html[data-workhub-desktop] body .workspace-pages { background: transparent; }
+html[data-workhub-desktop] body [data-panel] {
+  --outer-left: var(--local-edge);
+  --outer-right: var(--local-edge);
+  --nitra-pane-header-height: var(--local-header-height);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  background: var(--local-background);
+  border: var(--local-border-width) solid var(--local-border-color);
+  border-radius: var(--local-radius);
+  box-shadow: var(--local-shadow);
+  padding: var(--local-padding);
+}
+html[data-workhub-desktop] body [data-panel-active] {
+  border-color: var(--local-active-border-color);
+  box-shadow: var(--local-active-shadow);
+}
+
+/* The logical viewport still spans the original split ratios. Only leaves inset
+   their exposed edges, so an arbitrary tree pays exactly one gap per seam. */
+body:is([data-workspace-navigation-visible]:not([data-workspace-sidebar-collapsed]), [data-sidebar-docked]) .workspace-pages > [data-panel] {
+  --outer-left: calc(var(--sidebar-edge) + var(--layout-gap));
+}
+body[data-right-panel-open]:not([data-right-panel-overlay]) .workspace-pages > [data-panel] {
+  --outer-right: calc(var(--resource-edge) + var(--layout-gap));
+}
+#workspaceMainView {
+  inset: var(--local-edge) var(--outer-right) var(--local-edge) var(--outer-left);
+  width: auto;
+  height: auto;
+}
+html[data-workhub-desktop] body #workspaceSharedList {
+  inset: var(--sidebar-edge) auto var(--sidebar-edge) var(--sidebar-edge);
+  padding-top: calc(var(--sidebar-row) + 36px + var(--local-padding));
+  padding-bottom: calc(40px + var(--local-padding));
+}
+#workspaceSharedList[data-modal] { width: calc(100% - 2 * var(--sidebar-edge)); }
+.workspace-sidebar-nav { border-inline-end: 0; }
+html[data-workspace-sidebar-chrome] body:not([data-workspace-sidebar-collapsed]) .workhub-window-drag,
+body:not([data-workspace-sidebar-collapsed]) .window-sidebar-footer {
+  left: calc(var(--sidebar-edge) + var(--sidebar-panel-border-width, var(--panel-border-width)));
+  border: 0;
+  background: transparent;
+  max-width: calc(100vw - 2 * var(--sidebar-edge));
+}
+html[data-workspace-sidebar-chrome] body:not([data-workspace-sidebar-collapsed]) .workhub-window-drag {
+  top: var(--sidebar-edge);
+  height: calc(var(--sidebar-row) + 36px);
+}
+body:not([data-workspace-sidebar-collapsed]) .window-header-leading {
+  height: var(--sidebar-row);
+  background: var(--sidebar-panel-header-background, var(--panel-header-background));
+  border-radius: var(--sidebar-panel-radius, var(--panel-radius)) var(--sidebar-panel-radius, var(--panel-radius)) 0 0;
+}
+body:not([data-workspace-sidebar-collapsed]) .window-sidebar-footer { bottom: var(--sidebar-edge); }
+.window-utility-button { border-radius: var(--button-radius); }
+.window-header-row[data-floating] { border-radius: var(--toolbar-radius); }
+#workspaceRightPanel { inset: var(--resource-edge) var(--resource-edge) var(--resource-edge) auto; }
+body[data-resource-focus] #workspaceRightPanel { left: var(--resource-edge); width: auto; }
+[data-panel] .conversation-surface-header.chat-panel-header {
+  padding-inline: var(--local-header-padding-x);
+  background: var(--local-header-background, var(--conversation-header-background, transparent));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+}
+[data-panel=conversation] { --reader-canvas: transparent; }
+body:is([data-workspace-navigation-visible]:not([data-workspace-sidebar-collapsed]), [data-sidebar-docked]) .workspace-drawer-backdrop {
+  left: calc(var(--workspace-navigation-width) + var(--sidebar-edge) + var(--layout-gap));
+}
+body[data-right-panel-overlay] .workspace-shared-list-resize {
+  pointer-events: none;
+}
+body[data-resource-focus] .window-header-row:not([data-floating]) {
+  visibility: hidden;
+}
+[data-panel=terminal] :is(.terminal-pane-host, .terminal-pane-launcher),
+[data-panel=resource] .resource-direct-host {
+  background: transparent;
+}
+
+/* Resize targets stay centered independently of their visual hint. */
+html[data-workhub-desktop] :is(.workspace-shared-list-resize,.workspace-right-panel-resize) {
+  top: 0;
+  width: var(--layout-resize-hit-size);
+}
+.workspace-shared-list-resize {
+  left: calc(var(--workspace-conversation-list-width,280px) + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2);
+}
+.workspace-right-panel-resize {
+  right: calc(var(--workspace-right-panel-width,500px) + var(--resource-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2);
+}
+.workspace-right-panel-resize::after {
+  left: calc(50% - 1px);
+  width: 2px;
+  background: transparent;
+}
+:is(.workspace-shared-list-resize,.workspace-right-panel-resize,.pane-layout-divider)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: var(--layout-separator);
+  pointer-events: none;
+}
+.pane-layout-divider[data-direction=vertical]::before { inset: 50% 0 auto; height: 1px; width: auto; }
+body :is(.workspace-shared-list-resize,.workspace-right-panel-resize):active::after,
+body .pane-layout-divider[data-active]::after { background: var(--nitra-primary); }
+
+html[data-workhub-desktop] body .window-header-row[data-docked] {
+  inset: var(--sidebar-edge) auto var(--sidebar-edge) var(--sidebar-edge);
+  height: auto;
+  padding: calc(12px + var(--local-padding)) var(--local-padding) var(--rail-bottom-padding);
+  overflow: hidden auto;
+}
+html[data-workhub-platform=macos] body .window-header-row[data-docked] {
+  padding-top: calc(max(42px, 48px - var(--sidebar-edge)) + var(--local-padding));
+}
+body[data-sidebar-docked] .workspace-shared-list-resize {
+  left: calc(var(--workspace-navigation-width) + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2);
+  z-index: 19;
+}
+body[data-sidebar-docked] .workspace-shared-list-resize::after {
+  opacity: 0;
+  transition: opacity var(--rail-transition), background-color var(--rail-transition);
+}
+body[data-sidebar-docked] .workspace-shared-list-resize:hover::after {
+  opacity: 1;
+  background: color-mix(in srgb, var(--nitra-primary) 40%, transparent);
+}
+body[data-sidebar-docked] .workspace-shared-list-resize:active::after {
+  opacity: 1;
+  background: var(--nitra-primary);
+}

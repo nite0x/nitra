@@ -19,18 +19,52 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
     primary_project_id:app.project.id, provider:i===1?'codex-cloud':'codex', updated_at:nowSec-i,
   }));
   await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
+  let statuses = ['running','running','waiting','failed'];
+  await page.route('**/api/runs', route => route.fulfill({json:statuses.map((status,index) => ({
+    kind:'task', id:String(index), session:app.sessions[0].id, title:'Build', status, started:nowSec,
+  }))}));
   await page.goto(app.url);
   const nav = page.locator('#workspaceSharedList');
   const list = nav.locator('#sessionBrowserList');
   const project = list.locator('[data-collection="project"]').first();
   const toggle = project.locator('.session-collection-toggle');
   await expect(toggle).toBeVisible();
+  const grid = page.locator('.window-functions');
+  const menu = page.locator('.window-functions-menu');
+  const dock = page.locator('.window-functions-slot + .run-dock .rc-dock');
+  const compose = page.locator('.window-conversation-actions [aria-label="新建对话"]');
+  await expect(dock).toHaveText('2');
+  await expect(dock).toHaveAttribute('data-status','failed');
+  await expect(dock).toHaveAttribute('aria-label',/运行中心.*2.*待处理 1.*失败 1/);
+  const composeBox = await compose.boundingBox();
+  assert.equal((await grid.boundingBox()).y, composeBox.y);
+  assert.equal((await page.locator('.window-sidebar-toggle').boundingBox()).x, composeBox.x);
+  assert.equal((await page.locator('[aria-label="全部收起"]').boundingBox()).x, (await page.locator('.window-conversation-actions [aria-label="搜索"]').boundingBox()).x);
+  const before = await nav.boundingBox();
+  await grid.click();
+  await expect(menu.getByRole('menuitem')).toHaveCount(3);
+  assert.deepEqual(await nav.boundingBox(), before);
+  await page.mouse.click(425,175);
+  await expect(menu).toBeHidden();
+  await grid.press('ArrowDown');
+  await expect(menu.locator('[data-view="projects"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.locator('[data-view="issues"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(grid).toBeFocused();
+  for (const [next, status] of [[['waiting'],'waiting'],[[],null]]) {
+    statuses = next;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => dock.getAttribute('data-status')).toBe(status);
+    await expect(dock).toHaveText('');
+    assert.deepEqual(await compose.boundingBox(), composeBox);
+  }
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded','false');
   const recent = list.locator('[data-collection="recent"]');
   await expect(list.locator('[data-sidebar-section]')).toHaveCount(0);
-  await expect(recent.locator('h3')).toHaveCount(0);
-  await expect(recent.locator('.session-browser-item')).toHaveCount(5);
+  await expect(recent).toHaveCount(0);
   await toggle.click();
   await expect(project.locator('.session-browser-item').first()).toBeVisible();
   if (process.env.NITRA_TEST_ARTIFACT_DIR) {
@@ -41,9 +75,9 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   const start = await left(toggle.locator('.shortcut-badge'));
   const title = await left(toggle.locator('.session-workspace-name'));
   assert.equal(await left(list.locator('.session-collection-fallback-icon')), start);
-  for (const group of ['recent','project','cloud']) {
+  for (const group of ['project','cloud']) {
     const section = list.locator(`[data-collection="${group}"]`).first();
-    const indent = group === 'recent' ? 0 : 8;
+    const indent = 8;
     assert.equal(await left(section.locator('.session-browser-item-agent')), start + indent);
     assert.equal(await left(section.locator('.session-browser-item-title')), title + indent);
     if (group === 'project') {
@@ -53,9 +87,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   }
   await page.setViewportSize({width:1440,height:500});
   const projectRow = project.locator('.session-browser-item').first();
-  const recentRow = recent.locator('.session-browser-item').first();
+  await expect(list.locator('[data-conversation-session="'+app.sessions[0].id+'"]')).toHaveCount(1);
   await projectRow.evaluate(row => row.scrollIntoView({block:'center'}));
-  await expect(recentRow).not.toBeInViewport();
   const top = await list.evaluate(node => node.scrollTop);
   await projectRow.click();
   await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
@@ -64,6 +97,6 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await page.setViewportSize({width:1440,height:1000});
   await page.getByRole('button', {name:'新建对话',exact:true}).click();
   await expect(page.locator('.workspace-page:visible').locator('.conversation-creation-setup')).toBeVisible();
-  await list.locator('[data-collection="recent"] .session-browser-item').first().click();
+  await projectRow.click();
   await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
 });

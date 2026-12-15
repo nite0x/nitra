@@ -5,6 +5,8 @@ import type {
 } from "@/features/conversations/list/sidebar-controller"
 
 interface SidebarNavModule {
+  mountUsageDetails: typeof import("@/features/conversations/usage/usage-details").mountUsageDetails
+  mountFunctionsMenu: typeof import("@/app/shell/functions-menu").mountFunctionsMenu
   mountSidebarNavigation: (
     container: HTMLElement,
     host: SidebarNavigationHost,
@@ -13,7 +15,7 @@ interface SidebarNavModule {
 
 let loading: Promise<SidebarNavModule> | undefined
 
-function load() {
+export function loadSidebarNavigation() {
   if (!loading) {
     const path = "/ui/sidebar-nav.js"
     loading = import(/* @vite-ignore */ path).catch((error) => {
@@ -36,7 +38,7 @@ export function createSidebarNavigation(
   const readOnly =
     document.querySelector<HTMLMetaElement>('meta[name="session-mode"]')?.content === "read-only"
 
-  void load()
+  void loadSidebarNavigation()
     .then((module) => {
       if (disposed) return
       instance = module.mountSidebarNavigation(container, host)

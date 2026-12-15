@@ -36,7 +36,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a ta
   const editor = originalFrame.locator('textarea.aui-composer-input');
   const draft = 'Preserve this independent conversation while working on a task';
   await editor.fill(draft);
-  await page.locator('.window-destinations [data-view="tasks"]').click();
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="tasks"]').click();
   const resource = page.locator('#workspaceRightPanel');
   const mainPage = () => page.locator('#workspaceMainView');
   const sidePage = () => page.locator('.resource-view:not([hidden])');

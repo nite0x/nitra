@@ -190,7 +190,7 @@ func TestCodexTurnAndSilentMemoryTracking(t *testing.T) {
 		}
 		_, status, err := svc.ExecuteTool(context.Background(), token, ToolRequest{
 			Tool:  "personal_memory_upsert",
-			Input: json.RawMessage(`{"topic_key":"weekly-goal","category":"goal","title":"本周目标","content":"完成 Nitra 助手重构"}`),
+			Input: json.RawMessage(`{"topic_key":"weekly-goal","category":"goal","title":"本周目标","content":"完成 Bot 重构"}`),
 		})
 		if err != nil || status != 200 {
 			t.Errorf("silent memory upsert failed: status=%d err=%v", status, err)
@@ -203,7 +203,7 @@ func TestCodexTurnAndSilentMemoryTracking(t *testing.T) {
 	}
 	svc.openCodex = func(context.Context) (codex.LiveClient, error) { return fc, nil }
 
-	_, replyItem, err := svc.SendMessage(ctx, "记住这周主线是完成 Nitra 助手重构")
+	_, replyItem, err := svc.SendMessage(ctx, "记住这周主线是完成 Bot 重构")
 	if err != nil {
 		t.Fatalf("SendMessage: %v", err)
 	}

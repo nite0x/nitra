@@ -36,7 +36,8 @@ ${readFileSync(master, 'utf8').trim()}
   cpSync(path.join(temporary, 'icon.png'), path.join(root, 'web/nitra.png'));
   cpSync(path.join(temporary, 'icon.ico'), path.join(root, 'web/nitra.ico'));
   cpSync(master, path.join(root, 'desktop/nitra.svg'));
-  console.log('Exported Nitra web, Windows, macOS and Linux icons from web/nitra.svg');
+  cpSync(master, path.join(root, 'website/assets/nitra.svg'));
+  console.log('Exported Nitra website, web, Windows, macOS and Linux icons from web/nitra.svg');
 } finally {
   rmSync(temporary, { recursive: true, force: true });
 }

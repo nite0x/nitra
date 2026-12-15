@@ -291,10 +291,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let builder = builder.decorations(false).visible(false);
             #[cfg(target_os = "macos")]
             let builder = {
-                // Keep AppKit's buttons in the sidebar's fixed 36-point control row.
+                // Center the native group in the 76pt rail and the 36pt header.
+                // Tao positions the close button by its left edge and adds y to
+                // the native title bar height. AppKit keeps its bottom offset.
+                let card_inset = 6.0;
+                let lights_x = card_inset + (76.0 - 54.0) / 2.0;
+                let lights_y = card_inset + 36.0 / 2.0 - 2.0;
                 builder.title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
-                    .traffic_light_position(tauri::LogicalPosition::new(7.0, 16.0))
+                    .traffic_light_position(tauri::LogicalPosition::new(lights_x, lights_y))
             };
             let window = builder
                 .on_permission_request(|view, kind| {

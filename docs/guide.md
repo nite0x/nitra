@@ -71,7 +71,7 @@ The Git panel supports fetching branches, branch creation and switching, fast-fo
 
 Switching branches and pulling require the relevant working-directory checks to pass. A branch checked out by another worktree cannot be checked out again. A divergent branch is not silently force-updated. Shared directories can affect several conversations. Confirm the shared-directory warning when switching branches and stop any active runs using the directory first.
 
-Change previews cover working-tree changes, untracked files and staged changes. They are read-only and subject to size and file-type limits: untracked text previews are limited to 512 KiB, and Git diffs to 256 KiB. Use an editor for larger or binary files.
+Change previews cover working-tree changes, untracked files and staged changes. They are read-only and subject to size and file-type limits: HTML reports can be up to 10 MiB, other untracked text files up to 512 KiB, and Git diffs up to 256 KiB. HTML previews show static content and embedded images. On a local Mac, use the file toolbar to reveal the selected file in Finder or open it with the default application even if the preview fails. Use an editor for larger or binary files.
 
 Project actions open the selected working directory in a terminal, VS Code or IntelliJ IDEA. Install the tool first. On Windows, WSL editor actions use the appropriate WSL path. An unavailable directory reports an error.
 
@@ -113,9 +113,9 @@ Desktop installations with Engram Core make project memory available to managed 
 
 In a conversation with write access to its primary directory, start a message with `Remember:` or `/remember` followed by one fact or decision. For example, send `Remember: the release marker is TUNDRAK8X73.` and check that the `memory_save` tool returns an ID. Start a separate conversation for the same project and ask `What is this project's release marker? Search project memory.` Check that `memory_search` returns the same ID. Read-only directory bindings and Plan mode support search. A save applies to one explicit message, and Nitra reuses that message's operation ID on retry.
 
-### Nitra Assistant
+### Bot
 
-Open **Nitra Assistant** from the top of the primary sidebar navigation (or press **Alt+Shift+Y**). Unlike ordinary project or unbound conversations, Nitra Assistant is a single persistent personal development assistant with a continuous timeline across projects, worktrees, conversations, tasks and cached issues.
+Open **Bot** from the top of the primary sidebar navigation (or press **Alt+Shift+Y**). Unlike ordinary project or unbound conversations, Bot is a single persistent personal development assistant with a continuous timeline across projects, worktrees, conversations, tasks and cached issues.
 
 - **Configurable engine**: Switch between **Codex**, **Antigravity** and **Cursor** (and choose a model) from the assistant header at any time. Changing engines or starting a **New topic** rolls the underlying native thread segment cleanly while preserving the timeline and personal memories.
 - **Built-in workspace MCP tools**: Nitra runs a turn-scoped `yolu_assistant` MCP server (`nitra-backend --mcp --assistant`) providing read-only workspace inspection (`list_projects`, `get_project`, `list_sessions`, `get_session_summary`, `search_conversations`, `list_tasks`, `get_task`, `list_issues`) and personal memory tools. Click project, worktree, conversation or task links in replies to open them directly in Nitra.
@@ -169,7 +169,9 @@ Conversation management includes renaming, local pinning, native Codex archive/r
 
 ## Navigation, panes and embedded terminals
 
-Use the shared conversation navigator to open Projects, Issues, Tasks or Settings. Search and group by project, or switch to Recent to see the latest conversations across environments. On narrow windows, open the navigator from the header. Conversations support recursive horizontal and vertical split panes (up to six panes by default).
+On wide screens, collapse the sidebar to a full-height rail or drag its right edge to the left. Drag that edge back out to expand. To float the toolbar, drag the dotted grip in the middle of the rail into the workspace. Drop near the left edge to float there, or hold against the edge until a full-height preview appears and release to pin. Press Escape to cancel. You can also right-click the toolbar or rail and choose **Pin to left** or **Float toolbar**. The sidebar remembers the last collapsed mode and expanded width.
+
+Use **All features** beside **Nitra Assistant** to open Projects, Issues or Tasks. Settings stays in the footer. Search and group by project, or switch to Recent to see the latest conversations across environments. On narrow windows, open the navigator from the header. Conversations support recursive horizontal and vertical split panes (up to six panes by default).
 
 The new-conversation entry also offers a terminal mode. Choose an available directory and an installed shell or CLI, such as Codex, Claude Code, Gemini CLI or OpenCode, or supply a custom executable and JSON argument array. These tools use their own authentication and permission prompts. When resuming a managed conversation in the native Codex terminal, confirm that native Codex will control access. The selected directory and conversation history remain available.
 
@@ -177,7 +179,7 @@ Switching pages or closing a terminal view leaves its process running. Reconnect
 
 ### Run center
 
-Open **Run center** below Tasks in the local sidebar. The badge counts items awaiting your input. The list groups pending and failed items first. Select an item to inspect its overview, logs, execution steps or file changes where available. On narrow screens use **Back to list** to return to the selected row. It shows the local runtime's latest active or recently cached turn per conversation, active task runs, terminals and tracked processes. Choose a pending item to return to its conversation for approval or input. Status notifications reflect changes observed while the app is open. **While away** compares snapshots when this tab becomes visible again. Short runs between refreshes can be missed.
+Open **Run center** beside **All features** in a local environment. The number counts running items. Orange indicates pending attention and red takes priority for failures. Hover for counts. The list groups pending and failed items first. Select an item to inspect its overview, logs, execution steps or file changes where available. On narrow screens use **Back to list** to return to the selected row. It shows the local runtime's latest active or recently cached turn per conversation, active task runs, terminals and tracked processes. Choose a pending item to return to its conversation for approval or input. Status notifications reflect changes observed while the app is open. **While away** compares snapshots when this tab becomes visible again. Short runs between refreshes can be missed.
 
 Use the tree or map to inspect reported child agents, tool steps and listening ports. The activity bars show seconds with conversation updates over the past minute. Comparison starts with up to six visible agent runs selected. Use the checkboxes to compare two to six runs by duration, commands, failures and reported file edits. Select a column title to return to its details. Edit totals count reported operations and can differ from the final Git diff.
 
@@ -185,9 +187,11 @@ Select a run to search and filter its latest available output (up to 32 KiB), pa
 
 ### Background tasks
 
+In **Run center**, the **Background tasks** group shows running tracked processes and conversation terminals, even when the conversation is idle or the process has no listening port. Use the **Background tasks** filter to include exited entries. Select a tracked process to inspect its PID, view available logs, open its conversation or stop tracking it. **Untrack** leaves the process running.
+
 On macOS and Linux, managed local Codex turns receive instructions to report the PID when starting a long-running background service or job. A successful live shell command ending in `& echo "NITRA_BACKGROUND_PID=$!"` can register the process directly in its conversation. The same detection works for local ACP agents that report the command and result, including `& echo $!` with just the PID on stdout. Nitra checks the process owner, start time and working directory against the conversation before saving it. History replay never registers processes. If the agent does not report a PID, or the process changes directories outside the conversation, use manual tracking.
 
-Expand **Background tasks** above the composer in a local conversation to see its running terminals. Open a disconnected terminal to reconnect. On macOS and Linux, enter the PID of an existing process owned by your user and optionally give it a name. Choose **Track process** to save a read-only reference in that conversation. Untracking leaves the process running. Nitra checks the PID, start time and executable on refresh. Exited entries stay visible until you untrack them.
+In a local conversation, **Background tasks** appears above the composer when there are running terminals or tracked processes. Open a disconnected terminal to reconnect. On macOS and Linux, choose **More conversation actions → Track process**, then enter the PID of an existing process owned by your user and optionally give it a name. Choose **Track process** to save a read-only reference in that conversation. Untracking leaves the process running. Nitra checks the PID, start time and executable on refresh. Exited entries stay visible until you untrack them.
 
 If stdout or stderr is redirected to a user-owned regular `.log` file at registration, **Logs** shows the latest 32 KiB. When the final line is JSON with integer `advanced` and `batch_size` fields, the tray also shows batch progress. If the file is replaced, untrack and register the running process again to detect its new output. The tray refreshes every three seconds while expanded and every fifteen seconds while collapsed.
 

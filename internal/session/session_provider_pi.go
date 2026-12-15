@@ -160,6 +160,7 @@ func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.Laun
 	var client pi.RPCClient
 	var state pi.State
 	var prior []HistoryEntry
+	reducer := newPiLiveReducer()
 	if initial != nil && initial.client != nil {
 		client = initial.client
 		state = initial.state
@@ -168,7 +169,7 @@ func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.Laun
 		if path, err := pi.FindSessionFile(a.piSessionsDir(), run.session); err == nil && path != "" {
 			sessionRef = path
 			if parsed, err := pi.ReadSessionFile(path); err == nil {
-				prior = piEntriesFromSession(parsed, false)
+				prior = reducer.loadHistory(parsed)
 			}
 		}
 		var err error
@@ -198,7 +199,6 @@ func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.Laun
 	}
 	chatCtx := buildPiChatContext(plan, state, run.settings)
 
-	reducer := newPiLiveReducer()
 	reducer.startTurn(prompt.text, prompt.images)
 	stopping := false
 	run.change(func(s *ChatState) {

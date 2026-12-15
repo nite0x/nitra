@@ -1,8 +1,8 @@
 import {uiText} from "@/shared/i18n"
-import {useEffect, useRef, useState} from "react"
+import {useEffect, useMemo, useRef, useState} from "react"
 import {flushSync} from "react-dom"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
-import {ChevronDown, ChevronRight, CodeXml, Folder, FolderOpen, PanelRightOpen, RefreshCw} from "lucide-react"
+import {ChevronDown, ChevronRight, CodeXml, ExternalLink, Folder, FolderOpen, PanelRightOpen, RefreshCw} from "lucide-react"
 import {FileTypeIcon} from "@/shared/ui/file-type-icon"
 import {FileContextMenu, type FileAction} from "./file-context-menu"
 import {FileSplit} from "./split"
@@ -40,8 +40,8 @@ function Preview({ preview, split, id, markdown }: { preview: FilePreview; split
     let active = true
     let dispose: (() => void) | undefined
     setError("")
-    // Partial patches may be invalid; show their bounded output as plain text.
-    if (preview.truncated || !preview.format || preview.format === "text") {
+    // Avoid syntax highlighting large embedded assets and incomplete patches.
+    if (preview.text.length > 512 * 1024 || preview.truncated || !preview.format || preview.format === "text") {
       container.textContent = preview.text
       return () => { container.replaceChildren() }
     }
@@ -75,22 +75,41 @@ function ImagePreview({ preview, id }: { preview: FilePreview; id: string }) {
   </section>
 }
 
+function HtmlPreview({text, id, name}: {text: string; id: string; name: string}) {
+  const srcDoc = useMemo(() => {
+    // Parse inertly. srcdoc inherits the host style policy, even in an opaque sandbox.
+    const template = document.createElement("template")
+    template.innerHTML = text
+    for (const node of template.content.querySelectorAll("script,base,meta,link,iframe,object,embed")) node.remove()
+    for (const node of template.content.querySelectorAll("[href]")) {
+      if (!node.getAttribute("href")?.startsWith("#")) node.removeAttribute("href")
+    }
+    const nonce = document.querySelector<HTMLMetaElement>('meta[name="style-nonce"]')?.content
+    if (nonce) {
+      for (const style of template.content.querySelectorAll("style")) style.setAttribute("nonce", nonce)
+    }
+    return `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">${template.innerHTML}`
+  }, [text])
+  return <iframe id={id} title={name} className="min-h-0 w-full flex-1 border-0 bg-white" sandbox="" referrerPolicy="no-referrer" srcDoc={srcDoc} />
+}
+
 function FileContent({ preview, split, id }: { preview: FilePreview; split: boolean; id: string }) {
   const [view, setView] = useState<"preview" | "source">(preview.line ? "source" : "preview")
   const isMarkdown = preview.format === "file" && !preview.truncated && /\.md$/i.test(preview.name)
+  const isHtml = preview.format === "file" && !preview.truncated && /\.html?$/i.test(preview.name)
   const path = preview.path || preview.name
   return <>
     <div className="file-preview-header">
       <p className="file-preview-path" title={path}>{path}</p>
-      {isMarkdown && (
+      {(isMarkdown || isHtml) && (
         /* biome-ignore lint/a11y/useSemanticElements: These display-mode buttons form an action group, not a form fieldset. */
-        <div role="group" aria-label={uiText("Markdown 显示方式")} className="file-preview-modes">
+        <div role="group" aria-label={isHtml ? uiText("HTML 显示方式") : uiText("Markdown 显示方式")} className="file-preview-modes">
           <Button type="button" variant={view === "preview" ? "secondary" : "ghost"} size="xs" aria-pressed={view === "preview"} onClick={() => setView("preview")}>{uiText("预览")}</Button>
           <Button type="button" variant={view === "source" ? "secondary" : "ghost"} size="xs" aria-pressed={view === "source"} onClick={() => setView("source")}>{uiText("源码")}</Button>
         </div>
       )}
     </div>
-    {preview.format === "image" ? <ImagePreview preview={preview} id={id} /> : <Preview preview={preview} split={split} id={id} markdown={isMarkdown && view === "preview"} />}
+    {isHtml && view === "preview" ? <HtmlPreview text={preview.text} name={preview.name} id={id} /> : preview.format === "image" ? <ImagePreview preview={preview} id={id} /> : <Preview preview={preview} split={split} id={id} markdown={isMarkdown && view === "preview"} />}
   </>
 }
 
@@ -99,6 +118,11 @@ function DirectoryTree({ directory = "", selected, choose, request, endpoint, en
 }) {
   const [data, setData] = useState<Directory>()
   const [error, setError] = useState("")
+  const selectedRow = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const row = selectedRow.current
+    if (data && selected && row) row.scrollIntoView?.({block: "nearest", inline: "nearest"})
+  }, [data, selected])
   const [expanded, setExpanded] = useState<string[]>([])
   useEffect(() => {
     const segments = selected.split("/").slice(0, -1)
@@ -118,7 +142,7 @@ function DirectoryTree({ directory = "", selected, choose, request, endpoint, en
   if (error) return <p role="alert">{error}</p>
   if (!data) return <p role="status" className="quiet">{uiText("正在读取目录…")}</p>
   return <ul className="browser-tree">{data.entries.map(entry => <li key={entry.path}>
-    <Button type="button" variant={selected === entry.path ? "secondary" : "ghost"} className="browser-tree-entry aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary justify-start text-left font-normal [&&]:pl-[var(--tree-indent)]" style={{ "--tree-indent": `${8 + depth * 16}px` } as React.CSSProperties}
+    <Button ref={selected === entry.path ? selectedRow : undefined} type="button" variant={selected === entry.path ? "secondary" : "ghost"} className="browser-tree-entry aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary justify-start text-left font-normal [&&]:pl-[var(--tree-indent)]" style={{ "--tree-indent": `${8 + depth * 16}px` } as React.CSSProperties}
       disabled={entry.symlink} title={entry.symlink ? uiText("{0} · 符号链接请在 IDE 中打开", entry.path) : entry.path}
       aria-expanded={entry.directory ? expanded.includes(entry.path) : undefined} aria-pressed={entry.directory ? undefined : selected === entry.path}
       data-change-file={entry.directory ? undefined : entry.path}
@@ -129,7 +153,12 @@ function DirectoryTree({ directory = "", selected, choose, request, endpoint, en
   </li>)}{!data.entries.length && <li className="quiet">{uiText("空目录")}</li>}{data.truncated && <li role="status">{uiText("目录超过 5000 项，请在 IDE 中查看完整列表。")}</li>}</ul>
 }
 
-export function FileBrowser({ project, session, binding, git = !!project, path, environment, request, idPrefix = "changes", initialMode = "working", reference, onSelectFile, onOpenInPane }: BrowserProps) {
+export function FileBrowser({ project, session, binding, git = !!project, path, environment, request, idPrefix = "changes", initialMode = "working", reference: inputReference, onSelectFile, onOpenInPane }: BrowserProps) {
+  const reference = useMemo(() => {
+    if (!inputReference) return undefined
+    // Match directory entries without resolving traversal or changing absolute paths.
+    return {...inputReference, path: inputReference.path.replace(/^(?:\.\/+)+/, "")}
+  }, [inputReference])
   const [mode, setMode] = useState(reference?.mode || (reference ? "all" : git ? initialMode : "all"))
   const [files, setFiles] = useState<ChangedFile[]>([])
   const [selected, setSelected] = useState(reference?.path || "")
@@ -142,21 +171,24 @@ export function FileBrowser({ project, session, binding, git = !!project, path, 
   const [refresh, setRefresh] = useState(0)
   const [split, setSplit] = useState(true)
   const [branch, setBranch] = useState("")
-  const fileAction = useRef<AbortController | null>(null)
-  useEffect(() => () => fileAction.current?.abort(), [])
+  const fileAction = useRef(new Map<FileAction, AbortController>())
+  useEffect(() => {
+    const actions = fileAction.current
+    return () => { for (const action of actions.values()) action.abort() }
+  }, [])
   const canOpenFile = environment === "local" && !!(session || project) &&
     document.querySelector<HTMLMetaElement>('meta[name="host-file-actions"]')?.content === "finder"
   const openFile = (file: string, action: FileAction) => {
-    if (fileAction.current) return
+    if (fileAction.current.has(action)) return
     const abort = new AbortController()
-    fileAction.current = abort
+    fileAction.current.set(action, abort)
     setFileActionError("")
     void request("/api/files/open", {
       method: "POST", environment, signal: abort.signal,
       body: JSON.stringify({...(session ? {session} : {project}), path, file, action}),
     }).catch(error => {
       if (!abort.signal.aborted) setFileActionError(error instanceof Error ? error.message : String(error))
-    }).finally(() => { fileAction.current = null })
+    }).finally(() => { fileAction.current.delete(action) })
   }
   const selectedRef = useRef(selected)
   selectedRef.current = selected
@@ -223,6 +255,10 @@ export function FileBrowser({ project, session, binding, git = !!project, path, 
     </NativeSelect></div>
       <div className="changes-control-field" hidden={mode === "all"}><label htmlFor={`${idPrefix}Layout`}>{uiText("差异布局")}</label><NativeSelect size="sm" className="border-0 shadow-none text-xs hover:bg-accent" id={`${idPrefix}Layout`} value={split ? "split" : "unified"} onChange={event => setSplit(event.target.value === "split")} disabled={mode === "all"}><Option value="split">{uiText("并排")}</Option><Option value="unified">{uiText("统一")}</Option></NativeSelect></div>
       <div className="changes-control-actions">
+        {canOpenFile && selected && <>
+          <IconButton size="icon-sm" label={uiText("在访达中显示")} onClick={() => openFile(selected, "reveal")}><FolderOpen aria-hidden="true" /></IconButton>
+          <IconButton size="icon-sm" label={uiText("用默认应用打开")} onClick={() => openFile(selected, "open")}><ExternalLink aria-hidden="true" /></IconButton>
+        </>}
         <IconButton size="icon-sm" label={uiText("刷新")} id={`${idPrefix}Refresh`} onClick={() => setRefresh(value => value + 1)}><RefreshCw aria-hidden="true" /></IconButton>
         {project && <IconButton size="icon-sm" label={uiText("在 VS Code 中打开 ↗")} data-action="project-open-vscode" data-id={project} data-path={path}><CodeXml aria-hidden="true" /></IconButton>}
         {onOpenInPane && <IconButton size="icon-sm" label={uiText("在面板中打开")} onClick={() => onOpenInPane({path: selected || undefined, line: reference?.path === selected ? reference.line : undefined, mode})}><PanelRightOpen aria-hidden="true" /></IconButton>}

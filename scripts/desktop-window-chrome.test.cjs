@@ -5,7 +5,7 @@ const {JSDOM} = require('jsdom');
 const source = platform => `${readFileSync('src-tauri/src/window-chrome.js', 'utf8')}(${JSON.stringify(platform)});`;
 
 function setup(platform = 'macos', invoke = () => Promise.resolve()) {
-  const dom = new JSDOM('<header class="page-heading"><span>空白</span><button><svg></svg></button><a>链接</a><input><span contenteditable="true">编辑</span></header>', {url:'http://127.0.0.1:12345/', runScripts:'outside-only'});
+  const dom = new JSDOM('<header class="page-heading"><span>空白</span><button><svg></svg></button><a>链接</a><input><span contenteditable="true">编辑</span></header>', {url:'http://127.0.0.1:12345/', runScripts:'outside-only', pretendToBeVisual:true});
   const calls = [];
   const requests = [];
   dom.window.__TAURI_INTERNALS__ = {invoke: (command, args) => {calls.push(command); requests.push({command,args}); return invoke(command,args);}};
@@ -237,6 +237,7 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
   const {dom,doc,requests} = setup('windows');
   try {
     dom.window.eval(readFileSync('web/ui/page-layout.js', 'utf8') + '\nwindow.WorkHubLayout = WorkHubLayout;');
+    dom.window.ResizeObserver = class {observe() {} disconnect() {}};
     const controls = doc.getElementById('workhubWindowControls');
     const actions = doc.querySelector('.workhub-window-actions');
     const navigated = [], drafts = [], toggles = [];
@@ -255,20 +256,20 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     assert.equal(doc.querySelector('.codex-quota-trigger'), null);
     assert(controls.querySelector('[data-view="assistant"] img[src="/nitra.svg"]'));
     const navigation = controls.querySelector('.window-destinations');
-    const destinations = [...navigation.querySelectorAll('button')];
-    assert.deepEqual(destinations.map(button => button.dataset.view), ['assistant','projects','issues','tasks']);
-    assert(destinations.every(button => button.querySelector('svg,img') && button.getAttribute('aria-label') && button.querySelector('.window-nav-label')?.textContent));
-    assert.equal(navigation.querySelector('[aria-current="page"]').dataset.view, 'projects');
-    destinations[2].click();
-    assert.deepEqual(navigated, ['issues']);
+    assert.equal(navigation.querySelectorAll('button').length, 2);
+    assert(controls.querySelector('.window-header-leading .window-functions-slot'));
+    const assistant = navigation.querySelector('[data-view="assistant"]');
+    assert.equal(assistant.getAttribute('aria-label'), 'Nitra 助手');
+    assistant.click();
+    assert.deepEqual(navigated, ['assistant']);
     const settingsButton = controls.querySelector('.window-sidebar-footer [data-view="settings"]');
     assert(settingsButton && settingsButton.querySelector('svg') && settingsButton.getAttribute('aria-label') === '设置');
     settingsButton.click();
-    assert.deepEqual(navigated, ['issues', 'settings']);
+    assert.deepEqual(navigated, ['assistant', 'settings']);
     render(true, 'settings');
     assert.equal(controls.querySelector('.window-sidebar-footer [data-view="settings"]').getAttribute('aria-current'), 'page');
     controls.querySelector('.window-sidebar-footer [data-view="settings"]').click();
-    assert.deepEqual(navigated, ['issues', 'settings', 'sessions']);
+    assert.deepEqual(navigated, ['assistant', 'settings', 'sessions']);
     render(true, 'projects');
     doc.querySelector('.window-conversation-actions button[aria-label="新建对话"]').click();
     assert.deepEqual(drafts,['current']);
@@ -329,7 +330,7 @@ test('Windows iframe dragging uses the host without mounting controls or a nativ
 });
 
 for (const platform of ['macos','windows']) test(`native chrome reuses the shared header without duplicate controls (${platform})`, () => {
-  const dom = new JSDOM('<header class="workhub-window-drag"><div id="workhubWindowControls"><button id="sharedSearch">Search</button></div></header>',{url:'http://localhost',runScripts:'outside-only'});
+  const dom = new JSDOM('<header class="workhub-window-drag"><div id="workhubWindowControls"><button id="sharedSearch">Search</button></div></header>',{url:'http://localhost',runScripts:'outside-only', pretendToBeVisual:true});
   try {
     dom.window.__TAURI_INTERNALS__ = {invoke:() => Promise.resolve(false)};
     dom.window.eval(source(platform));

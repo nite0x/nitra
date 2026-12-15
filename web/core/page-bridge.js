@@ -35,7 +35,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       environment, cwd:projectCreate.dataset.path, target:{project_id:projectCreate.dataset.id},
     } : view ? defaultConversationDirectory({...view,creationDirectory:view.directory || ''}) : null;
     const keepFilters = view && !projectCreate;
-    post('workhub:page-open',{create:true,placement,snapshot:{route:'/sessions',environment:directory?.environment || environment,title:uiText(creatingNitraAssistant ? "Nitra 助手" : "新建对话"),terminal:{projectID:directory?.target?.project_id,cwd:directory?.cwd},conversation:{scope,directory:keepFilters ? view.directory || '' : '',creationDirectory:directory?.key || '',environmentFilter:keepFilters ? view.environmentFilter || '' : '',selected:null,creating:true,creatingNitraAssistant,pane:'detail'}}});
+    post('workhub:page-open',{create:true,placement,snapshot:{route:'/sessions',environment:directory?.environment || environment,title:uiText(creatingNitraAssistant ? "Bot" : "新建对话"),terminal:{projectID:directory?.target?.project_id,cwd:directory?.cwd},conversation:{scope,directory:keepFilters ? view.directory || '' : '',creationDirectory:directory?.key || '',environmentFilter:keepFilters ? view.environmentFilter || '' : '',selected:null,creating:true,creatingNitraAssistant,pane:'detail'}}});
   }
   function createConversation(placement, environment) {
     if (disposed || restoring || sessionReadOnly || state.busy || placement === 'split' && !canSplit) return;
@@ -62,7 +62,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const project = state.projects.find(item => item.id === state.selectedProject);
     const draftTitle = view?.creating ? window.WorkHubAssistant?.draftTitle?.() || '' : '';
     const detailTitle = /^\/(tasks|issues)\/[\w-]+(?:\?[^#]*)?$/.test(route) ? $(state.view === 'tasks' ? '#tasksHeading' : '#issuesHeading')?.textContent : '';
-    const title = detailTitle || (view ? view.creating ? draftTitle ? uiText("草稿：{0}", draftTitle) : uiText(view.creatingNitraAssistant ? "Nitra 助手" : "新建对话") : session?.name || conversationScopeName(view.scope) : state.view === 'assistant' ? uiText("Nitra 助手") : state.view === 'projects' && projectDetailOpen ? project?.name || uiText("项目") : state.view === 'settings' ? uiText("设置") : state.view === 'issues' ? 'Issues' : state.view === 'tasks' ? uiText("任务") : state.view === 'projects' ? uiText("项目") : uiText("对话"));
+    const title = detailTitle || (view ? view.creating ? draftTitle ? uiText("草稿：{0}", draftTitle) : uiText(view.creatingNitraAssistant ? "Bot" : "新建对话") : session?.name || conversationScopeName(view.scope) : state.view === 'assistant' ? uiText("Bot") : state.view === 'projects' && projectDetailOpen ? project?.name || uiText("项目") : state.view === 'settings' ? uiText("设置") : state.view === 'issues' ? 'Issues' : state.view === 'tasks' ? uiText("任务") : state.view === 'projects' ? uiText("项目") : uiText("对话"));
     const sessionEnvironment = session?.environment_id || activeEnvironment;
     const sessionContext = session ? window.WorkHubUI.conversationContext(session.cwd, conversationOverview(sessionEnvironment), session.primary_project_id) : null;
     return {

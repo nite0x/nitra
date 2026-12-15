@@ -45,7 +45,7 @@ func TestManagedCodexGuidanceRefreshesWithoutDirectoryApprovalInstructions(t *te
 				if strings.Contains(instructions, "申请额外目录") || strings.Contains(instructions, "获得授权后再操作") {
 					t.Errorf("%s: still requires directory approval: %q", method, instructions)
 				}
-				if tt.assistant && !strings.Contains(instructions, "Nitra Assistant") {
+				if tt.assistant && !strings.Contains(instructions, "You are Bot") {
 					t.Errorf("%s: missing assistant guidance: %q", method, instructions)
 				}
 				if tt.permission == "full" {

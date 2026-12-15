@@ -29,7 +29,7 @@ Before changing product UI, read [the shared UI guidelines](docs/ui-guidelines.m
 
 ## Brand reference
 
-Before creating logos, icons, diagrams or brand artwork, read the [Nitra brand reference](docs/brand/nitra/README.md) and use the approved reference image and the `web/nitra.svg` vector master. Preserve the recognizable antler-shaped Y silhouette. Do not put Chinese text in the logo; use only `Nitra` for the English wordmark and center it visually against the symbol. The default colors are deep teal and mint. After editing the master, run `npm run brand:icons` to synchronize platform assets. Compatibility rules for historical data, protocols and installation identities are documented in `docs/brand/nitra/migration.md`.
+Before creating logos, icons, diagrams or brand artwork, read the [Nitra brand reference](docs/brand/nitra/README.md) and use the approved reference image and the `web/nitra.svg` vector master. Preserve the recognizable rounded N silhouette with a four-point star above the right stroke. Do not put Chinese text in the logo; use only `Nitra` for the English wordmark and center it visually against the symbol. The application icon uses a white mark on a black rounded square. After editing the master, run `npm run brand:icons` to synchronize platform assets. Compatibility rules for historical data, protocols and installation identities are documented in `docs/brand/nitra/migration.md`.
 
 ## Documentation language
 

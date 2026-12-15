@@ -85,7 +85,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} keeps long-thr
     return {id:anchor.dataset.chatMessageId, offset:anchor.getBoundingClientRect().top - top};
   });
   const savedPosition = await readingPosition();
-  await page.locator('.window-nav-item[data-view="projects"]').click();
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="projects"]').click();
   const resource = page.locator('#workspaceMainView');
   await expect(resource.getByText('Browser fixture', {exact:true}).first()).toBeVisible();
   await row(second).click();

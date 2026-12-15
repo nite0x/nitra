@@ -1807,7 +1807,7 @@ test("inline source paths open the adjacent reader at their line while commands 
   buttons.find(b=>b.textContent==='src/app.ts:42')!.click();await tick();
   assert.equal(references[0].path,'src/app.ts');assert.equal(references[0].line,42);
   buttons.find(b=>b.textContent==='README.md')!.click();await tick();
-  assert.equal(references[1].path,'README.md');assert.equal(references[1].line,1);
+  assert.equal(references[1].path,'README.md');assert.equal(references[1].line,undefined);
   assert.equal(h.w.document.querySelector('pre .chat-file-reference'),null);
   const explicit=h.w.document.querySelector<HTMLAnchorElement>('.aui-md a')!;
   assert.equal(explicit.querySelector('.chat-file-reference'),null);

@@ -5,6 +5,11 @@ const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const root = path.join(__dirname, '../web');
 
+// The host subtracts tokenized gutters from the logical tree percentages.
+function logicalPercent(value) {
+  return Number(value.match(/([\d.]+)%/)[1]);
+}
+
 function harness(t, hash = '#/projects', {desktop = false, listWidth, width = 1800, height = 1000, savedLayout, bootstrapLayout} = {}) {
   let html = fs.readFileSync(path.join(root,'app.html'),'utf8');
   if (bootstrapLayout) html = html.replace('__PANE_LAYOUT__', bootstrapLayout.replaceAll('"', '&quot;'));
@@ -75,7 +80,9 @@ function harness(t, hash = '#/projects', {desktop = false, listWidth, width = 18
     },
   };
   const requests = [];
-  w.fetch = async (...args) => {requests.push(args); return new Response(String(args[0]).includes('/files?') ? JSON.stringify(String(args[0]).includes('file=') ? {text:'Fixture file',format:'text'} : {entries:[],truncated:false}) : '{}');};
+  w.fetch = async (...args) => {requests.push(args);
+    if (String(args[0]).includes('/changes?')) return Response.json({files:[], branch:'main'});
+    return new Response(String(args[0]).includes('/files?') ? JSON.stringify(String(args[0]).includes('file=') ? {text:'Fixture file',format:'text'} : {entries:[],truncated:false}) : '{}');};
   for (const file of ['ui/browser-runtime.js','core/conversation-list-width.js','core/page-host.js']) w.eval(fs.readFileSync(path.join(root,file),'utf8'));
   const pagesEl = w.document.getElementById('workspacePages');
   pagesEl.getBoundingClientRect = () => ({left:0, top:0, right:w.innerWidth, bottom:w.innerHeight, width:w.innerWidth, height:w.innerHeight});
@@ -96,6 +103,17 @@ function harness(t, hash = '#/projects', {desktop = false, listWidth, width = 18
     get workspace(){return callbacks.has(main())?main():null;},get mainView(){return main();},nav,
     last:el=>renders.get(el)?.at(-1),renders};
 }
+test('collapsing the last group and reopening one refreshes the sidebar controls', t => {
+  const h = harness(t, '#/sessions');
+  h.settle();
+  const navigation = h.callbacks.get(h.nav());
+  for (const expanded of [true, false, true]) {
+    h.sidebar.canCollapseAllGroups = expanded;
+    navigation.onCollapsibleStateChange(expanded);
+    assert.equal(h.chrome.at(-1).props.canCollapseGroups, expanded);
+  }
+});
+
 const conversation = id => ({route:'/sessions',environment:'local',title:id,conversation:{scope:{kind:'all'},selected:id,pane:'detail'}});
 const open = (h,snapshot,placement) => {
   h.callbacks.get(h.nav()).onOpenPage({snapshot,placement,target:'main'});
@@ -494,8 +512,8 @@ for (const width of [1800, 760]) test(`sidebar collapse retains navigation, read
   }
   assert.equal(h.chrome.at(-1).props.sidebarExpanded, false);
   assert.equal(nav.hidden, true);
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '44px');
-  assert.equal(h.w.document.querySelector('.workspace-shared-list-resize').hidden, true);
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), width > 760 ? '52px' : '0px');
+  assert.equal(h.w.document.querySelector('.workspace-shared-list-resize').hidden, width <= 760);
   assert(reader.isConnected && !reader.hidden);
   h.chrome.at(-1).props.toggleSidebar();
   assert.equal(h.chrome.at(-1).props.sidebarExpanded, true);
@@ -511,30 +529,30 @@ test('macOS reserves its native buttons when the sidebar narrows or collapses', 
   const list = h.splitters.find(options => options.handle.className === 'workspace-shared-list-resize');
   list.resize(240);
   list.commit();
-  // Local navigation includes the 30px Run dock. Remote navigation omits it.
+  // The local Run center shares the toolbar row without changing its height.
   open(h,{...conversation('remote-reader'),environment:'remote'});
   list.resize(240);
   list.commit();
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '168px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '72px');
   open(h,{...conversation('local-reader'),environment:'local'});
   list.resize(240);
   list.commit();
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '198px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '72px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '40px');
   h.chrome.at(-1).props.toggleSidebar();
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '84px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '76px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '36px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '0px');
   h.chrome.at(-1).props.toggleSidebar();
   Object.defineProperty(h.w, 'innerWidth', {value: 220, configurable: true});
   h.w.dispatchEvent(new h.w.Event('resize'));
   h.chrome.at(-1).props.toggleSidebar();
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '198px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '72px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '40px');
 });
 
-test('persistent Nitra Assistant opens as a primary workspace destination via route and Alt+Shift+Y', t => {
-  const h = harness(t, '#/assistant', {desktop:true});
+for (const desktop of [false,true]) test(`Bot opens via route and Alt+Shift+Y (desktop=${desktop})`, t => {
+  const h = harness(t, '#/assistant', {desktop});
   assert.equal(h.w.document.getElementById('workspaceAssistant'), null);
   assert.equal(h.w.location.hash,'#/assistant');
   assert.equal(h.workspace, h.mainView);
@@ -758,10 +776,10 @@ test('recursive pane splitting opens new conversation drafts directly, inherits 
   assert.equal(h.w.document.querySelector('.pane-layout-empty'), null);
   h.ready(splitDraft);
   assert.equal(first, firstDoc);
-  assert.equal(parseFloat(first.style.left), 0);
-  assert.equal(parseFloat(first.style.width), 50);
-  assert.equal(parseFloat(splitDraft.style.left), 50);
-  assert.equal(parseFloat(splitDraft.style.width), 50);
+  assert.equal(logicalPercent(first.style.left), 0);
+  assert.equal(logicalPercent(first.style.width), 50);
+  assert.equal(logicalPercent(splitDraft.style.left), 50);
+  assert.equal(logicalPercent(splitDraft.style.width), 50);
   const draftRestore = h.last(splitDraft).snapshot;
   assert.equal(draftRestore.conversation.creating, true);
   assert.equal(draftRestore.conversation.scope.id, 'app');
@@ -783,10 +801,10 @@ test('recursive pane splitting opens new conversation drafts directly, inherits 
   const third = h.pages().find(f => f !== h.workspace && !h.readySet.has(f));
   h.ready(third);
   assert.equal(first, firstDoc);
-  assert.equal(parseFloat(splitDraft.style.top), 0);
-  assert.equal(parseFloat(splitDraft.style.height), 50);
-  assert.equal(parseFloat(third.style.top), 50);
-  assert.equal(parseFloat(third.style.height), 50);
+  assert.equal(logicalPercent(splitDraft.style.top), 0);
+  assert.equal(logicalPercent(splitDraft.style.height), 50);
+  assert.equal(logicalPercent(third.style.top), 50);
+  assert.equal(logicalPercent(third.style.height), 50);
   const defaultDraft = h.last(third).snapshot;
   assert.equal(defaultDraft.conversation.creating, true);
   assert.equal(defaultDraft.conversation.scope.kind, 'all');
@@ -822,7 +840,7 @@ test('pane drag-and-drop moves and swaps panes without remounting roots and Esca
   assert.equal(h.w.document.querySelector('.pane-layout-drop-preview')?.dataset.zone, 'center');
   h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown', {key: 'Escape', cancelable: true}));
   assert.equal(h.w.document.querySelector('.pane-layout-drop-preview'), null);
-  assert.equal(parseFloat(first.style.left), 0);
+  assert.equal(logicalPercent(first.style.left), 0);
 
   // Drag first onto bottom of second and commit -> vertical split, no remounts
   h.callbacks.get(first).onPaneDrag({phase: 'start'});
@@ -831,10 +849,10 @@ test('pane drag-and-drop moves and swaps panes without remounting roots and Esca
   h.callbacks.get(first).onPaneDrag({phase: 'end'});
   assert.equal(first, firstDoc);
   assert.equal(second, secondDoc);
-  assert.equal(parseFloat(second.style.top), 0);
-  assert.equal(parseFloat(second.style.height), 50);
-  assert.equal(parseFloat(first.style.top), 50);
-  assert.equal(parseFloat(first.style.height), 50);
+  assert.equal(logicalPercent(second.style.top), 0);
+  assert.equal(logicalPercent(second.style.height), 50);
+  assert.equal(logicalPercent(first.style.top), 50);
+  assert.equal(logicalPercent(first.style.height), 50);
 });
 
 test('pane keyboard shortcuts handle split, directional focus, maximize/restore and close', t => {
@@ -899,8 +917,8 @@ test('persisted layout restores across restart, migrates legacy 3-column state, 
   for (const frame of h.pages()) h.ready(frame);
   const restored = visible(h);
   assert.equal(restored.length, 2);
-  assert.equal(parseFloat(restored[0].style.height), 35);
-  assert.equal(parseFloat(restored[1].style.height), 65);
+  assert.equal(logicalPercent(restored[0].style.height), 35);
+  assert.equal(logicalPercent(restored[1].style.height), 65);
   assert.equal(restored[1].dataset.focused, 'true');
 
   // Narrow/short -> wide recovery preserves custom 35/65 ratio and blocks phantom drag in compact mode
@@ -914,7 +932,7 @@ test('persisted layout restores across restart, migrates legacy 3-column state, 
   Object.defineProperty(h.w, 'innerHeight', {value: 1000, configurable: true});
   h.w.dispatchEvent(new h.w.Event('resize'));
   assert.equal(visible(h).length, 2);
-  assert.equal(parseFloat(restored[0].style.height), 35);
+  assert.equal(logicalPercent(restored[0].style.height), 35);
   assert.equal(restored[0], doc0);
   assert.equal(restored[1], doc1);
 
@@ -1062,8 +1080,8 @@ test('sidebar drag-to-split lays out multi-pane groups and moving a conversation
   h.callbacks.get(h.nav()).onConversationDrag({phase: 'end', clientX: 900, clientY: 920});
   assert.equal(visible(h).length, 2);
   assert.ok(visible(h).includes(third) && visible(h).includes(first));
-  assert.equal(parseFloat(third.style.top), 0);
-  assert.equal(parseFloat(first.style.top), 50);
+  assert.equal(logicalPercent(third.style.top), 0);
+  assert.equal(logicalPercent(first.style.top), 50);
   assert.equal(h.w.document.querySelectorAll('.pane-layout-divider[data-direction="vertical"]').length, 1);
 
   // Clicking 'two' now opens 'two' as a standalone single pane because its former group dissolved.
@@ -1074,8 +1092,8 @@ test('sidebar drag-to-split lays out multi-pane groups and moving a conversation
   h.callbacks.get(h.nav()).onSelectConversation(conversation('three'));
   assert.equal(visible(h).length, 2);
   assert.ok(visible(h).includes(third) && visible(h).includes(first));
-  assert.equal(parseFloat(third.style.top), 0);
-  assert.equal(parseFloat(first.style.top), 50);
+  assert.equal(logicalPercent(third.style.top), 0);
+  assert.equal(logicalPercent(first.style.top), 50);
   assert.equal(h.w.document.querySelectorAll('.pane-layout-divider[data-direction="vertical"]').length, 1);
 });
 

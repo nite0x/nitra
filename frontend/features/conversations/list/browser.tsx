@@ -1,7 +1,7 @@
 import {uiText, uiLocale} from "@/shared/i18n"
 import {ConversationCreationIntro} from "@/shared/ui/conversation-surface"
 import {ShortcutBadge} from "@/shared/ui/resource-icons"
-import {Search, ArrowLeft, LayoutDashboard, X, ChevronUp, Pin, GitBranch, Cloud, RotateCw, Folder, FolderOpen, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, SquarePen, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
+import {Search, ArrowLeft, LayoutDashboard, X, ChevronUp, Pin, GitBranch, RotateCw, Folder, FolderOpen, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, SquarePen, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {ListCreateButton, ListFilter, ListSearch} from "@/shared/ui/list-controls"
 import {Button} from "@/shared/ui/primitives/button"
@@ -134,22 +134,19 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
     const cloud = s.provider === "codex-cloud"
     const agent = s.yolu_assistant ? "nitra-assistant" : cloud ? "codex-cloud" : s.provider === "cursor" || s.provider === "agy" || s.provider === "opencode" || s.provider === "pi" ? s.provider : "codex"
     const collection = row?.group.collection
-    const isRecentSection = collection === "recent"
     const showProject = !collection && directoryContext && !!s.context?.project
     const showProjectDirectory = collection === "project" && !!s.cwd && conversationPathKey(s.cwd) !== conversationPathKey(row?.group.projectPath || "")
     const showPath = collection === "independent" || showProjectDirectory || !collection && showDirectory && directoryContext && !s.context?.project
     const environmentName = sidebarMode && s.environment_id === "local" ? undefined : s.environment_name
     const isSpecificCloudGroup = collection === "cloud" && row?.group.key !== "codex-cloud"
     const location = cloud ? [collection === "cloud" ? "" : "Codex Cloud", isSpecificCloudGroup ? "" : (s.cloud_environment || s.cwd)].filter(Boolean).join(" · ") : environmentName
-    const showEnvironment = !isRecentSection && !!location && !row?.group.environmentName
+    const showEnvironment = !!location && !row?.group.environmentName
     const isParallel = parallel && parallelSessions.includes(s.browser_key || s.id)
     const general = isGeneralConversationDirectory(s.cwd)
     const directory = general ? uiText("普通对话") : s.cwd.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() || s.cwd
     const branch = s.context?.branch || ""
     const differentBranch = !!branch && branch !== s.context?.mainBranch
     const showBranch = collection === "project" && differentBranch
-    const showRecentCloud = isRecentSection && cloud
-    const showRecentBranch = isRecentSection && !cloud && (s.context?.kind === "Worktree" || differentBranch)
     const branchMatch = search ? branch.toLowerCase().indexOf(search) : -1
     const pathMatch = search ? s.cwd.toLowerCase().indexOf(search) : -1
     const matchValue = branchMatch >= 0 ? branch : s.cwd
@@ -159,13 +156,11 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
     const date = s.updated_at ? new Date(s.updated_at * 1000) : null
     const dateLabel = date ? date >= today ? date.toLocaleTimeString(uiLocale(), {hour: "2-digit", minute: "2-digit", hour12: false}) : date >= yesterday ? uiText("昨天") : date.toLocaleDateString(uiLocale(), {year: date.getFullYear() !== today.getFullYear() ? "numeric" : undefined, month: "numeric", day: "numeric"}) : ""
     const timestamp = <time className="session-browser-item-time" title={date?.toLocaleString(uiLocale(), {hour12: false})} dateTime={date?.toISOString()}>{dateLabel}</time>
-    return <li key={key} className={parallel ? "parallel-list-item" : undefined}><button type="button" className="session-browser-item" data-conversation-list-row={row?.key} data-conversation-session={onSelect || projectAction ? undefined : key} data-action={projectAction ? "project-conversations" : undefined} data-id={projectAction || undefined} data-session={projectAction ? s.id : undefined} data-detail-focus={projectAction ? `session:${s.id}` : undefined} onClick={onSelect ? () => onSelect(key) : undefined} data-conversation-terminal={s.terminal ? s.id : undefined} data-environment={s.environment_id} data-parallel-member={isParallel || undefined} aria-pressed={selected === key} aria-description={isParallel ? uiText("已并列") : undefined} title={[s.name || uiText("未命名对话"), isRecentSection && row?.projectName, location, !general && s.cwd, s.context?.branch, isParallel && uiText("已并列")].filter(Boolean).join("\n")}>
+    return <li key={key} className={parallel ? "parallel-list-item" : undefined}><button type="button" className="session-browser-item" data-conversation-list-row={row?.key} data-conversation-session={onSelect || projectAction ? undefined : key} data-action={projectAction ? "project-conversations" : undefined} data-id={projectAction || undefined} data-session={projectAction ? s.id : undefined} data-detail-focus={projectAction ? `session:${s.id}` : undefined} onClick={onSelect ? () => onSelect(key) : undefined} data-conversation-terminal={s.terminal ? s.id : undefined} data-environment={s.environment_id} data-parallel-member={isParallel || undefined} aria-pressed={selected === key} aria-description={isParallel ? uiText("已并列") : undefined} title={[s.name || uiText("未命名对话"), location, !general && s.cwd, s.context?.branch, isParallel && uiText("已并列")].filter(Boolean).join("\n")}>
       <span className="session-browser-item-heading">
         {s.terminal ? <span className="sr-only">{uiText("终端")}</span> : <AgentIcon agent={agent} className="session-browser-item-agent" />}
         <span className="session-browser-item-title" title={s.name || uiText("未命名对话")}>{s.name || uiText("未命名对话")}</span>
         <span className="session-browser-item-trailing">
-          {showRecentCloud && <span className="session-browser-item-badge" aria-hidden="true" title={location || "Codex Cloud"}><Cloud aria-hidden="true" /></span>}
-          {showRecentBranch && <span className="session-browser-item-badge session-browser-item-badge-worktree" aria-hidden="true" title={branch || s.context?.kind}><GitBranch aria-hidden="true" /></span>}
           <span className="session-browser-item-status" data-session-indicators={s.terminal ? undefined : s.id} data-environment={s.environment_id}
             data-state={rowError ? "failed" : state} role="img" aria-label={status?.label} title={status?.label} hidden={!status}>
             {StatusIcon && <StatusIcon aria-hidden="true" />}
@@ -180,7 +175,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
       </span> : sidebarMode === "recent" ? <span className="session-browser-item-meta">
         {!cloud && <span className="session-browser-item-directory" title={!general && s.cwd || undefined}><MiddleTruncate text={row?.projectName || directory || uiText("未选择项目")} /></span>}
         {showEnvironment && <span className="session-browser-environment" title={location}>{location}</span>}
-      </span> : !isRecentSection && (showProject || showPath || showBranch || showEnvironment) && <span className="session-browser-item-meta">
+      </span> : (showProject || showPath || showBranch || showEnvironment) && <span className="session-browser-item-meta">
         {showBranch && <span className="session-browser-item-branch" title={branch}><GitBranch aria-hidden="true" /><MiddleTruncate text={branch} /></span>}
         {showProject && <span className="session-browser-item-project" title={`${s.cwd}${s.context?.branch ? `\n${s.context.branch}` : ""}`}>
           <span>{s.context?.project}</span>{differentBranch && <span className="session-browser-item-branch"><GitBranch aria-hidden="true" /><MiddleTruncate text={branch} /></span>}
@@ -205,11 +200,10 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
     return <div className="session-browser-groups session-browser-workspaces">{sectionList.map(({group, rows}) => {
       const environmentName = sidebarMode && group.environment === "local" ? undefined : group.environmentName
       const collection = !!group.collection
-      const isRecentSection = group.collection === "recent"
       const sortable = group.collection === "project" && canReorderProjects
       const reorderHint = group.collection === "project" ? uiText("拖动标题排序或拖到面板新建对话；Alt 加上、下方向键排序") : ""
       const countLabel = uiText("{0} 个对话", group.total)
-      const collapsedStatus = group.collapsed && !isRecentSection
+      const collapsedStatus = group.collapsed
         ? group.waiting ? {state: "waiting", label: uiText("有对话待确认"), icon: CircleHelp, className: "session-workspace-status"}
         : group.running ? {state: "running", label: uiText("有对话正在运行"), icon: LoaderCircle, className: "session-workspace-running"}
         : group.failed ? {state: "failed", label: uiText("有对话本轮未完成"), icon: CircleAlert, className: "session-workspace-status"}
@@ -220,12 +214,11 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
       const description = [
         group.collapsed && group.containsSelection && group.collection === "project" && uiText("当前对话所在项目"),
         collapsedStatus?.label,
-        collection && !isRecentSection && countLabel,
+        collection && countLabel,
         reorderHint,
       ].filter(Boolean).join(" · ")
-      const count = !isRecentSection && <span className={collection ? "session-workspace-count session-collection-count" : "session-workspace-count"} title={countLabel}>{group.total}</span>
       const usesDefaultFolder = group.collection === "project" && (!group.icon?.icon || group.icon.icon === "folder" || group.icon.icon === "auto")
-      const sectionElement = <section className={isRecentSection ? "session-browser-group session-recent-group" : "session-browser-group"} key={group.key} data-conversation-group={group.key} data-collection={group.collection} aria-label={[group.name, environmentName].filter(Boolean).join(" · ") || undefined}>
+      const sectionElement = <section className="session-browser-group" key={group.key} data-conversation-group={group.key} data-collection={group.collection} aria-label={[group.name, environmentName].filter(Boolean).join(" · ") || undefined}>
       {rows.filter(row => row.kind === "group").map(row => <h3 className={collection ? "session-workspace-heading session-collection-heading" : "session-workspace-heading"} key={row.key}>
         <button type="button" data-conversation-group-toggle={group.key} data-conversation-list-row={row.key} aria-expanded={!group.collapsed}
           data-project-reorder={sortable ? "" : undefined} aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
@@ -241,14 +234,14 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
             : group.identity ? <ShortcutBadge name={group.iconName || group.name} identity={group.identity} appearance={group.icon} /> : <Folder className="session-collection-fallback-icon" aria-hidden="true" />)}
           <span className="session-workspace-name">{group.name}</span>
           {environmentName && <small>{environmentName}</small>}
-          {(collapsedStatus || count) && <span className="session-collection-trailing">
+          <span className="session-collection-trailing">
             {collapsedStatus && (collapsedStatus.state === "unread"
               ? <span className="session-workspace-unread session-browser-unread-dot" aria-hidden="true" title={collapsedStatus.label} />
               : <span className={`${collapsedStatus.className} session-browser-item-status`} data-state={collapsedStatus.state} aria-hidden="true" title={collapsedStatus.label}>
                   {CollapsedIcon && <CollapsedIcon aria-hidden="true" />}
                 </span>)}
-            {count}
-          </span>}
+            <span className={collection ? "session-workspace-count session-collection-count" : "session-workspace-count"} title={countLabel}>{group.total}</span>
+          </span>
         </button>
         {collection && (group.href || group.collection !== "cloud") && <span className="session-collection-actions">
           {group.href && <Button asChild variant="ghost" size="icon-sm" className="session-collection-details transition-colors">

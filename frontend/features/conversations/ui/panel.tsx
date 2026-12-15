@@ -37,7 +37,7 @@ import {HistoryFeedback, HistoryUnavailable} from "./history-feedback"
 import {TerminalCreationTools} from "./terminal-launcher"
 
 function ConversationDraftTitle({controller}: {controller: ChatController}) {
-  const title = uiText(controller.isNitraAssistant() ? "Nitra 助手" : "新建对话");
+  const title = uiText(controller.isNitraAssistant() ? "Bot" : "新建对话");
   return <span title={title}>{title}</span>;
 }
 
@@ -230,7 +230,7 @@ const ChatRunIndicator = memo(function ChatRunIndicator({controller, portal}: {c
     : state.chat.status === "starting" ? "starting"
     : state.chat.busy ? "running" : "sending";
   const labels = {stopping: uiText("正在停止…"), waiting: uiText("等待你的确认"), starting: uiText("正在连接…"), running: state.chat.external ? uiText("Codex 正在运行…") : uiText("进行中…"), sending: uiText("正在发送…")};
-  return <div className="chat-run-status"><ConversationRunIndicator status={status} label={labels[status]} />{state.chat.notice && <ConversationNotice message={state.chat.notice} portal={portal} />}</div>;
+  return <div className="chat-run-status" data-running={status === "running" && !state.chat.external ? true : undefined}><ConversationRunIndicator status={status} label={labels[status]} />{state.chat.notice && <ConversationNotice message={state.chat.notice} portal={portal} />}</div>;
 });
 
 function ApprovalCard({approval, controller}: {approval: Approval; controller: ChatController}) {
@@ -280,6 +280,7 @@ export function ChatPanel({controller}: {controller: ChatController}) {
   const editorRef = useRef<SessionEditor>(null);
 
   const panel = useRef<HTMLElement>(null);
+  const [trackProcess, setTrackProcess] = useState<() => void>();
   const [searchOpen, setSearchOpen] = useState(false);
   const [terminalMode, setTerminalMode] = useState(false);
   const [terminalLaunching, setTerminalLaunching] = useState(false);
@@ -424,7 +425,7 @@ export function ChatPanel({controller}: {controller: ChatController}) {
             {!readOnly && state.session && controller.options.newConversation && <TooltipIconButton tooltip={uiText("新建对话")} aria-label={uiText("新建对话")} onClick={controller.options.newConversation}><PlusIcon /></TooltipIconButton>}
             {!cloud && !assistantDraft && !showDirectoryPicker && workingDetails}
             {!cloud && (controller.options.pane ? <TooltipIconButton aria-label={uiText("文件")} tooltip={uiText("文件")} disabled={!path} onClick={controller.options.pane.files}><Files /></TooltipIconButton> : <ChatFileToggle />)}
-            <ChatSessionMenu editorRef={editorRef} controller={controller} portal={panel} onSearch={() => setSearchOpen(true)} />
+            <ChatSessionMenu onTrack={trackProcess} editorRef={editorRef} controller={controller} portal={panel} onSearch={() => setSearchOpen(true)} />
             <ParallelPaneControls controller={controller} />
         </>}
         context={!assistantDraft && cloud ? <span className="chat-workspace-project">{"Codex Cloud" + (state.session?.cloud_environment ? " · " + state.session.cloud_environment : "")}</span> : undefined}>
@@ -446,7 +447,7 @@ export function ChatPanel({controller}: {controller: ChatController}) {
           {activeTerminalMode && <TerminalCreationTools controller={controller} projectId={directories.target.project_id} cwd={directories.target.cwd} disabled={state.submitting} onBusyChange={setTerminalLaunching} />}
           {!activeTerminalMode && state.cloudEnvironment !== undefined && <CloudEnvironmentField controller={controller} selected={state.cloudEnvironment} disabled={state.submitting} />}
         </ConversationCreationSetup>,
-        composerStatus: !readOnly && !activeTerminalMode && <>{!cloud && !occupied && !question && !state.session?.archived && <ComposerMenu editorRef={editorRef} panel={panel} controller={controller} directories={directories} path={path} />}{!cloud && state.session && !state.session.archived && <><ConversationQueue controller={controller} send={directories.send}/>{controller.options.environment === "local" && <BackgroundTray key={state.session.id} session={state.session.id} controller={controller}/>}</>}<div className="chat-composer-status">{feedback}<ChatRunIndicator controller={controller} portal={panel} /></div><ChatProviderPicker controller={controller} onSelect={focusComposer} /></>, components: chatComponents,
+        composerStatus: !readOnly && !activeTerminalMode && <>{!cloud && !occupied && !question && !state.session?.archived && <ComposerMenu editorRef={editorRef} panel={panel} controller={controller} directories={directories} path={path} />}{!cloud && state.session && !state.session.archived && <><ConversationQueue controller={controller} send={directories.send}/>{controller.options.environment === "local" && <BackgroundTray setTrackProcess={setTrackProcess} key={state.session.id} session={state.session.id} controller={controller}/>}</>}<div className="chat-composer-status">{feedback}<ChatRunIndicator controller={controller} portal={panel} /></div><ChatProviderPicker controller={controller} onSelect={focusComposer} /></>, components: chatComponents,
         autoFocus: !!controller.options.focusComposer && !readOnly && !activeTerminalMode && !state.session && !document.documentElement.hasAttribute("data-workspace-inactive"), readOnly,
         composer: occupied || activeTerminalMode ? null : question ? <QuestionComposer key={questionDraftKey(question, state.chat.id)} approval={question} controller={controller} /> : undefined,
         composerControls: cloud || activeTerminalMode ? undefined : <ChatControls controller={controller} portal={panel} managedDirectories={directories.managed} />,

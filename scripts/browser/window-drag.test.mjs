@@ -94,9 +94,11 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
     const textRight = localTextRight;
     assert(textRight < title.x + title.width - 12, 'Fixture title leaves real blank space within its element');
     const beforeEmptyTitle = await commands();
-    await page.mouse.move((textRight + title.x + title.width) / 2, title.y + 6);
+    const dragY = Math.min(19, title.y + 6);
+    assert(dragY >= title.y, 'The title intersects the native top 20px band');
+    await page.mouse.move((textRight + title.x + title.width) / 2, dragY);
     await expect(first.locator('.chat-panel-title')).toHaveCSS('cursor', 'default');
-    await page.mouse.click((textRight + title.x + title.width) / 2, title.y + 6);
+    await page.mouse.click((textRight + title.x + title.width) / 2, dragY);
     assert.equal(await commands(), beforeEmptyTitle + 1, 'Blank space inside the title element can drag the window');
     await page.mouse.move((textRight + title.x + title.width) / 2, title.y + title.height - 2);
     await expect(first.locator('.chat-panel-title')).toHaveCSS('cursor', 'grab');

@@ -4,11 +4,9 @@ import type {ShortcutIcon} from "@/shared/ui/resource-icons"
 import {conversationStatusMatches} from "@/entities/conversations/status"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 
-type CollectionKind = "project" | "independent" | "cloud" | "nitra-assistant" | "recent"
+type CollectionKind = "project" | "independent" | "cloud" | "nitra-assistant"
 export const projectConversationPreview = 5
 export const projectConversationStep = 5
-export const recentConversationPreview = 5
-export const recentConversationWindowMs = 24 * 60 * 60 * 1000
 
 export interface ConversationGroup {
   key: string
@@ -45,9 +43,7 @@ interface TreeOptions {
   collapsed: string[]
   filtered: boolean
   recent?: boolean
-  showRecent?: boolean
   showNitraAssistant?: boolean
-  now?: number
   navigator?: {
     directories: NavigatorDirectory[]
     projectOrder?: string[]
@@ -137,29 +133,6 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     }
   }
   if (options.navigator) {
-    if (options.showRecent && !options.filtered && visibleSessions.length) {
-      const sorted = [...visibleSessions].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
-      const cutoffSeconds = (options.now ?? Date.now()) / 1000 - recentConversationWindowMs / 1000
-      const isActiveRecent = (session: Session) =>
-        conversationStatusMatches(session, "running") ||
-        conversationStatusMatches(session, "waiting") ||
-        conversationStatusMatches(session, "unread") ||
-        !!session.terminal?.attached
-      const recentSet = new Set(sorted.filter(isActiveRecent))
-      for (const session of sorted) {
-        if (recentSet.size >= recentConversationPreview) break
-        if ((session.updated_at || 0) >= cutoffSeconds) recentSet.add(session)
-      }
-      const recentSessions = sorted.filter(session => recentSet.has(session))
-      if (recentSessions.length) {
-        const key = "recent"
-        groups.set(key, {group: {
-          key, name: uiText("最近对话"), collection: "recent", environment: "",
-          containsSelection: recentSessions.some(isHighlighted),
-          collapsed: false, total: recentSessions.length, shown: recentSessions.length, showContext: false,
-        }, sessions: recentSessions})
-      }
-    }
     for (const key of conversationProjectOrder(directories, options.navigator.projectOrder)) {
       const project = projectGroups.get(key)
       if (project) groups.set(key, project)
@@ -191,21 +164,13 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     appendCloudGroups(session => sessionIdentity(session) === options.selected)
   }
   const rows: ConversationTreeRow[] = []
-  const revealed = options.reveal && [...groups.values()].find(({group, sessions}) =>
-    group.collection !== "recent" && sessions.some(session => sessionIdentity(session) === options.reveal))
+  const revealed = options.reveal && [...groups.values()].find(({sessions}) =>
+    sessions.some(session => sessionIdentity(session) === options.reveal))
   for (const { group, sessions } of groups.values()) {
-    const isRecent = group.collection === "recent"
     group.running = sessions.some(session => conversationStatusMatches(session, "running"))
     group.waiting = sessions.some(session => conversationStatusMatches(session, "waiting"))
     group.failed = sessions.some(session => session.chat_status === "failed" || !!session.error)
     group.unread = sessions.some(session => conversationStatusMatches(session, "unread"))
-    if (isRecent) {
-      group.total = sessions.length
-      group.shown = sessions.length
-      group.showContext = false
-      for (const session of sessions) rows.push({ key: JSON.stringify(["session", group.key, sessionIdentity(session)]), kind: "session", group, session, projectName: session.context?.project })
-      continue
-    }
     if (revealed && revealed.group === group) group.collapsed = false
     const limit = options.limits[group.key] || projectConversationPreview
     const preview = new Set(sessions.filter(session => {

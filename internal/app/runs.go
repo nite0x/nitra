@@ -11,14 +11,16 @@ import (
 
 type liveRun struct {
 	session.RunOverview
-	Kind     string `json:"kind"`
-	PID      int    `json:"pid,omitempty"`
-	Ports    []int  `json:"ports,omitempty"`
-	Task     string `json:"task,omitempty"`
-	Attached bool   `json:"attached,omitempty"`
-	HasLog   bool   `json:"has_log,omitempty"`
-	LogError bool   `json:"log_error,omitempty"`
-	ExitCode *int   `json:"exit_code,omitempty"`
+	SessionName string `json:"session_name,omitempty"`
+	CanUntrack  bool   `json:"can_untrack,omitempty"`
+	Kind        string `json:"kind"`
+	PID         int    `json:"pid,omitempty"`
+	Ports       []int  `json:"ports,omitempty"`
+	Task        string `json:"task,omitempty"`
+	Attached    bool   `json:"attached,omitempty"`
+	HasLog      bool   `json:"has_log,omitempty"`
+	LogError    bool   `json:"log_error,omitempty"`
+	ExitCode    *int   `json:"exit_code,omitempty"`
 }
 
 func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +89,7 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		list = append(list, x)
 	}
-	rows, err := db.QueryContext(ctx, `SELECT b.id,b.session_id,b.pid,b.started,b.executable,b.title,b.log_path,b.file_key,s.cwd FROM background_tracks b JOIN sessions s ON s.id=b.session_id ORDER BY b.started DESC`)
+	rows, err := db.QueryContext(ctx, `SELECT b.id,b.session_id,b.pid,b.started,b.executable,b.title,b.log_path,b.file_key,s.cwd,s.name FROM background_tracks b JOIN sessions s ON s.id=b.session_id ORDER BY b.started DESC`)
 	if err != nil {
 		httpx.DbError(w, err)
 		return
@@ -96,8 +98,8 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	var tracks []backgroundTrack
 	for rows.Next() {
 		var t backgroundTrack
-		x := liveRun{Kind: "process"}
-		if err := rows.Scan(&t.ID, &x.Session, &t.PID, &t.Started, &t.executable, &t.Title, &t.Log, &t.fileKey, &x.Cwd); err != nil {
+		x := liveRun{Kind: "process", CanUntrack: canTrackProcesses && !a.Execution.ReadOnlySessions}
+		if err := rows.Scan(&t.ID, &x.Session, &t.PID, &t.Started, &t.executable, &t.Title, &t.Log, &t.fileKey, &x.Cwd, &x.SessionName); err != nil {
 			httpx.DbError(w, err)
 			return
 		}

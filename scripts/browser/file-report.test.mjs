@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {mkdir,readFile,truncate,writeFile} from 'node:fs/promises';
+import {chromium,expect} from '@playwright/test';
+import {startBrowserApp} from '../fixtures/browser-app.mjs';
+
+for (const entry of ['browser','desktop-chrome']) test(`${entry} opens a large HTML report from a relative chat link`, {timeout:60000}, async t => {
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
+  t.after(() => app.close());
+  const file = 'bin/qa/index.html';
+  const target = path.join(app.repository,file);
+  await mkdir(path.dirname(target),{recursive:true});
+  await writeFile(target,'<!doctype html><style>h1{color:red}</style><h1>Report content</h1><script>document.body.remove()</script><!--'+'x'.repeat(750*1024)+'-->');
+  const {session} = await app.request('/api/sessions/new','POST',{project_id:app.project.id,cwd:app.repository,text:'[preview-report]',request_id:'report',allow_shared:true});
+  const browser = await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
+  if(entry==='desktop-chrome') await page.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("windows");'});
+  const actions = [];
+  await page.route('**/api/files/open',async route => {
+    actions.push(route.request().postDataJSON());
+    await route.fulfill({json:{ok:true}});
+  });
+  await page.goto(app.url);
+  await page.locator('meta[name="host-file-actions"]').evaluate(meta => {meta.content='finder';});
+  await page.locator(`[data-conversation-session="${session.id}"]`).first().click();
+  await page.getByText('Report',{exact:true}).first().click();
+  const panel = page.locator('#workspaceRightPanel');
+  await expect(panel.locator(`[data-change-file="${file}"]`)).toHaveAttribute('aria-pressed','true');
+  await expect(panel.frameLocator('iframe').locator('h1')).toHaveCSS('color','rgb(255, 0, 0)');
+  await panel.getByRole('button',{name:'源码'}).click();
+  await expect(panel.locator('.changes-text')).toContainText('<h1>Report content</h1>');
+  await page.setViewportSize({width:760,height:900});
+  await panel.getByRole('button',{name:'预览',exact:true}).click();
+  await expect(panel.frameLocator('iframe').locator('h1')).toBeVisible();
+  await truncate(target,10*1024*1024+1);
+  await panel.locator('.changes-control-actions').getByRole('button',{name:'刷新'}).click();
+  await expect(panel.getByRole('alert')).toContainText('10 MiB');
+  await expect(panel.locator(`[data-change-file="${file}"]`)).toHaveAttribute('aria-pressed','true');
+  await panel.getByRole('button',{name:'在访达中显示'}).click();
+  await expect.poll(()=>actions.length).toBe(1);
+  await panel.getByRole('button',{name:'用默认应用打开'}).click();
+  await expect.poll(()=>actions.map(a=>[a.file,a.action])).toEqual([[file,'reveal'],[file,'open']]);
+});

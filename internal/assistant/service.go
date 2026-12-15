@@ -236,11 +236,11 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		return TimelineItem{}, TimelineItem{}, errors.New("Nitra 助手正在关闭")
+		return TimelineItem{}, TimelineItem{}, errors.New("Bot 正在关闭")
 	}
 	if s.run != nil {
 		s.mu.Unlock()
-		return TimelineItem{}, TimelineItem{}, errors.New("Nitra 助手正在处理上一条消息，请稍候")
+		return TimelineItem{}, TimelineItem{}, errors.New("Bot 正在处理上一条消息，请稍候")
 	}
 	s.mu.Unlock()
 
@@ -249,7 +249,7 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 		return TimelineItem{}, TimelineItem{}, err
 	}
 	if len(s.MCPCommand) == 0 {
-		return TimelineItem{}, TimelineItem{}, errors.New("当前执行环境无法启动 Nitra 助手内置工具")
+		return TimelineItem{}, TimelineItem{}, errors.New("当前执行环境无法启动 Bot 内置工具")
 	}
 
 	seg, fresh, err := s.resolveSegment(ctx, profile)
@@ -289,7 +289,7 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 	if s.closed || s.run != nil {
 		s.mu.Unlock()
 		cancel()
-		return TimelineItem{}, TimelineItem{}, errors.New("Nitra 助手当前忙碌，请稍候")
+		return TimelineItem{}, TimelineItem{}, errors.New("Bot 当前忙碌，请稍候")
 	}
 	s.run = run
 	s.state.Busy = true
@@ -351,7 +351,7 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 	closed := s.closed
 	s.mu.Unlock()
 	if closed || !ok || grant == nil {
-		return nil, 403, errors.New("Nitra 助手工具授权已失效")
+		return nil, 403, errors.New("Bot 工具授权已失效")
 	}
 
 	switch req.Tool {
@@ -509,7 +509,7 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 		return map[string]any{"deleted_id": mem.ID, "title": mem.Title}, 200, nil
 
 	default:
-		return nil, 400, errors.New("未知的 Nitra 助手工具：" + req.Tool)
+		return nil, 400, errors.New("未知的 Bot 工具：" + req.Tool)
 	}
 }
 

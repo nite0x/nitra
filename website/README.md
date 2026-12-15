@@ -24,7 +24,7 @@ Deploy the generated `website/dist/` directory to a static host. No package inst
 - A gallery of real production-UI captures showing conversations, Git diffs, and the integrated terminal, with a keyboard-accessible screenshot switcher and enlarged view. The Mint palette is labeled as a development build; the data comes from isolated sample repositories. See [capture provenance](screenshots.md).
 - OS-specific package guidance linking to GitHub Releases, rather than assuming an artifact exists.
 - Keyboard-accessible tabs, native FAQ disclosures, reduced-motion support, and a copyable Git clone command.
-- The approved `web/nitra.svg` master is copied to `assets/nitra.svg`; synchronize this copy if the master changes.
+- Run `npm run brand:icons` from the repository root to sync `assets/nitra.svg` after editing `web/nitra.svg`.
 
 Product claims are based on the repository README and user guide. Release availability is determined by GitHub Releases. Keep repository documentation in English; the public page supports both interface languages.
 

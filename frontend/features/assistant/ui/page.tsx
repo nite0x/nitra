@@ -152,7 +152,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       setError("")
       context.onUnreadChange?.(data.profile.unread_count || 0)
     } catch (err) {
-      setError((err as Error).message || uiText("无法加载 Nitra 助手"))
+      setError((err as Error).message || uiText("无法加载 Bot"))
     } finally {
       setLoading(false)
     }
@@ -367,7 +367,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
         <header className="nitra-assistant-header">
           <div className="nitra-assistant-identity">
             <img src="/nitra.svg" alt="" width={18} height={18} className="nitra-assistant-logo" />
-            <h1 className="nitra-assistant-title">{uiText("Nitra 助手")}</h1>
+            <h1 className="nitra-assistant-title">{uiText("Bot")}</h1>
             <span className="nitra-assistant-status" data-state={busy ? "running" : live?.status === "failed" ? "failed" : "idle"}>
               {busy ? (
                 <>
@@ -386,7 +386,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                 value={currentProvider}
                 disabled={busy}
                 onChange={event => void handleProviderChange(event.target.value as AssistantProvider)}
-                aria-label={uiText("助手引擎")}
+                aria-label={uiText("Bot 引擎")}
               >
                 {PROVIDERS.map(p => (
                   <Option key={p.value} value={p.value}>
@@ -458,9 +458,9 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
             )}
 
             {loading ? (
-              <div className="nitra-assistant-empty-muted">{uiText("正在连接 Nitra 助手…")}</div>
+              <div className="nitra-assistant-empty-muted">{uiText("正在连接 Bot…")}</div>
             ) : items.length === 0 ? (
-              <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Nitra 助手")}>
+              <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Bot")}>
                 <div className="nitra-assistant-welcome-mark">
                   <img src="/nitra.svg" alt="" width={36} height={36} />
                 </div>
@@ -617,8 +617,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
               onChange={event => setDraft(event.target.value)}
               onKeyDown={handleKeyDown}
               rows={2}
-              placeholder={uiText("向 Nitra 助手询问项目进度、检索历史对话，或交代你的偏好与目标…")}
-              aria-label={uiText("发送给 Nitra 助手的消息")}
+              placeholder={uiText("向 Bot 询问项目进度、检索历史对话，或交代你的偏好与目标…")}
+              aria-label={uiText("发送给 Bot 的消息")}
             />
             <div className="nitra-assistant-composer-bar">
               <span className="nitra-assistant-composer-hint">

@@ -81,6 +81,9 @@ export function useChatReading(controller: ConversationReadingController, thread
     const record = () => {
       if (restoring || !initialized || !visible()) return;
       const bottom = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < 80;
+      // A scroll event from following the tail can arrive after the next
+      // message has grown the scroll range. Only an upward move can leave it.
+      if (controller.reading.bottom && !bottom && viewport.scrollTop >= controller.reading.top) return;
       const top = readingTop();
       const anchor = firstVisibleMessage(top);
       controller.reading = {top: viewport.scrollTop, bottom, anchor: anchor?.dataset.chatMessageId || "", offset: anchor ? anchor.getBoundingClientRect().top - top : 0, latest: bottom ? latestMessage() : controller.reading.latest};
@@ -97,6 +100,7 @@ export function useChatReading(controller: ConversationReadingController, thread
       const anchor = !saved.bottom && saved.anchor ? messages().byID.get(saved.anchor) : undefined;
       restoring = true;
       viewport.scrollTop = saved.bottom ? viewport.scrollHeight : anchor ? viewport.scrollTop + anchor.getBoundingClientRect().top - readingTop() - saved.offset : saved.top;
+      if (saved.bottom) saved.top = viewport.scrollTop;
       restoring = false;
       if (!controller.opening) {
         initialized = true;
@@ -192,7 +196,10 @@ export function useChatReading(controller: ConversationReadingController, thread
     const viewport = container.current?.querySelector<HTMLElement>('[data-slot="aui_thread-viewport"]');
     // Override any browser/CSS smooth animation: intermediate scroll events
     // must never turn an explicit latest request back into an old-message anchor.
-    if (viewport) viewport.scrollTo({top:viewport.scrollHeight, behavior:"instant"});
+    if (viewport) {
+      viewport.scrollTo({top:viewport.scrollHeight, behavior:"instant"});
+      controller.reading.top = viewport.scrollTop;
+    }
   };
   return {container, latest};
 }

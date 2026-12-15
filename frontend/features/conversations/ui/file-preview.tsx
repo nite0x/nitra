@@ -20,7 +20,7 @@ export function ChatFileProvider({controller, children}: PropsWithChildren<{cont
 
 export function ChatFileButton({reference, children}: PropsWithChildren<{reference: FileReference}>) {
   const links = useContext(LinkContext);
-  return <button type="button" className="chat-file-reference" title={uiText("打开 {0}:{1}", reference.path, reference.line)} disabled={!links} onClick={event => {event.preventDefault(); event.stopPropagation(); links?.open(reference);}}>{children}</button>;
+  return <button type="button" className="chat-file-reference" title={reference.line ? uiText("打开 {0}:{1}", reference.path, reference.line) : reference.path} disabled={!links} onClick={event => {event.preventDefault(); event.stopPropagation(); links?.open(reference);}}>{children}</button>;
 }
 
 export function ChatInlineCode({children, className, ...props}: HTMLAttributes<HTMLElement>) {
@@ -37,7 +37,7 @@ export function ChatMarkdownLink({href, children, title}: AnchorHTMLAttributes<H
   const project = links?.controller.isNitraAssistant() ? projectReference(href) : null;
   const openProject = links?.controller.options.openProject;
   if (href.startsWith("#/projects/") && !(project && openProject)) return <span>{children}</span>;
-  return <a href={file ? "#file-preview" : href} data-chat-project-link={project ? "" : undefined} title={title || (file ? `${file.path}:${file.line}` : undefined)} className="aui-md-a text-primary hover:text-primary/80 underline decoration-primary/40 hover:decoration-primary underline-offset-3 transition-colors" target={file || project ? undefined : "_blank"} rel="noopener noreferrer" onClick={event => {
+  return <a href={file ? "#file-preview" : href} data-chat-project-link={project ? "" : undefined} title={title || (file?.line ? `${file.path}:${file.line}` : file?.path)} className="aui-md-a text-primary hover:text-primary/80 underline decoration-primary/40 hover:decoration-primary underline-offset-3 transition-colors" target={file || project ? undefined : "_blank"} rel="noopener noreferrer" onClick={event => {
     event.preventDefault();
     if (!links) return;
     if (file) links.open(file);

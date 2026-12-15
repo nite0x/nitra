@@ -1,6 +1,4 @@
-/* Two surface levels: a quiet navigation frame around the product content.
-   Elevation is reserved for temporary overlays and the composer.
-   Loaded last on every page so it refines the per-feature stylesheets. */
+/* Shared chrome and overlay tokens. The retained workspace loads panels.css last. */
 :root {
   --nitra-pane-header-height: 36px;
   --nitra-pane-radius: 14px;
@@ -20,7 +18,6 @@
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--nitra-shadow-ink) 16%, transparent) transparent; }
 
 html[data-workhub-desktop] {
-  --workspace-pane-gap: 1px;
   --workspace-pane-inset: 0px;
   --workspace-pane-top-inset: var(--workspace-pane-inset);
   --workspace-list-heading-height: 34px;
@@ -65,9 +62,6 @@ html[data-workhub-desktop][data-workspace-page]:not([data-workspace-navigation])
 html[data-workhub-desktop][data-workspace-page]:not([data-workspace-navigation]) body,
 html[data-workhub-desktop] .workspace-page { background: var(--nitra-surface, #fff); }
 
-/* Product panes meet the navigator edge without a floating card frame. */
-body[data-workspace-conversations] .workspace-page,
-html[data-workhub-desktop] body[data-workspace-conversations] .workspace-page,
 html[data-workhub-desktop] .shell,
 html[data-workhub-desktop] .workspace-pane {
   border: 0;
@@ -80,11 +74,6 @@ html[data-workhub-desktop] .workspace-pane {
   border-radius: 0;
   background: var(--nitra-rail-canvas, var(--nitra-canvas));
   box-shadow: none;
-}
-body[data-workspace-conversations] .workspace-pages,
-html[data-workhub-desktop] body[data-workspace-conversations] .workspace-pages {
-  padding: 0;
-  background: var(--nitra-surface, #fff);
 }
 html[data-workhub-desktop] .shell main { background: var(--nitra-surface, #fff); }
 html[data-workhub-desktop] .workspace-pane { background: transparent; }
@@ -227,15 +216,15 @@ html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0;
   --navigator-start: 4px;
   --navigator-icon-column: 22px;
 }
-:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) :is(.session-sidebar-section-label, .session-recent-toggle, .session-collection-toggle) {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) :is(.session-sidebar-section-label, .session-collection-toggle) {
   padding-inline-start: var(--navigator-start);
 }
-:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) :is(.session-sidebar-section-label, .session-recent-toggle .session-workspace-name) {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-sidebar-section-label {
   color: var(--nitra-muted-ink);
   font-size: var(--nitra-font-size-label);
   font-weight: 500;
 }
-:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection]:not([data-collection="recent"]) {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection] {
   --navigator-child-indent: 8px;
 }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection] .session-browser-items {
@@ -251,6 +240,19 @@ html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0;
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-collection-toggle .shortcut-badge { width: 16px; height: 16px; border-radius: 0; }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-workspace-name { font-size: var(--nitra-font-size-compact); font-weight: 500; }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item { min-height: 30px; padding: var(--session-row-block-inset, 6px) var(--session-row-inset, 8px); border-radius: 7px; }
+/* The Codex PNG includes a white app tile. Clip to the blue mark, keeping the prompt intact. */
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) :is(.session-browser-item-agent, .session-collection-fallback-icon)[src="/agent-codex.png"] {
+  clip-path: polygon(
+    31% 33%, 34% 28%, 39% 24%, 45% 22%, 50% 22%, 56% 26%, 65% 26%,
+    70% 29%, 74% 34%, 75% 44%, 78% 49%, 78% 56%, 75% 62%, 68% 68%,
+    64% 75%, 58% 78%, 49% 78%, 44% 75%, 36% 75%, 30% 71%, 26% 65%,
+    25% 56%, 22% 51%, 22% 42%, 25% 37%
+  );
+}
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item:not(:hover, :focus-visible, [aria-pressed="true"]) .session-browser-item-agent {
+  filter: grayscale(1);
+  opacity: .65;
+}
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item-title { font-size: var(--nitra-font-size-compact); font-weight: 450; }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item-time { font-size: 11px; --session-time-muted-opacity: .75; }
 /* Shared 44px flush desktop pane header matching .conversation-surface-header. */
@@ -351,6 +353,10 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
 
 /* Only the top-right Windows page reserves space for native system buttons.
    The host updates this inset as panes and the resource workspace change. */
+/* Only the upper-left title shares the native 76px traffic-light inset. */
+.workspace-page[data-traffic-lights] :is(.conversation-surface-header.chat-panel-header,.resource-list-header,.resource-detail-header,.desktop-pane-header,.task-page-header,.page-heading,.rc-page-header) {
+  padding-inline-start: calc(76px - var(--workspace-navigation-width) + 4px);
+}
 html[data-workspace-native-controls] :is(.conversation-surface-header.chat-panel-header,.resource-list-header,.resource-detail-header,.desktop-pane-header,.task-page-header,.page-heading),
 .workspace-page[data-workspace-native-controls] :is(.conversation-surface-header.chat-panel-header,.resource-list-header,.resource-detail-header,.desktop-pane-header,.task-page-header,.page-heading) {
   padding-inline-end: calc(12px + var(--workspace-native-controls-inset,0px));

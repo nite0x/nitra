@@ -6,6 +6,11 @@
 .session-history-panel[data-assistant-ui] > :not(#assistantChatRoot) { display: none !important; }
 .session-history-panel[data-assistant-ui] #assistantChatRoot { display: flex; flex: 1; min-width: 0; }
 
+/* Standalone readers own their canvas. Hosted readers expose the panel beneath them. */
+.assistant-chat-scope, .assistant-chat-scope :is(.aui-thread-root, .aui-thread-viewport-footer) {
+  background: var(--reader-canvas, var(--background));
+}
+
 /* Inline registry styles use these aliases in addition to Tailwind utilities. */
 .assistant-chat-scope {
   container: chat-panel / inline-size;
@@ -95,6 +100,55 @@
 .chat-run-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .chat-run-indicator { display: flex; align-items: center; gap: 6px; min-height: 28px; color: var(--primary); font-size: var(--nitra-font-size-label); font-weight: 500; }
 .chat-run-indicator > svg { width: 14px; height: 14px; flex-shrink: 0; }
+.chat-run-track { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-composer-status:has(~ .aui-composer-root) .chat-run-status[data-running] .chat-run-indicator {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .chat-composer-status:has(~ .aui-composer-root):has(> .chat-run-status[data-running]:only-child > :only-child),
+  .chat-composer-status:has(~ .aui-composer-root) .chat-run-status[data-running]:has(> :only-child) {
+    display: contents;
+  }
+  .chat-composer-status:has(.chat-run-status[data-running]) ~ .aui-composer-root > .chat-run-track {
+    display: block;
+    position: absolute;
+    inset: -12px 18px auto;
+    height: 25px;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+    --glint: oklch(from var(--primary) 66% 0.15 h);
+    --wake: oklch(from var(--primary) 79% 0.12 calc(h - 20));
+    mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+  }
+  /* Adjacent copies keep the trailing light visible across the loop boundary. */
+  .chat-run-track::before,
+  .chat-run-track::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --tip: color-mix(in srgb, var(--primary) 55%, var(--glint));
+    --nose: calc(100% - 8px) center;
+    background:
+      radial-gradient(3px 2px at calc(100% - 9px) center, white, transparent),
+      radial-gradient(4px 4px at var(--nose), var(--tip) 70%, transparent),
+      radial-gradient(23px 4px at right, var(--tip) 12%, var(--glint) 45%, transparent) right 8px center / 23px 9px no-repeat,
+      radial-gradient(24px 10px at calc(100% - 24px) center, color-mix(in srgb, var(--wake) 60%, transparent), transparent),
+      radial-gradient(ellipse at right, var(--glint) 8%, var(--wake) 25%, transparent 70%) right 9px center / 29% 3px no-repeat,
+      radial-gradient(ellipse at center, color-mix(in srgb, var(--wake) 32%, transparent), transparent 70%) right center / 24% 18px no-repeat;
+    animation: chat-run-sweep 3.2s linear -0.6s infinite;
+  }
+  .chat-run-track::after { left: 100%; right: -100%; }
+}
+@keyframes chat-run-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
 .chat-feedback { padding: 2px 0; line-height: 1.5; overflow-wrap: anywhere; }
 .assistant-chat-scope > .chat-feedback { padding: 4px 20px 8px; }
 .chat-notice-trigger, .chat-notice-close { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 4px; border-radius: var(--nitra-chip-radius); color: var(--muted-foreground); font-size: var(--nitra-font-size-label); cursor: pointer; }

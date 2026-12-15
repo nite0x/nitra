@@ -115,7 +115,6 @@ export interface SidebarListDisplay {
   mode: "grouped" | "recent"
   icons: boolean
   counts: boolean
-  recent: boolean
 }
 export interface SettingsHost {
   context(): SettingsContext

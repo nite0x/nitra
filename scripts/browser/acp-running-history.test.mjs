@@ -28,6 +28,14 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} keeps ACP histo
   await expect(disclosure).toBeVisible();
   await expect(disclosure).not.toHaveAttribute('open','');
   await expect(pane.getByText('正在处理，暂未输出正文…')).toBeVisible();
+  const track = pane.locator('.chat-run-track');
+  await expect(track).toBeVisible();
+  await expect.poll(() => track.evaluate(el => getComputedStyle(el, '::before').animationName)).toBe('chat-run-sweep');
+  await expect(pane.locator('.chat-composer-status')).toHaveCSS('display','contents');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(track).toBeHidden();
+  await expect(pane.locator('.chat-run-indicator')).toHaveText('进行中…');
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await disclosure.locator('summary').click();
   await disclosure.getByRole('button',{name:'重试读取历史'}).click();
   await expect(disclosure).toHaveCount(0);
@@ -44,7 +52,9 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} keeps ACP histo
   await expect(patch).toContainText('+new value');
   await page.setViewportSize({width:760,height:860});
   await expect(patch).toBeVisible();
+  await expect(track).toBeVisible();
   await pane.getByRole('button',{name:'停止',exact:true}).click();
+  await expect(track).toBeHidden();
   await expect(pane.getByText('正在处理，暂未输出正文…')).toHaveCount(0);
 });
 

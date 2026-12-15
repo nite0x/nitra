@@ -1,7 +1,7 @@
 // Host adapter only. Settings state, requests and views belong to the checked feature.
 const sidebarListModeKey = 'workhub:conversation-list-mode:v1';
 const sidebarProjectDisplayKey = 'workhub:conversation-project-display:v1';
-const sidebarProjectDisplayDefaults = {icons: true, counts: false, recent: true};
+const sidebarProjectDisplayDefaults = {icons: true, counts: false};
 const sidebarListListeners = new Set();
 function readSidebarListPreference() {
   let mode = 'grouped';
@@ -23,8 +23,7 @@ function syncSidebarListSnapshot() {
   if (
     next.mode === sidebarListSnapshot.mode &&
     next.icons === sidebarListSnapshot.icons &&
-    next.counts === sidebarListSnapshot.counts &&
-    next.recent === sidebarListSnapshot.recent
+    next.counts === sidebarListSnapshot.counts
   ) return;
   sidebarListSnapshot = next;
   for (const listener of sidebarListListeners) listener();
@@ -44,7 +43,6 @@ const sidebarListPreference = {
     const projectDisplay = {
       icons: typeof next.icons === 'boolean' ? next.icons : sidebarProjectDisplayDefaults.icons,
       counts: typeof next.counts === 'boolean' ? next.counts : sidebarProjectDisplayDefaults.counts,
-      recent: typeof next.recent === 'boolean' ? next.recent : sidebarProjectDisplayDefaults.recent,
     };
     try {
       localStorage.setItem(sidebarListModeKey, mode);

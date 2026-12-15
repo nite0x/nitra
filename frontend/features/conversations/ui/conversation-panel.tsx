@@ -172,7 +172,7 @@ export function ConversationPanel({
       <section
         data-slot="conversation-panel"
         ref={panelRef}
-        className="shadcn-scope assistant-chat-scope flex h-full min-h-0 w-full flex-col bg-background text-foreground"
+        className="shadcn-scope assistant-chat-scope flex h-full min-h-0 w-full flex-col text-foreground"
         aria-labelledby={header.props.titleID}
         onKeyDownCapture={onKeyDownCapture}
       >

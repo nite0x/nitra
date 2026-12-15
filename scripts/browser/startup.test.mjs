@@ -36,7 +36,8 @@ for (const entry of ['browser', 'desktop-chrome']) {
       const editor = reader.locator('textarea.aui-composer-input');
       await editor.fill('Draft kept while discovery is pending');
       const retained = await page.locator('.workspace-page:visible').elementHandle();
-      await page.locator('.window-nav-item[data-view="projects"]').click();
+      await page.locator('.window-functions').click();
+      await page.locator('.window-functions-menu [data-view="projects"]').click();
       const resource = page.locator('#workspaceMainView');
       await expect(resource.getByText('Browser fixture', {exact:true}).first()).toBeVisible();
       assert(await retained.evaluate(node => node.isConnected && node.hidden));

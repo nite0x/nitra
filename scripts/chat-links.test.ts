@@ -11,7 +11,8 @@ test("chat file links preserve native paths and line references", () => {
     ["C:\\repo\\file.go:5", "C:\\repo\\file.go", 5],
     ["file:///C:/repo/file.go#L9", "C:/repo/file.go", 9],
     ["file:///home/user/repo/file.go:2", "/home/user/repo/file.go", 2],
-    ["README.md", "README.md", 1],
+    ["README.md", "README.md", undefined],
+    ["./index.html#L1", "./index.html", 1],
   ] as const) {
     assert.deepEqual(fileReference(href), {path, line});
     assert.equal(chatURLTransform(href, "href"), href);
@@ -24,7 +25,7 @@ test("chat file links preserve native paths and line references", () => {
 
 
 test("inline file names distinguish source references from commands, identifiers and API routes", () => {
- for (const [value,path,line] of [["project.png","project.png",1],["photo.jpeg","photo.jpeg",1],["diagram.svg","diagram.svg",1],["app.ts:42","app.ts",42],["src/app.ts:42-50","src/app.ts",42],["README.md","README.md",1],["C:\\repo\\app.go:7","C:\\repo\\app.go",7],["src/配置 file.go#L18","src/配置 file.go",18]] as const) {
+ for (const [value,path,line] of [["project.png","project.png",undefined],["photo.jpeg","photo.jpeg",undefined],["diagram.svg","diagram.svg",undefined],["app.ts:42","app.ts",42],["src/app.ts:42-50","src/app.ts",42],["README.md","README.md",undefined],["C:\\repo\\app.go:7","C:\\repo\\app.go",7],["src/配置 file.go#L18","src/配置 file.go",18]] as const) {
   assert.deepEqual(sourceFileReference(value),{path,line});
  }
  for(const value of ["npm test","const count = 1","module.call()","/api/projects","src/","https://example.com/file.ts","src/file.ts; rm file","javascript:alert(1)"]) assert.equal(sourceFileReference(value),null,value);

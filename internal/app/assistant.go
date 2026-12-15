@@ -377,7 +377,7 @@ func (a *App) assistantToolCallHandler(w http.ResponseWriter, r *http.Request) {
 	token := r.Header.Get(assistant.GrantHeader)
 	if token == "" || isBrowserRequest(r) || r.Header.Get("Origin") != "" || !httpx.IsLocalHost(r.RemoteAddr) ||
 		a.Execution.Remote != nil || a.Execution.ReadOnlySessions || a.Execution.Closing.Load() {
-		httpx.WriteError(w, http.StatusForbidden, "Nitra Assistant tools are unavailable for this client")
+		httpx.WriteError(w, http.StatusForbidden, "Bot tools are unavailable for this client")
 		return
 	}
 	var req assistant.ToolRequest

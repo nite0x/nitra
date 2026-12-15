@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -46,5 +47,32 @@ func TestBrowseWorkspaceLocalAndRemoteBoundaries(t *testing.T) {
 				t.Errorf("read accepted %q", path)
 			}
 		}
+	}
+}
+
+func TestHTMLReportPreviewLimits(t *testing.T) {
+	root := t.TempDir()
+	report := "<!doctype html>" + strings.Repeat("a", TextPreviewLimit)
+	for _, name := range []string{"report.HTML", "report.htm", "report.txt"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(report), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, ctx := range []context.Context{context.Background(), WithClient(context.Background(), streamTestClient(t))} {
+		for _, name := range []string{"./report.HTML", "report.htm"} {
+			result, err := BrowseWorkspace(ctx, root, name, true)
+			if err != nil || result.(FilePreview).Text != report {
+				t.Fatalf("failed to read complete report %s: %v", name, err)
+			}
+		}
+		if _, err := BrowseWorkspace(ctx, root, "report.txt", true); err == nil {
+			t.Fatal("ordinary text limit bypassed")
+		}
+	}
+	if err := os.Truncate(filepath.Join(root, "report.htm"), HTMLPreviewLimit+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BrowseWorkspace(context.Background(), root, "report.htm", true); err == nil || !strings.Contains(err.Error(), "10 MiB") {
+		t.Fatalf("missing HTML size error: %v", err)
 	}
 }

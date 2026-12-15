@@ -17,6 +17,8 @@ export interface Run {
   kind: "agent" | "task" | "terminal" | "process"
   id: string
   session: string
+  session_name?: string
+  can_untrack?: boolean
   cwd: string
   title: string
   status: string

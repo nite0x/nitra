@@ -178,7 +178,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
 
   return (
     <ThreadPrimitive.Root
-      className="aui-root aui-thread-root bg-background @container flex h-full flex-col"
+      className="aui-root aui-thread-root @container flex h-full flex-col"
       style={{
         ["--thread-max-width" as string]: "var(--conversation-content-width, 820px)",
         ["--composer-bg" as string]:
@@ -227,7 +227,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
           <ThreadPrimitive.ViewportFooter
             id={quoteTarget}
             className={cn(
-              "aui-thread-viewport-footer relative bg-background flex flex-col gap-2 overflow-visible pb-6",
+              "aui-thread-viewport-footer relative flex flex-col gap-2 overflow-visible pb-6",
               docked &&
                 "sticky bottom-0 rounded-t-(--composer-radius)",
             )}
@@ -467,6 +467,7 @@ export const Composer: FC<{
         if (event.key === "Tab") { event.preventDefault(); event.stopPropagation(); acceptPrediction(); }
         if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onDismissPrediction?.(); }
       }}>
+      <span className="chat-run-track" aria-hidden="true" />
       <ComposerPrimitive.AttachmentDropzone asChild>
         <div
           data-slot="aui_composer-shell"

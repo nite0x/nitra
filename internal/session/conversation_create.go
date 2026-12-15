@@ -42,10 +42,10 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 	provider := model.NormalizeProvider(input.Provider)
 	if input.NitraAssistant {
 		if provider != model.ProviderCodex || input.CloudEnvironment != "" || input.Purpose != "" || input.Settings.Permission == "full" {
-			return CreationResult{}, conversationFailure(400, "", "Nitra 助手需要本机 Codex 和受管目录权限")
+			return CreationResult{}, conversationFailure(400, "", "Bot 需要本机 Codex 和受管目录权限")
 		}
 		if len(a.AssistantMCP) == 0 || a.Execution.Remote != nil {
-			return CreationResult{}, conversationFailure(503, "", "当前执行环境无法启动 Nitra 助手")
+			return CreationResult{}, conversationFailure(503, "", "当前执行环境无法启动 Bot")
 		}
 	}
 	if err := validateChatImages(input.Images); err != nil {

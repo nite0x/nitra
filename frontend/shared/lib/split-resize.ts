@@ -4,6 +4,8 @@ interface SplitOptions {
   handle: HTMLElement; container: HTMLElement; panel: HTMLElement
   axis: "x" | "y"; direction?: number
   bounds: () => {min: number; max: number} | null
+  measure?: () => number
+  pointerSize?: (raw: number, previous: number) => number
   resize: (size: number) => void
   commit?: () => void
   beforePointer?: () => void
@@ -18,7 +20,7 @@ export function setupSplitResize(options: SplitOptions) {
   const window = document.defaultView
   if (!window) return () => {}
   let drag: {id: number; start: number; size: number; bounds: {min: number; max: number}; applied: number} | undefined
-  const measure = () => panel.getBoundingClientRect()[axis === "x" ? "width" : "height"]
+  const measure = options.measure ?? (() => panel.getBoundingClientRect()[axis === "x" ? "width" : "height"])
   const coordinate = (event: PointerEvent) => axis === "x" ? event.clientX : event.clientY
   function sync() {
     const bounds = options.bounds()
@@ -35,7 +37,7 @@ export function setupSplitResize(options: SplitOptions) {
   }
   const frames = createResizeFrame(window, value => {
     if (!drag) return
-    const next = Math.round(Math.max(drag.bounds.min, Math.min(drag.bounds.max, value)))
+    const next = options.pointerSize?.(value, drag.applied) ?? Math.round(Math.max(drag.bounds.min, Math.min(drag.bounds.max, value)))
     if (drag.applied === next) return
     drag.applied = next
     paint(next)
@@ -83,6 +85,14 @@ export function setupSplitResize(options: SplitOptions) {
     if (event.type === "pointerup" && drag && drag.id === pointer.pointerId) move(pointer)
     finish(pointer, event.type === "pointerup")
   }
+  const cancelOnEscape = (event: KeyboardEvent) => {
+    if (drag && event.key === "Escape") {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      finish(undefined, false)
+    }
+  }
+  window.addEventListener("keydown", cancelOnEscape, true)
   const disposeBlur = onResizeWindowBlur(document, () => !!drag && !!handle.hasPointerCapture?.(drag.id), () => finish(undefined, false))
   handle.addEventListener("pointerdown", down)
   handle.addEventListener("keydown", keys)
@@ -97,6 +107,7 @@ export function setupSplitResize(options: SplitOptions) {
     handle.removeEventListener("pointerdown",down); handle.removeEventListener("keydown",keys)
     document.removeEventListener("pointermove",move)
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) document.removeEventListener(type,end)
+    window.removeEventListener("keydown", cancelOnEscape, true)
     disposeBlur()
     window.removeEventListener("resize",sync)
   }

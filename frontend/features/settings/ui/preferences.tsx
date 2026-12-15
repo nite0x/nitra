@@ -374,12 +374,6 @@ function SidebarListPreference({
             label={uiText("显示项目对话数量")}
             onChange={(event) => adapter.apply({...value, counts: event.currentTarget.checked})}
           />
-          <Check
-            name="recent"
-            checked={value.recent}
-            label={uiText("显示最近对话")}
-            onChange={(event) => adapter.apply({...value, recent: event.currentTarget.checked})}
-          />
         </div>
       )}
     </>

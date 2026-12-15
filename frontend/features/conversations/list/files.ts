@@ -5,7 +5,7 @@ import {conversationPathKey} from "@/shared/lib/workspace-identity"
 
 interface Context { session: string; path: string; environment: string; project?: string; additionalDirectories?: string[] }
 interface DirectoryContext {id: string; path: string; project?: string; git?: boolean; primary?: boolean}
-interface FileReference { session: string; environment: string; path: string; line: number }
+interface FileReference { session: string; environment: string; path: string; line?: number }
 
 export function createConversationFiles(document: Document, request: BrowserRequest) {
   const ownerWindow = document.defaultView

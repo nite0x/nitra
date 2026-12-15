@@ -86,6 +86,7 @@
 .rc-center .ui-workspace>:is([role=status],[role=alert]) {padding:6px 20px;background:var(--muted);font-size:12px;max-height:68px;overflow:auto}
 .rc-center .ui-workspace-back {padding:10px 14px 0}
 @container workspace (max-width: 780px) {
+  body[data-workspace-sidebar-collapsed] .rc-inspector :is(.ui-resource-actions,.ui-workspace-back) {justify-content:center}
   .rc-items[data-view="2"] .rc-entry {grid-template-columns:minmax(0,1fr);gap:6px}
   .rc-items[data-view="2"] .rc-row:before,.rc-items[data-view="2"] .rc-row:after {display:none}
   .rc-center .ui-resource-filters .ui-search-field {max-width:none}

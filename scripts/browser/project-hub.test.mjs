@@ -40,6 +40,13 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project hub fil
   await page.setViewportSize({width,height:900});
   await expect(f.locator('.directory-git-row')).toContainText('Git 状态');
   await expect(f.locator('.directory-changes-row')).toContainText('工作目录干净');
+  const more=f.locator('.project-more > summary');
+  await more.click();
+  const menu=f.locator('.workspace-project-details-body');
+  await expect(menu).toBeInViewport({ratio:1});
+  const items=await menu.locator('button').evaluateAll(buttons=>buttons.map(b=>b.getBoundingClientRect()));
+  assert(items.length>1 && items.every((item,i)=>!i || item.top>=items[i-1].bottom));
+  await more.click();
   assert(await f.locator('#projectDetail').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  }
  await f.getByRole('link',{name:'返回项目列表',exact:true}).click();

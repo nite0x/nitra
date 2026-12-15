@@ -89,7 +89,7 @@ interface TerminalRow {
 
 const MODE_KEY = "workhub:conversation-list-mode:v1"
 const DISPLAY_KEY = "workhub:conversation-project-display:v1"
-const DISPLAY_DEFAULTS = {icons: true, counts: false, recent: true}
+const DISPLAY_DEFAULTS = {icons: true, counts: false}
 const DRAG_THRESHOLD_PX = 6
 
 const sessionKey = (session: Session) => session.browser_key || session.id
@@ -109,7 +109,6 @@ function readDisplayPreference() {
     if (parsed && typeof parsed === "object") {
       display.icons = typeof parsed.icons === "boolean" ? parsed.icons : DISPLAY_DEFAULTS.icons
       display.counts = typeof parsed.counts === "boolean" ? parsed.counts : DISPLAY_DEFAULTS.counts
-      display.recent = typeof parsed.recent === "boolean" ? parsed.recent : DISPLAY_DEFAULTS.recent
     }
   } catch {
     /* Keep defaults when storage is unavailable. */
@@ -429,7 +428,6 @@ export function mountSidebarNavigation(
     view.listItems = sessions
     view.listRows = conversationTree(sessions, {
       recent,
-      showRecent: listMode === "grouped" && projectDisplay.recent !== false,
       navigator:
         listMode === "grouped"
           ? {directories: projectDirectories, projectOrder: projectGroupOrder}
@@ -997,11 +995,10 @@ export function mountSidebarNavigation(
     if (event.key === MODE_KEY || event.key === DISPLAY_KEY || event.key === null) {
       const next = readDisplayPreference()
       const modeChanged = next.mode !== listMode
-      const recentChanged = next.display.recent !== projectDisplay.recent
       listMode = next.mode
       projectDisplay = next.display
       applyDisplayAttributes()
-      if (modeChanged || recentChanged) listEngine.reset(view)
+      if (modeChanged) listEngine.reset(view)
       renderList()
     }
     if (event.key?.startsWith("workhub:session-read:")) {
@@ -1036,12 +1033,7 @@ export function mountSidebarNavigation(
           typeof detail.projectDisplay.counts === "boolean"
             ? detail.projectDisplay.counts
             : DISPLAY_DEFAULTS.counts,
-        recent:
-          typeof detail.projectDisplay.recent === "boolean"
-            ? detail.projectDisplay.recent
-            : DISPLAY_DEFAULTS.recent,
       }
-      if (nextDisplay.recent !== projectDisplay.recent) reset = true
       projectDisplay = nextDisplay
       applyDisplayAttributes()
     }
@@ -1139,7 +1131,7 @@ export function mountSidebarNavigation(
       if (selectionChanged) {
         view.selected = parallelSelected
         if (focusChanged) {
-          // A sidebar click already targets the right row, even when Recent lists it too.
+          // A sidebar click already targets the right row.
           view.locateSelection = parallelSelected === pendingSidebarSelection ? null : parallelSelected || null
           pendingSidebarSelection = ""
           view.requestedSession = null

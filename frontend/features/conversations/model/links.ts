@@ -1,4 +1,4 @@
-export interface FileReference {path: string; line: number}
+export interface FileReference {path: string; line?: number}
 
 export function projectReference(href: string) {
   const match = /^#\/projects\/([\w-]{1,200})\?([^#]{1,4096})$/.exec(href);
@@ -25,9 +25,9 @@ export function fileReference(href: string): FileReference | null {
   try { path = decodeURIComponent(path); } catch { return null; }
   if (/[\x00-\x1f\x7f]/.test(path)) return null;
   const suffix = path.match(/(?:#L?(\d+)(?:C\d+)?(?:-L?\d+(?:C\d+)?)?|:(\d+)(?:-\d+)?(?::\d+)?)$/i);
-  const line = suffix ? Number(suffix[1] || suffix[2]) : 1;
+  const line = suffix ? Number(suffix[1] || suffix[2]) : undefined;
   if (suffix) path = path.slice(0, suffix.index);
-  if (!path || !Number.isSafeInteger(line) || line < 1 || line > 10000000 || path.includes("?") || path.includes("#")) return null;
+  if (!path || (line !== undefined && (!Number.isSafeInteger(line) || line < 1 || line > 10000000)) || path.includes("?") || path.includes("#")) return null;
   return {path, line};
 }
 

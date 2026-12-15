@@ -51,12 +51,12 @@ body[data-workspace-native-actions] .direct-projects-page > #panelToolbar { padd
 .project-detail-heading h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--nitra-font-size-row); font-weight: 600; line-height: 20px; letter-spacing: -.01em; color: var(--nitra-foreground); }
 .project-detail-actions { display: flex; align-items: center; flex-wrap: nowrap; flex: none; gap: 4px; min-width: 0; }
 .project-detail-actions > button { height: 28px; padding-inline: 9px; font-size: var(--nitra-font-size-label); border-radius: 7px; }
-.project-more { margin: 0; }
+.project-more { position: relative; margin: 0; }
 .project-more > summary { display: flex; align-items: center; justify-content: center; list-style: none; border: 0; border-radius: 7px; height: 28px; width: 28px; padding: 0; cursor: pointer; background: transparent; color: var(--nitra-muted-ink); transition: background-color .12s, color .12s; }
 .project-more > summary:hover { background: var(--nitra-subtle); color: var(--nitra-foreground); }
 .project-more > summary::-webkit-details-marker { display: none; }
 .project-more > summary svg { width: 15px; height: 15px; }
-.project-more .workspace-project-details-body { position: fixed; z-index: 20; padding: 5px; gap: 2px; width: max-content; min-width: 184px; max-width: min(300px, 80vw); border: 1px solid var(--border); border-radius: 10px; background: var(--background); box-shadow: var(--nitra-elevation-float); }
+.project-more .workspace-project-details-body { position: absolute; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; z-index: 20; padding: 5px; gap: 2px; width: max-content; min-width: 184px; max-width: min(300px, 80vw); border: 1px solid var(--border); border-radius: 10px; background: var(--background); box-shadow: var(--nitra-elevation-float); }
 .project-more .workspace-project-details-body > button { justify-content: flex-start; }
 .project-more hr { margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
 .project-detail-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 24px 56px; scrollbar-gutter: stable; }

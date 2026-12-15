@@ -23,6 +23,7 @@ import { DetailTabs } from "@/shared/ui/layout/detail-tabs"
 import { ResourceListHeader, ResourceFilters } from "@/shared/ui/layout/resource-list"
 import { SearchField } from "@/shared/ui/forms/search-field"
 import { FilterGroup } from "@/shared/ui/actions/filter-group"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/primitives/tooltip"
 import { StatusBadge, type StatusTone } from "@/shared/ui/data-display/status-badge"
 import { LoadingState } from "@/shared/ui/feedback/loading-state"
 import { Button } from "@/shared/ui/primitives/button"
@@ -50,7 +51,7 @@ const request = createAPIClient({
   text: t,
 })
 
-function useRuns(open: boolean, tail: string) {
+function useRuns(open: boolean, tail: string, revision: number) {
   const [rows, setRows] = useState<Run[]>([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState("")
@@ -59,6 +60,7 @@ function useRuns(open: boolean, tail: string) {
   const prior = useRef<Map<string, string>>(new Map())
   const initialized = useRef(false)
   const hidden = useRef<Map<string, string> | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: revision restarts polling on explicit refresh.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
     let abort: AbortController | undefined
@@ -123,7 +125,7 @@ function useRuns(open: boolean, tail: string) {
       abort?.abort()
       document.removeEventListener("visibilitychange", poll)
     }
-  }, [open, tail])
+  }, [open, tail, revision])
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => setNotice(null), 8000)
@@ -217,9 +219,29 @@ function runTone(status: string): StatusTone {
   return done(status) ? "neutral" : "warning"
 }
 
-function Inspector({ row, go, now, back }: { row: Run; go: Navigate; now: number; back: () => void }) {
+function Inspector({ row, go, now, back, onUntrack }: {
+  row: Run
+  go: Navigate
+  now: number
+  back: () => void
+  onUntrack: () => void
+}) {
   const [tab, setTab] = useState(row.has_log && row.kind !== "agent" ? "log" : "overview")
   const [problem, setProblem] = useState("")
+  const [removing, setRemoving] = useState(false)
+  async function untrack() {
+    setRemoving(true)
+    setProblem("")
+    try {
+      await request(`/api/sessions/${encodeURIComponent(row.session)}/background/${encodeURIComponent(row.id)}`, {
+        method: "DELETE",
+      })
+      onUntrack()
+    } catch (error) {
+      setProblem(String(error))
+      setRemoving(false)
+    }
+  }
   const status = waiting(row) ? "waiting" : row.status
   const [add, del] = totals(row)
   const steps = (row.steps?.length || 0) + (row.children?.length || 0)
@@ -259,6 +281,11 @@ function Inspector({ row, go, now, back }: { row: Run; go: Navigate; now: number
         >
           {waiting(row) ? t("前往处理") : t("打开对话")}
           <ArrowUpRight />
+        </Button>
+      )}
+      {row.can_untrack && (
+        <Button size="xs" variant="outline" disabled={removing} title={t("保留进程，仅取消跟踪")} onClick={untrack}>
+          {t("取消跟踪")}
         </Button>
       )}
       {row.task && (
@@ -314,6 +341,7 @@ function Inspector({ row, go, now, back }: { row: Run; go: Navigate; now: number
         status={<StatusBadge tone={runTone(status)}>{stateName(status)}</StatusBadge>}
         metadata={
           <>
+            {row.session_name && <span>{row.session_name}</span>}
             {row.cwd && (
               <span className="rc-dir" title={row.cwd}>
                 <Folder />
@@ -464,11 +492,15 @@ function Comparison({ rows, now, select }: { rows: Run[]; now: number; select: (
   )
 }
 
+function background(row: Run) {
+  return row.kind === "process" || (row.kind === "terminal" && !!row.session)
+}
+
 function category(row: Run) {
   return waiting(row) ? 0 : failed(row.status) ? 1 : active(row.status) ? 2 : done(row.status) ? 3 : 4
 }
 
-export function RunCenter({ navigate, target }: { navigate: Navigate; target: HTMLElement | null }) {
+export function RunCenter({ navigate, target, side }: { side?: "left" | "right" | "bottom" | "top"; navigate: Navigate; target: HTMLElement | null }) {
   const open = !!target
   const [filter, setFilter] = useState(0)
   const [view, setView] = useState(0)
@@ -478,7 +510,8 @@ export function RunCenter({ navigate, target }: { navigate: Navigate; target: HT
   const [compare, setCompare] = useState<string[] | null>(null)
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const [tail, setTail] = useState("")
-  const { rows, loaded, error, notice, away, clear } = useRuns(open, tail)
+  const [revision, refresh] = useState(0)
+  const { rows, loaded, error, notice, away, clear } = useRuns(open, tail, revision)
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -492,13 +525,14 @@ export function RunCenter({ navigate, target }: { navigate: Navigate; target: HT
     { label: t("待处理"), items: pending },
     { label: t("失败"), items: errors },
     { label: t("运行中"), items: running },
+    { label: t("后台任务"), items: rows.filter(background) },
     { label: t("服务"), items: rows.filter((r) => r.ports?.length) },
     { label: t("已结束"), items: ended },
     { label: t("离开期间"), items: digest },
   ]
   const awayFilter = groups.length - 1
   const visible = groups[filter].items.filter((r) =>
-    [r.title, r.cwd, r.provider, r.pid, r.session, ...(r.ports || [])]
+    [r.title, r.session_name, r.cwd, r.provider, r.pid, r.session, ...(r.ports || [])]
       .join(" ")
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
@@ -518,7 +552,10 @@ export function RunCenter({ navigate, target }: { navigate: Navigate; target: HT
     navigate({ ...snapshot, environment: "local" })
   }
   const title = t("运行中心")
-  const badge = t("{0} 个运行中", running.length) + " · " + t("待处理") + " " + pending.length
+  const failures = rows.filter((row) => failed(row.status)).length
+  const dockLabel = loaded
+    ? [title, t("{0} 个运行中", running.length), t("待处理") + " " + pending.length, t("失败") + " " + failures].join(" · ")
+    : title
   const choose = (r: Run) => {
     setSelected(keyOf(r))
     requestAnimationFrame(() => {
@@ -542,7 +579,14 @@ export function RunCenter({ navigate, target }: { navigate: Navigate; target: HT
   const keys = compareRows.map(keyOf)
   const modes = [List, GitBranch, Network, Columns3]
   const modeNames = [t("列表"), t("执行树"), t("关系图"), t("并行对比")]
-  const headings = [t("待处理"), t("失败"), t("运行中"), t("已结束"), t("状态未知")]
+  const headings = [
+    { label: t("待处理"), group: 0 },
+    { label: t("失败"), group: 1 },
+    { label: t("运行中"), group: 2, isBackground: false },
+    { label: t("后台任务"), group: 2, isBackground: true },
+    { label: t("已结束"), group: 3 },
+    { label: t("状态未知"), group: 4 },
+  ]
   const header = (
     <ResourceListHeader id="runsHeading" title={title} className="rc-page-header">
       <div className="rc-modes">
@@ -570,12 +614,14 @@ export function RunCenter({ navigate, target }: { navigate: Navigate; target: HT
       {view === 3 && <Comparison rows={compareRows} now={now} select={choose} />}
       {!loaded && !error && <LoadingState className="rc-empty">{t("加载中…")}</LoadingState>}
       {loaded && !visible.length && <p className="rc-empty">{t("暂无匹配的运行记录")}</p>}
-      {headings.map((heading, i) => {
-        const items = visible.filter((r) => category(r) === i)
+      {headings.map(({ label: heading, group, isBackground }) => {
+        const items = visible.filter(
+          (r) => category(r) === group && (isBackground === undefined || background(r) === isBackground),
+        )
         if (!items.length) return null
         return (
           <section key={heading}>
-            <h3 data-group={i}>
+            <h3 data-group={group}>
               {heading}
               <span>{items.length}</span>
             </h3>
@@ -614,7 +660,7 @@ export function RunCenter({ navigate, target }: { navigate: Navigate; target: HT
                     description={
                       r.attention?.[0] ||
                       [
-                        r.provider || labels()[r.kind],
+                        r.session_name || r.provider || labels()[r.kind],
                         r.ports?.length
                           ? r.ports.map((p) => "localhost:" + p).join(" ")
                           : r.cwd?.split(/[\\/]/).filter(Boolean).at(-1),
@@ -646,25 +692,40 @@ export function RunCenter({ navigate, target }: { navigate: Navigate; target: HT
       })}
     </div>
   )
-  const detail =
-    view < 2 && chosen ? <Inspector key={keyOf(chosen)} row={chosen} go={go} now={now} back={back} /> : null
+  const detail = view < 2 && chosen ? (
+    <Inspector
+      key={keyOf(chosen)}
+      row={chosen}
+      go={go}
+      now={now}
+      back={back}
+      onUntrack={() => {
+        refresh((n) => n + 1)
+        setReading(false)
+      }}
+    />
+  ) : null
   return (
     <>
-      <button
-        type="button"
-        className="window-utility-button window-nav-item rc-dock"
-        aria-label={title + " · " + badge}
-        data-view="runs"
-        title={title + " · " + badge}
-        aria-current={open ? "page" : undefined}
-        onClick={() => {
-          go({ route: "/runs" })
-        }}
-      >
-        <Activity aria-hidden="true" />
-        <span className="window-nav-label">{title}</span>
-        {pending.length > 0 && <span className="window-nav-badge">{pending.length}</span>}
-      </button>
+      <TooltipProvider delayDuration={450}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              className="window-utility-button rc-dock"
+              aria-label={dockLabel}
+              data-view="runs"
+              data-status={failures ? "failed" : pending.length ? "waiting" : undefined}
+              aria-current={open ? "page" : undefined}
+              onClick={() => go({ route: "/runs" })}
+            >
+              <Activity aria-hidden="true" />
+              {running.length > 0 && <span aria-hidden="true">{running.length > 99 ? "99+" : running.length}</span>}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side={side} className="window-header-tooltip">{dockLabel}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
       {!open &&
         notice &&
         createPortal(

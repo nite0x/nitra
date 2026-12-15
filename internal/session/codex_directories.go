@@ -25,10 +25,10 @@ const assistantMCPName = "nitra_builtin"
 func (a *Service) configureCodexThreadBase(ctx context.Context, client codex.LiveClient, params map[string]any, plan model.LaunchPlan, permission string) error {
 	if plan.NitraAssistant {
 		if len(a.AssistantMCP) == 0 || a.Execution.Remote != nil {
-			return fmt.Errorf("当前执行环境无法启动 Nitra 助手")
+			return fmt.Errorf("当前执行环境无法启动 Bot")
 		}
 		if !plan.ManagedBindings || permission == "full" {
-			return fmt.Errorf("Nitra 助手需要本机 Codex 和受管目录权限")
+			return fmt.Errorf("Bot 需要本机 Codex 和受管目录权限")
 		}
 	}
 	if !plan.ManagedBindings {

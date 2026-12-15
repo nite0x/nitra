@@ -16,8 +16,7 @@ const creationDirectoryRenderKeys = new WeakMap();
 const conversationHost = $('#sessionBrowser');
 const conversationListModeKey = 'workhub:conversation-list-mode:v1';
 const conversationProjectDisplayKey = 'workhub:conversation-project-display:v1';
-const conversationProjectDisplayDefaults = {icons: true, counts: false, recent: true};
-let conversationProjectDisplayState = {...conversationProjectDisplayDefaults};
+const conversationProjectDisplayDefaults = {icons: true, counts: false};
 let conversationListMode = 'grouped';
 try { if (localStorage.getItem(conversationListModeKey) === 'recent') conversationListMode = 'recent'; } catch { /* Keep the default when storage is unavailable. */ }
 let conversationTerminals = [], conversationTerminalLoad = null, conversationTerminalsCheckedAt = 0;
@@ -383,7 +382,7 @@ function renderConversationList() {
     const context = window.WorkHubUI.conversationContext(session.cwd, session.provider === 'codex-cloud' ? undefined : overview, session.primary_project_id);
     return {...(session.terminal ? session : sessionWithUnread(session)), context};
   });
-  const matching = annotatedItems.filter(session => !text || [session.name, session.terminal ? uiText("终端") : '', session.yolu_assistant ? uiText("Nitra 助手") : '', session.cwd, session.provider === 'codex-cloud' ? 'Codex Cloud' : session.environment_name, session.cloud_environment, session.context.project, session.context.branch].join(' ').toLowerCase().includes(text));
+  const matching = annotatedItems.filter(session => !text || [session.name, session.terminal ? uiText("终端") : '', session.yolu_assistant ? uiText("Bot") : '', session.cwd, session.provider === 'codex-cloud' ? 'Codex Cloud' : session.environment_name, session.cloud_environment, session.context.project, session.context.branch].join(' ').toLowerCase().includes(text));
   const statusFilter = view.statusFilter || 'all';
   const filtered = !!text || statusFilter !== 'all' || view.archived;
   if (filtered) {
@@ -402,7 +401,6 @@ function renderConversationList() {
   view.listItems = sessions;
   view.listRows = window.WorkHubUI.conversationTree(sessions, {
     recent,
-    showRecent: sidebarMode === 'grouped' && view.scope.kind === 'all' && !view.directory && !filtered && conversationProjectDisplayState.recent !== false,
     navigator: sidebarMode === 'grouped' ? {
       directories: projectDirectories.filter(directory => !view.environmentFilter || view.environmentFilter === directory.environment),
       projectOrder: view.projectGroupOrder,
@@ -524,33 +522,23 @@ function syncConversationSearchBar() {
   // Retain native action IDs while the shared header owns global creation.
   if (newChat) newChat.hidden = true;
 }
-function applyConversationProjectDisplay(saved = null, rerender = false) {
+function applyConversationProjectDisplay(saved = null) {
   let preferences;
   try { preferences = typeof saved === 'string' ? JSON.parse(saved) : saved; } catch { /* Use defaults for malformed preferences. */ }
-  const previousRecent = conversationProjectDisplayState.recent;
-  const nextState = {};
   for (const [name, defaultValue] of Object.entries(conversationProjectDisplayDefaults)) {
     const enabled = typeof preferences?.[name] === 'boolean' ? preferences[name] : defaultValue;
-    nextState[name] = enabled;
-    if (name === 'icons' || name === 'counts') {
-      $('#sessionBrowserList').toggleAttribute(`data-hide-project-${name}`, !enabled);
-    }
-  }
-  conversationProjectDisplayState = nextState;
-  if (rerender && previousRecent !== nextState.recent && conversationState.current && conversationVisible()) {
-    resetConversationListWindow();
-    renderConversationList();
+    $('#sessionBrowserList').toggleAttribute(`data-hide-project-${name}`, !enabled);
   }
 }
 try { applyConversationProjectDisplay(localStorage.getItem(conversationProjectDisplayKey)); } catch { /* Keep defaults without storage. */ }
 window.addEventListener('storage', event => {
   if (event.key === conversationListModeKey || event.key === null) setConversationListMode(event.newValue === 'recent' ? 'recent' : 'grouped');
-  if (event.key === conversationProjectDisplayKey || event.key === null) applyConversationProjectDisplay(event.newValue, true);
+  if (event.key === conversationProjectDisplayKey || event.key === null) applyConversationProjectDisplay(event.newValue);
 });
 window.addEventListener('workhub:sidebar-display', event => {
   const detail = event.detail || {};
   if ('mode' in detail) setConversationListMode(detail.mode === 'recent' ? 'recent' : 'grouped');
-  if ('projectDisplay' in detail) applyConversationProjectDisplay(detail.projectDisplay, true);
+  if ('projectDisplay' in detail) applyConversationProjectDisplay(detail.projectDisplay);
 });
 function renderConversationBrowser() {
   const view = conversationState.current;

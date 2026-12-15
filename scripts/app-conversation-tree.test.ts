@@ -123,30 +123,23 @@ test("projects default to a uniform folder icon while preserving explicit custom
   assert.deepEqual(badges([first]), [firstIcon])
 })
 
-test("grouped navigation prepends a headerless recent block that keeps all active sessions and expires stale idle ones", () => {
+test("grouped navigation lists each conversation once and keeps active rows in the preview", () => {
   const now = 1_750_000_000_000
   const nowSec = Math.floor(now / 1000)
   const fresh = Array.from({length: 8}, (_, index) => session(`fresh-${index}`, "app", {updated_at: nowSec - index * 60, context: {project: "Application", projectID: "app", cwd: "/repo/app", kind: "Project", branch: "main"}}))
   const stale = session("stale-idle", "app", {updated_at: nowSec - 25 * 3600})
-  const rows = conversationTree([...fresh, stale], setup({showRecent: true, now}))
-  assert.equal(rows.some(row => row.kind === "group" && row.group.collection === "recent"), false)
-  assert.equal(rows.some(row => row.kind === "more" && row.group.key === "recent"), false)
-  const recentRows = listed(rows).filter(row => row.group.collection === "recent")
-  assert.deepEqual(recentRows.map(row => row.session.id), ["fresh-0", "fresh-1", "fresh-2", "fresh-3", "fresh-4"])
-  assert.equal(recentRows[0].projectName, "Application")
-
-  const allStale = conversationTree([stale], setup({showRecent: true, now}))
-  assert.equal(allStale.some(row => row.group.collection === "recent"), false)
-
+  const rows = conversationTree([...fresh, stale], setup({}))
+  assert.deepEqual(listed(rows).map(row => row.session.id), fresh.slice(0, 5).map(item => item.id))
+  assert(rows.some(row => row.kind === "more"))
   const manyRunning = Array.from({length: 7}, (_, index) => session(`run-${index}`, "app", {chat_status: "running", updated_at: nowSec - 48 * 3600 - index}))
-  const activeRows = listed(conversationTree([...manyRunning, ...fresh], setup({showRecent: true, now}))).filter(row => row.group.collection === "recent")
+  const activeRows = listed(conversationTree([...manyRunning, ...fresh], setup({})))
   assert.deepEqual(activeRows.map(row => row.session.id), manyRunning.map(item => item.id))
 
-  const filtered = conversationTree(fresh, setup({showRecent: true, filtered: true, now}))
-  assert.equal(filtered.some(row => row.group.collection === "recent"), false)
+  const filtered = conversationTree(fresh, setup({filtered: true}))
+  assert.equal(listed(filtered).length, fresh.length)
 })
 
-test("grouped navigation omits retired legacy Nitra Assistant sessions and flattens projects, cloud environments and unbound groups", () => {
+test("grouped navigation omits retired legacy Bot sessions and flattens projects, cloud environments and unbound groups", () => {
   const now = 1_750_000_000_000
   const nowSec = Math.floor(now / 1000)
   const items = [
@@ -157,7 +150,7 @@ test("grouped navigation omits retired legacy Nitra Assistant sessions and flatt
     session("app-1", "app", {updated_at: nowSec - 40}),
     session("free-1", undefined, {updated_at: nowSec - 50}),
   ]
-  const rows = conversationTree(items, setup({showRecent: true, now}))
+  const rows = conversationTree(items, setup({}))
   const headers = rows.filter(row => row.kind === "group").map(row => [row.group.collection, row.group.name, row.group.key])
   assert.deepEqual(headers, [
     ["project", "app", JSON.stringify(["local", "project", "app"])],
@@ -166,6 +159,6 @@ test("grouped navigation omits retired legacy Nitra Assistant sessions and flatt
     ["cloud", "Codex Cloud", "codex-cloud"],
     ["independent", "未绑定项目", "independent"],
   ])
-  assert.equal(listed(rows).filter(row => row.group.collection === "recent").length, 5)
+  assert.equal(listed(rows).length, 5)
   assert.equal(rows.some(row => row.kind === "session" && row.session.id === "assistant-1"), false)
 })

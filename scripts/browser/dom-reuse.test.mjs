@@ -28,7 +28,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reuses unchang
   const conversation = page.locator('.workspace-conversation-pane').first();
   const editor = conversation.locator('textarea.aui-composer-input');
   await editor.fill('Retain this draft during project refreshes');
-  await page.locator('.window-nav-item[data-view="projects"]').click();
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="projects"]').click();
   const resource = page.locator('#workspaceMainView');
   const project = resource.locator(`[data-action="select-project"][data-id="${app.project.id}"]`);
   await expect(project).toBeVisible();

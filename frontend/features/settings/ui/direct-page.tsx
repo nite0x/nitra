@@ -39,7 +39,7 @@ interface WorkspaceStateResponse {
 
 const SIDEBAR_MODE_KEY = "workhub:conversation-list-mode:v1"
 const SIDEBAR_DISPLAY_KEY = "workhub:conversation-project-display:v1"
-const SIDEBAR_DEFAULTS = {icons: true, counts: false, recent: true}
+const SIDEBAR_DEFAULTS = {icons: true, counts: false}
 
 function readSidebarPreference(): SidebarListDisplay {
   let mode: "grouped" | "recent" = "grouped"
@@ -53,7 +53,6 @@ function readSidebarPreference(): SidebarListDisplay {
     if (parsed && typeof parsed === "object") {
       display.icons = typeof parsed.icons === "boolean" ? parsed.icons : SIDEBAR_DEFAULTS.icons
       display.counts = typeof parsed.counts === "boolean" ? parsed.counts : SIDEBAR_DEFAULTS.counts
-      display.recent = typeof parsed.recent === "boolean" ? parsed.recent : SIDEBAR_DEFAULTS.recent
     }
   } catch {
     /* Keep defaults when storage is unavailable. */
@@ -175,8 +174,7 @@ function mountDirectSettings(container: HTMLElement, initial: DirectSettingsCont
     if (
       next.mode === sidebarSnapshot.mode &&
       next.icons === sidebarSnapshot.icons &&
-      next.counts === sidebarSnapshot.counts &&
-      next.recent === sidebarSnapshot.recent
+      next.counts === sidebarSnapshot.counts
     ) {
       return
     }
@@ -203,7 +201,6 @@ function mountDirectSettings(container: HTMLElement, initial: DirectSettingsCont
       const projectDisplay = {
         icons: typeof next.icons === "boolean" ? next.icons : SIDEBAR_DEFAULTS.icons,
         counts: typeof next.counts === "boolean" ? next.counts : SIDEBAR_DEFAULTS.counts,
-        recent: typeof next.recent === "boolean" ? next.recent : SIDEBAR_DEFAULTS.recent,
       }
       try {
         localStorage.setItem(SIDEBAR_MODE_KEY, mode)

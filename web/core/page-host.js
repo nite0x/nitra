@@ -31,8 +31,17 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   // Browser and desktop share a sidebar toolbar. Native initialization reuses
   // its containers and adds only operating-system window controls.
   const sidebarStorageKey = 'workhub:sidebar-collapsed:v1';
-  let sidebarCollapsed = false;
-  try { sidebarCollapsed = localStorage.getItem(sidebarStorageKey) === 'true'; } catch {}
+  const collapsedModeKey = 'workhub:collapsed-mode:v1';
+  let sidebarCollapsed = false, collapsedMode = 'docked', resizeDocked;
+  function readSidebarMode() {
+    try {
+      sidebarCollapsed = localStorage.getItem(sidebarStorageKey) === 'true';
+      const saved = localStorage.getItem(collapsedModeKey);
+      // Existing collapsed installations used the floating toolbar.
+      collapsedMode = saved === 'floating' || (!saved && sidebarCollapsed) ? 'floating' : 'docked';
+    } catch {}
+  }
+  readSidebarMode();
   let header = document.querySelector('.workhub-window-drag');
   if (!header) {
     header = document.createElement('header');
@@ -64,9 +73,30 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       currentPage()?.element.focus({preventScroll:true});
     },
   });
+  function panelTokens(variant) {
+    const tokens = {};
+    for (const key of ['background', 'radius', 'border-width', 'border-color', 'shadow',
+      'active-border-color', 'active-shadow', 'header-background', 'header-height',
+      'header-padding-x', 'padding', 'edge']) {
+      tokens['--local-' + key] = `var(--${variant}-panel-${key}, var(--panel-${key}))`;
+    }
+    return tokens;
+  }
+
+  const railStyle = panelTokens('sidebar');
+  // Keep the host element itself as the retained React mount and clipping boundary.
+  function Panel(variant, tag = 'div') {
+    const node = document.createElement(tag);
+    node.setAttribute('data-panel', variant);
+    for (const [key, value] of Object.entries(panelTokens(variant))) {
+      node.style.setProperty(key, value);
+    }
+    return node;
+  }
+
   const paneChrome = document.createElement('div');
   paneChrome.className = 'workspace-pane-chrome';
-  const mainView = document.createElement('div');
+  const mainView = Panel('main');
   mainView.id = 'workspaceMainView';
   mainView.className = 'workspace-page workspace-main-view shadcn-scope';
   mainView.tabIndex = -1;
@@ -74,7 +104,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   pages.append(mainView, paneChrome);
 
   // Independent right multi-tab panel (lives at host shell level, outside conversation splits).
-  const rightPanelContainer = document.createElement('div');
+  const rightPanelContainer = Panel('resource');
   rightPanelContainer.id = 'workspaceRightPanel';
   rightPanelContainer.className = 'workspace-right-panel';
   rightPanelContainer.hidden = true;
@@ -205,7 +235,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   const isDirectMainRoute = route => !!window.WorkHubLayout.isDirectMainRoute?.(route);
   function defaultDirectTitle(route) {
-    if (route.startsWith('/assistant')) return uiText("Nitra 助手");
+    if (route.startsWith('/assistant')) return uiText("Bot");
     if (route.startsWith('/projects')) return uiText("项目");
     if (route.startsWith('/runs')) return uiText("运行中心");
     if (route.startsWith('/tasks')) return uiText("任务");
@@ -251,14 +281,32 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     return {...snapshot, route, environment:route.split('?')[0] === '/runs' ? 'local' : typeof snapshot.environment === 'string' ? snapshot.environment : 'local', title:typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : uiText("对话"), kind:route.split('/')[1].split('?')[0]};
   }
   const sharedLayout = () => innerWidth > 760;
-  const sidebarExpanded = () => sharedLayout() ? !sidebarCollapsed : compactNavigationOpen;
-  const navigationRailWidth = () => document.documentElement.getAttribute('data-workhub-platform') === 'macos' ? 84 : 44;
-  const navigationWidth = () => sharedLayout() && !sidebarCollapsed ? renderedConversationListWidth() : navigationRailWidth();
+  const railWidth = () => document.documentElement.getAttribute('data-workhub-platform') === 'macos' ? 76 : 52;
+  function sidebarMode() {
+    if (!sharedLayout()) return compactNavigationOpen ? 'expanded' : 'floating';
+    if (resizeDocked !== undefined) return resizeDocked ? 'docked' : 'expanded';
+    return sidebarCollapsed ? collapsedMode : 'expanded';
+  }
+  const sidebarExpanded = () => sidebarMode() === 'expanded';
+  const sidebarDocked = () => sidebarMode() === 'docked';
+  const navigationWidth = () => {
+    if (!sharedLayout()) return 0;
+    if (sidebarDocked()) return railWidth();
+    return sidebarExpanded() ? renderedConversationListWidth() : 0;
+  };
+  function setSidebarMode(mode) {
+    sidebarCollapsed = mode !== 'expanded';
+    if (sidebarCollapsed) collapsedMode = mode;
+    try {
+      localStorage.setItem(collapsedModeKey, collapsedMode);
+      localStorage.setItem(sidebarStorageKey, String(sidebarCollapsed));
+    } catch {}
+    paintConversationListWidth();
+    renderLayout();
+  }
   function toggleSidebar() {
-    if (sharedLayout()) {
-      sidebarCollapsed = !sidebarCollapsed;
-      try { localStorage.setItem(sidebarStorageKey, String(sidebarCollapsed)); } catch {}
-    } else compactNavigationOpen = !compactNavigationOpen;
+    if (sharedLayout()) return setSidebarMode(sidebarCollapsed ? 'expanded' : collapsedMode);
+    compactNavigationOpen = !compactNavigationOpen;
     renderLayout();
   }
   const conversationListBounds = () => sharedListWidth?.bounds() ?? {min:220, max:Math.max(220, Math.min(520, innerWidth - 360))};
@@ -615,6 +663,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       ready,
       environment: page?.snapshot.environment || 'local',
       sidebarExpanded: sidebarExpanded(),
+      sidebarDocked: sidebarDocked(),
+      railStyle,
+      setSidebarMode: sharedLayout() ? setSidebarMode : undefined,
       toggleSidebar,
       activeView,
       canGoBack: visitIndex > 0,
@@ -744,8 +795,16 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const left = pixelEdges ? inlineEdge(start) : start;
     const right = pixelEdges ? inlineEdge(end) : end;
     const width = !pixelEdges ? percent(rect.width) : start === '0%' ? right : `calc(${right} - ${left})`;
-    if (style.left !== left) style.left = left;
-    if (style.width !== width) style.width = width;
+    const before = start === '0%' ? 'var(--outer-left)' : 'var(--half-gap)';
+    const after = end === '100%' ? 'var(--outer-right)' : 'var(--half-gap)';
+    style.left = `calc(${left} + ${before})`;
+    style.width = `calc(${width} - ${before} - ${after})`;
+  }
+  function sizePaneBlock(style, rect) {
+    const before = percent(rect.y) === '0%' ? 'var(--local-edge)' : 'var(--half-gap)';
+    const after = percent(rect.y + rect.height) === '100%' ? 'var(--local-edge)' : 'var(--half-gap)';
+    style.top = `calc(${percent(rect.y)} + ${before})`;
+    style.height = `calc(${percent(rect.height)} - ${before} - ${after})`;
   }
   function applyPaneFrameGeometry(view, resizingDirection) {
     const compactOffset = view.isCompactFocusMode && view.isSplit;
@@ -756,11 +815,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         if (!rect || page.element.hidden) continue;
         const style = page.element.style;
         if (resizingDirection === 'horizontal') sizePaneInline(style, rect);
-        else {
-          const top = percent(rect.y), height = percent(rect.height);
-          if (style.top !== top) style.top = top;
-          if (style.height !== height) style.height = height;
-        }
+        else sizePaneBlock(style, rect);
         continue;
       }
       const active = conversationsPresented && !!rect;
@@ -769,11 +824,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         sizePaneInline(page.element.style, rect);
         if (compactOffset) {
           page.element.style.top = '37px';
-          page.element.style.height = 'calc(100% - 37px)';
-        } else {
-          page.element.style.top = `${(rect.y * 100).toFixed(4)}%`;
-          page.element.style.height = `${(rect.height * 100).toFixed(4)}%`;
-        }
+          page.element.style.height = 'calc(100% - 37px - var(--local-edge))';
+        } else sizePaneBlock(page.element.style, rect);
       } else {
         page.element.style.left = '';
         page.element.style.top = '';
@@ -786,16 +838,20 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   }
 
   function syncNativeWindowInsets() {
-    const nativeActions = document.documentElement.getAttribute('data-workhub-platform') === 'windows';
+    const platform = document.documentElement.getAttribute('data-workhub-platform');
+    const nativeActions = platform === 'windows';
+    const lights = platform === 'macos' && !sidebarExpanded();
     const resourcesOpen = rightPanelVisible();
     document.body.toggleAttribute('data-workspace-native-actions', nativeActions);
     const mainBox = mainView.getBoundingClientRect();
+    mainView.toggleAttribute('data-traffic-lights', lights && !mainView.hidden && mainBox.left < 76 && mainBox.top < 36);
     const mainInset = nativeActions && !resourcesOpen && !mainView.hidden && mainBox.top < 32
       ? Math.max(0, Math.min(138, mainBox.right - (innerWidth - 138))) : 0;
     document.documentElement.toggleAttribute('data-workspace-native-controls', mainInset > 0);
     document.documentElement.style.setProperty('--workspace-native-controls-inset', mainInset + 'px');
     for (const page of panePages.values()) {
       const box = page.element.getBoundingClientRect();
+      page.element.toggleAttribute('data-traffic-lights', lights && !page.element.hidden && box.left < 76 && box.top < 36);
       const inset = nativeActions && !resourcesOpen && !page.element.hidden && box.top < 32
         ? Math.max(0, Math.min(138, box.right - (innerWidth - 138))) : 0;
       const root = page.element;
@@ -888,25 +944,27 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function paintConversationListWidth() {
     const listWidth = renderedConversationListWidth();
     const expanded = sidebarExpanded();
-    const toolbarWidth = expanded ? Math.min(listWidth, innerWidth) : navigationRailWidth();
-    const toolbarHeight = expanded ? (currentPage()?.snapshot.environment || 'local') === 'local' ? 198 : 168 : 36;
+    const docked = sidebarDocked();
+    const toolbarWidth = expanded ? Math.min(listWidth, innerWidth) : docked ? railWidth() : 0;
+    const toolbarHeight = expanded ? 72 : 36;
     const left = navigationWidth() + 'px';
     // Avoid invalidating inherited styles on the entire chat history per pointer move.
     if (navigation) {
       navigation.wrapper.style.width = liveListWidth === undefined ? '' : listWidth + 'px';
-      navigation.resizeHandle.style.left = liveListWidth === undefined ? '' : (listWidth - 4) + 'px';
+      navigation.resizeHandle.style.left = liveListWidth === undefined ? '' : `calc(${listWidth}px + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2)`;
       pages.style.left = liveListWidth === undefined ? '' : left;
       header.style.width = liveListWidth === undefined ? '' : toolbarWidth + 'px';
       const footer = header.querySelector('.window-sidebar-footer');
       if (footer) footer.style.width = header.style.width;
-      if (liveListWidth !== undefined) return;
+      if (liveListWidth !== undefined && !document.body.hasAttribute('data-workspace-sidebar-collapsed')) return;
     }
+    document.body.toggleAttribute('data-sidebar-docked', docked);
+    document.body.style.setProperty('--rail-width', railWidth() + 'px');
     document.body.style.setProperty('--workspace-navigation-width', left);
     document.body.style.setProperty('--workspace-sidebar-toolbar-width', toolbarWidth + 'px');
     document.body.style.setProperty('--workspace-sidebar-toolbar-height', toolbarHeight + 'px');
     document.body.style.setProperty('--workspace-sidebar-footer-height', expanded ? '40px' : '0px');
     document.body.toggleAttribute('data-workspace-sidebar-collapsed', !expanded);
-    header.toggleAttribute('data-wrapped', false);
     const width = listWidth + 'px';
     document.body.style.setProperty('--workspace-conversation-list-width', width);
     document.documentElement.style.setProperty('--workspace-shared-list-width', width);
@@ -915,7 +973,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const open = !!(navigation?.visible && (navigation.modalOpen || !sharedLayout()));
     navigation?.wrapper.toggleAttribute('data-modal', open);
     pages.toggleAttribute('inert', open);
-    if (navigation) navigation.resizeHandle.hidden = !navigation.visible || open;
+    if (navigation) navigation.resizeHandle.hidden = (!navigation.visible && !sidebarDocked()) || open;
   }
 
   let dragContainerBox = null;
@@ -1161,7 +1219,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     }
     if (event.altKey && event.shiftKey && !event.metaKey && !event.ctrlKey && event.code === 'KeyY') {
       event.preventDefault();
-      openPage({route:'/assistant', environment:'local', title:uiText("Nitra 助手")}, true);
+      openPage({route:'/assistant', environment:'local', title:uiText("Bot")}, true);
       return;
     }
     if (event.key === 'Escape' && (store.getInteraction().draggingPaneId || externalDrag)) {
@@ -1289,7 +1347,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       (!shared || !!navigation?.restored);
     conversationsPresented = conversationsVisible && (conversationsPresented || destinationReady);
 
-    const navVisible = shared && !sidebarCollapsed || !shared && compactNavigationOpen;
+    const navVisible = sidebarExpanded();
     const splitVisible = conversationsPresented;
     navigationToggle.setAttribute('aria-expanded', String(navVisible));
     navigationToggle.textContent = navVisible ? uiText("关闭导航") : uiText("打开导航");
@@ -1404,6 +1462,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (!page.mounted) return;
     const pane = page.isTerminalPane ? window.WorkHubLayout.terminalPane : window.WorkHubLayout.conversationPane;
     page.element.toggleAttribute('data-workspace-pane', split);
+    page.element.toggleAttribute('data-panel-active', split && page.id === view.activePaneId && !view.maximizedPaneId && !view.isCompactFocusMode);
     page.element.toggleAttribute('data-workspace-zoomed', !!view.maximizedPaneId);
     page.element.toggleAttribute('data-workspace-compact', view.isCompactFocusMode);
     pane.render(page.element, {
@@ -1489,8 +1548,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   function createPage(snapshot, id = crypto.randomUUID()) {
     snapshot = normalize(snapshot);
-    const element = document.createElement('div');
     const isTerminalPane = isTerminal(snapshot);
+    const element = Panel(isTerminalPane ? 'terminal' : 'conversation');
     element.className = 'workspace-page shadcn-scope ' + (isTerminalPane ? 'workspace-terminal-pane' : 'workspace-conversation-pane');
     element.id = 'page-' + id;
     element.title = snapshot.title;
@@ -1506,7 +1565,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   }
 
   function createNavigation() {
-    const wrapper = document.createElement('aside');
+    const wrapper = Panel('sidebar');
     wrapper.className = 'workspace-shared-navigation';
     wrapper.setAttribute('aria-label', uiText("共享导航与对话列表"));
     wrapper.id = 'workspaceSharedList';
@@ -1541,9 +1600,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         navigation.wrapper.setAttribute('data-ready', '');
         renderLayout();
       },
-      onCollapsibleStateChange: () => {
-        renderWindowHeader();
-      },
+      onCollapsibleStateChange: renderChrome,
       onSelectConversation: (snapshot, initial) => {
         const hasRealPane = [...panePages.values()].some(p => isPaneView(p.snapshot)) ||
           layoutEngine.listPanes(store.getLayout().root).some(p => p.content.type === 'conversation' && !p.content.conversationId.startsWith('landing:'));
@@ -1590,22 +1647,44 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     });
     navigation.handle = handle || null;
     const resize = width => {
-      liveListWidth = width;
+      const docked = width === railWidth();
+      const changed = docked !== sidebarDocked();
+      resizeDocked = docked;
+      liveListWidth = docked ? undefined : width;
       paintConversationListWidth();
+      if (changed) renderLayout();
     };
     const commit = () => {
       const width = liveListWidth;
-      liveListWidth = undefined;
+      const docked = resizeDocked;
+      resizeDocked = liveListWidth = undefined;
+      if (docked) return setSidebarMode('docked');
       if (width === undefined) return;
       if (sharedListWidth) { sharedListWidth.resize(width); sharedListWidth.save(); }
       else {
         conversationListWidth = width;
         try { localStorage.setItem('workhub:conversation-list-width:v1', String(width)); } catch {}
       }
-      renderLayout();
+      setSidebarMode('expanded');
     };
-    window.WorkHubLayout.setupSplitResize({handle: resizeHandle, container: document.body, panel: listSize, axis: 'x', bounds: conversationListBounds, resize, commit, beforePointer: startReaderResize,
-      after: () => { if (liveListWidth !== undefined) { liveListWidth = undefined; paintConversationListWidth(); } endReaderResize(); },
+    window.WorkHubLayout.setupSplitResize({
+      handle: resizeHandle, container: document.body, panel: listSize, axis: 'x',
+      bounds: () => sharedLayout() ? conversationListBounds() : null,
+      measure: navigationWidth,
+      pointerSize: (raw, previous) => {
+        if (raw < (previous === railWidth() ? 220 : 200)) return railWidth();
+        const {min,max} = conversationListBounds();
+        return Math.round(Math.max(min, Math.min(max, raw)));
+      },
+      resize, commit, beforePointer: startReaderResize,
+      after: () => {
+        if (resizeDocked !== undefined) {
+          resizeDocked = liveListWidth = undefined;
+          paintConversationListWidth();
+          renderLayout();
+        }
+        endReaderResize();
+      },
     });
     resizeHandle.addEventListener('dblclick', () => {
       resize(sharedListWidth?.defaultWidth ?? Math.min(280, conversationListBounds().max));
@@ -1972,8 +2051,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   });
   window.addEventListener('workhub:desktop-chrome', renderLayout);
   window.addEventListener('storage', event => {
-    if (event.key !== null && event.key !== sidebarStorageKey) return;
-    try { sidebarCollapsed = localStorage.getItem(sidebarStorageKey) === 'true'; } catch {}
+    if (event.key !== null && event.key !== sidebarStorageKey && event.key !== collapsedModeKey) return;
+    readSidebarMode();
     renderLayout();
   });
   window.addEventListener('pagehide', event => {

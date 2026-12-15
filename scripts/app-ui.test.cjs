@@ -2732,18 +2732,17 @@ test('grouped navigation expands by project name, saves display preferences and 
   const list = nav.$('#sessionBrowserList');
   assert.equal(list.hasAttribute('data-hide-project-icons'),false);
   assert.equal(list.hasAttribute('data-hide-project-counts'),true);
-  assert(nav.$('[data-collection="recent"]'));
+  assert.equal(nav.$('[data-collection="recent"]'),null);
   const savedDisplay = JSON.stringify({icons:false,counts:true,recent:false});
   const settings = await harness(t, true, {route:'/settings'});
   assert(settings.$('#sidebarListModeGroup'));
   assert(settings.$('#sidebarProjectDisplayOptions'));
   assert.equal(settings.$('#sidebarProjectDisplayOptions input[name="icons"]').checked, true);
   assert.equal(settings.$('#sidebarProjectDisplayOptions input[name="counts"]').checked, false);
-  assert.equal(settings.$('#sidebarProjectDisplayOptions input[name="recent"]').checked, true);
+  assert.equal(settings.$('#sidebarProjectDisplayOptions input[name="recent"]'), null);
   settings.click('#sidebarProjectDisplayOptions input[name="icons"]');
   settings.click('#sidebarProjectDisplayOptions input[name="counts"]');
-  settings.click('#sidebarProjectDisplayOptions input[name="recent"]');
-  assert.deepEqual(JSON.parse(settings.window.localStorage.getItem(displayKey)), {icons:false,counts:true,recent:false});
+  assert.deepEqual(JSON.parse(settings.window.localStorage.getItem(displayKey)), {icons:false,counts:true});
   settings.click('#sidebarListModeGroup input[value="recent"]');
   assert.equal(settings.window.localStorage.getItem('workhub:conversation-list-mode:v1'), 'recent');
   assert.equal(settings.$('#sidebarProjectDisplayOptions'), null);
@@ -2756,7 +2755,7 @@ test('grouped navigation expands by project name, saves display preferences and 
   nav.window.dispatchEvent(new nav.window.CustomEvent('workhub:sidebar-display',{detail:{projectDisplay:{icons:true,counts:false,recent:true}}}));
   assert.equal(list.hasAttribute('data-hide-project-icons'),false);
   assert.equal(list.hasAttribute('data-hide-project-counts'),true);
-  assert(nav.$('[data-collection="recent"]'));
+  assert.equal(nav.$('[data-collection="recent"]'),null);
   const reopened = await harness(t,false,{pageHost:host.window,storage:{[displayKey]:savedDisplay}});
   assert.equal(reopened.$('#sessionBrowserList').hasAttribute('data-hide-project-icons'),true);
   assert.equal(reopened.$('#sessionBrowserList').hasAttribute('data-hide-project-counts'),false);
@@ -2816,7 +2815,7 @@ test('Cloud environments appear as flat project-like groups without section plac
   post({type:'workhub:page-restore',active:true,snapshot:{route:'/sessions',environment:'local',conversation:{scope:{kind:'all'},pane:'list'}}});
   await settle(); await settle();
   const children = [...nav.document.querySelectorAll('#sessionBrowserList .session-browser-workspaces > *')].map(el => `group:${el.dataset.collection}`);
-  assert.deepEqual(children, ['group:recent','group:project','group:cloud']);
+  assert.deepEqual(children, ['group:project','group:cloud']);
   assert.equal(nav.$('[data-sidebar-section]'), null);
   const group = () => nav.$('#sessionBrowserList [data-conversation-group="codex-cloud:apix"]');
   assert.equal(group().dataset.conversationGroup,'codex-cloud:apix');
@@ -2825,7 +2824,7 @@ test('Cloud environments appear as flat project-like groups without section plac
   assert.equal(group().querySelectorAll(row).length,1);
   nav.click('[data-conversation-group-toggle="codex-cloud:apix"]');
   assert.equal(group().querySelector(row),null);
-  assert(nav.$(`[data-collection="recent"] ${row}`));
+  assert.equal(nav.$(row),null);
   nav.click('[data-conversation-group-toggle="codex-cloud:apix"]');
   group().querySelector(row).click(); await settle();
   assert.equal(host.messages.findLast(message=>message.type==='workhub:conversation-select').snapshot.conversation.selected,'cloud-task');
@@ -2943,7 +2942,7 @@ test('grouped navigation expands in five-row steps, resets the preview and share
   toggle().click();
   assert.equal(projectRows().length,0);
   assert(toggle().querySelector('.session-workspace-running'));
-  assert(recent().querySelectorAll('[data-conversation-session]').length > 0);
+  assert.equal(recent(),null);
   toggle().click();
   assert.equal(projectRows().length,5);
 
@@ -3153,7 +3152,9 @@ test('resizing a shared list with 738 conversations does not regenerate its rows
  await settle(); await settle();
  const group = {type:'workhub:conversation-group',sessions:['session-1'],selected:'session-1',split:false,full:false,listWidth:280,targetTitle:'当前对话'};
  post(group);
- assert.equal(h.document.querySelectorAll('[data-conversation-session]').length,10);
+ const preview = [...h.document.querySelectorAll('[data-conversation-session]')];
+ assert.equal(preview.length,5);
+ assert.equal(new Set(preview.map(row => row.dataset.conversationSession)).size,5);
  const row = h.$('[data-conversation-session="session-1"]'), ui = h.window.WorkHubUI;
  let renders = 0;
  h.window.WorkHubUI = {...ui,conversationList:props=>{renders++; return ui.conversationList(props);}};

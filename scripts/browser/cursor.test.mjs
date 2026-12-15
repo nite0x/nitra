@@ -80,7 +80,8 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
  await expect.poll(async()=>(await app.request('/api/sessions/search')).sessions.find(s=>s.id===created.id)?.name).toBe('Cursor integration verified');
  for(const width of [1440,760]){
   await page.setViewportSize({width,height:1000});
-  await page.locator('.window-nav-item[data-view="projects"]').click();
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="projects"]').click();
   await page.goBack();
   await expect(editor()).toBeVisible();
   if(process.env.NITRA_TEST_ARTIFACT_DIR)await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,`${entry}-cursor-conversation-${width}.png`)});

@@ -224,6 +224,46 @@ func (f *fakePiRPCClient) Close() {
 	f.mu.Unlock()
 }
 
+func TestPiResumedTurnMatchesHistory(t *testing.T) {
+	message := func(role, content string) pi.SessionEntry {
+		return pi.SessionEntry{Type: "message", Message: &pi.AgentMessage{Role: role, Content: json.RawMessage(content)}}
+	}
+	parsed := &pi.ParsedSession{Entries: []pi.SessionEntry{
+		message("user", `"测试一下"`),
+		message("assistant", `[{"type":"thinking","thinking":"checking"},{"type":"toolCall","id":"cmd","name":"bash"}]`),
+		message("assistant", `[{"type":"text","text":"tests passed"}]`),
+		message("user", `"你好"`),
+		message("assistant", `[{"type":"text","text":"你好！"}]`),
+	}}
+	r := newPiLiveReducer()
+	prior := r.loadHistory(parsed)
+	r.startTurn("test", nil)
+	for _, event := range []string{
+		`{"type":"thinking_start","contentIndex":0}`,
+		`{"type":"thinking_delta","contentIndex":0,"delta":""}`,
+		`{"type":"thinking_end","contentIndex":0,"content":""}`,
+		`{"type":"text_start","contentIndex":1}`,
+		`{"type":"text_delta","contentIndex":1,"delta":"OK"}`,
+	} {
+		r.applyLiveEvent(pi.Event{Type: "message_update", Raw: json.RawMessage(`{"assistantMessageEvent":` + event + `}`)})
+	}
+	live := r.entries()
+	if len(live) != 2 || live[0].TurnID != "pi-turn-3" {
+		t.Fatalf("unexpected live turn: %+v", live)
+	}
+	parsed.Entries = append(parsed.Entries, message("user", `"test"`), message("assistant", `[{"type":"thinking","thinking":""},{"type":"text","text":"OK"}]`))
+	want := piEntriesFromSession(parsed, false)
+	got := append(prior, live...)
+	if len(got) != len(want) {
+		t.Fatalf("got %d entries, want %d", len(got), len(want))
+	}
+	for i, e := range got {
+		if e.ID != want[i].ID || e.TurnID != want[i].TurnID || e.Text != want[i].Text {
+			t.Fatalf("entry %d: got %+v, want %+v", i, e, want[i])
+		}
+	}
+}
+
 func TestPiDirectNativeLifecycle(t *testing.T) {
 	a, q, _, _ := chatFixture(t)
 	sdir := t.TempDir()

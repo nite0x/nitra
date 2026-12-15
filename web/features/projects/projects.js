@@ -100,21 +100,20 @@ function rememberProjectOpenTool(choice) {
 
 function positionWorkspaceMenu(menu) {
   if (!menu.open) return;
-  const panel = menu.querySelector('.workspace-action-menu-body, .workspace-project-details-body');
+  const panel = menu.querySelector('.workspace-action-menu-body');
   if (!panel) return;
   const anchor = (menu.closest('.workspace-split-action') || menu).getBoundingClientRect();
   const bounds = panel.getBoundingClientRect();
-  const left = menu.classList.contains('workspace-project-details') ? anchor.right - bounds.width : anchor.left;
-  panel.style.left = Math.max(8, Math.min(left, window.innerWidth - bounds.width - 8)) + 'px';
+  panel.style.left = Math.max(8, Math.min(anchor.left, window.innerWidth - bounds.width - 8)) + 'px';
   const below = window.innerHeight - anchor.bottom;
   const top = below < bounds.height + 8 && anchor.top > below ? anchor.top - bounds.height - 6 : anchor.bottom + 6;
   panel.style.top = Math.max(8, Math.min(top, window.innerHeight - bounds.height - 8)) + 'px';
 }
 document.addEventListener('toggle', event => {
-  if (event.target.matches('.workspace-action-menu, .workspace-project-details')) positionWorkspaceMenu(event.target);
+  if (event.target.matches('.workspace-action-menu')) positionWorkspaceMenu(event.target);
 }, true);
 function positionOpenWorkspaceMenus() {
-  document.querySelectorAll('.workspace-action-menu[open], .workspace-project-details[open]').forEach(positionWorkspaceMenu);
+  document.querySelectorAll('.workspace-action-menu[open]').forEach(positionWorkspaceMenu);
 }
 document.addEventListener('scroll', positionOpenWorkspaceMenus, true);
 window.addEventListener('resize', positionOpenWorkspaceMenus);

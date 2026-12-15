@@ -15,7 +15,7 @@ test('diagrams load their renderer and graph modules only when requested under t
   page.on('request', request => {if (/\/chat\/(?:mermaid\.js|diagrams\/)/.test(request.url())) requests.push(request.url());});
   page.on('pageerror', error => failures.push(error.message));
   await page.goto(app.url);
-  await expect(page.locator('.window-nav-item[data-view="projects"]')).toBeEnabled();
+  await expect(page.locator('.window-functions')).toBeEnabled();
   assert.equal(requests.length, 0);
   const svg = await page.evaluate(async () => {
     const {renderDiagram} = await import('/chat/mermaid.js');

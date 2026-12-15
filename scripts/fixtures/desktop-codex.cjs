@@ -100,6 +100,7 @@ function protocol(fixtureFile) {
         const title = titleRequest ? String(JSON.parse(text.split('\n').at(-1)).user).split(/\s+/).slice(0, 4).join(' ').slice(0, 28) : '';
         const statusReply = text.includes('[assistant-status]') && data.assistantLink;
         const reply = { id: id + '-reply', type: 'agentMessage', text: titleRequest ? JSON.stringify({ title })
+          : text.includes("[preview-report]") ? "[Report](./bin/qa/index.html)"
           : statusReply ? `[Open fixture worktree](${data.assistantLink})` : 'Reviewed the selected directory.' };
         result = { turn };
         const complete = () => {

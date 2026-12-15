@@ -77,7 +77,6 @@
 .conversation-icon-button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .conversation-icon-button:active{transform:scale(.9)}
 .conversation-icon-button[data-zoomed=true] .conversation-zoom-in,.conversation-icon-button:not([data-zoomed=true]) .conversation-zoom-out{display:none}
-[data-workspace-pane][data-workspace-focused] .conversation-surface-header.chat-panel-header{--conversation-header-tint:color-mix(in srgb,var(--nitra-primary,var(--primary)) 10%,var(--background));background:var(--conversation-header-background,linear-gradient(to bottom,var(--conversation-header-tint),var(--background)))}
 [data-workspace-pane]:not([data-workspace-focused]) .conversation-surface-header .chat-panel-actions{opacity:.62;transition:opacity .15s}
 [data-workspace-pane]:not([data-workspace-focused]) .conversation-surface-header:is(:hover,:focus-within,:has(.chat-panel-actions>.chat-workspace-context[open])) .chat-panel-actions{opacity:1}
 @container (max-width:480px){

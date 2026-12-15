@@ -184,6 +184,10 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} switches betwe
   await expect(providerBar.getByRole('radio', {name:'Cursor',exact:true})).toBeChecked();
   await expect(editor).toBeFocused();
   await expect(editor).toHaveValue('Keep this draft across creation modes');
+  for (const next of ['OpenCode','Pi']) {
+    await editor.press('Control+Shift+A');
+    await expect(providerBar.getByRole('radio',{name:next,exact:true})).toBeChecked();
+  }
   await editor.press('Control+Shift+A');
   await expect(providerBar.getByRole('radio', {name:'Codex',exact:true})).toBeChecked();
   await editor.press('Control+Shift+A');
@@ -455,7 +459,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await expect(activeHeader).toHaveCSS('background-image', initialGradient);
   const firstFrame = await page.locator(`.workspace-page[data-session-id="${first}"]`).elementHandle();
   const secondFrame = await page.locator(`.workspace-page[data-session-id="${second}"]`).elementHandle();
-  await page.locator('.window-nav-item[data-view="projects"]').click();
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="projects"]').click();
   await expect(page.locator('#workspaceMainView')).toBeVisible();
   await expect(page.locator('#workspaceMainView').getByText('Browser fixture', {exact:true}).first()).toBeVisible();
   await row(second).click();
@@ -482,7 +487,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await expect(split.getByRole('alert').filter({hasText:/状态读取失败|Failed to fetch/})).toHaveCount(0);
   // Approval ownership stays with the original conversation while panes switch.
   await app.request(`/api/sessions/${second}/chat`, 'POST', {text:'[request-directory]',request_id:'browser-approval'});
-  await page.locator('.window-nav-item[data-view="projects"]').click();
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="projects"]').click();
   await row(second).click();
   const approvalPane = await pane(second);
   await approvalPane.locator('button[type="submit"]').filter({hasText:/允许|Allow|Accept/}).first().click({timeout:20000});
@@ -544,10 +550,12 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
       assert.equal(navigator.y, toolbar.y + toolbar.height);
     } else {
       await expect(page.locator('.workspace-shared-navigation')).toBeHidden();
-      assert.equal(toolbar.width, 44);
+      assert.equal(toolbar.width, 0);
+      await expect(page.locator(".window-header-row[data-floating]")).toHaveCSS("width","44px");
       assert.equal(canvas.x, toolbar.width);
     }
-    await page.locator('.window-nav-item[data-view="projects"]').click();
+    await page.locator('.window-functions').click();
+    await page.locator('.window-functions-menu [data-view="projects"]').click();
     const projectPage = page.locator('#workspaceMainView');
     await projectPage.getByRole('button', {name:'添加项目',exact:true}).click();
     const dialog = projectPage.locator('#projectDialog');

@@ -164,7 +164,7 @@ function render() {
   rememberResourceVisit();
   let title = uiText("对话");
   if (projectsView) title = state.projects.find(p => projectDetailOpen && p.id === state.selectedProject)?.name || uiText("项目");
-  else if (state.view === 'assistant') title = uiText("Nitra 助手");
+  else if (state.view === 'assistant') title = uiText("Bot");
   else if (state.view === 'settings') title = uiText("设置");
   else if (state.view === 'issues') title = 'Issues';
   else if (state.view === 'tasks') title = uiText("任务");

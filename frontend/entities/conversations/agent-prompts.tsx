@@ -11,7 +11,7 @@ export interface PromptCatalog {catalog: PromptFeature[]; calls: PromptCall[]}
 export interface PromptPreview {plan: PromptPlan; supported: boolean; provider: string; status: string; user_enabled: boolean}
 
 export function promptFeatureName(id: string) {
-  return ({conversation: uiText("对话"), context: uiText("上下文"), questions: uiText("交互卡片"), directories: uiText("关联目录"), assistant: uiText("Nitra 助手"), memory: uiText("项目记忆"), attachment: uiText("文件附件"), merge: uiText("AI 合并"), title: uiText("标题生成"), prediction: uiText("消息建议"), voice: uiText("语音转写"), user: uiText("用户提示词")})[id.replace(/^nitra-/, "")] || id
+  return ({conversation: uiText("对话"), context: uiText("上下文"), questions: uiText("交互卡片"), directories: uiText("关联目录"), assistant: uiText("Bot"), memory: uiText("项目记忆"), attachment: uiText("文件附件"), merge: uiText("AI 合并"), title: uiText("标题生成"), prediction: uiText("消息建议"), voice: uiText("语音转写"), user: uiText("用户提示词")})[id.replace(/^nitra-/, "")] || id
 }
 
 function PromptText({text}: {text: string}) {

@@ -24,7 +24,14 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
   const editor = reader.locator('textarea.aui-composer-input');
   await editor.fill('Retain my conversation while configuring issue sources');
   const retained = await reader.elementHandle();
-  await page.locator('.window-destinations [data-view="issues"]').click();
+  const features = page.locator('.window-functions');
+  const menu = page.locator('.window-functions-menu');
+  await features.press('ArrowDown');
+  await expect(menu.locator('[data-view="projects"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.locator('[data-view="issues"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
   const issues = page.locator('#workspaceMainView');
   await expect(issues.locator('#issueListSearch')).toBeVisible();
   assert(await issues.locator('#issueListSearch').evaluate(input => {
@@ -114,6 +121,7 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
   await checkSection('settings-issue-sources');
   for (const viewport of [{width:2293,height:1262},{width:1440,height:900},{width:760,height:900}]) {
     await page.setViewportSize(viewport);
+    if (viewport.width === 760) await page.locator('[data-floating] [data-expand=true]').click();
     await usage.focus();
     await usage.press('Enter');
     await expect(popup).toBeInViewport();
@@ -147,7 +155,7 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
   await expect(settings.locator('#sidebarProjectDisplayOptions')).toBeVisible();
   await settings.locator('#sidebarProjectDisplayOptions input[name="counts"]').click();
   await expect(sidebarList).not.toHaveAttribute('data-hide-project-counts');
-  await settings.locator('#sidebarProjectDisplayOptions input[name="recent"]').click();
+  await expect(settings.locator('#sidebarProjectDisplayOptions input[name="recent"]')).toHaveCount(0);
   await expect(nav.locator('[data-collection="recent"]')).toHaveCount(0);
   await settings.locator('#sidebarListModeGroup label', {hasText:'按时间'}).click();
   await expect(settings.locator('#sidebarProjectDisplayOptions')).toHaveCount(0);

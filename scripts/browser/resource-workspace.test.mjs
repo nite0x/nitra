@@ -102,7 +102,8 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retai
   await expect(page.locator('.workspace-page:visible').locator('textarea.aui-composer-input')).toHaveValue('Keep this unsent resource workspace draft');
   await expect.poll(async()=> (await app.request('/api/settings/pane-layout')).rightPanel?.tabs.length).toBe(2);
   // Switching to primary Projects hides the companion panel without discarding tabs; returning to Conversations restores it.
-  await page.locator('.window-destinations [data-view="projects"]').click();
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="projects"]').click();
   await expect(resource).toBeHidden();
   await expect(page.locator('#workspaceMainView').locator(`[data-action="select-project"][data-id="${app.project.id}"]`)).toBeVisible();
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
@@ -119,6 +120,8 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retai
   }
   await resource.getByRole('button',{name:'关闭全部标签页',exact:true}).click();
   await expect(resource).toBeHidden();
+  // At 760px the footer is available after opening compact navigation.
+  await page.locator('.window-sidebar-toggle').click();
   await page.locator('.window-sidebar-footer [data-view="settings"]').click();
   const settings=page.locator('#workspaceMainView');
   await expect(settings.getByRole('radio',{name:'固定在右侧',exact:true})).toBeChecked();
