@@ -10,7 +10,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   t.after(() => app.close());
   const browser = await (process.env.NITRA_WEBKIT ? webkit : chromium).launch(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {});
   t.after(() => browser.close());
-  const page = await browser.newPage({viewport:{width:1440,height:1000}});
+  const page = await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:1000}});
   if (entry === 'desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
   const sessions = Array.from({length:14}, (_, i) => ({
     ...app.sessions[0], id:i ? 'indent-'+i : app.sessions[0].id,

@@ -10,7 +10,7 @@ test('composer discovery follows agent selection and keeps pane menus independen
   const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE})
   t.after(()=>browser.close())
   for(const desktop of [false,true]){
-    const page=await browser.newPage({viewport:{width:1440,height:900}})
+    const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}})
     page.setDefaultTimeout(8000)
     page.on("pageerror",error=>t.diagnostic(error.message))
     if(desktop) await page.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("macos");'})
@@ -86,7 +86,7 @@ test('saved Codex composer routes supported commands to RPCs and discovers refer
   const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE})
   t.after(()=>browser.close())
   for(let i=0;i<5;i++) await writeFile(path.join(app.repository,`changed-${i}.ts`),"export {}")
-  const page=await browser.newPage({viewport:{width:1440,height:900}})
+  const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}})
   await page.goto(app.url)
   const nav=await page.locator("#workspaceSharedList").count()?page.locator("#workspaceSharedList"):page
   const id=app.sessions[0].id

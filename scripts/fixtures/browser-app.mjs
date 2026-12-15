@@ -14,6 +14,7 @@ const quote = value => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 // Real HTTP, Git and SQLite with deterministic provider responses. No user
 // projects, authentication files or paid model requests are involved.
 export async function startBrowserApp(binary, fixtureRoot = os.tmpdir(), paths = {}) {
+  await mkdir(fixtureRoot, {recursive:true});
   const directory = await realpath(await mkdtemp(path.join(fixtureRoot, 'nitra-browser-')));
   const data = paths.data || path.join(directory, 'data');
   const worktrees = paths.worktrees || path.join(directory, 'worktrees');

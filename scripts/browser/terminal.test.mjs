@@ -63,7 +63,9 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends
   }
   // Octal input ensures observing the command echo cannot satisfy the output
   // assertion; only the shell executing printf produces the literal marker.
-  await input.pressSequentially("printf '\\131\\117\\114\\125\\137\\117\\113\\012'");
+  const printMarker = marker => input.pressSequentially("printf '" +
+    Array.from(Buffer.from(marker + "\n"), byte => "\\" + byte.toString(8).padStart(3, "0")).join("") + "'");
+  await printMarker('NITRA_OK');
   await input.press('Enter');
   await expect.poll(() => output).toContain('NITRA_OK');
   await expectRendered('NITRA_OK');
@@ -71,7 +73,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends
   await terminalPane.getByRole('button', {name:'重连终端',exact:true}).click();
   await reconnected;
   await expect(terminalPane.getByText('已连接', {exact:true})).toBeVisible();
-  await input.pressSequentially("printf '\\131\\117\\114\\125\\137\\101\\106\\124\\105\\122\\012'");
+  await printMarker('NITRA_AFTER');
   await input.press('Enter');
   await expect.poll(() => output).toContain('NITRA_AFTER');
   await expectRendered('NITRA_AFTER');
