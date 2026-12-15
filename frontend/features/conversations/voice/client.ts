@@ -33,7 +33,7 @@ export class CodexVoiceInput {
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
-        throw new Error(uiText("当前环境无法访问麦克风，请使用支持 WebRTC 的浏览器，并通过 localhost 或 HTTPS 打开 Yolu。"));
+        throw new Error(uiText("当前环境无法访问麦克风，请使用支持 WebRTC 的浏览器，并通过 localhost 或 HTTPS 打开 Nitra。"));
       }
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true},
@@ -82,7 +82,7 @@ export class CodexVoiceInput {
       if (this.closed) return;
       const name = (error as Error).name;
       const message = name === "NotAllowedError" || name === "SecurityError"
-        ? uiText("请允许 Yolu 使用麦克风，然后重试。")
+        ? uiText("请允许 Nitra 使用麦克风，然后重试。")
         : name === "NotFoundError"
           ? uiText("未找到麦克风，请连接麦克风后重试。")
           : (error as Error).message || uiText("无法启动语音输入，请重试。");

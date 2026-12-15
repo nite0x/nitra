@@ -6,10 +6,10 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const platform of ['browser', 'macos', 'windows']) test(`${platform} sidebar toolbar preserves readers, shortcuts and narrow navigation`, {timeout:60000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Build frontend assets and Go first.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY), path.resolve('bin'));
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go first.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY), path.resolve('bin'));
   t.after(() => app.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1440,height:900}});
   if (platform !== 'browser') {
@@ -82,7 +82,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} sideba
   await expect(page.locator('.workspace-shared-navigation')).toBeHidden();
   await page.setViewportSize({width:1440,height:900});
   await expect(reloadedEditor).toHaveValue('Preserve the sidebar layout draft');
-  await page.evaluate(() => window.YoluTheme.apply('dark'));
+  await page.evaluate(() => window.NitraTheme.apply('dark'));
   await checkGeometry();
   if (platform === 'windows') {
     const actions = await page.locator('.workhub-window-actions').boundingBox();

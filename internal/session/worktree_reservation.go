@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os/exec"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // ReserveWorktree excludes chat/terminal starts until a directory removal is

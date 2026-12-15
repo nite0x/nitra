@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/memory"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/memory"
 )
 
 type memoryLiveFixture struct {
@@ -56,7 +56,7 @@ func TestCodexMemoryActivatesBeforeFirstTurnAndRevokesAfterIt(t *testing.T) {
 			case "turn/start":
 				context, _ := params.(map[string]any)["additionalContext"].(map[string]any)
 				_, problem := a.Memory.Call(t.Context(), token, input)
-				if context["yolu-memory"] == nil || context["yolu-directories"] == nil || problem == nil || problem.Code != "invalid_request" {
+				if context["nitra-memory"] == nil || context["nitra-directories"] == nil || problem == nil || problem.Code != "invalid_request" {
 					checks <- fmt.Errorf("memory is not authorized and explained on the first turn")
 				} else {
 					checks <- nil

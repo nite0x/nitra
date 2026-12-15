@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 func (a *App) pickDirectoryHandler(w http.ResponseWriter, r *http.Request) {

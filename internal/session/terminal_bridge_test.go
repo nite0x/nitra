@@ -18,9 +18,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func socketPair(t *testing.T) (*websocket.Conn, *websocket.Conn) {

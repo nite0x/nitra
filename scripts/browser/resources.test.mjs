@@ -6,11 +6,11 @@ import {chromium,expect as playwrightExpect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 const expect = playwrightExpect.configure({timeout:15000});
 for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file rendering, Git selection and worktree creation`, {timeout:90000}, async t => {
- assert(process.env.YOLU_TEST_BINARY, 'Build frontend assets and Go, then set YOLU_TEST_BINARY.');
+ assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go, then set NITRA_TEST_BINARY.');
  await mkdir(path.resolve('bin'), {recursive:true});
- const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY), path.resolve('bin'));
+ const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY), path.resolve('bin'));
  t.after(() => app.close());
- const browser=await chromium.launch({headless:true,...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+ const browser=await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
  t.after(() => browser.close());
  {
   await writeFile(path.join(app.repository,'README.md'), [
@@ -81,7 +81,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
   await f.locator('#projectFilesLayout').selectOption('unified');
   await expect(content).toContainText('Updated **fixture** content');
   await expect(viewer.locator('pre')).toHaveAttribute('data-diff-type', 'single');
-  await page.evaluate(()=>window.YoluTheme.apply('dark'));
+  await page.evaluate(()=>window.NitraTheme.apply('dark'));
   await expect(page.locator('html')).toHaveAttribute('data-color-scheme','dark');
   await expect(viewer).toHaveCSS('color-scheme', 'dark');
   await expect(content).toContainText('Updated **fixture** content');

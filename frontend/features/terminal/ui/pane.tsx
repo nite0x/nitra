@@ -120,7 +120,7 @@ function acquireStyleNonce() {
 function readTerminalTheme(): ITheme {
   const style = getComputedStyle(document.documentElement)
   const color = (name: string, fallback: string) =>
-    style.getPropertyValue(`--yolu-terminal-${name}`).trim() || fallback
+    style.getPropertyValue(`--nitra-terminal-${name}`).trim() || fallback
   return {
     background: color("background", "#1c2130"),
     foreground: color("foreground", "#d8deed"),
@@ -515,8 +515,8 @@ function TerminalPane(props: TerminalPaneProps) {
     const onAppearance = () => {
       if (termRef.current) termRef.current.options.theme = readTerminalTheme()
     }
-    window.addEventListener("yolu:appearance", onAppearance)
-    return () => window.removeEventListener("yolu:appearance", onAppearance)
+    window.addEventListener("nitra:appearance", onAppearance)
+    return () => window.removeEventListener("nitra:appearance", onAppearance)
   }, [])
 
   useEffect(() => {

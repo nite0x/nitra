@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func TestDarwinProcessArgsPreservesBoundariesAndExcludesEnvironment(t *testing.T) {

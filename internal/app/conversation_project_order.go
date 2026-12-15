@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 const conversationProjectOrderKey = "conversation_project_order:v1"

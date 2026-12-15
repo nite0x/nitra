@@ -71,7 +71,7 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
         cache: "no-store",
       })
       if (!report || !Array.isArray(report.checks) || !Array.isArray(report.candidates))
-        throw new Error(uiText("后台未返回有效检测报告，请确认 Yolu 后台版本"))
+        throw new Error(uiText("后台未返回有效检测报告，请确认 Nitra 后台版本"))
       setCodexDiagnostic(id, {report, install: report.install_state, loading: false})
       if (report.install_state?.status === "running") void monitorCodexInstallation(id)
     } catch (cause) {
@@ -178,7 +178,7 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
         cache: "no-store",
       })
       if (!report || !Array.isArray(report.checks))
-        throw new Error(uiText("后台未返回有效检测报告，请确认 Yolu 后台版本"))
+        throw new Error(uiText("后台未返回有效检测报告，请确认 Nitra 后台版本"))
       setAgyDiagnostic(id, {report, loading: false})
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause))
@@ -220,7 +220,7 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
         cache: "no-store",
       })
       if (!report || !Array.isArray(report.checks))
-        throw new Error(uiText("后台未返回有效检测报告，请确认 Yolu 后台版本"))
+        throw new Error(uiText("后台未返回有效检测报告，请确认 Nitra 后台版本"))
       setCursorDiagnostic(id, {report, loading: false})
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause))
@@ -270,7 +270,7 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
           cache: "no-store",
         })
         if (!report || !Array.isArray(report.checks))
-          throw new Error(uiText("后台未返回有效检测报告，请确认 Yolu 后台版本"))
+          throw new Error(uiText("后台未返回有效检测报告，请确认 Nitra 后台版本"))
         set(id, {report, loading: false})
       } catch (cause) {
         const error = cause instanceof Error ? cause : new Error(String(cause))
@@ -327,7 +327,7 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
 
   function codexDiagnosticsText() {
     return (
-      uiText("Yolu · Codex 安装检测\n") +
+      uiText("Nitra · Codex 安装检测\n") +
       [...codexDiagnostics.values()]
         .map((result) => {
           const report = result.report

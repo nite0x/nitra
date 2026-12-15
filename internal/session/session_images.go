@@ -11,9 +11,9 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // Tokens are minted only for image references in displayable session history.
@@ -101,7 +101,7 @@ func (a *Service) SessionImageHandler(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, 403, err.Error())
 			return
 		}
-		// This cache lives on the Yolu host, not in a remote execution root.
+		// This cache lives on the Nitra host, not in a remote execution root.
 		ctx = context.Background()
 	}
 	raw, err := execution.ReadImage(ctx, source)

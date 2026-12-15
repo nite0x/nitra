@@ -4,7 +4,7 @@
 // the desktop sidecar starts on a different port. Storage is only a live signal
 // for other same-origin windows; it never overrides the saved bootstrap value.
 (() => {
-  const signalKey = 'yolu:appearance-signal:v1';
+  const signalKey = 'nitra:appearance-signal:v1';
   const palettes = {mint:'#203f42', classic:'#e4eaff', light:'#ffffff', dark:'#161a1f'};
   const valid = value => value === 'system' || Object.hasOwn(palettes, value);
   const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -24,7 +24,7 @@
     if (meta) meta.content = palettes[palette];
     const scheme = document.querySelector('meta[name="color-scheme"]');
     if (scheme) scheme.content = palette === 'dark' ? 'dark' : 'light';
-    window.dispatchEvent(new CustomEvent('yolu:appearance', {detail: {colorTheme:choice, palette}}));
+    window.dispatchEvent(new CustomEvent('nitra:appearance', {detail: {colorTheme:choice, palette}}));
   }
   function apply(choice) {
     if (!valid(choice)) return;
@@ -33,7 +33,7 @@
     update(choice);
     try { localStorage.setItem(signalKey, JSON.stringify({colorTheme:choice, changedAt:Date.now()})); } catch { /* Live application does not require storage. */ }
   }
-  window.YoluTheme = {current:() => preference, palette:() => resolve(preference), update, apply};
+  window.NitraTheme = {current:() => preference, palette:() => resolve(preference), update, apply};
   const initial = document.querySelector('meta[name="ui-color-theme"]')?.content;
   update(valid(initial) ? initial : 'mint');
   // Each window listens directly, so "system" follows the OS without a broadcast.

@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"worktree-hub/internal/cursor"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/cursor"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func (a *Service) LaunchSimpleTerminal(p model.LaunchPlan) error {

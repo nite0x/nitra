@@ -3,8 +3,8 @@ package session
 import (
 	"context"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // TaskToolConfig is supplied only by the application coordinator. It carries a
@@ -39,7 +39,7 @@ func (a *Service) configureCodexThread(ctx context.Context, client codex.LiveCli
 		servers = map[string]any{}
 		config["mcp_servers"] = servers
 	}
-	servers["yolu_task_context"] = map[string]any{
+	servers["nitra_task_context"] = map[string]any{
 		"command": tools.Command, "args": tools.Args, "env": tools.Env,
 		"enabled": true, "required": false, "startup_timeout_sec": 5,
 		"enabled_tools": []string{"issue_search", "issue_get", "issue_get_comments", "task_get", "task_get_context", "task_list_subtasks", "task_get_dependencies", "task_get_artifacts", "task_get_acceptance_criteria"},

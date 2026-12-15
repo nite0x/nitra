@@ -5,12 +5,12 @@ import {chromium, expect} from '@playwright/test'
 import {startBrowserApp} from '../fixtures/browser-app.mjs'
 
 test('composer discovery follows agent selection and keeps pane menus independent', {timeout:90000}, async t=>{
-  const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY))
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
   t.after(()=>app.close())
-  const browser=await chromium.launch({headless:true,executablePath:process.env.YOLU_BROWSER_EXECUTABLE})
+  const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE})
   t.after(()=>browser.close())
   for(const desktop of [false,true]){
-    const page=await browser.newPage({viewport:{width:1440,height:900}})
+    const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}})
     page.setDefaultTimeout(8000)
     page.on("pageerror",error=>t.diagnostic(error.message))
     if(desktop) await page.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("macos");'})
@@ -81,12 +81,12 @@ test('composer discovery follows agent selection and keeps pane menus independen
 })
 
 test('saved Codex composer routes supported commands to RPCs and discovers references', {timeout:90000},async t=>{
-  const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY))
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
   t.after(()=>app.close())
-  const browser=await chromium.launch({headless:true,executablePath:process.env.YOLU_BROWSER_EXECUTABLE})
+  const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE})
   t.after(()=>browser.close())
   for(let i=0;i<5;i++) await writeFile(path.join(app.repository,`changed-${i}.ts`),"export {}")
-  const page=await browser.newPage({viewport:{width:1440,height:900}})
+  const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}})
   await page.goto(app.url)
   const nav=await page.locator("#workspaceSharedList").count()?page.locator("#workspaceSharedList"):page
   const id=app.sessions[0].id
@@ -154,9 +154,9 @@ test('saved Codex composer routes supported commands to RPCs and discovers refer
 })
 
 test('assistant-ui recalls prompts and sends the selected quote as literal context', {timeout:60000},async t=>{
-  const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY))
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
   t.after(()=>app.close())
-  const browser=await chromium.launch({headless:true,executablePath:process.env.YOLU_BROWSER_EXECUTABLE})
+  const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE})
   t.after(()=>browser.close())
   const page=await browser.newPage({viewport:{width:1440,height:900}})
   page.setDefaultTimeout(8000)
@@ -177,11 +177,11 @@ test('assistant-ui recalls prompts and sends the selected quote as literal conte
     window.getSelection().removeAllRanges()
     window.getSelection().addRange(range)
   })
-  await page.locator(".yolu-quote-toolbar button").click()
-  await expect(frame.locator(".yolu-composer-quote")).toContainText("First conversation")
+  await page.locator(".nitra-quote-toolbar button").click()
+  await expect(frame.locator(".nitra-composer-quote")).toContainText("First conversation")
   await input.fill("Explain")
   const sent=page.waitForRequest(r=>r.method()==="POST"&&new URL(r.url()).pathname.endsWith("/chat"))
   await input.press("Enter")
   expect((await sent).postDataJSON().text).toBe("> First conversation\n\nExplain")
-  await expect(frame.locator(".yolu-message-quote").first()).toHaveText("First conversation")
+  await expect(frame.locator(".nitra-message-quote").first()).toHaveText("First conversation")
 })

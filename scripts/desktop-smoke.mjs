@@ -10,7 +10,7 @@ import path from 'node:path';
 const execute = promisify(execFile);
 const binary = path.resolve(process.argv[2]);
 const host = process.argv[3] ? path.resolve(process.argv[3]) : null;
-const temporary = await mkdtemp(path.join(os.tmpdir(), 'yolu-desktop-'));
+const temporary = await mkdtemp(path.join(os.tmpdir(), 'nitra-desktop-'));
 const data = path.join(temporary, "数据 ' & spaces");
 const root = path.join(temporary, 'workspaces');
 const run = (file, args) => execute(file, args, { timeout: 30000, maxBuffer: 1024 * 1024 });
@@ -21,7 +21,7 @@ try {
   info = await start(['--root', root]);
   const credentials = JSON.parse(await readFile(path.join(data, 'service.json'), 'utf8'));
   const health = async () => {
-    const response = await fetch(info.url + '/healthz', { headers: { 'X-Worktree-Hub-Instance': credentials.token } });
+    const response = await fetch(info.url + '/healthz', { headers: { 'X-Nitra-Instance': credentials.token } });
     assert.equal(response.status, 200);
     return response.json();
   };

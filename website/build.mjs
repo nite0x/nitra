@@ -9,4 +9,4 @@ await mkdir(output, { recursive: true });
 for (const entry of ['index.html', 'styles.css', 'main.js', 'assets']) {
   await cp(path.join(root, entry), path.join(output, entry), { recursive: true });
 }
-console.log('Yolu website built in website/dist.');
+console.log('Nitra website built in website/dist.');

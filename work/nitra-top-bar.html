@@ -1,0 +1,177 @@
+<section id="nitra-top-bar-preview" aria-label="Nitra 顶栏方案">
+  <div class="nitra-window">
+    <div class="nitra-titlebar">
+      <div class="nitra-brand">
+        <span class="nitra-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <img width="16" height="16" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiPgogIDx0aXRsZT5Zb2x1PC90aXRsZT4KICA8cmVjdCB3aWR0aD0iMTAyNCIgaGVpZ2h0PSIxMDI0IiByeD0iMjI0IiBmaWxsPSIjMjAzRjQyIi8+CiAgPHBhdGggZmlsbD0iIzlERDhDQSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTIzMiA0OCkgc2NhbGUoMS40NSkiIGQ9Ik02MzMgOTBDNjUwIDkwIDY2MyAxMDUgNjYzIDEyMkM2NjMgMTM0IDY1OSAxNDcgNjU4IDE1NkM2NTcgMTY1IDY2MyAxNzEgNjcxIDE2Nkw2ODYgMTU1QzcwNiAxNDEgNzI1IDE0OSA3MzIgMTY2Qzc0NiAxOTkgNzA2IDIzNSA2NzUgMjYyTDYwMyAzMjRDNTc3IDM0NyA1NjYgMzY4IDU2NiAzOTdWNDg2QzU2NiA1MjMgNTM4IDU1MiA1MDEgNTUyQzQ2MyA1NTIgNDM0IDUyMiA0MzQgNDg2VjQxNUM0MzQgMzkxIDQyMSAzNzEgMzk5IDM1NEwzMzggMzAzQzMxMCAyNzkgMjkzIDI0OSAyOTMgMjE3QzI5MyAxNzAgMzI5IDEzNCAzNjkgMTMyQzM5NiAxMzEgNDE2IDE0NSA0MzQgMTY5TDQ2NSAyMTVDNDgxIDIzOCA0OTkgMjUyIDUyMCAyNTNDNTQ4IDI1NCA1NzIgMjMwIDU4NyAyMDBDNTk5IDE3NiA2MDEgMTQ3IDYwMiAxMjVDNjAzIDEwNSA2MTQgOTAgNjMzIDkwWiIvPgo8L3N2Zz4K" />
+        <span>Nitra</span><i data-lucide="chevron-down" aria-hidden="true"></i>
+      </div>
+      <button class="nitra-switch cursor-interaction" type="button" aria-label="全局搜索，搜索或跳转" aria-keyshortcuts="Meta+K Control+K" aria-expanded="false" aria-controls="nitra-global-search">
+        <i data-lucide="search" aria-hidden="true"></i><span>搜索或跳转…</span><kbd aria-hidden="true">⌘ K</kbd>
+      </button>
+      <section id="nitra-global-search" aria-label="全局搜索" hidden>
+        <input type="search" aria-label="搜索工作区、项目和对话" placeholder="搜索工作区、项目、对话…" autocomplete="off" />
+        <div class="nitra-recent">最近打开</div>
+        <div class="nitra-group" role="group" aria-label="工作区">
+          <div class="nitra-group-heading" hidden>工作区</div>
+          <button class="nitra-result cursor-interaction" type="button" data-kind="workspace"><i data-lucide="list-todo" aria-hidden="true"></i><span class="nitra-result-title">桌面布局调整</span><span class="nitra-result-kind">工作区</span></button>
+        </div>
+        <div class="nitra-group" role="group" aria-label="项目">
+          <div class="nitra-group-heading" hidden>项目</div>
+          <button class="nitra-result cursor-interaction" type="button" data-kind="project"><i data-lucide="folders" aria-hidden="true"></i><span class="nitra-result-title">Nitra 桌面端</span><span class="nitra-result-kind">项目</span></button>
+        </div>
+        <div class="nitra-group" role="group" aria-label="对话">
+          <div class="nitra-group-heading" hidden>对话</div>
+          <button class="nitra-result cursor-interaction" type="button" data-kind="conversation"><i data-lucide="message-square" aria-hidden="true"></i><span class="nitra-result-title">排查桌面卡顿原因</span><span class="nitra-result-kind">对话</span></button>
+        </div>
+        <p class="nitra-empty" role="status" hidden>没有匹配的结果</p>
+      </section>
+    </div>
+    <div class="nitra-panes">
+      <div class="nitra-rail" aria-hidden="true"><i data-lucide="list-todo"></i><i data-lucide="folders"></i></div>
+      <div class="nitra-list" aria-hidden="true">
+        <div class="nitra-pane-line"><strong>对话</strong><span class="nitra-meta">47</span><i class="nitra-end" data-lucide="plus"></i></div>
+        <div class="nitra-list-search"><i data-lucide="search"></i><span>搜索对话…</span></div>
+        <div class="nitra-selected">排查电脑卡顿原因</div>
+      </div>
+      <div class="nitra-detail" aria-live="polite">
+        <div class="nitra-pane-line"><strong class="nitra-detail-title">排查电脑卡顿原因</strong><span class="nitra-status nitra-end">本轮已完成</span></div>
+        <div class="nitra-dir"><i data-lucide="folder" aria-hidden="true"></i><span>工作目录</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+  #nitra-top-bar-preview {
+    --nitra-mock-canvas: light-dark(#f3f3f3, #212224);
+    --nitra-mock-surface: light-dark(#fdfdfd, #292b2e);
+    --nitra-mock-ink: light-dark(#24292f, #eef0f2);
+    --nitra-mock-muted: light-dark(#586271, #b3bbc5);
+    --nitra-mock-line: light-dark(#e2e4e8, #3a3e44);
+    --nitra-mock-hover: light-dark(#edf1f4, #343942);
+    --nitra-mock-ring: light-dark(#21695c, #9dd8ca);
+    --nitra-mock-shadow: light-dark(#1d293329, #0007);
+    color: var(--nitra-mock-ink);
+    font: 13px/1.35 system-ui, sans-serif;
+    container-type: inline-size;
+  }
+  #nitra-top-bar-preview [hidden] { display: none !important; }
+  #nitra-top-bar-preview .nitra-window { background: var(--nitra-mock-canvas); border: 1px solid var(--nitra-mock-line); border-radius: 10px; }
+  #nitra-top-bar-preview .nitra-titlebar { position: relative; display: grid; grid-template-columns: minmax(136px, 1fr) minmax(144px, 272px) minmax(136px, 1fr); gap: 8px; align-items: center; min-height: 36px; padding-inline: 8px; }
+  #nitra-top-bar-preview .nitra-brand, #nitra-top-bar-preview .nitra-window-dots, #nitra-top-bar-preview .nitra-pane-line, #nitra-top-bar-preview .nitra-dir, #nitra-top-bar-preview .nitra-list-search { display: flex; align-items: center; gap: 6px; }
+  #nitra-top-bar-preview .nitra-brand { color: var(--nitra-mock-muted); font-weight: 600; }
+  #nitra-top-bar-preview .nitra-window-dots { margin-inline-end: 24px; }
+  #nitra-top-bar-preview .nitra-window-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--nitra-mock-line); }
+  #nitra-top-bar-preview svg { width: 14px; height: 14px; flex: none; }
+  #nitra-top-bar-preview button, #nitra-top-bar-preview input { font: inherit; color: inherit; }
+  #nitra-top-bar-preview :is(button, input):focus-visible { outline: 2px solid var(--nitra-mock-ring); outline-offset: 1px; }
+  #nitra-top-bar-preview .nitra-switch { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 8px; border: 1px solid var(--nitra-mock-line); border-radius: 7px; background: var(--nitra-mock-surface); text-align: start; }
+  #nitra-top-bar-preview .nitra-switch:hover, #nitra-top-bar-preview .nitra-switch[aria-expanded="true"] { background: var(--nitra-mock-hover); }
+  #nitra-top-bar-preview kbd { margin-inline-start: auto; color: var(--nitra-mock-muted); font: inherit; font-size: 11px; white-space: nowrap; }
+  #nitra-top-bar-preview .nitra-panes { display: grid; grid-template-columns: 34px minmax(110px, 24%) minmax(0, 1fr); gap: 6px; padding: 6px 7px 7px; min-height: 147px; }
+  #nitra-top-bar-preview .nitra-rail { display: grid; gap: 16px; justify-items: center; align-content: start; padding-block: 14px; color: var(--nitra-mock-muted); }
+  #nitra-top-bar-preview .nitra-list, #nitra-top-bar-preview .nitra-detail { min-width: 0; padding: 10px; border: 1px solid var(--nitra-mock-line); border-radius: 11px; background: var(--nitra-mock-surface); }
+  #nitra-top-bar-preview .nitra-meta, #nitra-top-bar-preview .nitra-status, #nitra-top-bar-preview .nitra-dir, #nitra-top-bar-preview .nitra-list-search, #nitra-top-bar-preview .nitra-recent, #nitra-top-bar-preview .nitra-group-heading, #nitra-top-bar-preview .nitra-result-kind { color: var(--nitra-mock-muted); font-size: 11px; }
+  #nitra-top-bar-preview .nitra-end { margin-inline-start: auto; white-space: nowrap; }
+  #nitra-top-bar-preview .nitra-dir { margin-top: 11px; }
+  #nitra-top-bar-preview .nitra-list-search, #nitra-top-bar-preview .nitra-selected { margin-top: 8px; padding: 5px 6px; border-radius: 6px; background: var(--nitra-mock-hover); }
+  #nitra-top-bar-preview .nitra-selected { font-size: 12px; }
+  #nitra-top-bar-preview .nitra-detail-title, #nitra-top-bar-preview .nitra-selected { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #nitra-top-bar-preview:has(#nitra-global-search:not([hidden])) .nitra-panes { min-height: 232px; }
+  #nitra-global-search { position: absolute; z-index: 1; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 16px)); padding: 8px; border: 1px solid var(--nitra-mock-line); border-radius: 10px; background: var(--nitra-mock-surface); box-shadow: 0 6px 18px var(--nitra-mock-shadow); }
+  #nitra-global-search input { display: block; box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--nitra-mock-line); border-radius: 6px; background: var(--nitra-mock-canvas); }
+  #nitra-global-search :is(.nitra-recent, .nitra-group-heading) { margin: 7px 6px 2px; }
+  #nitra-global-search .nitra-result { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 4px 6px; border: 0; border-radius: 5px; background: transparent; text-align: start; }
+  #nitra-global-search .nitra-result:hover { background: var(--nitra-mock-hover); }
+  #nitra-global-search .nitra-result svg { color: var(--nitra-mock-muted); }
+  #nitra-global-search .nitra-result-kind { margin-inline-start: auto; }
+  #nitra-global-search .nitra-empty { margin: 8px 6px 4px; }
+  @container (max-width: 500px) {
+    #nitra-top-bar-preview .nitra-titlebar { grid-template-columns: auto minmax(0, 1fr); }
+    #nitra-top-bar-preview .nitra-window-dots { margin-inline-end: 4px; }
+    #nitra-top-bar-preview .nitra-window-dots i { width: 7px; height: 7px; }
+  }
+  @container (max-width: 430px) {
+    #nitra-top-bar-preview .nitra-panes { grid-template-columns: 26px minmax(0, 1fr); }
+    #nitra-top-bar-preview .nitra-list { display: none; }
+  }
+</style>
+<script>
+  (() => {
+    const preview = document.getElementById('nitra-top-bar-preview');
+    const trigger = preview.querySelector('.nitra-switch');
+    const picker = preview.querySelector('#nitra-global-search');
+    const query = picker.querySelector('input');
+    const groups = [...picker.querySelectorAll('.nitra-group')];
+    const results = [...picker.querySelectorAll('.nitra-result')];
+    const empty = picker.querySelector('.nitra-empty');
+    const recent = picker.querySelector('.nitra-recent');
+    const detail = preview.querySelector('.nitra-detail');
+    const list = preview.querySelector('.nitra-list');
+    const currentConversation = list.querySelector('.nitra-selected');
+
+    function filter() {
+      const term = query.value.trim().toLowerCase();
+      const searching = Boolean(term);
+      groups.forEach(group => {
+        const groupResults = [...group.querySelectorAll('.nitra-result')];
+        groupResults.forEach(result => {
+          result.hidden = !result.textContent.toLowerCase().includes(term);
+          result.querySelector('.nitra-result-kind').hidden = searching;
+        });
+        group.hidden = groupResults.every(result => result.hidden);
+        group.querySelector('.nitra-group-heading').hidden = !searching;
+      });
+      recent.hidden = searching;
+      empty.hidden = groups.some(group => !group.hidden);
+    }
+
+    function showPicker(open) {
+      trigger.setAttribute('aria-expanded', String(open));
+      picker.hidden = !open;
+      if (open) {
+        query.value = '';
+        filter();
+        query.focus();
+      } else {
+        trigger.focus();
+      }
+    }
+
+    trigger.addEventListener('click', () => showPicker(picker.hidden));
+    query.addEventListener('input', filter);
+    picker.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      const matches = results.filter(result => !result.hidden);
+      if (event.key === 'Enter' && event.target === query) matches[0]?.click();
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      const index = event.target === query && event.key === 'ArrowUp' ? matches.length : matches.indexOf(event.target);
+      const next = index + (event.key === 'ArrowDown' ? 1 : -1);
+      (matches[next] ?? query).focus();
+    });
+    preview.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape' && !picker.hidden) {
+        event.preventDefault();
+        showPicker(false);
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        showPicker(picker.hidden);
+      }
+    });
+    results.forEach(result => result.addEventListener('click', () => {
+      const isConversation = result.dataset.kind === 'conversation';
+      const title = result.querySelector('.nitra-result-title').textContent;
+      const status = detail.querySelector('.nitra-status');
+      detail.querySelector('.nitra-detail-title').textContent = title;
+      detail.querySelector('.nitra-dir').hidden = !isConversation;
+      status.textContent = isConversation ? '本轮已完成' : result.querySelector('.nitra-result-kind').textContent;
+      list.hidden = !isConversation;
+      detail.style.gridColumn = isConversation ? '' : '2 / -1';
+      if (isConversation) currentConversation.textContent = title;
+      showPicker(false);
+    }));
+  })();
+</script>

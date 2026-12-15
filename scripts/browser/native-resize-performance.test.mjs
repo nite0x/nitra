@@ -102,10 +102,10 @@ async function exerciseNativeReaders(ids, measure) {
   return results;
 }
 
-test('native macOS WebKit long conversation drag', {skip:process.platform!=='darwin'||process.env.YOLU_NATIVE_RESIZE_BENCHMARK!=='1',timeout:120000}, async t=>{
-  const dir=await mkdtemp(path.join(os.tmpdir(),'yolu-resize-'));
+test('native macOS WebKit long conversation drag', {skip:process.platform!=='darwin'||process.env.NITRA_NATIVE_RESIZE_BENCHMARK!=='1',timeout:120000}, async t=>{
+  const dir=await mkdtemp(path.join(os.tmpdir(),'nitra-resize-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
-  const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(()=>app.close());
   const run=promisify(execFile);
   const binary=path.join(dir,'webview');

@@ -34,7 +34,7 @@ export function ChatMarkdownLink({href, children, title}: AnchorHTMLAttributes<H
   const links = useContext(LinkContext);
   if (!href) return <span>{children}</span>;
   const file = fileReference(href);
-  const project = links?.controller.isYoluAssistant() ? projectReference(href) : null;
+  const project = links?.controller.isNitraAssistant() ? projectReference(href) : null;
   const openProject = links?.controller.options.openProject;
   if (href.startsWith("#/projects/") && !(project && openProject)) return <span>{children}</span>;
   return <a href={file ? "#file-preview" : href} data-chat-project-link={project ? "" : undefined} title={title || (file ? `${file.path}:${file.line}` : undefined)} className="aui-md-a text-primary hover:text-primary/80 underline decoration-primary/40 hover:decoration-primary underline-offset-3 transition-colors" target={file || project ? undefined : "_blank"} rel="noopener noreferrer" onClick={event => {

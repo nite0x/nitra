@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/issue"
-	"worktree-hub/internal/task"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/issue"
+	"github.com/nite0x/nitra/internal/task"
 )
 
 type taskDeliveryInput struct {
@@ -115,9 +115,9 @@ func (a *App) previewTaskDelivery(ctx context.Context, taskID string, input task
 	}
 	seen := map[string]bool{}
 	result := taskDeliveryPreviewResult{Deliveries: []taskDeliveryPreview{}}
-	comment := "## Yolu task: " + context.Task.Title + "\n\n" + strings.TrimSpace(input.Summary)
+	comment := "## Nitra task: " + context.Task.Title + "\n\n" + strings.TrimSpace(input.Summary)
 	if strings.TrimSpace(input.Summary) == "" {
-		comment = "## Yolu task: " + context.Task.Title + "\n\n" + context.Task.Objective
+		comment = "## Nitra task: " + context.Task.Title + "\n\n" + context.Task.Objective
 	}
 	for _, artifact := range context.Artifacts {
 		if artifact.Kind == "commit" || artifact.Kind == "pull_request" {

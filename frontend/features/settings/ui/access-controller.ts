@@ -10,7 +10,7 @@ export function createAccessController(host: SettingsHost) {
   const mcpStatusText: Record<string, string> = {
     available: "可安装",
     installed: "已安装",
-    conflict: "已存在同名配置，请在 Agent 中检查 yolu。",
+    conflict: "已存在同名配置，请在 Agent 中检查 nitra。",
     missing_cli: "未找到 Agent CLI，请先安装后刷新。",
     unavailable: "无法读取 MCP 配置，请检查 Agent 后刷新。",
   }
@@ -53,7 +53,7 @@ export function createAccessController(host: SettingsHost) {
       const result = await host.request<MCPSettings>("/api/settings/mcp", {environment: "local"})
       if (!Array.isArray(result.agents)) throw new Error(uiText("无法读取 MCP 安装状态，请刷新后重试。"))
       mcpAgentSettings = result
-      $("#mcpSettingsStatus").textContent = result.can_manage ? "" : uiText("请在主机上的 Yolu 中安装 MCP")
+      $("#mcpSettingsStatus").textContent = result.can_manage ? "" : uiText("请在主机上的 Nitra 中安装 MCP")
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause))
       $("#mcpSettingsStatus").textContent = ""

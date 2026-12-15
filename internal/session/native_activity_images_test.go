@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 func TestNativeActivityIsObservedWithoutTakingOver(t *testing.T) {

@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func TestBackgroundLaunchPID(t *testing.T) {
@@ -15,15 +15,15 @@ func TestBackgroundLaunchPID(t *testing.T) {
 		cmd, out string
 		want     int
 	}{
-		{`nohup ./worker >worker.log 2>&1 & echo "YOLU_BACKGROUND_PID=$!"`, "ok\nYOLU_BACKGROUND_PID=123\r\n", 123},
+		{`nohup ./worker >worker.log 2>&1 & echo "NITRA_BACKGROUND_PID=$!"`, "ok\nNITRA_BACKGROUND_PID=123\r\n", 123},
 		{`/bin/sh -c 'python job.py & echo $!'`, "456\n", 456},
 		{"sleep 10 && echo $!", "123", 0},
 		{"sleep 10 & echo $!", "12\n13", 0},
 		{"sleep 10 & echo $!", "-1", 0},
 		{"sleep 10 & echo $!", "2147483648", 0},
-		{"cat log", "YOLU_BACKGROUND_PID=123", 0},
-		{"app & echo YOLU_BACKGROUND_PID=$!", "YOLU_BACKGROUND_PID=1", 0},
-		{"app & echo YOLU_BACKGROUND_PID=$!", "YOLU_BACKGROUND_PID=456\nYOLU_BACKGROUND_PID=123", 0},
+		{"cat log", "NITRA_BACKGROUND_PID=123", 0},
+		{"app & echo NITRA_BACKGROUND_PID=$!", "NITRA_BACKGROUND_PID=1", 0},
+		{"app & echo NITRA_BACKGROUND_PID=$!", "NITRA_BACKGROUND_PID=456\nNITRA_BACKGROUND_PID=123", 0},
 	} {
 		if got := launchPID(tt.cmd, tt.out); got != tt.want {
 			t.Errorf("%q %q: got %d", tt.cmd, tt.out, got)

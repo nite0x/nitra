@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 func TestWriterConflictSurvivesPollingOlderCompletedNativeTurn(t *testing.T) {
@@ -35,7 +35,7 @@ func TestWriterConflictSurvivesPollingOlderCompletedNativeTurn(t *testing.T) {
 		t.Fatalf("older native completion hid the failed send: %d %s", code, raw)
 	}
 	// A genuinely active native turn still takes precedence for stop/approval
-	// ownership, even while the previous Yolu attempt has an error.
+	// ownership, even while the previous Nitra attempt has an error.
 	thread.Status.Type = "active"
 	metadata[thread.ID] = thread
 	code, raw = call(t, a, "GET", endpoint, nil)

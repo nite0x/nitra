@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/agentprompt"
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 // Released CLIs can advertise thread/prediction/request before implementing it.

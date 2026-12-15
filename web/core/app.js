@@ -1,5 +1,5 @@
 'use strict';
-var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
+var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
 
 
 let refreshTimer, refreshRequest;
@@ -104,7 +104,7 @@ function updateCheckTimes() {
   document.querySelectorAll('#content .directory-git-row [data-action="project-refresh"]').forEach(button => {
     const updatedAt = trees.get(button.closest('[data-directory-path]')?.dataset.directoryPath)?.status_updated_at;
     if (!updatedAt) return;
-    const checked = new Date(updatedAt).toLocaleTimeString(window.YoluI18n?.locale || 'zh-CN', { hour12: false });
+    const checked = new Date(updatedAt).toLocaleTimeString(window.NitraI18n?.locale || 'zh-CN', { hour12: false });
     const time = button.closest('.directory-git-row')?.querySelector('time[data-status-path]');
     if (time && time.dateTime !== updatedAt) {
       time.dateTime = updatedAt;
@@ -164,11 +164,11 @@ function render() {
   rememberResourceVisit();
   let title = uiText("对话");
   if (projectsView) title = state.projects.find(p => projectDetailOpen && p.id === state.selectedProject)?.name || uiText("项目");
-  else if (state.view === 'assistant') title = uiText("Yolu 助手");
+  else if (state.view === 'assistant') title = uiText("Nitra 助手");
   else if (state.view === 'settings') title = uiText("设置");
   else if (state.view === 'issues') title = 'Issues';
   else if (state.view === 'tasks') title = uiText("任务");
-  document.title = title + ' · Yolu';
+  document.title = title + ' · Nitra';
   $('#assistantPage').hidden = state.view !== 'assistant';
   $('#settingsPage').hidden = state.view !== 'settings';
   $('#issuesPage').hidden = state.view !== 'issues';
@@ -207,7 +207,7 @@ function render() {
   refreshProjectConversations();
 }
 
-function publishTaskResourceTitle(title) {document.title = title + ' · Yolu';}
+function publishTaskResourceTitle(title) {document.title = title + ' · Nitra';}
 function syncTaskPages() {
   const surface = document.documentElement.hasAttribute('data-workspace-resource') ? 'side' : 'main';
   const conversationSnapshot = id => ({route:'/sessions',environment:activeEnvironment,title:uiText("对话"),conversation:{scope:{kind:'all'},selected:conversationEnvironmentKey(activeEnvironment,id),pane:'detail'}});

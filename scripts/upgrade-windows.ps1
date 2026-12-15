@@ -1,13 +1,12 @@
 param(
     [string]$InstallDir,
-    [string]$BackupRoot = (Join-Path $env:LOCALAPPDATA 'WorktreeHubBackups'),
+    [string]$BackupRoot = (Join-Path $env:LOCALAPPDATA 'NitraBackups'),
     [switch]$Launch
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $packageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$dataDirectory = Join-Path $env:LOCALAPPDATA 'WorktreeHub'
-$legacyInstall = $false
+$dataDirectory = Join-Path $env:LOCALAPPDATA 'nitra-data'
 
 # Run from the extracted release directory, alongside the installer, helper and
 # SHA256SUMS. Refuse incomplete or damaged packages before stopping anything.
@@ -22,18 +21,17 @@ foreach ($line in Get-Content -LiteralPath $checksums) {
 }
 $installers = @(Get-ChildItem -LiteralPath $packageRoot -Filter '*-setup.exe' -File)
 if ($installers.Count -ne 1) { throw 'Expected exactly one Windows installer.' }
-$helper = Join-Path $packageRoot 'yolu-upgrade.exe'
-if (-not (Test-Path -LiteralPath $helper)) { throw 'Missing yolu-upgrade.exe.' }
+$helper = Join-Path $packageRoot 'nitra-upgrade.exe'
+if (-not (Test-Path -LiteralPath $helper)) { throw 'Missing nitra-upgrade.exe.' }
 
 if (-not $InstallDir) {
     $installed = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -in @('Yolu', 'Work Hub') })
-    if ($installed.Count -gt 1) { throw 'Multiple Yolu / Work Hub installations found. Stop both applications and specify -InstallDir explicitly.' }
+        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Nitra' })
+    if ($installed.Count -gt 1) { throw 'Multiple Nitra installations found. Stop all instances and specify -InstallDir explicitly.' }
     if ($installed.Count -eq 1 -and $installed[0].PSObject.Properties['InstallLocation']) {
         $InstallDir = $installed[0].InstallLocation.Trim('"')
-        $legacyInstall = $installed[0].DisplayName -eq 'Work Hub'
     }
-    if (-not $InstallDir) { $InstallDir = Join-Path $env:LOCALAPPDATA 'Yolu' }
+    if (-not $InstallDir) { $InstallDir = Join-Path $env:LOCALAPPDATA 'Nitra' }
 }
 $InstallDir = [IO.Path]::GetFullPath($InstallDir)
 $BackupRoot = [IO.Path]::GetFullPath($BackupRoot)
@@ -50,14 +48,14 @@ if ((Test-NestedPath $BackupRoot $dataDirectory) -or (Test-NestedPath $BackupRoo
 
 # Closing the desktop window leaves the backend running. Only the authenticated
 # helper may stop it; a busy operation aborts this upgrade without killing it.
-foreach ($app in @(Get-Process -Name 'yolu', 'work-hub', 'WorkHub', 'WorktreeHub' -ErrorAction SilentlyContinue)) {
+foreach ($app in @(Get-Process -Name 'nitra' -ErrorAction SilentlyContinue)) {
     if ($app.Path -and (Test-NestedPath $app.Path $InstallDir)) {
         if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000)) {
-            throw 'Close the Yolu desktop window, then retry this script.'
+            throw 'Close the Nitra desktop window, then retry this script.'
         }
     }
 }
-$stop = Start-Process -FilePath $helper -ArgumentList '--prepare-upgrade' -WindowStyle Hidden -Wait -PassThru
+$stop = Start-Process -FilePath $helper -ArgumentList "--prepare-upgrade --data `"$dataDirectory`"" -WindowStyle Hidden -Wait -PassThru
 if ($stop.ExitCode -ne 0) { throw 'Backend could not stop safely. Finish active Git operations, then retry.' }
 
 $backup = Join-Path $BackupRoot ((Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -79,23 +77,13 @@ if (Test-Path -LiteralPath $InstallDir) {
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $backup 'upgrade.json') -Encoding UTF8
 Write-Host "Backup: $backup"
 
-# NSIS keys include the product name. Do not leave a stale Work Hub uninstaller
-# next to the renamed installation. Never run an arbitrary registry command.
-$legacyInstall = $legacyInstall -or (Test-Path -LiteralPath (Join-Path $InstallDir 'work-hub.exe'))
-if ($legacyInstall) {
-    $uninstaller = Join-Path $InstallDir 'uninstall.exe'
-    if (-not (Test-Path -LiteralPath $uninstaller)) { throw "Remove the old Work Hub installation manually, then retry. Backup: $backup" }
-    $remove = Start-Process -FilePath $uninstaller -ArgumentList "/S _?=$InstallDir" -WindowStyle Hidden -Wait -PassThru
-    if ($remove.ExitCode -ne 0) { throw "Work Hub uninstall failed. Backup: $backup" }
-}
-
 $process = Start-Process -FilePath $installers[0].FullName -ArgumentList "/S /D=$InstallDir" -WindowStyle Hidden -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "Installation failed ($($process.ExitCode)). Backup: $backup" }
-$backend = Join-Path $InstallDir 'yolu-backend.exe'
+$backend = Join-Path $InstallDir 'nitra-backend.exe'
 if ((Get-FileHash -LiteralPath $backend).Hash -ne (Get-FileHash -LiteralPath $helper).Hash) {
     throw "Installed backend does not match this release. Backup: $backup"
 }
 Write-Host "Installed: $InstallDir"
 Write-Host "Existing data retained: $dataDirectory"
 Write-Host 'Project repositories, worktrees and Codex history remain in their original locations.'
-if ($Launch) { Start-Process -FilePath (Join-Path $InstallDir 'yolu.exe') -WindowStyle Hidden }
+if ($Launch) { Start-Process -FilePath (Join-Path $InstallDir 'nitra.exe') -WindowStyle Hidden }

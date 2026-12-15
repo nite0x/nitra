@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 var DefaultModes = []string{"build", "plan"}
@@ -20,7 +20,7 @@ func DiscoverCatalog(ctx context.Context, open func(context.Context, ...string) 
 	if open == nil {
 		open = OpenACP
 	}
-	dir, err := os.MkdirTemp("", "yolu-opencode-options-")
+	dir, err := os.MkdirTemp("", "nitra-opencode-options-")
 	if err != nil {
 		return acp.OptionCatalog{}, err
 	}
@@ -54,7 +54,7 @@ func DiscoverCatalog(ctx context.Context, open func(context.Context, ...string) 
 
 // IsOptionsDirectory filters out any leftover probe directory if session/delete was skipped.
 func IsOptionsDirectory(directory string) bool {
-	if !strings.HasPrefix(filepath.Base(directory), "yolu-opencode-options-") {
+	if !strings.HasPrefix(filepath.Base(directory), "nitra-opencode-options-") {
 		return false
 	}
 	parent := filepath.Dir(directory)

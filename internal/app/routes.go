@@ -5,16 +5,16 @@ import (
 	"crypto/subtle"
 	"net/http"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/overview"
-	"worktree-hub/internal/platform"
-	"worktree-hub/web"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/overview"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/web"
 )
 
 func (a *App) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Worktree-Hub-Instance")), []byte(a.token)) != 1 {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Nitra-Instance")), []byte(a.token)) != 1 {
 			httpx.WriteError(w, 403, "实例认证失败")
 			return
 		}

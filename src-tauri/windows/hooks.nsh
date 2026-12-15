@@ -6,13 +6,13 @@
 !macro WORK_HUB_PREPARE_UPGRADE
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
-  File /oname=yolu-upgrade.exe "${WORK_HUB_HOOK_DIR}\..\binaries\yolu-backend-x86_64-pc-windows-msvc.exe"
-  nsExec::ExecToStack /TIMEOUT=25000 '"$PLUGINSDIR\yolu-upgrade.exe" --prepare-upgrade'
+  File /oname=nitra-upgrade.exe "${WORK_HUB_HOOK_DIR}\..\binaries\nitra-backend-x86_64-pc-windows-msvc.exe"
+  nsExec::ExecToStack /TIMEOUT=25000 '"$PLUGINSDIR\nitra-upgrade.exe" --prepare-upgrade'
   Pop $0
   Pop $1
   ${If} $0 != 0
     DetailPrint "$1"
-    MessageBox MB_OK|MB_ICONSTOP "Yolu backend could not stop safely. Finish Git operations and choose Exit and stop backend, then retry. Custom --data profiles must also be stopped manually." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "Nitra backend could not stop safely. Finish Git operations and choose Exit and stop backend, then retry. Custom --data profiles must also be stopped manually." /SD IDOK
     SetErrorLevel 1
     Abort
   ${EndIf}

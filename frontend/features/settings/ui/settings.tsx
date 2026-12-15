@@ -402,7 +402,7 @@ export function SettingsPage() {
             </Button>
           }
         >
-          {uiText("安装到本机 Agent，让它只读查询 Yolu 的项目、对话和 Git 状态。")}
+          {uiText("安装到本机 Agent，让它只读查询 Nitra 的项目、对话和 Git 状态。")}
         </SectionHeading>
         <ul id="mcpAgentRows" className="m-0 list-none divide-y divide-border p-0">
           {[
@@ -490,7 +490,7 @@ export function SettingsPage() {
         </form>
         <form id="browserAccessLogout" action="/browser-logout" method="post" target="_top" hidden>
           <HelpTip id="browserAccessLogoutHelp" label={uiText("浏览器访问")}>
-            {uiText("请在主机上的 Yolu 中配置浏览器访问")}
+            {uiText("请在主机上的 Nitra 中配置浏览器访问")}
           </HelpTip>
           <Button type="submit" variant="outline" size="sm" className="mt-3">
             {uiText("退出浏览器登录")}
@@ -506,7 +506,7 @@ export function SettingsPage() {
           title={uiText("Codex 安装检测")}
         >
           {uiText(
-            "检测不会发送模型请求。升级后，如有对话仍在使用旧版本，请在相关操作结束后退出并停止 Yolu 后台，再重新打开。",
+            "检测不会发送模型请求。升级后，如有对话仍在使用旧版本，请在相关操作结束后退出并停止 Nitra 后台，再重新打开。",
           )}
         </SectionHeading>
         <div className="detail-actions codex-diagnostic-actions">

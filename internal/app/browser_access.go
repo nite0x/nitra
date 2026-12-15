@@ -21,8 +21,8 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/web"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/web"
 )
 
 const browserCookie = "yolu_browser_session"
@@ -212,13 +212,13 @@ func browserAddresses(port int) []string {
 
 func (a *App) browserAccessHandler(w http.ResponseWriter, r *http.Request) {
 	if a.browser == nil {
-		httpx.WriteError(w, http.StatusServiceUnavailable, "请在主机上的 Yolu 中配置浏览器访问")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "请在主机上的 Nitra 中配置浏览器访问")
 		return
 	}
 	canManage := !isBrowserRequest(r)
 	if r.Method == http.MethodPut {
 		if !canManage {
-			httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Yolu 中配置浏览器访问")
+			httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Nitra 中配置浏览器访问")
 			return
 		}
 		var input struct {
@@ -287,7 +287,7 @@ func (b *browserAccess) handler(next http.Handler) http.Handler {
 			httpx.WriteError(w, http.StatusForbidden, "浏览器访问地址无效")
 			return
 		}
-		if r.Method == http.MethodGet && (r.URL.Path == "/ui/i18n.js" || r.URL.Path == "/core/browser-login.css" || r.URL.Path == "/yolu.svg") {
+		if r.Method == http.MethodGet && (r.URL.Path == "/ui/i18n.js" || r.URL.Path == "/core/browser-login.css" || r.URL.Path == "/nitra.svg") {
 			http.FileServer(http.FS(web.Assets)).ServeHTTP(w, r)
 			return
 		}

@@ -7,11 +7,11 @@ import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser','desktop-chrome']) test(`${entry} recovers the agy creation timeout without sending again`, {timeout:60000}, async t => {
   await mkdir('bin', {recursive:true});
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY),path.resolve('bin'));
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
   t.after(() => app.close());
   const script = await readFile(new URL('../fixtures/agy-timeout.cjs', import.meta.url), 'utf8');
   await writeFile(path.join(path.dirname(app.repository),'bin','agy'), `#!${process.execPath}\n${script}`, {mode:0o700});
-  const browser = await chromium.launch({headless:true,executablePath:process.env.YOLU_BROWSER_EXECUTABLE});
+  const browser = await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1240,height:860},locale:'zh-CN'});
   if (entry === 'desktop-chrome') {

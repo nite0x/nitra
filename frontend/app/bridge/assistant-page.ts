@@ -45,7 +45,7 @@ function render(container: HTMLElement, context: AssistantPageContext) {
     const status = document.createElement("div")
     status.className = "task-loading"
     status.setAttribute("role", "status")
-    status.textContent = uiText("正在加载 Yolu 助手…")
+    status.textContent = uiText("正在加载 Nitra 助手…")
     container.append(status)
   }
   void load()
@@ -55,7 +55,7 @@ function render(container: HTMLElement, context: AssistantPageContext) {
       const message = document.createElement("div")
       message.className = "task-query-error"
       message.setAttribute("role", "alert")
-      message.textContent = uiText("Yolu 助手加载失败，请重试。")
+      message.textContent = uiText("Nitra 助手加载失败，请重试。")
       const retry = document.createElement("button")
       retry.type = "button"
       retry.textContent = uiText("重试")

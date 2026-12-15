@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
 type optionClient struct{ calls []string }
@@ -40,12 +40,12 @@ func TestDiscoverCatalogRetainsACPModelIDsWithoutPrompt(t *testing.T) {
 }
 
 func TestOptionProbeDirectoryIsNotAUserConversation(t *testing.T) {
-	probe := filepath.Join(os.TempDir(), "yolu-cursor-options-regression")
+	probe := filepath.Join(os.TempDir(), "nitra-cursor-options-regression")
 	if !IsOptionsDirectory(probe) {
 		t.Fatal("private options directory was exposed as a conversation")
 	}
 	dir := t.TempDir()
-	if IsOptionsDirectory(filepath.Join(dir, "yolu-cursor-options-user")) {
+	if IsOptionsDirectory(filepath.Join(dir, "nitra-cursor-options-user")) {
 		t.Fatal("prefix alone hid a user conversation")
 	}
 	if IsOptionsDirectory(dir) {

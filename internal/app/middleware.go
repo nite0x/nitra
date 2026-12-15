@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 func (a *App) secureHandler(next http.Handler) http.Handler {
@@ -13,7 +13,7 @@ func (a *App) secureHandler(next http.Handler) http.Handler {
 		return isBrowserRequest(r) || httpx.IsLocalHost(r.Host)
 	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isBrowserRequest(r) && (r.URL.Path == "/healthz" || strings.HasPrefix(r.URL.Path, "/api/service/") || r.URL.Path == "/api/dialogs/directory") {
-			httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Yolu 中执行此操作")
+			httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Nitra 中执行此操作")
 			return
 		}
 		if a.Execution.Remote != nil {

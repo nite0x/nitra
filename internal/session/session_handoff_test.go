@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 func managedFixture(t *testing.T) (*App, *fakeLiveClient, *terminalBridge, string) {

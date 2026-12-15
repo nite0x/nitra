@@ -236,7 +236,7 @@ export function mountTerminalPage() {
   }
   function terminalTheme(): ITheme {
     const style = getComputedStyle(document.documentElement)
-    const color = (name: string, fallback: string) => style.getPropertyValue(`--yolu-terminal-${name}`).trim() || fallback
+    const color = (name: string, fallback: string) => style.getPropertyValue(`--nitra-terminal-${name}`).trim() || fallback
     return {
       background:color("background", "#1c2130"), foreground:color("foreground", "#d8deed"),
       cursor:color("cursor", "#b6a4fa"), cursorAccent:color("background", "#1c2130"),
@@ -248,7 +248,7 @@ export function mountTerminalPage() {
       brightBlue:color("bright-blue", "#bacbff"), brightMagenta:"#d7bff7", brightCyan:"#b0e1e9", brightWhite:"#f0f3fc",
     }
   }
-  window.addEventListener("yolu:appearance", () => { if (term) term.options.theme = terminalTheme() }, listenerOptions)
+  window.addEventListener("nitra:appearance", () => { if (term) term.options.theme = terminalTheme() }, listenerOptions)
 
   function createTerminal() {
     if (term) return

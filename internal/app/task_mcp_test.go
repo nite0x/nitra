@@ -8,8 +8,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/task"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/task"
 )
 
 func taskMCPFixture(t *testing.T) (*App, task.Task, *mcp.ClientSession) {

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 // Opt in to model usage in a new in-memory, tool-free thread. This never

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 func (a *Service) ChatApprovalHandler(w http.ResponseWriter, r *http.Request) {

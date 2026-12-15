@@ -38,18 +38,18 @@ for (const file of ['main.go', 'go.mod', 'go.sum']) hash.update(readFileSync(pat
 const version = `${desktopVersion()}-${hash.digest('hex').slice(0, 16)}`;
 const output = path.join(root, 'src-tauri', 'binaries');
 mkdirSync(output, { recursive: true });
-const flags = `-s -w -X worktree-hub/internal/app.BuildVersion=${version}`;
+const flags = `-s -w -X github.com/nite0x/nitra/internal/app.BuildVersion=${version}`;
 if (os === 'windows') {
   run('go', ['run', 'github.com/tc-hib/go-winres@v0.3.3', 'make', '--arch', architecture, '--in', 'winres/winres.json']);
 }
-run('go', ['build', '-trimpath', '-ldflags', flags, '-o', path.join(output, `yolu-backend-${triple}${os === 'windows' ? '.exe' : ''}`), '.'], { GOOS: os, GOARCH: architecture, CGO_ENABLED: '0' });
+run('go', ['build', '-trimpath', '-ldflags', flags, '-o', path.join(output, `nitra-backend-${triple}${os === 'windows' ? '.exe' : ''}`), '.'], { GOOS: os, GOARCH: architecture, CGO_ENABLED: '0' });
 if (os === 'windows') {
   const agents = path.join(root, 'src-tauri', 'agents');
   // Never carry a helper from a previous target into a new installer.
   const { rmSync } = await import('node:fs');
   rmSync(agents, { recursive: true, force: true });
   mkdirSync(agents, { recursive: true });
-  run('go', ['build', '-trimpath', '-ldflags', flags, '-o', path.join(agents, `worktree-hub-linux-${architecture}`), '.'], { GOOS: 'linux', GOARCH: architecture, CGO_ENABLED: '0' });
+  run('go', ['build', '-trimpath', '-ldflags', flags, '-o', path.join(agents, `nitra-linux-${architecture}`), '.'], { GOOS: 'linux', GOARCH: architecture, CGO_ENABLED: '0' });
 }
 writeFileSync(path.join(root, 'src-tauri', 'backend-version.txt'), version + '\n');
 console.log(`Prepared Go backend ${version} for ${triple}`);

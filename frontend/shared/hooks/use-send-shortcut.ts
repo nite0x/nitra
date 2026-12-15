@@ -4,7 +4,7 @@ type SendShortcut = "enter" | "ctrlEnter";
 
 declare global {
   interface Window {
-    YoluChatInput?: {
+    NitraChatInput?: {
       current(): SendShortcut;
       update(shortcut: SendShortcut): void;
       apply(shortcut: SendShortcut): void;
@@ -13,12 +13,12 @@ declare global {
 }
 
 export function sendShortcut(): SendShortcut {
-  return window.YoluChatInput?.current() || "enter";
+  return window.NitraChatInput?.current() || "enter";
 }
 
 function subscribe(listener: () => void) {
-  window.addEventListener("yolu:chat-input", listener);
-  return () => window.removeEventListener("yolu:chat-input", listener);
+  window.addEventListener("nitra:chat-input", listener);
+  return () => window.removeEventListener("nitra:chat-input", listener);
 }
 
 export function useSendShortcut(): SendShortcut {

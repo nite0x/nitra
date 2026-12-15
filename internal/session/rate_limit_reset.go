@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 var resetRequestKey = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)

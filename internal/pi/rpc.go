@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 const (
@@ -47,7 +47,7 @@ func (e *RPCError) Error() string {
 type RPCClient interface {
 	Call(ctx context.Context, command map[string]any, result any) error
 	// Reply sends an extension_ui_response for a pending extension_ui_request ID.
-	// This signature matches session.approvalConnection so Yolu's approval handler
+	// This signature matches session.approvalConnection so Nitra's approval handler
 	// can answer Pi extension dialogs directly.
 	Reply(id json.RawMessage, payload any) error
 	Events() <-chan Event

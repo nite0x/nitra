@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/task"
+	"github.com/nite0x/nitra/internal/task"
 )
 
 func TestTaskWorktreePreparationIsIdempotentAndKeepsIndependentLifetime(t *testing.T) {

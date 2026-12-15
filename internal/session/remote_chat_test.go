@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 // A separate process exercises the same dedicated stdio channel used by the

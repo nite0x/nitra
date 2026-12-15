@@ -30,10 +30,10 @@ async function clickTitleText(title) {
 }
 
 for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separates window dragging from conversation pane dragging`, {timeout:60000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Build frontend assets and Go first.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY), path.resolve('bin'));
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go first.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY), path.resolve('bin'));
   t.after(() => app.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
   if (platform !== 'browser') {
@@ -187,10 +187,10 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
     assert.equal(await commands(), beforeResource + Number(platform !== 'browser'));
     await page.locator('.right-panel-tab-trigger').first().click();
     if (platform !== 'browser' && width === 1440) {
-      await page.evaluate(() => window.YoluTheme.apply('dark'));
+      await page.evaluate(() => window.NitraTheme.apply('dark'));
       await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'dark');
       await page.screenshot({path:path.resolve(`bin/drag-hotspots-${platform}-dark.png`)});
-      await page.evaluate(() => window.YoluTheme.apply('mint'));
+      await page.evaluate(() => window.NitraTheme.apply('mint'));
       await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'light');
     }
     await page.screenshot({path:path.resolve(`bin/window-drag-${platform}-${width}.png`)});
@@ -209,10 +209,10 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
 });
 
 for (const platform of ['macos', 'windows']) test(`${platform} lower panes never receive a copy of the global window drag band`, {timeout:60000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Build frontend assets and Go first.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY), path.resolve('bin'));
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go first.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY), path.resolve('bin'));
   t.after(() => app.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1600,height:1000},locale:'zh-CN'});
   const script = await readFile(new URL('../../src-tauri/src/window-chrome.js', import.meta.url), 'utf8');

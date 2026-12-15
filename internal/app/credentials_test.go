@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/project"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/project"
 )
 
 // Fixture secrets exist only in the isolated test helper, never in the user's

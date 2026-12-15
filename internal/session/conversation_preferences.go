@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"strings"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // Empty fields inherit provider configuration. Preferences belong to this execution

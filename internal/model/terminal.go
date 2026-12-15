@@ -10,7 +10,7 @@ type LaunchPlan struct {
 	Script                string                  `json:"-"`
 	Bindings              []SessionProjectBinding `json:"-"`
 	ManagedBindings       bool                    `json:"-"`
-	YoluAssistant         bool                    `json:"-"`
+	NitraAssistant        bool                    `json:"-"`
 	Permission            string                  `json:"-"`
 	Session               string                  `json:"-"`
 }

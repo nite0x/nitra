@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func ListWSLDistributions(parent context.Context) ([]string, error) {
@@ -60,9 +60,9 @@ func StartWSL(parent context.Context, distro, user string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	agent := os.Getenv("WORKTREE_HUB_AGENT")
+	agent := os.Getenv("NITRA_AGENT")
 	if agent == "" {
-		agent = filepath.Join(filepath.Dir(executable), "agents", "worktree-hub-linux-"+runtime.GOARCH)
+		agent = filepath.Join(filepath.Dir(executable), "agents", "nitra-linux-"+runtime.GOARCH)
 	}
 	payload, err := os.ReadFile(agent)
 	if err != nil {
@@ -73,10 +73,10 @@ func StartWSL(parent context.Context, distro, user string) (*Client, error) {
 	// Only a generated hex digest enters this fixed bootstrap script. The
 	// selected distro/user are separate wsl.exe arguments; binary bytes use stdin.
 	script := `set -eu
-dir="$HOME/.local/share/worktree-hub/agents/` + digest + `"
+dir="$HOME/.local/share/nitra/agents/` + digest + `"
 mkdir -p "$dir"
 chmod 700 "$dir"
-target="$dir/worktree-hub"
+target="$dir/nitra"
 if [ -f "$target" ] && printf '%s  %s\n' '` + digest + `' "$target" | sha256sum -c - >/dev/null 2>&1; then
   cat >/dev/null
 else

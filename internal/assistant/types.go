@@ -6,12 +6,12 @@ import (
 	"errors"
 	"strings"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 const (
-	GrantEnv    = "YOLU_ASSISTANT_GRANT"
-	GrantHeader = "X-Yolu-Assistant-Grant"
+	GrantEnv    = "NITRA_ASSISTANT_GRANT"
+	GrantHeader = "X-Nitra-Assistant-Grant"
 	CallPath    = "/internal/assistant-tool"
 )
 

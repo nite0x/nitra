@@ -7,9 +7,9 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/session"
-	"worktree-hub/internal/task"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/session"
+	"github.com/nite0x/nitra/internal/task"
 )
 
 func (a *App) taskPlanResultHandler(w http.ResponseWriter, r *http.Request) {

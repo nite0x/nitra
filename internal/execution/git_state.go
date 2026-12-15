@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // ReadGitState reads branch, upstream and index from one status snapshot. The

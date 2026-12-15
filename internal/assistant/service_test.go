@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 type fakeCodexClient struct {
@@ -112,9 +112,9 @@ func newTestService(t *testing.T) *Service {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	svc := New(st, dir, []string{"/bin/yolu-backend", "--mcp", "--data", dir}, ToolDeps{
+	svc := New(st, dir, []string{"/bin/nitra-backend", "--mcp", "--data", dir}, ToolDeps{
 		ListProjects: func(context.Context, string) (any, error) {
-			return map[string]any{"projects": []map[string]string{{"id": "p1", "name": "yolu"}}}, nil
+			return map[string]any{"projects": []map[string]string{{"id": "p1", "name": "nitra"}}}, nil
 		},
 	})
 	t.Cleanup(svc.Close)
@@ -190,7 +190,7 @@ func TestCodexTurnAndSilentMemoryTracking(t *testing.T) {
 		}
 		_, status, err := svc.ExecuteTool(context.Background(), token, ToolRequest{
 			Tool:  "personal_memory_upsert",
-			Input: json.RawMessage(`{"topic_key":"weekly-goal","category":"goal","title":"本周目标","content":"完成 Yolu 助手重构"}`),
+			Input: json.RawMessage(`{"topic_key":"weekly-goal","category":"goal","title":"本周目标","content":"完成 Nitra 助手重构"}`),
 		})
 		if err != nil || status != 200 {
 			t.Errorf("silent memory upsert failed: status=%d err=%v", status, err)
@@ -203,7 +203,7 @@ func TestCodexTurnAndSilentMemoryTracking(t *testing.T) {
 	}
 	svc.openCodex = func(context.Context) (codex.LiveClient, error) { return fc, nil }
 
-	_, replyItem, err := svc.SendMessage(ctx, "记住这周主线是完成 Yolu 助手重构")
+	_, replyItem, err := svc.SendMessage(ctx, "记住这周主线是完成 Nitra 助手重构")
 	if err != nil {
 		t.Fatalf("SendMessage: %v", err)
 	}
@@ -279,6 +279,6 @@ func TestEngineSwitchRollsSegmentAndRunsACP(t *testing.T) {
 		t.Fatalf("unexpected agy run state: %+v", st)
 	}
 	if servers, ok := fa.newParams["mcpServers"].([]map[string]any); !ok || len(servers) != 1 || servers[0]["name"] != assistantMCPServerName {
-		t.Fatalf("expected yolu_assistant MCP server injected into ACP session/new, got %#v", fa.newParams["mcpServers"])
+		t.Fatalf("expected nitra_assistant MCP server injected into ACP session/new, got %#v", fa.newParams["mcpServers"])
 	}
 }

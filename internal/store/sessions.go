@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func (s *Store) CountProviderSessions(ctx context.Context, provider string) (int, error) {
@@ -101,7 +101,7 @@ func saveSession(db interface {
  permission=CASE WHEN excluded.permission<>'' THEN excluded.permission ELSE sessions.permission END,
  yolu_assistant=MAX(sessions.yolu_assistant,excluded.yolu_assistant),
  source=CASE WHEN excluded.source='workbench' THEN excluded.source ELSE sessions.source END`,
-		v.ID, v.Name, platform.CleanWorkspacePath(v.Cwd), v.CreatedAt, v.UpdatedAt, v.Source, time.Now().Unix(), v.TitleSource, started, v.Provider, v.Permission, v.YoluAssistant)
+		v.ID, v.Name, platform.CleanWorkspacePath(v.Cwd), v.CreatedAt, v.UpdatedAt, v.Source, time.Now().Unix(), v.TitleSource, started, v.Provider, v.Permission, v.NitraAssistant)
 	return err
 }
 
@@ -132,7 +132,7 @@ func (s *Store) ObserveSessionTitle(id, name string) (bool, error) {
 func scanSession(scan func(...any) error) (model.Session, error) {
 	var v model.Session
 	var directories string
-	err := scan(&v.ID, &v.Name, &v.Cwd, &v.CreatedAt, &v.UpdatedAt, &v.Source, &v.LastSyncedAt, &directories, &v.Pinned, &v.Archived, &v.TitleSource, &v.TitleChangedAt, &v.Provider, &v.Permission, &v.CloudEnvironment, &v.YoluAssistant)
+	err := scan(&v.ID, &v.Name, &v.Cwd, &v.CreatedAt, &v.UpdatedAt, &v.Source, &v.LastSyncedAt, &directories, &v.Pinned, &v.Archived, &v.TitleSource, &v.TitleChangedAt, &v.Provider, &v.Permission, &v.CloudEnvironment, &v.NitraAssistant)
 	if err == nil {
 		v.Provider = model.NormalizeProvider(v.Provider)
 		err = json.Unmarshal([]byte(directories), &v.AdditionalDirectories)

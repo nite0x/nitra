@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"testing"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func TestNativeLaunchRetainsAdditionalDirectoriesWithoutManagedRelay(t *testing.T) {

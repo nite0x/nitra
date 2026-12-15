@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 const Protocol = 1

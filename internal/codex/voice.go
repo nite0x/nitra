@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/agentprompt"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // VoiceService retains Codex's authenticated WebRTC signaling connections.

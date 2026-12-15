@@ -19,7 +19,7 @@ func TestManagedCodexGuidanceRefreshesWithoutDirectoryApprovalInstructions(t *te
 		t.Run(tt.name, func(t *testing.T) {
 			a, q, c, endpoint := chatFixture(t)
 			if tt.assistant {
-				a.AssistantMCP = []string{"yolu", "--mcp"}
+				a.AssistantMCP = []string{"nitra", "--mcp"}
 			}
 			if code, raw := call(t, a, "POST", "/api/sessions/new", map[string]any{
 				"project_id": q.ProjectID, "cwd": q.Path, "request_id": "directory-guidance", "text": "Inspect the project",
@@ -45,7 +45,7 @@ func TestManagedCodexGuidanceRefreshesWithoutDirectoryApprovalInstructions(t *te
 				if strings.Contains(instructions, "申请额外目录") || strings.Contains(instructions, "获得授权后再操作") {
 					t.Errorf("%s: still requires directory approval: %q", method, instructions)
 				}
-				if tt.assistant && !strings.Contains(instructions, "Yolu Assistant") {
+				if tt.assistant && !strings.Contains(instructions, "Nitra Assistant") {
 					t.Errorf("%s: missing assistant guidance: %q", method, instructions)
 				}
 				if tt.permission == "full" {

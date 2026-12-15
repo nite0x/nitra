@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Yolu uses your microphone to turn speech into an editable conversation draft.</string>
+    <string>Nitra uses your microphone to turn speech into an editable conversation draft.</string>
 </dict>
 </plist>

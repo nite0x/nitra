@@ -49,9 +49,9 @@ func TestInstalledCodexIdleWriterLock(t *testing.T) {
 	}()
 	// Codex does not persist a fresh thread until its first item. A local
 	// shell item creates the rollout without submitting a model request.
-	command := "printf YOLU_WRITER_LOCK_PROBE"
+	command := "printf NITRA_WRITER_LOCK_PROBE"
 	if runtime.GOOS == "windows" {
-		command = "Write-Output YOLU_WRITER_LOCK_PROBE"
+		command = "Write-Output NITRA_WRITER_LOCK_PROBE"
 	}
 	if err := owner.Call(ctx, "thread/shellCommand", map[string]any{"threadId": id, "command": command, "timeoutMs": 5000}, nil); err != nil {
 		t.Fatal(err)
@@ -110,11 +110,11 @@ func TestInstalledCodexSharedDaemonIdleClients(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer terminal.Close()
-	yolu, err := OpenLive(ctx)
+	nitra, err := OpenLive(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer yolu.Close()
+	defer nitra.Close()
 	var started struct {
 		Thread Session `json:"thread"`
 	}
@@ -133,7 +133,7 @@ func TestInstalledCodexSharedDaemonIdleClients(t *testing.T) {
 	run := func(client LiveClient) {
 		t.Helper()
 		sequence++
-		marker := fmt.Sprintf("YOLU_SHARED_DAEMON_PROBE_%d", sequence)
+		marker := fmt.Sprintf("NITRA_SHARED_DAEMON_PROBE_%d", sequence)
 		command := "printf " + marker
 		if runtime.GOOS == "windows" {
 			command = "Write-Output " + marker
@@ -169,13 +169,13 @@ func TestInstalledCodexSharedDaemonIdleClients(t *testing.T) {
 	var resumed struct {
 		Thread Session `json:"thread"`
 	}
-	if err := yolu.Call(ctx, "thread/resume", map[string]any{"threadId": id, "excludeTurns": true}, &resumed); err != nil {
+	if err := nitra.Call(ctx, "thread/resume", map[string]any{"threadId": id, "excludeTurns": true}, &resumed); err != nil {
 		t.Fatal("idle terminal prevented shared resume:", err)
 	}
 	if resumed.Thread.ID != id || resumed.Thread.Status.Type != "idle" {
 		t.Fatalf("shared thread not idle: %+v", resumed.Thread)
 	}
-	run(yolu)
-	// The original terminal connection is still usable after the Yolu turn.
+	run(nitra)
+	// The original terminal connection is still usable after the Nitra turn.
 	run(terminal)
 }

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func writeLegacyDatabase(t *testing.T) (string, string, string) {
@@ -51,7 +51,7 @@ func writeLegacyDatabase(t *testing.T) (string, string, string) {
 	if err := os.Mkdir(legacyParent, 0700); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", filepath.Join(dataDir, "worktree-hub.db"))
+	db, err := sql.Open("sqlite", filepath.Join(dataDir, "nitra.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func assertMigratedBindings(t *testing.T, s *Store, tree, extra string) {
 
 func TestLegacySessionMigrationPreservesDirectoriesAndMetadata(t *testing.T) {
 	source, tree, extra := writeLegacyDatabase(t)
-	file := filepath.Join(source, "worktree-hub.db")
+	file := filepath.Join(source, "nitra.db")
 	before, err := ExportMetadata(context.Background(), file)
 	if err != nil {
 		t.Fatal(err)
@@ -245,7 +245,7 @@ func TestLegacySessionMigrationPreservesDirectoriesAndMetadata(t *testing.T) {
 
 func TestLegacySessionMigrationRollsBackOnFailure(t *testing.T) {
 	source, _, _ := writeLegacyDatabase(t)
-	path := filepath.Join(source, "worktree-hub.db")
+	path := filepath.Join(source, "nitra.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
@@ -269,7 +269,7 @@ func TestLegacySessionMigrationRollsBackOnFailure(t *testing.T) {
 
 func TestLegacySessionMigrationPreservesBothSchemasWhenAmbiguous(t *testing.T) {
 	source, _, _ := writeLegacyDatabase(t)
-	db, err := sql.Open("sqlite", filepath.Join(source, "worktree-hub.db"))
+	db, err := sql.Open("sqlite", filepath.Join(source, "nitra.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

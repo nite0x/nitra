@@ -2,7 +2,7 @@ package store
 
 import "database/sql"
 
-// MigrateAssistant creates the tables for Yolu's single persistent personal
+// MigrateAssistant creates the tables for Nitra's single persistent personal
 // assistant, its underlying engine segments, continuous timeline, SQLite FTS5
 // personal memories, and proactive watch rules.
 func MigrateAssistant(tx *sql.Tx) error {

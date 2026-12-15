@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 const deliveryColumns = `id,task_id,issue_id,request_id,fingerprint,comment,transition,status,comment_id,error,created_at,updated_at`

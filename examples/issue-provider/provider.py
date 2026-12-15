@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A local JSON issue source demonstrating Yolu's provider protocol.
+"""A local JSON issue source demonstrating Nitra's provider protocol.
 
 Only Python's standard library is needed. The configured source is read for each
-request, so edits are reflected by synchronization without restarting Yolu.
+request, so edits are reflected by synchronization without restarting Nitra.
 """
 
 import base64

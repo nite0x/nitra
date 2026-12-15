@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 type inventoryClient struct{ method string }

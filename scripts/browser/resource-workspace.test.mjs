@@ -6,11 +6,11 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retain conversation drafts, independent tabs and restored views`, {timeout:120000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Build frontend and Go before running this test.');
-  const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY),path.resolve('bin'));
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend and Go before running this test.');
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
   t.after(()=>app.close());
   await writeFile(path.join(app.repository,'README.md'),'# Resource workspace\n\nChanged fixture content.\n');
-  const browser=await chromium.launch({headless:true,...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser=await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
   if(entry==='desktop-chrome') await context.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("windows");'});

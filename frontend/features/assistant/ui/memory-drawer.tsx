@@ -134,13 +134,13 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
   }
 
   return (
-    <aside className="yolu-assistant-drawer" aria-label={uiText("个人记忆")}>
-      <div className="yolu-assistant-drawer-header">
-        <div className="yolu-assistant-drawer-title">
+    <aside className="nitra-assistant-drawer" aria-label={uiText("个人记忆")}>
+      <div className="nitra-assistant-drawer-header">
+        <div className="nitra-assistant-drawer-title">
           <Brain size={15} aria-hidden="true" />
           <span>{uiText("个人记忆")}</span>
         </div>
-        <div className="yolu-assistant-drawer-actions">
+        <div className="nitra-assistant-drawer-actions">
           <Button type="button" variant="ghost" size="sm" onClick={startCreate}>
             <Plus size={14} aria-hidden="true" />
             <span>{uiText("新增")}</span>
@@ -151,12 +151,12 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
         </div>
       </div>
 
-      <div className="yolu-assistant-drawer-hint">
+      <div className="nitra-assistant-drawer-hint">
         {uiText("对话中提炼的偏好、目标和习惯会自动静默入库，你也可以随时查阅、置顶或删除。")}
       </div>
 
-      <div className="yolu-assistant-drawer-filters">
-        <div className="yolu-assistant-search-box">
+      <div className="nitra-assistant-drawer-filters">
+        <div className="nitra-assistant-search-box">
           <Search size={13} aria-hidden="true" />
           <Input
             value={query}
@@ -165,7 +165,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
             aria-label={uiText("搜索个人记忆")}
           />
         </div>
-        <div className="yolu-assistant-category-pills" role="tablist" aria-label={uiText("记忆分类")}>
+        <div className="nitra-assistant-category-pills" role="tablist" aria-label={uiText("记忆分类")}>
           {CATEGORIES.map(item => (
             <button
               key={item.value || "all"}
@@ -182,19 +182,19 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
       </div>
 
       {error && (
-        <div className="yolu-assistant-error" role="alert">
+        <div className="nitra-assistant-error" role="alert">
           {error}
         </div>
       )}
 
       {editing && (
-        <div className="yolu-assistant-memory-editor">
+        <div className="nitra-assistant-memory-editor">
           <Input
             value={editing.title}
             onChange={event => setEditing({...editing, title: event.target.value})}
             placeholder={uiText("记忆标题（如：分支命名习惯）")}
           />
-          <div className="yolu-assistant-memory-editor-row">
+          <div className="nitra-assistant-memory-editor-row">
             <NativeSelect
               value={editing.category}
               onChange={event => setEditing({...editing, category: event.target.value as MemoryCategory})}
@@ -218,7 +218,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
             onChange={event => setEditing({...editing, content: event.target.value})}
             placeholder={uiText("详细内容…")}
           />
-          <label className="yolu-assistant-pin-check">
+          <label className="nitra-assistant-pin-check">
             <input
               type="checkbox"
               checked={editing.pinned}
@@ -226,7 +226,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
             />
             <span>{uiText("置顶（每次开启新上下文都会自动带上）")}</span>
           </label>
-          <div className="yolu-assistant-memory-editor-actions">
+          <div className="nitra-assistant-memory-editor-actions">
             <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(null)}>
               {uiText("取消")}
             </Button>
@@ -237,25 +237,25 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
         </div>
       )}
 
-      <div className="yolu-assistant-memory-list">
+      <div className="nitra-assistant-memory-list">
         {loading && memories.length === 0 ? (
-          <div className="yolu-assistant-empty-muted">{uiText("加载中…")}</div>
+          <div className="nitra-assistant-empty-muted">{uiText("加载中…")}</div>
         ) : memories.length === 0 ? (
-          <div className="yolu-assistant-empty-muted">
+          <div className="nitra-assistant-empty-muted">
             {query || category ? uiText("没有匹配的记忆") : uiText("还没有个人记忆。在对话里分享你的习惯或目标，助手会自动记住。")}
           </div>
         ) : (
           memories.map(mem => (
-            <article key={mem.id} className="yolu-assistant-memory-card">
-              <div className="yolu-assistant-memory-card-top">
-                <div className="yolu-assistant-memory-meta">
-                  <span className="yolu-assistant-badge">{categoryLabel(mem.category)}</span>
-                  <span className="yolu-assistant-source-tag">
+            <article key={mem.id} className="nitra-assistant-memory-card">
+              <div className="nitra-assistant-memory-card-top">
+                <div className="nitra-assistant-memory-meta">
+                  <span className="nitra-assistant-badge">{categoryLabel(mem.category)}</span>
+                  <span className="nitra-assistant-source-tag">
                     {mem.source === "auto" ? uiText("自动提炼") : uiText("手动")}
                   </span>
-                  {mem.pinned && <span className="yolu-assistant-pin-tag">{uiText("已置顶")}</span>}
+                  {mem.pinned && <span className="nitra-assistant-pin-tag">{uiText("已置顶")}</span>}
                 </div>
-                <div className="yolu-assistant-memory-card-actions">
+                <div className="nitra-assistant-memory-card-actions">
                   <button
                     type="button"
                     className={mem.pinned ? "active" : undefined}
@@ -283,8 +283,8 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
                   </button>
                 </div>
               </div>
-              <h4 className="yolu-assistant-memory-title">{mem.title}</h4>
-              <p className="yolu-assistant-memory-body">{mem.content}</p>
+              <h4 className="nitra-assistant-memory-title">{mem.title}</h4>
+              <p className="nitra-assistant-memory-body">{mem.content}</p>
             </article>
           ))
         )}

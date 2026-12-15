@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // ReserveCreation records intent before invoking a provider. A missing result

@@ -6,7 +6,7 @@ import { checkEngramCore, protocolVersion } from './compatibility.mjs';
 
 const upstream = JSON.parse(readFileSync(new URL('./upstream.json', import.meta.url), 'utf8'));
 const modulePath = 'github.com/Gentleman-Programming/engram/v3';
-const buildArgs = ['-mod=readonly', '-tags=yolu_engram_core'];
+const buildArgs = ['-mod=readonly', '-tags=nitra_engram_core'];
 const corePackage = './cmd/engram-core';
 
 function checkoutSource(directory) {

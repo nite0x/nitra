@@ -3,8 +3,8 @@ package project
 import (
 	"context"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func (a *Service) mergeGit(ctx context.Context, p model.Project, v GitOverview, in GitAction) (map[string]any, error) {

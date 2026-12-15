@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 type FileInfo struct {

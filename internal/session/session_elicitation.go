@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 // IDs refer to choices retained on the server. The browser never supplies RPC
@@ -150,7 +150,7 @@ func makeElicitation(a *ChatApproval) {
 		compiler := jsonschema.NewCompiler()
 		compiler.UseLoader(localSchemaLoader{})
 		compiler.AssertFormat()
-		const location = "https://worktree-hub.invalid/elicitation.json"
+		const location = "https://nitra.invalid/elicitation.json"
 		if err = compiler.AddResource(location, doc); err == nil {
 			e.schema, err = compiler.Compile(location)
 		}

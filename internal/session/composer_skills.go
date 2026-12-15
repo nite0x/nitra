@@ -2,12 +2,12 @@ package session
 
 import (
 	"context"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/project"
 	"net/http"
 	"time"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/project"
 )
 
 type composerSkill struct {
@@ -26,7 +26,7 @@ func (a *Service) ComposerResources(w http.ResponseWriter, r *http.Request) {
 	var cwd string
 	if id := q.Get("session"); id != "" {
 		s, err := a.resolveSession(ctx, id)
-		if err != nil || model.NormalizeProvider(s.Provider) != model.ProviderCodex || s.Provider == model.ProviderCodexCloud || s.YoluAssistant {
+		if err != nil || model.NormalizeProvider(s.Provider) != model.ProviderCodex || s.Provider == model.ProviderCodexCloud || s.NitraAssistant {
 			httpx.WriteError(w, 409, "对话不可用")
 			return
 		}

@@ -1,106 +1,106 @@
 /* Optional palette. Existing declarations retain their exact classic fallback.
-   Status tokens (--yolu-success/warning/danger…) fall back to the original
+   Status tokens (--nitra-success/warning/danger…) fall back to the original
    per-rule colors, so only palettes that need different ones define them. */
 :root[data-color-scheme="dark"] { color-scheme: dark; }
 :root[data-color-scheme="light"] { color-scheme: light; }
 
 :root[data-color-theme="mint"] {
-  --yolu-canvas: #eef2ef;
-  --yolu-surface: #ffffff;
-  --yolu-sidebar: #eef2ef;
-  --yolu-subtle: #f4f7f5;
-  --yolu-hover: #e3eae5;
-  --yolu-selected: #dcebe4;
-  --yolu-primary: #1f5f5a;
-  --yolu-primary-ink: #173f3d;
-  --yolu-primary-border: #a9cbbf;
-  --yolu-foreground: #182a2b;
-  --yolu-secondary-ink: #435856;
-  --yolu-muted-ink: #667a76;
-  --yolu-faint-ink: #879793;
-  --yolu-border: #e2e8e4;
-  --yolu-border-strong: #d0dad4;
-  --yolu-ring: #3f8a7a;
-  --yolu-ring-soft: #3f8a7a40;
-  --yolu-terminal-background: #203a37;
-  --yolu-terminal-foreground: #d5e7d8;
-  --yolu-terminal-cursor: #9dd8ca;
-  --yolu-terminal-selection: #9dd8ca38;
-  --yolu-terminal-black: #162c29;
-  --yolu-terminal-bright-black: #819d8d;
-  --yolu-terminal-blue: #8fc8c7;
-  --yolu-terminal-bright-blue: #b5e0dc;
+  --nitra-canvas: #eef2ef;
+  --nitra-surface: #ffffff;
+  --nitra-sidebar: #eef2ef;
+  --nitra-subtle: #f4f7f5;
+  --nitra-hover: #e3eae5;
+  --nitra-selected: #dcebe4;
+  --nitra-primary: #1f5f5a;
+  --nitra-primary-ink: #173f3d;
+  --nitra-primary-border: #a9cbbf;
+  --nitra-foreground: #182a2b;
+  --nitra-secondary-ink: #435856;
+  --nitra-muted-ink: #667a76;
+  --nitra-faint-ink: #879793;
+  --nitra-border: #e2e8e4;
+  --nitra-border-strong: #d0dad4;
+  --nitra-ring: #3f8a7a;
+  --nitra-ring-soft: #3f8a7a40;
+  --nitra-terminal-background: #203a37;
+  --nitra-terminal-foreground: #d5e7d8;
+  --nitra-terminal-cursor: #9dd8ca;
+  --nitra-terminal-selection: #9dd8ca38;
+  --nitra-terminal-black: #162c29;
+  --nitra-terminal-bright-black: #819d8d;
+  --nitra-terminal-blue: #8fc8c7;
+  --nitra-terminal-bright-blue: #b5e0dc;
 }
 
 :root[data-color-theme="light"] {
-  --yolu-canvas: #f6f7f9;
-  --yolu-surface: #ffffff;
-  --yolu-sidebar: #f3f4f6;
-  --yolu-subtle: #f6f8fa;
-  --yolu-hover: #eceff2;
-  --yolu-selected: #e3edfb;
-  --yolu-primary: #0969da;
-  --yolu-primary-ink: #0550ae;
-  --yolu-primary-border: #b6d3f5;
-  --yolu-foreground: #1f2328;
-  --yolu-secondary-ink: #424a53;
-  --yolu-muted-ink: #59636e;
-  --yolu-faint-ink: #6e7781;
-  --yolu-border: #e1e4e8;
-  --yolu-border-strong: #d0d7de;
-  --yolu-ring: #0969da;
-  --yolu-ring-soft: #0969da40;
-  --yolu-terminal-background: #24292f;
-  --yolu-terminal-foreground: #d8dee4;
-  --yolu-terminal-cursor: #79c0ff;
-  --yolu-terminal-selection: #79c0ff40;
-  --yolu-terminal-black: #161b22;
-  --yolu-terminal-bright-black: #8c959f;
-  --yolu-terminal-blue: #79c0ff;
-  --yolu-terminal-bright-blue: #a5d6ff;
+  --nitra-canvas: #f6f7f9;
+  --nitra-surface: #ffffff;
+  --nitra-sidebar: #f3f4f6;
+  --nitra-subtle: #f6f8fa;
+  --nitra-hover: #eceff2;
+  --nitra-selected: #e3edfb;
+  --nitra-primary: #0969da;
+  --nitra-primary-ink: #0550ae;
+  --nitra-primary-border: #b6d3f5;
+  --nitra-foreground: #1f2328;
+  --nitra-secondary-ink: #424a53;
+  --nitra-muted-ink: #59636e;
+  --nitra-faint-ink: #6e7781;
+  --nitra-border: #e1e4e8;
+  --nitra-border-strong: #d0d7de;
+  --nitra-ring: #0969da;
+  --nitra-ring-soft: #0969da40;
+  --nitra-terminal-background: #24292f;
+  --nitra-terminal-foreground: #d8dee4;
+  --nitra-terminal-cursor: #79c0ff;
+  --nitra-terminal-selection: #79c0ff40;
+  --nitra-terminal-black: #161b22;
+  --nitra-terminal-bright-black: #8c959f;
+  --nitra-terminal-blue: #79c0ff;
+  --nitra-terminal-bright-blue: #a5d6ff;
 }
 
 :root[data-color-theme="dark"] {
-  --yolu-canvas: #0f1216;
-  --yolu-surface: #161a1f;
-  --yolu-sidebar: #12161b;
-  --yolu-subtle: #1c2128;
-  --yolu-hover: #262c34;
-  --yolu-selected: #1d3149;
-  --yolu-primary: #58a6ff;
-  --yolu-primary-ink: #9ecbff;
-  --yolu-primary-border: #2f5a8a;
-  --yolu-foreground: #e6edf3;
-  --yolu-secondary-ink: #c2cad3;
-  --yolu-muted-ink: #9198a1;
-  --yolu-faint-ink: #7d8590;
-  --yolu-border: #2a3038;
-  --yolu-border-strong: #3a424c;
-  --yolu-ring: #58a6ff;
-  --yolu-ring-soft: #58a6ff40;
-  --yolu-success: #6fcf8a;
-  --yolu-success-soft: #16301f;
-  --yolu-success-border: #24502f;
-  --yolu-warning: #e3b45c;
-  --yolu-warning-soft: #31270f;
-  --yolu-warning-border: #5a4517;
-  --yolu-danger: #f08a7a;
-  --yolu-danger-soft: #361c19;
-  --yolu-danger-border: #5e2c26;
-  --yolu-info-soft: #1a2738;
-  --yolu-backdrop: #000000a0;
-  --yolu-terminal-background: #11151a;
-  --yolu-terminal-foreground: #d5dde5;
-  --yolu-terminal-cursor: #79c0ff;
-  --yolu-terminal-selection: #79c0ff38;
-  --yolu-terminal-black: #1c2128;
-  --yolu-terminal-bright-black: #7d8590;
-  --yolu-terminal-blue: #79c0ff;
-  --yolu-terminal-bright-blue: #a5d6ff;
+  --nitra-canvas: #0f1216;
+  --nitra-surface: #161a1f;
+  --nitra-sidebar: #12161b;
+  --nitra-subtle: #1c2128;
+  --nitra-hover: #262c34;
+  --nitra-selected: #1d3149;
+  --nitra-primary: #58a6ff;
+  --nitra-primary-ink: #9ecbff;
+  --nitra-primary-border: #2f5a8a;
+  --nitra-foreground: #e6edf3;
+  --nitra-secondary-ink: #c2cad3;
+  --nitra-muted-ink: #9198a1;
+  --nitra-faint-ink: #7d8590;
+  --nitra-border: #2a3038;
+  --nitra-border-strong: #3a424c;
+  --nitra-ring: #58a6ff;
+  --nitra-ring-soft: #58a6ff40;
+  --nitra-success: #6fcf8a;
+  --nitra-success-soft: #16301f;
+  --nitra-success-border: #24502f;
+  --nitra-warning: #e3b45c;
+  --nitra-warning-soft: #31270f;
+  --nitra-warning-border: #5a4517;
+  --nitra-danger: #f08a7a;
+  --nitra-danger-soft: #361c19;
+  --nitra-danger-border: #5e2c26;
+  --nitra-info-soft: #1a2738;
+  --nitra-backdrop: #000000a0;
+  --nitra-terminal-background: #11151a;
+  --nitra-terminal-foreground: #d5dde5;
+  --nitra-terminal-cursor: #79c0ff;
+  --nitra-terminal-selection: #79c0ff38;
+  --nitra-terminal-black: #1c2128;
+  --nitra-terminal-bright-black: #7d8590;
+  --nitra-terminal-blue: #79c0ff;
+  --nitra-terminal-bright-blue: #a5d6ff;
 }
 
 .appearance-swatches { display:flex; align-items:center; gap:8px; margin:0 0 16px; }
-.appearance-swatches > span { width:24px; height:24px; border-radius:50%; border:1px solid var(--yolu-border-strong,#cbd8c7); }
+.appearance-swatches > span { width:24px; height:24px; border-radius:50%; border:1px solid var(--nitra-border-strong,#cbd8c7); }
 .appearance-swatch-paper { background:#eef2ef; }
 .appearance-swatch-teal { background:#203f42; }
 .appearance-swatch-mint { background:#9dd8ca; }

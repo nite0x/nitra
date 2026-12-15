@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func poolHelper(t *testing.T) string {

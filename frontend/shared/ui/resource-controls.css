@@ -10,7 +10,7 @@
   padding: 10px var(--ui-page-gutter);
   border-bottom: 1px solid var(--border);
 }
-.ui-resource-header h1 { margin: 0; font-size: var(--yolu-font-size-list-title); font-weight: 600; outline-offset: 4px; }
+.ui-resource-header h1 { margin: 0; font-size: var(--nitra-font-size-list-title); font-weight: 600; outline-offset: 4px; }
 .ui-resource-header svg { width: 14px; height: 14px; }
 .ui-resource-filters { gap: 10px; padding: 12px var(--ui-page-gutter); }
 .ui-resource-filters > select { max-width: 150px; flex: 0 1 150px; }
@@ -41,7 +41,7 @@
   gap: 2px;
   background: var(--muted);
   color: color-mix(in srgb, var(--foreground) 78%, var(--muted-foreground));
-  font-size: var(--yolu-font-size-label);
+  font-size: var(--nitra-font-size-label);
 }
 .ui-filter-group > button {
   flex: none;

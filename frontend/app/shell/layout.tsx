@@ -32,7 +32,7 @@ export { terminalPane } from "@/app/bridge/terminal-pane"
 
 const roots = new WeakMap<HTMLElement, Root>()
 const destinations = [
-  { view: "assistant", label: "Yolu 助手", Icon: null },
+  { view: "assistant", label: "Nitra 助手", Icon: null },
   { view: "projects", label: "项目", Icon: FolderGit2 },
   { view: "issues", label: "Issues", Icon: Ticket },
   { view: "tasks", label: "任务", Icon: ListTodo },
@@ -142,7 +142,7 @@ function WindowChrome(props: WindowChromeProps) {
         const renderButton = () => <button type="button" className="window-utility-button window-nav-item"
           data-view={view} aria-label={accessibleLabel} aria-current={props.activeView === view ? "page" : undefined}
           disabled={!props.ready} onClick={() => props.navigate(view)}>
-          {Icon ? <Icon aria-hidden="true" /> : <img src="/yolu.svg" alt="" className="window-nav-brand-icon" aria-hidden="true" />}
+          {Icon ? <Icon aria-hidden="true" /> : <img src="/nitra.svg" alt="" className="window-nav-brand-icon" aria-hidden="true" />}
           <span className="window-nav-label">{text}</span>
           {count > 0 && <span className="window-nav-badge" aria-hidden="true">{count}</span>}
         </button>

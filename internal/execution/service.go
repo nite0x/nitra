@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 // Service is one execution environment. Every business service in an

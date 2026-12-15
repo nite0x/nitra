@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 const darwinZombie = 5 // SZOMB in sys/proc.h: exited, awaiting collection by parent.

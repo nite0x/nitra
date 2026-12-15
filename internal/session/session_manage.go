@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func (a *Service) ManageSessionHandler(w http.ResponseWriter, r *http.Request) {
@@ -181,7 +181,7 @@ func (a *Service) ManageSessionHandler(w http.ResponseWriter, r *http.Request) {
 			fork := result.Thread
 			if err := a.Execution.Store.SaveCreatedSession(context.WithoutCancel(r.Context()), key, model.Session{
 				ID: fork.ID, Name: sessionName(fork), Cwd: fork.Cwd, CreatedAt: fork.CreatedAt, UpdatedAt: fork.UpdatedAt,
-				Source: "workbench", Permission: record.Permission, YoluAssistant: record.YoluAssistant,
+				Source: "workbench", Permission: record.Permission, NitraAssistant: record.NitraAssistant,
 				AdditionalDirectories: record.AdditionalDirectories,
 			}, bindings); err != nil {
 				httpx.DbError(w, err)

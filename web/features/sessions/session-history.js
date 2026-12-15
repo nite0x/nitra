@@ -1,5 +1,5 @@
 'use strict';
-var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
+var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
 
 let sessionHistoryState = null;
 const historyRefreshInterval = 1000;
@@ -15,7 +15,7 @@ function historyCommandStatus(entry) {
 function historyCommandMetadata(entry) {
   const metadata = [historyCommandStatus(entry)];
   if (entry.exit_code !== null && entry.exit_code !== undefined) metadata.push(uiText("退出码 ") + entry.exit_code);
-  if (entry.duration_ms !== null && entry.duration_ms !== undefined) metadata.push(uiText("耗时 ") + (entry.duration_ms / 1000).toLocaleString(window.YoluI18n?.locale || 'zh-CN', { maximumFractionDigits: 3 }) + uiText(" 秒"));
+  if (entry.duration_ms !== null && entry.duration_ms !== undefined) metadata.push(uiText("耗时 ") + (entry.duration_ms / 1000).toLocaleString(window.NitraI18n?.locale || 'zh-CN', { maximumFractionDigits: 3 }) + uiText(" 秒"));
   return metadata.join(' · ');
 }
 

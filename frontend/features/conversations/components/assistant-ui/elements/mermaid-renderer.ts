@@ -20,7 +20,7 @@ export async function renderDiagram(code: string) {
   container.style.visibility = "hidden";
   document.body.append(container);
   try {
-    const { svg } = await mermaid.render(`yolu-mermaid-${++nextID}`, code, container);
+    const { svg } = await mermaid.render(`nitra-mermaid-${++nextID}`, code, container);
     // An SVG loaded as an image has no active links, scripts or external resources.
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   } finally {

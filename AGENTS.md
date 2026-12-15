@@ -1,6 +1,6 @@
 # Product direction and scope
 
-Yolu is a multi-agent development conversation tool. Projects register repositories, conversations organize the work, and Git worktrees provide independent development directories.
+Nitra is a multi-agent development conversation tool. Projects register repositories, conversations organize the work, and Git worktrees provide independent development directories.
 
 ## Current core scope
 
@@ -9,7 +9,7 @@ Yolu is a multi-agent development conversation tool. Projects register repositor
 - Show the actual directory, Git branch, file changes, and effective agent access for each binding. Reuse the existing file, diff, Git and terminal components.
 - Support registered directories, existing worktrees and new independent worktrees. Keep worktree lifetime independent of conversation lifetime.
 - Keep the Issues page linked to the external tracker. If issue integration is added, retain external tracker ownership.
-- Worktrees created by Yolu default to `~/workspaces` in the execution environment. Use `--root` to choose another location. Preserve saved paths and existing directories.
+- Worktrees created by Nitra default to `~/workspaces` in the execution environment. Use `--root` to choose another location. Preserve saved paths and existing directories.
 
 ## Before adding a feature
 
@@ -29,7 +29,7 @@ Before changing product UI, read [the shared UI guidelines](docs/ui-guidelines.m
 
 ## Brand reference
 
-Before creating logos, icons, diagrams or brand artwork, read the [Yolu brand reference](docs/brand/yolu/README.md) and use the approved reference image and the `web/yolu.svg` vector master. Preserve the recognizable antler-shaped Y silhouette. Do not put Chinese text in the logo; use only `Yolu` for the English wordmark and center it visually against the symbol. The default colors are deep teal and mint. After editing the master, run `npm run brand:icons` to synchronize platform assets. Compatibility rules for historical data, protocols and installation identities are documented in `docs/brand/yolu/migration.md`.
+Before creating logos, icons, diagrams or brand artwork, read the [Nitra brand reference](docs/brand/nitra/README.md) and use the approved reference image and the `web/nitra.svg` vector master. Preserve the recognizable antler-shaped Y silhouette. Do not put Chinese text in the logo; use only `Nitra` for the English wordmark and center it visually against the symbol. The default colors are deep teal and mint. After editing the master, run `npm run brand:icons` to synchronize platform assets. Compatibility rules for historical data, protocols and installation identities are documented in `docs/brand/nitra/migration.md`.
 
 ## Documentation language
 

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func (a *Service) AppTerminalConflict(id, cwd string) error {

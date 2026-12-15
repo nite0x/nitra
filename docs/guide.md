@@ -1,8 +1,8 @@
 # User guide
 
-Yolu is a desktop and browser app for multi-agent development across repositories and local directories. Conversations keep their own project bindings, execution directory and history.
+Nitra is a desktop and browser app for multi-agent development across repositories and local directories. Conversations keep their own project bindings, execution directory and history.
 
-[Project overview](../README.md) · [Development and packaging](development.md) · [Work Hub migration](brand/yolu/migration.md)
+[Project overview](../README.md) · [Development and packaging](development.md) · [Nitra installation and data](brand/nitra/migration.md)
 
 The interface supports English and Simplified Chinese. It follows the system language by default, using English when the system language is not Chinese. Documentation is maintained in English.
 
@@ -20,33 +20,33 @@ Codex compatibility depends on the installed CLI protocol. Check the CLI version
 
 Install and authenticate Cursor Agent in the environment containing your repository (`cursor-agent login`). In **Settings → Models and permissions**, select **Cursor** as the default agent or configure its model and permissions separately. You can also select Cursor in a new conversation's settings. **Settings → Diagnostics → Cursor Agent** checks the executable, ACP handshake, authentication and session list without sending a model prompt. Set `CURSOR_AGENT_PATH` if the executable is outside the usual search paths.
 
-Yolu uses the credentials Cursor Agent loads at startup. Background discovery, model discovery and diagnostics never start browser login. If Cursor is signed out, run `cursor-agent login` explicitly in a terminal, then refresh Yolu.
+Nitra uses the credentials Cursor Agent loads at startup. Background discovery, model discovery and diagnostics never start browser login. If Cursor is signed out, run `cursor-agent login` explicitly in a terminal, then refresh Nitra.
 
-Cursor uses the shared conversation UI for streaming messages, images, tool activity, diffs, approvals, structured questions and plan approval. Existing native sessions are discovered through ACP and resumed with their saved context. Pinning, renaming and archive state belong to Yolu. Terminal continuation runs `cursor-agent --resume <session-id>` in the recorded directory.
+Cursor uses the shared conversation UI for streaming messages, images, tool activity, diffs, approvals, structured questions and plan approval. Existing native sessions are discovered through ACP and resumed with their saved context. Pinning, renaming and archive state belong to Nitra. Terminal continuation runs `cursor-agent --resume <session-id>` in the recorded directory.
 
-Yolu creates and retains worktrees independently of Cursor conversations. Cursor and Antigravity do not enforce Yolu's independent per-directory access grants; additional bindings remain reference metadata and a managed read-only primary directory is rejected. Both ACP providers require a local environment and do not synchronize live terminal history. During a Yolu-managed Antigravity turn, type a follow-up and send it to the running agent. Resolve any pending permission first. Cursor does not support this action. When Antigravity advertises fork support, use the conversation menu to copy the complete history into a new conversation with the same working directories. Cursor has no fork action. Cursor supports Agent, Plan and Ask modes; model IDs and options come directly from ACP, and separate reasoning controls appear only when the provider advertises them. Sandbox, Auto-review and Run Everything follow Cursor's own policies; Yolu does not enable Run Everything by default.
+Nitra creates and retains worktrees independently of Cursor conversations. Cursor and Antigravity do not enforce Nitra's independent per-directory access grants; additional bindings remain reference metadata and a managed read-only primary directory is rejected. Both ACP providers require a local environment and do not synchronize live terminal history. During a Nitra-managed Antigravity turn, type a follow-up and send it to the running agent. Resolve any pending permission first. Cursor does not support this action. When Antigravity advertises fork support, use the conversation menu to copy the complete history into a new conversation with the same working directories. Cursor has no fork action. Cursor supports Agent, Plan and Ask modes; model IDs and options come directly from ACP, and separate reasoning controls appear only when the provider advertises them. Sandbox, Auto-review and Run Everything follow Cursor's own policies; Nitra does not enable Run Everything by default.
 
 
 ## Projects and working directories
 
-A project registers a Git repository. Yolu discovers its existing worktrees through Git. A conversation can use a registered project's current checkout, reuse a worktree, or create an independent worktree for parallel development. Projects can have several conversations using different worktrees.
+A project registers a Git repository. Nitra discovers its existing worktrees through Git. A conversation can use a registered project's current checkout, reuse a worktree, or create an independent worktree for parallel development. Projects can have several conversations using different worktrees.
 
-Use `--root` to choose where Yolu creates new worktrees. The default is `~/workspaces` in the execution environment. Existing checkouts stay at their saved paths. Creating a worktree keeps the original checkout on its branch.
+Use `--root` to choose where Nitra creates new worktrees. The default is `~/workspaces` in the execution environment. Existing checkouts stay at their saved paths. Creating a worktree keeps the original checkout on its branch.
 
 ## Connect an agent over MCP
 
-In the desktop app or local browser, open **Settings → Connections and access → MCP setup**. Install for Codex or Claude Code with one click. Yolu checks for the agent's CLI and registers the server for the current user and Yolu profile. Use **Refresh status** after installing an agent CLI. If a different server already uses the name `yolu`, review that entry in the agent before retrying. Reopen the agent session to load the server and keep Yolu running while you use it.
+In the desktop app or local browser, open **Settings → Connections and access → MCP setup**. Install for Codex or Claude Code with one click. Nitra checks for the agent's CLI and registers the server for the current user and Nitra profile. Use **Refresh status** after installing an agent CLI. If a different server already uses the name `nitra`, review that entry in the agent before retrying. Reopen the agent session to load the server and keep Nitra running while you use it.
 
-To register manually, configure the agent on the same host to launch Yolu's Go backend in stdio mode:
+To register manually, configure the agent on the same host to launch Nitra's Go backend in stdio mode:
 
 ```sh
-codex mcp add yolu -- /absolute/path/yolu-backend --mcp
-claude mcp add --scope user --transport stdio yolu -- /absolute/path/yolu-backend --mcp
+codex mcp add nitra -- /absolute/path/nitra-backend --mcp
+claude mcp add --scope user --transport stdio nitra -- /absolute/path/nitra-backend --mcp
 ```
 
-Use the command for your agent. On macOS, the installed binary is usually `/Applications/Yolu.app/Contents/MacOS/yolu-backend`. Linux DEB packages install it at `/usr/bin/yolu-backend`. For an AppImage, use the path to the AppImage itself. On Windows, use the `yolu-backend.exe` beside `yolu.exe`. From source, build the binary as described in the [development guide](development.md#build-and-check). For other MCP clients, use a stdio server with the same executable and arguments.
+Use the command for your agent. On macOS, the installed binary is usually `/Applications/Nitra.app/Contents/MacOS/nitra-backend`. Linux DEB packages install it at `/usr/bin/nitra-backend`. For an AppImage, use the path to the AppImage itself. On Windows, use the `nitra-backend.exe` beside `nitra.exe`. From source, build the binary as described in the [development guide](development.md#build-and-check). For other MCP clients, use a stdio server with the same executable and arguments.
 
-The server connects to the running backend for the current user's default data directory. If you run Yolu with a custom profile, add `--data /absolute/path/to/data` after `--mcp` in the agent configuration. On Windows, configure the host-side agent to launch the Windows binary. It can see the saved projects for registered WSL environments and report whether they are connected.
+The server connects to the running backend for the current user's default data directory. If you run Nitra with a custom profile, add `--data /absolute/path/to/data` after `--mcp` in the agent configuration. On Windows, configure the host-side agent to launch the Windows binary. It can see the saved projects for registered WSL environments and report whether they are connected.
 
 - `list_projects` returns project IDs and environment IDs with optional name filtering.
 - `get_project` takes both IDs and returns the project's actual paths, worktrees, branches and Git status. Set `refresh` to `true` to request a scan. When `status_refreshing` is true, query again for the latest result.
@@ -57,7 +57,7 @@ Both tools read project metadata, including local paths, from the running profil
 
 Conversation and project views show actual branches, modification state and upstream status. Ahead/behind counts use the latest fetched remote information; they are separate from comparisons against a default branch. Automatic checks use cached results, so refresh after external changes when needed.
 
-The Git panel supports fetching branches, branch creation and switching, fast-forward pulls, pushes, merge previews, merges and opening a Git terminal. Fetch a missing remote branch before selecting it as a worktree source. Git operations use the environment's existing credential helper; Yolu does not store Git passwords in application records.
+The Git panel supports fetching branches, branch creation and switching, fast-forward pulls, pushes, merge previews, merges and opening a Git terminal. Fetch a missing remote branch before selecting it as a worktree source. Git operations use the environment's existing credential helper; Nitra does not store Git passwords in application records.
 
 Switching branches and pulling require the relevant working-directory checks to pass. A branch checked out by another worktree cannot be checked out again. A divergent branch is not silently force-updated. Shared directories can affect several conversations. Confirm the shared-directory warning when switching branches and stop any active runs using the directory first.
 
@@ -67,11 +67,11 @@ Project actions open the selected working directory in a terminal, VS Code or In
 
 ### Remove a worktree
 
-In Projects, select the worktree and review **Remove worktree**. Removal requires explicit confirmation. Yolu checks saved conversation bindings, active agents and terminals, uncommitted or ignored files, locks and commit retention again before invoking Git. Branches and history remain available. Use the retained branch to create another worktree if needed.
+In Projects, select the worktree and review **Remove worktree**. Removal requires explicit confirmation. Nitra checks saved conversation bindings, active agents and terminals, uncommitted or ignored files, locks and commit retention again before invoking Git. Branches and history remain available. Use the retained branch to create another worktree if needed.
 
 ## Conversations
 
-Type `/` at the start of a message to choose an agent mode, insert a command advertised by the connected agent, or open a Yolu action. Selecting a mode updates the next turn. Selecting a native command inserts editable text for you to send. Available items depend on the agent, execution environment and current conversation.
+Type `/` at the start of a message to choose an agent mode, insert a command advertised by the connected agent, or open a Nitra action. Selecting a mode updates the next turn. Selecting a native command inserts editable text for you to send. Available items depend on the agent, execution environment and current conversation.
 
 In an idle, saved Codex conversation, the installed CLI protocol determines which native actions are available. Select an action, optionally edit its arguments, then send it without attachments.
 
@@ -85,63 +85,63 @@ For agents that advertise MCP resource reads, selecting a resource opens a previ
 
 Choose **Insert reference only** to add the server and URI, or **Insert preview text** to include the displayed text as a quotation. Neither action sends the message. Escape cancels without changing the draft. The preview shows up to 16 parts, 16 KiB of text and 2 MiB of PNG, JPEG, GIF or WebP images. Binary data stays out of the message. Review the URI and text for sensitive information before sending.
 
-Use **New conversation** in the global navigator to open a draft with **Default directory (no project)** selected. Yolu gives that conversation its own writable directory when you send the first message. The directory picker also lists available project checkouts and worktrees, including projects with no conversations. Select a project name in the grouped navigator to expand or collapse its conversations. Hover over or focus the project row to show **Open project details** and **New conversation**. Use the navigator's filter menu to show or hide project icons and conversation counts independently. In project details, start a conversation from a directory row to select that directory. A saved conversation can have one primary directory and additional projects or ordinary local directories. Project views list conversations associated through bindings or discovered in their worktrees. The global list can combine execution environments.
+Use **New conversation** in the global navigator to open a draft with **Default directory (no project)** selected. Nitra gives that conversation its own writable directory when you send the first message. The directory picker also lists available project checkouts and worktrees, including projects with no conversations. Select a project name in the grouped navigator to expand or collapse its conversations. Hover over or focus the project row to show **Open project details** and **New conversation**. Use the navigator's filter menu to show or hide project icons and conversation counts independently. In project details, start a conversation from a directory row to select that directory. A saved conversation can have one primary directory and additional projects or ordinary local directories. Project views list conversations associated through bindings or discovered in their worktrees. The global list can combine execution environments.
 
-The conversation header lists directories with branch, access and validation status. Use its add button to confirm a directory's actual path and read or write access. You can also mention one or more registered projects in a message using the composer's `@` picker or their exact names prefixed with `@`. Yolu links those projects as read-only references when you send the message and keeps any access you already configured. Open a directory chip to see changes or adjust the binding. Switch or remove a directory after the active turn ends.
+The conversation header lists directories with branch, access and validation status. Use its add button to confirm a directory's actual path and read or write access. You can also mention one or more registered projects in a message using the composer's `@` picker or their exact names prefixed with `@`. Nitra links those projects as read-only references when you send the message and keeps any access you already configured. Open a directory chip to see changes or adjust the binding. Switch or remove a directory after the active turn ends.
 
-When two active agents can write to the same directory, Yolu asks for explicit confirmation to share it. Choose an independent worktree to isolate the checkouts. Read-only and dynamic access depend on the provider and live protocol. Inspect the directory's reported status before sending, and answer an agent's structured access request in the conversation when supported.
+Independent conversations can use the same directory concurrently without a sharing prompt. Agents with write access can change each other’s files. Choose an independent worktree to isolate the checkouts. Read-only and dynamic access depend on the provider and live protocol. Inspect the directory's reported status before sending, and answer an agent's structured access request in the conversation when supported.
 
 ### Agent usage
 
 Open **Agent usage** beside Settings in the navigator to see the active execution environment's account quotas. Codex and Antigravity show their quota windows. Cursor shows the account's model pools and any reported on-demand spend directly in the panel. Missing limits remain unknown rather than becoming zero usage. Refresh reads the provider again; a failed refresh retains the last result for the same environment and labels it as stale.
 
-Quota reads use the provider login on the execution host. For a Cursor authentication error, run `cursor-agent login` on that host. For an Antigravity authentication error, run `agy` there and complete sign-in. A DNS or network timeout does not prove the login expired: check that host's DNS, Google/Cursor service connectivity and `HTTPS_PROXY` configuration. Desktop processes inherit their launch environment; restart Yolu after changing proxy environment variables. Quota reads do not initiate interactive login or modify network settings.
+Quota reads use the provider login on the execution host. For a Cursor authentication error, run `cursor-agent login` on that host. For an Antigravity authentication error, run `agy` there and complete sign-in. A DNS or network timeout does not prove the login expired: check that host's DNS, Google/Cursor service connectivity and `HTTPS_PROXY` configuration. Desktop processes inherit their launch environment; restart Nitra after changing proxy environment variables. Quota reads do not initiate interactive login or modify network settings.
 
 ### Project memory
 
-Desktop installations with Engram Core make project memory available to managed local Codex conversations whose primary directory belongs to a registered project. Yolu stores memory in its application data for that project, so separate conversations and worktrees of the same project can search the same entries.
+Desktop installations with Engram Core make project memory available to managed local Codex conversations whose primary directory belongs to a registered project. Nitra stores memory in its application data for that project, so separate conversations and worktrees of the same project can search the same entries.
 
-In a conversation with write access to its primary directory, start a message with `Remember:` or `/remember` followed by one fact or decision. For example, send `Remember: the release marker is TUNDRAK8X73.` and check that the `memory_save` tool returns an ID. Start a separate conversation for the same project and ask `What is this project's release marker? Search project memory.` Check that `memory_search` returns the same ID. Read-only directory bindings and Plan mode support search. A save applies to one explicit message, and Yolu reuses that message's operation ID on retry.
+In a conversation with write access to its primary directory, start a message with `Remember:` or `/remember` followed by one fact or decision. For example, send `Remember: the release marker is TUNDRAK8X73.` and check that the `memory_save` tool returns an ID. Start a separate conversation for the same project and ask `What is this project's release marker? Search project memory.` Check that `memory_search` returns the same ID. Read-only directory bindings and Plan mode support search. A save applies to one explicit message, and Nitra reuses that message's operation ID on retry.
 
-### Yolu Assistant
+### Nitra Assistant
 
-Open **Yolu Assistant** from the top of the primary sidebar navigation (or press **Alt+Shift+Y**). Unlike ordinary project or unbound conversations, Yolu Assistant is a single persistent personal development assistant with a continuous timeline across projects, worktrees, conversations, tasks and cached issues.
+Open **Nitra Assistant** from the top of the primary sidebar navigation (or press **Alt+Shift+Y**). Unlike ordinary project or unbound conversations, Nitra Assistant is a single persistent personal development assistant with a continuous timeline across projects, worktrees, conversations, tasks and cached issues.
 
 - **Configurable engine**: Switch between **Codex**, **Antigravity** and **Cursor** (and choose a model) from the assistant header at any time. Changing engines or starting a **New topic** rolls the underlying native thread segment cleanly while preserving the timeline and personal memories.
-- **Built-in workspace MCP tools**: Yolu runs a turn-scoped `yolu_assistant` MCP server (`yolu-backend --mcp --assistant`) providing read-only workspace inspection (`list_projects`, `get_project`, `list_sessions`, `get_session_summary`, `search_conversations`, `list_tasks`, `get_task`, `list_issues`) and personal memory tools. Click project, worktree, conversation or task links in replies to open them directly in Yolu.
-- **Personal memory**: Stable preferences, workflow habits, cross-project goals and decisions shared in conversation are silently distilled and updated in Yolu's local SQLite FTS5 personal memory store. Open the **Memory** drawer in the assistant header to search, pin, edit or delete saved memories at any time.
+- **Built-in workspace MCP tools**: Nitra runs a turn-scoped `yolu_assistant` MCP server (`nitra-backend --mcp --assistant`) providing read-only workspace inspection (`list_projects`, `get_project`, `list_sessions`, `get_session_summary`, `search_conversations`, `list_tasks`, `get_task`, `list_issues`) and personal memory tools. Click project, worktree, conversation or task links in replies to open them directly in Nitra.
+- **Personal memory**: Stable preferences, workflow habits, cross-project goals and decisions shared in conversation are silently distilled and updated in Nitra's local SQLite FTS5 personal memory store. Open the **Memory** drawer in the assistant header to search, pin, edit or delete saved memories at any time.
 
 ### Codex Cloud conversations
 
-In the local creation form, choose **Codex Cloud** beside **Chat** and **Terminal**, then select a cloud environment. Yolu lists environments available to the ChatGPT login in the host’s Codex CLI. Send a text message to start the cloud conversation. The **Codex Cloud** group at the top of the grouped conversation list shows conversations accessible in that login and workspace, including conversations started outside Yolu. Open a conversation to read its history or continue in the same cloud workspace. Codex Cloud manages its repositories and permissions. This integration uses the native Cloud preview protocol and supports text messages.
+In the local creation form, choose **Codex Cloud** beside **Chat** and **Terminal**, then select a cloud environment. Nitra lists environments available to the ChatGPT login in the host’s Codex CLI. Send a text message to start the cloud conversation. The **Codex Cloud** group at the top of the grouped conversation list shows conversations accessible in that login and workspace, including conversations started outside Nitra. Open a conversation to read its history or continue in the same cloud workspace. Codex Cloud manages its repositories and permissions. This integration uses the native Cloud preview protocol and supports text messages.
 
 ### Voice dictation
 
 Select the microphone button in a conversation to dictate into the current draft. Allow microphone access when prompted. Select **Stop dictation**, review or edit the text, then send it. Existing draft text is retained. Closing the pane stops recording.
 
-Dictation uses the locally installed Codex daemon's V3 WebRTC support and its existing ChatGPT login. Sign in with `codex login` in the user account running Yolu. Codex handles authentication and speech recognition. Audio travels directly from your browser or desktop webview to the Codex voice service. On Linux desktops without WebRTC, Codex's packaged native voice component captures the host microphone and sends the audio. Microphone access in browsers requires localhost or a secure context such as HTTPS. If the installed Codex version or account cannot start voice, the composer displays the error and keeps the draft. Abandoned signaling sessions expire after ten minutes.
+Dictation uses the locally installed Codex daemon's V3 WebRTC support and its existing ChatGPT login. Sign in with `codex login` in the user account running Nitra. Codex handles authentication and speech recognition. Audio travels directly from your browser or desktop webview to the Codex voice service. On Linux desktops without WebRTC, Codex's packaged native voice component captures the host microphone and sends the audio. Microphone access in browsers requires localhost or a secure context such as HTTPS. If the installed Codex version or account cannot start voice, the composer displays the error and keeps the draft. Abandoned signaling sessions expire after ten minutes.
 
 ### Messages, permissions and questions
 
 New conversations inherit the selected environment’s Codex model and reasoning effort by default. In Settings, use **Models and permissions** to choose a model for future conversations or restore **Use Codex default**. These preferences are stored for each execution environment. Explicit model, effort and working-mode choices apply to the next turn.
 
-For a Yolu-managed Codex conversation, the directory bindings define filesystem access. The Codex app-server must confirm the generated permissions profile before Yolu sends a message. The profile grants read or write access to selected directories and read access to required runtime files. It disables network access and unscoped MCP tools for the managed thread. The provider can request a separately approved directory during a turn. With an older app-server, a setup error keeps the binding available for retry after updating the CLI.
+For a Nitra-managed Codex conversation, the directory bindings define filesystem access. The Codex app-server must confirm the generated permissions profile before Nitra sends a message. The profile grants read or write access to selected directories and read access to required runtime files. It disables network access and unscoped MCP tools for the managed thread. The provider can request a separately approved directory during a turn. With an older app-server, a setup error keeps the binding available for retry after updating the CLI.
 
-Selecting full access bypasses the managed directory profile and uses Codex's unrestricted filesystem mode without approval prompts. Yolu does not add instructions requiring separate directory approval.
+Selecting full access bypasses the managed directory profile and uses Codex's unrestricted filesystem mode without approval prompts. Nitra does not add instructions requiring separate directory approval.
 
 In **Settings → Instructions and enhancements → Agent instructions**, save one application-wide user instruction shared across projects and execution environments. It starts disabled and empty. Disabled or blank instructions add no user guidance. Save changes explicitly; they apply when the next managed Codex turn starts. Clearing and saving removes the user text from the next resumed turn. Active turns, including steering, retain their starting instructions. Native/unmanaged Codex, ACP, Cloud and external terminal entry points do not apply this preference; their native configuration remains in charge. Background title generation, message prediction and voice dictation use their own fixed instructions.
 
-The same settings surface lists all **Yolu enhancements** as read-only full templates with activation conditions. Working habits such as reading `AGENTS.md`, choosing tests or deciding how often to ask are not supplied as default user instructions. Agent-native instructions and repository guidance remain independent.
+The same settings surface lists all **Nitra enhancements** as read-only full templates with activation conditions. Working habits such as reading `AGENTS.md`, choosing tests or deciding how often to ask are not supplied as default user instructions. Agent-native instructions and repository guidance remain independent.
 
-Open **Context and settings → View agent instructions** in a conversation to inspect the next-turn preview and the exact text captured at provider calls. Preview does not start a thread or issue a memory grant. Actual calls show user and Yolu fragments separately, their destinations, task input, requested configuration and whether the server accepted the call. Server acceptance does not prove model compliance. Records are bounded to the most recent 128 prompt calls per execution environment in the current backend process; restarting clears them. Existing history is neither scanned nor reconstructed. The viewer does not include provider-native system prompts, audio, images, MCP credentials or agent-loaded files.
+Open **Context and settings → View agent instructions** in a conversation to inspect the next-turn preview and the exact text captured at provider calls. Preview does not start a thread or issue a memory grant. Actual calls show user and Nitra fragments separately, their destinations, task input, requested configuration and whether the server accepted the call. Server acceptance does not prove model compliance. Records are bounded to the most recent 128 prompt calls per execution environment in the current backend process; restarting clears them. Existing history is neither scanned nor reconstructed. The viewer does not include provider-native system prompts, audio, images, MCP credentials or agent-loaded files.
 
 Antigravity keeps its existing native primary-directory execution. Its directory binding view shows that independent directory permissions are unavailable. Use Codex for managed multi-directory execution. Claude Code, Cursor and other installed CLIs can be used through their own native terminal integration and permission controls.
 
 Saved model selections are checked against the current model catalog. If a selected model is no longer listed, change it in the conversation or restore the Codex default in Settings. Saved preferences remain editable when model discovery fails, so you can reset them while the CLI is offline. A model appearing in the catalog does not prove account access; an actual model request can still fail.
 
-Enter sends by default. Change the shortcut in Settings to send with Ctrl+Enter or Command+Enter. While a Yolu-managed turn is running, sending additional input steers that turn. Stop is a separate action. If the turn has ended, send the text as a new turn. An uncertain delivery result is not automatically resent; inspect history before retrying.
+Enter sends by default. Change the shortcut in Settings to send with Ctrl+Enter or Command+Enter. While a Nitra-managed turn is running, sending additional input steers that turn. Stop is a separate action. If the turn has ended, send the text as a new turn. An uncertain delivery result is not automatically resent; inspect history before retrying.
 
-When Codex CLI and Yolu connect to the same shared daemon, you can leave the CLI open and continue an idle conversation in either interface. No terminal handoff or exit is required. Wait for a running turn or pending confirmation to finish before continuing from another interface. A separate Codex desktop app-server can still retain the conversation's writer lock. Yolu uses the default CLI backend and preserves your draft when that lock prevents continuation. You can continue in the original client or retry in Yolu after the original backend releases the lock.
+When Codex CLI and Nitra connect to the same shared daemon, you can leave the CLI open and continue an idle conversation in either interface. No terminal handoff or exit is required. Wait for a running turn or pending confirmation to finish before continuing from another interface. A separate Codex desktop app-server can still retain the conversation's writer lock. Nitra uses the default CLI backend and preserves your draft when that lock prevents continuation. You can continue in the original client or retry in Nitra after the original backend releases the lock.
 
 After a successful Codex reply, an empty message box may show a gray suggestion for your next prompt. Press **Tab** to turn it into a draft you can edit, then send it yourself. Press **Esc** to ignore it. Your own text takes priority. Suggestions work in both desktop and browser views; Codex versions without a prediction endpoint use a separate temporary, tool-free generation request. Unavailable generation and empty results simply show no suggestion. The request uses the selected environment's Codex connection and may consume model usage.
 
@@ -175,9 +175,9 @@ Select a run to search and filter its latest available output (up to 32 KiB), pa
 
 ### Background tasks
 
-On macOS and Linux, managed local Codex turns receive instructions to report the PID when starting a long-running background service or job. A successful live shell command ending in `& echo "YOLU_BACKGROUND_PID=$!"` can register the process directly in its conversation. The same detection works for local ACP agents that report the command and result, including `& echo $!` with just the PID on stdout. Yolu checks the process owner, start time and working directory against the conversation before saving it. History replay never registers processes. If the agent does not report a PID, or the process changes directories outside the conversation, use manual tracking.
+On macOS and Linux, managed local Codex turns receive instructions to report the PID when starting a long-running background service or job. A successful live shell command ending in `& echo "NITRA_BACKGROUND_PID=$!"` can register the process directly in its conversation. The same detection works for local ACP agents that report the command and result, including `& echo $!` with just the PID on stdout. Nitra checks the process owner, start time and working directory against the conversation before saving it. History replay never registers processes. If the agent does not report a PID, or the process changes directories outside the conversation, use manual tracking.
 
-Expand **Background tasks** above the composer in a local conversation to see its running terminals. Open a disconnected terminal to reconnect. On macOS and Linux, enter the PID of an existing process owned by your user and optionally give it a name. Choose **Track process** to save a read-only reference in that conversation. Untracking leaves the process running. Yolu checks the PID, start time and executable on refresh. Exited entries stay visible until you untrack them.
+Expand **Background tasks** above the composer in a local conversation to see its running terminals. Open a disconnected terminal to reconnect. On macOS and Linux, enter the PID of an existing process owned by your user and optionally give it a name. Choose **Track process** to save a read-only reference in that conversation. Untracking leaves the process running. Nitra checks the PID, start time and executable on refresh. Exited entries stay visible until you untrack them.
 
 If stdout or stderr is redirected to a user-owned regular `.log` file at registration, **Logs** shows the latest 32 KiB. When the final line is JSON with integer `advanced` and `batch_size` fields, the tray also shows batch progress. If the file is replaced, untrack and register the running process again to detect its new output. The tray refreshes every three seconds while expanded and every fifteen seconds while collapsed.
 
@@ -215,7 +215,7 @@ conversations. See [the architecture and configuration guide](issue-tasks.md).
 
 ## Execution environments and WSL
 
-Local projects do not require WSL. On Windows, connect a distribution and Linux user from Settings to work in WSL. Yolu deploys its bundled helper and communicates through private stdin/stdout JSONL; no SSH server or listening WSL port is required.
+Local projects do not require WSL. On Windows, connect a distribution and Linux user from Settings to work in WSL. Nitra deploys its bundled helper and communicates through private stdin/stdout JSONL; no SSH server or listening WSL port is required.
 
 Use Windows paths for local repositories and Linux paths for WSL repositories. Do not register a WSL repository through a `\\wsl.localhost` path as a local Windows project. A conversation runs in one execution environment. Use separate conversations for repositories in different environments.
 
@@ -227,15 +227,15 @@ Disconnected environments retain their locally stored project registrations. Rec
 
 ### Color palette
 
-In Settings, choose **General → Appearance** and select **Yolu Mint**, **Classic indigo**, **Light**, **Dark** or **Follow system**. Selection immediately updates the colors of open pages, conversations and terminals and saves automatically. A failed save restores the last saved palette. This does not reload pages or stop running work. The palette is stored in the local application database, shared across execution environments and retained when the backend port changes. Existing installations keep Classic indigo until a different palette is selected.
+In Settings, choose **General → Appearance** and select **Nitra Mint**, **Classic indigo**, **Light**, **Dark** or **Follow system**. Selection immediately updates the colors of open pages, conversations and terminals and saves automatically. A failed save restores the last saved palette. This does not reload pages or stop running work. The palette is stored in the local application database, shared across execution environments and retained when the backend port changes. Existing installations keep Classic indigo until a different palette is selected.
 
-Yolu Mint uses a warm white background, deep teal text and mint accents. Light is a neutral white and gray palette with blue accents, and Dark is its charcoal counterpart with sky blue accents. Follow system switches between Light and Dark with the operating system appearance, including while Yolu is open. Status colors and code syntax colors retain their separate meanings.
+Nitra Mint uses a warm white background, deep teal text and mint accents. Light is a neutral white and gray palette with blue accents, and Dark is its charcoal counterpart with sky blue accents. Follow system switches between Light and Dark with the operating system appearance, including while Nitra is open. Status colors and code syntax colors retain their separate meanings.
 
 ## Interface language
 
 Open Settings and choose Follow system, English or Simplified Chinese under Interface language. Choose **Apply and reload** to reload the application in the selected language. The choice is stored in the local application database, applies across execution environments and survives backend port changes and restarts.
 
-Before reloading, Yolu waits for open conversation drafts to be saved. If a draft cannot be saved, the page remains open and explains the failure. Background conversations and terminal processes continue during the UI reload. Save other unfinished settings before applying a language change.
+Before reloading, Nitra waits for open conversation drafts to be saved. If a draft cannot be saved, the page remains open and explains the failure. Background conversations and terminal processes continue during the UI reload. Save other unfinished settings before applying a language change.
 
 Application labels, conversation controls, accessibility labels, date formatting and desktop menus follow this setting. User-selected names, conversation messages, file contents and terminal output remain unchanged. Details returned by underlying tools or the operating system may retain their original language.
 
@@ -247,7 +247,7 @@ In **Settings → Models and permissions**, select the execution environment and
 
 In **Settings → Codex installation diagnostics**, check the local host or a registered WSL user. Choose **Install Codex CLI** to install the latest stable release with the OpenAI installer. **Upgrade Codex CLI** uses the detected standalone installation, npm package or Homebrew cask. Use the original installation method for other distributions.
 
-After installation or upgrade, Yolu verifies the CLI version, starts the shared daemon in the same environment and checks that it can read the conversation list. The diagnostic report refreshes after the operation and shows authentication configuration, session-list access and shared daemon status. Yolu detects changes to the selected CLI installation on the next model or history query and automatically replaces its metadata query process. This also applies to CLI upgrades performed outside Yolu. Reopen the conversation settings to refresh the model list; restarting Yolu is unnecessary. Queries already in progress finish on their original process before it exits. Active conversations and terminals keep their independent shared-daemon connections; Yolu does not force-restart that daemon. See the [official Codex CLI installation guide](https://developers.openai.com/codex/cli).
+After installation or upgrade, Nitra verifies the CLI version, starts the shared daemon in the same environment and checks that it can read the conversation list. The diagnostic report refreshes after the operation and shows authentication configuration, session-list access and shared daemon status. Nitra detects changes to the selected CLI installation on the next model or history query and automatically replaces its metadata query process. This also applies to CLI upgrades performed outside Nitra. Reopen the conversation settings to refresh the model list; restarting Nitra is unnecessary. Queries already in progress finish on their original process before it exits. Active conversations and terminals keep their independent shared-daemon connections; Nitra does not force-restart that daemon. See the [official Codex CLI installation guide](https://developers.openai.com/codex/cli).
 
 The check buttons run read-only diagnostics and do not start or restart the shared daemon. A missing or refused control socket is reported as a warning with startup guidance, including when a stale socket symlink remains after its temporary target disappears. The first message attempts to start the daemon. To inspect a startup failure directly, run `codex app-server daemon start` in that execution environment; upgrading the CLI is not required solely because the daemon is stopped.
 
@@ -255,9 +255,9 @@ The check buttons run read-only diagnostics and do not start or restart the shar
 
 The installed desktop application and browser share one backend, project registry and conversation index. Git commands, embedded terminals and Codex conversations run in the host's selected execution environment.
 
-For a browser on the same computer, run `yolu --backend-info` and open the returned `url`. On Windows use the installed `yolu.exe`; on macOS use the executable inside `Yolu.app`. The desktop endpoint uses a dynamically selected local port.
+For a browser on the same computer, run `nitra --backend-info` and open the returned `url`. On Windows use the installed `nitra.exe`; on macOS use the executable inside `Nitra.app`. The desktop endpoint uses a dynamically selected local port.
 
-To connect from another device on your LAN, open **Settings → Connections and access → Browser access** in Yolu on the host. Enable **LAN access**, choose a free port (default `4318`) and save. Copy an address containing the host's LAN IP, such as `http://192.168.1.20:4318`, and open it on the other device. Enter the pairing code displayed in Settings. Allow inbound TCP traffic for the chosen port in the host firewall if needed.
+To connect from another device on your LAN, open **Settings → Connections and access → Browser access** in Nitra on the host. Enable **LAN access**, choose a free port (default `4318`) and save. Copy an address containing the host's LAN IP, such as `http://192.168.1.20:4318`, and open it on the other device. Enter the pairing code displayed in Settings. Allow inbound TCP traffic for the chosen port in the host firewall if needed.
 
 Connections use HTTP and are intended for a trusted LAN. A paired browser can read and modify the host's projects and conversations and use its development tools. Keep the pairing code private. Browser sessions last up to 24 hours. Use **Change pairing code** to disconnect existing browser sessions, or disable LAN access to close the listener and its terminal connections. **Sign out of browser** clears that browser's login cookie.
 
@@ -267,22 +267,22 @@ The saved LAN setting is restored when the backend starts. Closing the desktop w
 
 | Item | Default location |
 | --- | --- |
-| Windows application data | `%LOCALAPPDATA%\WorktreeHub` |
-| macOS and Linux application data | `~/.local/share/worktree-hub` |
+| Windows application data | `%LOCALAPPDATA%\nitra-data` |
+| macOS and Linux application data | `~/.local/share/nitra` |
 | New worktrees | `~/workspaces` in the execution environment |
 | Backend log | `desktop.log` in the application data directory |
 
-The retained Work Hub names are intentional compatibility identifiers. See the [migration guide](brand/yolu/migration.md).
+Nitra uses its own profile and opens `nitra.db` without importing other profiles. See the [migration guide](brand/nitra/migration.md).
 
 The Tauri window and Go backend have separate lifetimes. Closing the window leaves the backend running. Choose **Quit and stop backend** from the application menu to stop it safely. Active Git writes can prevent shutdown; finish them and retry. Desktop hosts also accept `--stop` and `--data`:
 
 ```bash
 # macOS example
-"/Applications/Yolu.app/Contents/MacOS/yolu" --stop
-"/Applications/Yolu.app/Contents/MacOS/yolu" --stop --data /path/to/data
+"/Applications/Nitra.app/Contents/MacOS/nitra" --stop
+"/Applications/Nitra.app/Contents/MacOS/nitra" --stop --data /path/to/data
 ```
 
-On Windows use the installed `yolu.exe`; for a DEB installation use `yolu`. Stop each custom-data instance separately. Do not delete `service.json` or kill Git to bypass a shutdown conflict.
+On Windows use the installed `nitra.exe`; for a DEB installation use `nitra`. Stop each custom-data instance separately. Do not delete `service.json` or kill Git to bypass a shutdown conflict.
 
 After stopping the relevant backends, copy the entire application data directory for a backup. Back up repositories, worktrees, Codex history and authentication configuration separately. Application metadata export is not a complete filesystem backup. `service.json` contains instance discovery and authentication information. `browser-access.json` contains the LAN access setting and pairing code. Keep both files private.
 
@@ -298,21 +298,21 @@ Download an artifact built for the correct target from the specific release. The
 
 GitHub Actions downloads wrap these files in a ZIP archive. Extract it, then open
 the `.dmg` or `-setup.exe`, install the `.deb`, or run the `.AppImage` as described
-below. The ZIP itself is not an installer. On Windows, `yolu-upgrade.exe` is a
+below. The ZIP itself is not an installer. On Windows, `nitra-upgrade.exe` is a
 helper used by `Upgrade.cmd`; use the file ending in `-setup.exe` for a new install.
 GitHub's **Code → Download ZIP** and **Source code** archives contain source files,
 not a built application. Direct installer downloads require separately published
 release assets; a successful Actions run alone does not publish a GitHub Release.
 
-Install Git and, for conversations, the Codex CLI separately. Installed Yolu packages do not require the Go, Rust or Node.js build toolchains. A CLI's own installation method may have separate requirements.
+Install Git and, for conversations, the Codex CLI separately. Installed Nitra packages do not require the Go, Rust or Node.js build toolchains. A CLI's own installation method may have separate requirements.
 
-- **macOS:** open the matching DMG and copy `Yolu.app` to `/Applications` or `~/Applications`. Before replacement or removal, quit and stop the backend. Remove the application bundle to uninstall.
-- **Windows:** run the per-user installer. New installations default to `%LOCALAPPDATA%\Yolu`; data remains in `%LOCALAPPDATA%\WorktreeHub`. For a backed-up upgrade, extract the complete release directory and run `Upgrade.cmd`. It verifies checksums, stops the default backend, backs up application data and installed files, and installs the new version. Custom-data backends must be stopped separately. Use the registered uninstaller to remove the app.
-- **Linux DEB:** install with `sudo apt install ./yolu_<version>_x86_64-unknown-linux-gnu.deb`. Stop the backend before upgrading or removing with `sudo apt remove yolu`. Maintenance scripts refuse replacement while installed host/backend processes remain active.
+- **macOS:** open the matching DMG and copy `Nitra.app` to `/Applications` or `~/Applications`. Before replacement or removal, quit and stop the backend. Remove the application bundle to uninstall.
+- **Windows:** run the per-user installer. New installations default to `%LOCALAPPDATA%\Nitra`; data is stored in `%LOCALAPPDATA%\nitra-data`. For a backed-up upgrade, extract the complete release directory and run `Upgrade.cmd`. It verifies checksums, stops the default backend, backs up application data and installed files, and installs the new version. Custom-data backends must be stopped separately. Use the registered uninstaller to remove the app.
+- **Linux DEB:** install with `sudo apt install ./nitra_<version>_x86_64-unknown-linux-gnu.deb`. Stop the backend before upgrading or removing with `sudo apt remove nitra`. Maintenance scripts refuse replacement while installed host/backend processes remain active.
 - **Linux AppImage:** store it in a stable location, make it executable with `chmod +x`, and run it. Stop the backend before replacing or deleting it. It does not automatically register a launcher or a systemd service.
 
-Uninstalling does not remove worktrees, repositories or application data. Read the [migration guide](brand/yolu/migration.md) before replacing an older Work Hub installation.
+Uninstalling does not remove worktrees, repositories or application data. Read the [migration guide](brand/nitra/migration.md) before replacing an older Nitra installation.
 
 Release directories include `SHA256SUMS` and source information in `release.json`. Check file integrity with `sha256sum -c SHA256SUMS` on Linux, `shasum -a 256 -c SHA256SUMS` on macOS, or `Get-FileHash -Algorithm SHA256` on Windows. Checksums do not establish publisher identity; check the release's stated signing and notarization status.
 
-Yolu does not currently provide an in-app automatic updater. Use an installer or replace the application after a safe shutdown.
+Nitra does not currently provide an in-app automatic updater. Use an installer or replace the application after a safe shutdown.

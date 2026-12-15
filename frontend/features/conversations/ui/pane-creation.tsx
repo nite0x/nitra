@@ -20,7 +20,7 @@ export function PaneCreation({
   const {pane, overview, target, environment} = controller.options
   const select = useRef<HTMLSelectElement>(null)
   const choices = useRef<HTMLDivElement>(null)
-  const local = environment === "local" && !controller.isYoluAssistant()
+  const local = environment === "local" && !controller.isNitraAssistant()
   const paths = new Map<string, {id?: string; name: string; branch?: string}>()
   for (const project of overview?.projects || []) {
     paths.set(project.path, {id: project.id, name: project.name})
@@ -66,7 +66,7 @@ export function PaneCreation({
       />
       <div
         className="session-browser-new-directory"
-        hidden={(cloud && !terminal) || controller.isYoluAssistant()}
+        hidden={(cloud && !terminal) || controller.isNitraAssistant()}
       >
         <span>{uiText("工作目录")}</span>
         <div className="creation-choices" ref={choices} />

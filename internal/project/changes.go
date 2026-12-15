@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 type ChangedFile struct {

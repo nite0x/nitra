@@ -881,7 +881,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         return
       }
       if (action === "remove-project" && id) {
-        if (!window.confirm(uiText("确定从 Yolu 移除此项目登记？不会删除磁盘上的 Git 仓库和文件。"))) return
+        if (!window.confirm(uiText("确定从 Nitra 移除此项目登记？不会删除磁盘上的 Git 仓库和文件。"))) return
         void request(`/api/projects/${encodeURIComponent(id)}`, {method: "DELETE", environment})
           .then(() => {
             notify(uiText("项目登记已移除"))

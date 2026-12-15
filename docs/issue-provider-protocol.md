@@ -1,8 +1,8 @@
 # Issue source provider protocol
 
-Yolu's built-in GitHub and Linear adapters and external providers implement the
+Nitra's built-in GitHub and Linear adapters and external providers implement the
 same issue-source contract. Providers own remote tracker data; they do not own
-Tasks, Conversations, worktrees or Yolu's database. Issue IDs are local cache
+Tasks, Conversations, worktrees or Nitra's database. Issue IDs are local cache
 identities; `external_id` is the provider's stable remote identity within a
 connection. A connection may contain several scopes.
 
@@ -16,7 +16,7 @@ and unregisters its adapter. Cached issues and historical Task links remain.
 
 Providers execute with the user's operating-system account permissions. An
 independent process is **not an operating-system sandbox**; manifest capability
-declarations only control Yolu's offered operations. Only install trusted code.
+declarations only control Nitra's offered operations. Only install trusted code.
 The registration receipt stores the manifest path and its SHA-256 hash. A changed
 manifest requires registration again. This receipt does not attest interpreter,
 executable, imported library or script contents; review changes to those files
@@ -82,7 +82,7 @@ to 4 MiB; the manifest is limited to 1 MiB. JSON-RPC batching and provider-initi
 requests are unsupported. Notifications are ignored and cannot alter Task state,
 permissions or application events.
 
-Yolu serializes requests per provider process and supplies positive numeric IDs.
+Nitra serializes requests per provider process and supplies positive numeric IDs.
 Every response echoes the exact request ID and includes exactly one of `result`
 or `error`. Invalid JSON, an unexpected ID, oversized messages and process exit
 fail the operation. A request deadline, including time queued behind another
@@ -156,7 +156,7 @@ with a stable numeric code and a concise safe message on failures:
 
 ### Records
 
-`Scope` contains `external_id`, `name`, `kind` and `enabled`; Yolu supplies local
+`Scope` contains `external_id`, `name`, `kind` and `enabled`; Nitra supplies local
 `id` and `connection_id`. `UserRef` contains `id`, `name` and optional `url`.
 `LabelRef` contains `id`, `name` and optional `color`. `Comment` contains `id`,
 `body`, `author: UserRef`, `created_at` and optional `url`.
@@ -178,7 +178,7 @@ to avoid dropping records on timestamp boundaries. Return overlapping issues
 with the same stable `external_id`; the host deduplicates them across scopes.
 The host persists each page and its cursor in one transaction before requesting
 the next page. Full reconciliation and incremental watermarks belong to the
-sync engine, not the provider process. Never read or write Yolu's SQLite files.
+sync engine, not the provider process. Never read or write Nitra's SQLite files.
 
 ## Runnable reference
 

@@ -8,15 +8,15 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"worktree-hub/internal/memory"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/memory"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func TestMemoryMCPWithBundledCore(t *testing.T) {
-	binary := os.Getenv("YOLU_TEST_ENGRAM_CORE")
+	binary := os.Getenv("NITRA_TEST_ENGRAM_CORE")
  if binary == "" {
-  if os.Getenv("YOLU_REQUIRE_ENGRAM_CORE") == "1" { t.Fatal("YOLU_TEST_ENGRAM_CORE is required for this integration gate") }
-  t.Skip("set YOLU_TEST_ENGRAM_CORE to the packaged Engram Core executable")
+  if os.Getenv("NITRA_REQUIRE_ENGRAM_CORE") == "1" { t.Fatal("NITRA_TEST_ENGRAM_CORE is required for this integration gate") }
+  t.Skip("set NITRA_TEST_ENGRAM_CORE to the packaged Engram Core executable")
 	}
 	a := testApp(t)
 	a.Sessions.Memory = memory.New(binary, a.Execution.DataDir, a.Execution.Store.SessionBindingsContext)

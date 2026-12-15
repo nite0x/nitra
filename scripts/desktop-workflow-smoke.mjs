@@ -12,7 +12,7 @@ import codexFixture from './fixtures/desktop-codex.cjs';
 const execute = promisify(execFile);
 const binary = path.resolve(process.argv[2]);
 const keep = process.argv.includes('--keep');
-const directory = await realpath(await mkdtemp(path.join('/tmp', 'yolu-workflow-')));
+const directory = await realpath(await mkdtemp(path.join('/tmp', 'nitra-workflow-')));
 const data = path.join(directory, "数据 ' & spaces");
 const worktreeRoot = path.join(directory, "Worktrees ' & spaces");
 const bin = path.join(directory, 'tools');
@@ -26,7 +26,7 @@ const fixtureScript = fileURLToPath(new URL('fixtures/desktop-codex.cjs', import
 await writeFile(path.join(bin, 'codex'), '#!/bin/sh\nexec ' + [process.execPath, fixtureScript, fixtureFile].map(shellQuote).join(' ') + ' "$@"\n', { mode: 0o700 });
 const env = { ...process.env, HOME: fixtureHome, PATH: bin + path.delimiter + '/usr/bin:/bin', CODEX_HOME: path.join(directory, 'codex-home'), GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_SYSTEM: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
 const socket = path.join(directory, 's');
-await writeFile(fixtureFile, JSON.stringify({ sessions: [], items: [], log, socket }));
+codexFixture.writeSnapshot(fixtureFile, { sessions: [], items: [], log, socket });
 const server = createServer();
 const daemon = new WebSocketServer({ server });
 const handle = codexFixture.protocol(fixtureFile);
@@ -47,10 +47,10 @@ try {
   const descriptor = JSON.parse(await readFile(path.join(data, 'service.json'), 'utf8'));
   assert.equal(descriptor.read_only_sessions, false);
   const page = await (await fetch(host.url)).text();
-  assert.match(page, /<title>Yolu<\/title>/);
-  assert.match(page, /href="\/yolu.svg"/);
+  assert.match(page, /<title>Nitra<\/title>/);
+  assert.match(page, /href="\/nitra.svg"/);
   for (const extension of ['svg', 'png', 'ico']) {
-    const icon = await fetch(host.url + '/yolu.' + extension);
+    const icon = await fetch(host.url + '/nitra.' + extension);
     assert.equal(icon.status, 200);
     assert((await icon.arrayBuffer()).byteLength > 100);
   }
@@ -77,7 +77,7 @@ try {
     const repository = path.join(directory, name);
     await mkdir(seed);
     await git(seed, 'init', '-b', 'master');
-    await git(seed, 'config', 'user.name', 'Yolu Verification');
+    await git(seed, 'config', 'user.name', 'Nitra Verification');
     await git(seed, 'config', 'user.email', 'fixture@example.invalid');
     await writeFile(path.join(seed, 'README.md'), name + '\n');
     await git(seed, 'add', '.'); await git(seed, 'commit', '-m', 'baseline');
@@ -178,11 +178,13 @@ try {
 
   await request(base + '/chat', 'POST', { request_id: 'follow-up', text: '[hold] Check both directories.' }, 202);
   await waitFor(() => request(base + '/bindings'), context => context.bindings.some(row => row.directory === secondary.path && row.status === 'ready'));
-  const conflict = await request('/api/sessions/new', 'POST', {
+  const shared = await request('/api/sessions/new', 'POST', {
     provider: 'codex', project_id: projects[1].id, cwd: secondary.path, request_id: 'overlap', text: 'Review this directory.',
-  }, 409);
-  assert(conflict.conflicts.length > 0);
-  assert(conflict.request_id);
+  }, 202);
+  assert.notEqual(shared.session.id, session.id);
+  assert.equal(shared.session.cwd, secondary.path);
+  assert.equal((await settledChat('/api/sessions/' + shared.session.id)).status, 'completed');
+  assert.equal((await request(base + '/chat')).busy, true, 'shared checkout must preserve the original turn');
   const isolated = await prepare(projects[1].id, 'isolated');
   const parallel = await request('/api/sessions/new', 'POST', {
     provider: 'codex', project_id: projects[1].id, cwd: isolated.path, request_id: 'parallel', text: 'Review the isolated checkout.',
@@ -198,7 +200,7 @@ try {
   assert.equal(standalone.params.config.default_permissions, standalone.params.permissions);
   assert.equal(standalone.params.config.permissions[standalone.params.permissions].filesystem[projectless.session.cwd], 'write');
   const fixtureData = JSON.parse(await readFile(fixtureFile, 'utf8'));
-  await writeFile(fixtureFile, JSON.stringify({ ...fixtureData, requestDirectory: notes }));
+  codexFixture.writeSnapshot(fixtureFile, { ...fixtureData, requestDirectory: notes });
   await request(base + '/chat', 'POST', { request_id: 'native-approval', text: '[request-directory] Read the design notes.' }, 202);
   const waiting = await waitFor(() => request(base + '/chat'), chat => chat.approvals.some(approval => approval.kind === 'project_access'));
   const approval = waiting.approvals.find(approval => approval.kind === 'project_access');
@@ -239,7 +241,7 @@ try {
   const shutdownNotes = path.join(directory, 'shutdown-notes');
   await mkdir(shutdownNotes);
   const beforeShutdown = JSON.parse(await readFile(fixtureFile, 'utf8'));
-  await writeFile(fixtureFile, JSON.stringify({ ...beforeShutdown, requestDirectory: shutdownNotes }));
+  codexFixture.writeSnapshot(fixtureFile, { ...beforeShutdown, requestDirectory: shutdownNotes });
   const shutdownInput = { request_id: 'shutdown-stream', text: '[request-directory] Wait for approval.' };
   const stopping = await request(base + '/chat', 'POST', shutdownInput, 202);
   await waitFor(() => request(base + '/chat'), chat => chat.approvals.length > 0);
@@ -270,7 +272,7 @@ try {
 
   const saved = { directory, data, worktreeRoot, projects, session, primary, url: host.url, pid: host.pid, log };
   await writeFile(path.join(directory, 'test-state.json'), JSON.stringify(saved, null, 2));
-  console.log('Workflow passed: project and projectless conversations, directory profiles and native approvals, history and restoration, write conflicts, isolated checkouts, Git previews, protected Worktree removal and active-stream shutdown.');
+  console.log('Workflow passed: project and projectless conversations, directory profiles and native approvals, history and restoration, concurrent conversations, isolated checkouts, Git previews, protected Worktree removal and active-stream shutdown.');
   if (keep) {
     console.log('Native UI verification state: ' + path.join(directory, 'test-state.json'));
     await new Promise(resolve => {

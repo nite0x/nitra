@@ -62,26 +62,26 @@ func TestInstallerRevalidatesPlanAndVerifiesUpgradedCLI(t *testing.T) {
 	t.Setenv("PATH", bin)
 	socket, methods := testDaemonSocket(t)
 	response, _ := json.Marshal(map[string]string{"socketPath": socket})
-	t.Setenv("YOLU_CODEX_TEST_DAEMON", string(response))
+	t.Setenv("NITRA_CODEX_TEST_DAEMON", string(response))
 	entry := filepath.Join(prefix, "lib", "node_modules", "@openai", "codex", "bin", "codex.js")
 	cli := filepath.Join(bin, "codex")
 	writeTestTool(t, entry, "printf 'codex-cli old\n'")
 	writeTestTool(t, filepath.Join(bin, "npm"), `printf '%s\n' "$@" > "$HOME/args"
-/bin/cat > "$YOLU_CODEX_TEST_ENTRY" <<'CODEX'
+/bin/cat > "$NITRA_CODEX_TEST_ENTRY" <<'CODEX'
 #!/bin/sh
 case "$*" in
   --version) echo codex-cli new ;;
   'app-server daemon start')
-    if [ -z "$YOLU_CODEX_TEST_DAEMON" ]; then
+    if [ -z "$NITRA_CODEX_TEST_DAEMON" ]; then
       echo 'daemon failed to start' >&2
       exit 1
     fi
-    printf '%s\n' "$YOLU_CODEX_TEST_DAEMON" ;;
+    printf '%s\n' "$NITRA_CODEX_TEST_DAEMON" ;;
   *) exit 9 ;;
 esac
 CODEX
 `)
-	t.Setenv("YOLU_CODEX_TEST_ENTRY", entry)
+	t.Setenv("NITRA_CODEX_TEST_ENTRY", entry)
 	if err := os.Symlink(entry, cli); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ CODEX
 		t.Fatalf("npm arguments: %q, %v", args, err)
 	}
 
-	t.Setenv("YOLU_CODEX_TEST_DAEMON", "")
+	t.Setenv("NITRA_CODEX_TEST_DAEMON", "")
 	if state := run(); state.Status != "failed" || state.Stage != "daemon" || state.Version != "codex-cli new" || !strings.Contains(state.Error, "daemon failed to start") {
 		t.Fatalf("daemon failure should retain the verified CLI version: %+v", state)
 	}

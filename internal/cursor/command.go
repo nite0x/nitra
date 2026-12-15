@@ -1,4 +1,4 @@
-// Package cursor connects Yolu to the locally installed Cursor Agent over ACP.
+// Package cursor connects Nitra to the locally installed Cursor Agent over ACP.
 package cursor
 
 import (
@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func ResolveBinary() (string, []string) {
@@ -81,7 +81,7 @@ func OpenACP(ctx context.Context, flags ...string) (acp.Client, acp.InitializeRe
 	}
 	initCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	result, err := acp.Initialize(initCtx, client, acp.ClientInfo{Name: "yolu", Version: "0.1.0"})
+	result, err := acp.Initialize(initCtx, client, acp.ClientInfo{Name: "nitra", Version: "0.1.0"})
 	if err == nil && result.ProtocolVersion != acp.ProtocolVersion {
 		err = fmt.Errorf("Cursor ACP 协议版本不兼容：%d", result.ProtocolVersion)
 	}

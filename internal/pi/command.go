@@ -1,4 +1,4 @@
-// Package pi connects Yolu directly to the locally installed Pi coding agent
+// Package pi connects Nitra directly to the locally installed Pi coding agent
 // using its native JSONL RPC protocol and persisted session tree files.
 package pi
 
@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"strings"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 var ErrNotInstalled = errors.New("未找到 Pi CLI（pi），请先安装并确认其在 PATH 中")
@@ -102,7 +102,7 @@ func SessionsDir() string {
 	return filepath.Join(agentDir, "sessions")
 }
 
-// RPCFlagsForPermission maps Yolu's permission modes to Pi CLI startup flags.
+// RPCFlagsForPermission maps Nitra's permission modes to Pi CLI startup flags.
 // Pi does not have a per-tool interactive approval sandbox, so "ask" restricts
 // Pi to read-only built-in tools and skips untrusted project resources, "auto"
 // keeps standard coding tools while skipping untrusted project resources, and

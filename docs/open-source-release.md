@@ -1,15 +1,15 @@
 # Release preparation
 
-Product: **Yolu**. Repository: <https://github.com/nite0x/yolu>.
+Product: **Nitra**. Repository: <https://github.com/nite0x/nitra>.
 
 This is a maintainer checklist and draft release copy for 0.1.0. Checked items describe repository configuration, not proof of publication or native acceptance. Complete the remaining checks against the exact release commit.
 
 ## Repository preparation
 
-- [x] Use Yolu as the application and artifact name, with the approved SVG master and generated platform icons.
+- [x] Use Nitra as the application and artifact name, with the approved SVG master and generated platform icons.
 - [x] Adopt [Apache License 2.0](../LICENSE), update npm/Cargo/Tauri metadata, retain third-party notices and include license texts in the release pipeline.
-- [x] Provide an English [README](../README.md), [user guide](guide.md), [development guide](development.md), [migration guide](brand/yolu/migration.md), contribution/security policies and issue templates.
-- [x] Use the public Yolu repository URL and retain documented compatibility identifiers.
+- [x] Provide an English [README](../README.md), [user guide](guide.md), [development guide](development.md), [migration guide](brand/nitra/migration.md), contribution/security policies and issue templates.
+- [x] Use the public Nitra repository URL and retain documented compatibility identifiers.
 
 ## Release candidate checks
 
@@ -17,7 +17,7 @@ This is a maintainer checklist and draft release copy for 0.1.0. Checked items d
 - [ ] Run the core checks in [.github/workflows/checks.yml](../.github/workflows/checks.yml) for that commit. Check that the English instructions and exported documentation match the source.
 - [ ] Confirm the release uses the Go version declared in `go.mod` and that the reachable-vulnerability checks pass for each native packaging target. Review reported dependency findings even when they have no reachable call path.
 - [ ] Run [.github/workflows/desktop.yml](../.github/workflows/desktop.yml) for Apple Silicon macOS, Intel macOS, Windows x64 and Linux x64. Record each native installer/lifecycle result and retain the matching artifacts.
-- [ ] Verify a safe upgrade from Work Hub with temporary data, including Windows uninstall registration and Linux package replacement. Confirm repositories, worktrees and conversation bindings are retained.
+- [ ] Verify a clean install and a Nitra upgrade with temporary data. Confirm other applications and profiles remain untouched.
 - [ ] Verify macOS Developer ID signing/notarization and Windows publisher signing for production artifacts. Label unsigned manual builds as test artifacts; tag builds require signing on those platforms.
 - [ ] Inspect `release.json` for the expected version, revision, source status and signing requirement. Verify the exported files and `SHA256SUMS` against the artifacts intended for publication.
 - [ ] Verify `LICENSE` and third-party notices are present in both the exported release directory and installed resources. Review notices for the locked dependency set.

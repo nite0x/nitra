@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Yolu",
+  "productName": "Nitra",
   "version": "../package.json",
-  "mainBinaryName": "yolu",
-  "identifier": "dev.work-hub.desktop",
+  "mainBinaryName": "nitra",
+  "identifier": "dev.nitra.desktop",
   "build": {
     "beforeDevCommand": {
       "script": "node scripts/prepare-desktop.mjs",
@@ -23,14 +23,14 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
-    "publisher": "Yolu",
+    "publisher": "Nitra",
     "license": "Apache-2.0",
     "licenseFile": "../LICENSE",
-    "homepage": "https://github.com/nite0x/yolu",
+    "homepage": "https://github.com/nite0x/nitra",
     "shortDescription": "A multi-agent development conversation tool",
-    "longDescription": "Yolu brings repositories, Git worktrees and terminals into multi-project development conversations. A local desktop app built with Tauri and Go.",
+    "longDescription": "Nitra brings repositories, Git worktrees and terminals into multi-project development conversations. A local desktop app built with Tauri and Go.",
     "resources": { "notices/": "notices/", "../LICENSE": "notices/LICENSE" },
-    "externalBin": ["binaries/yolu-backend"],
+    "externalBin": ["binaries/nitra-backend"],
     "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"]
   }
 }

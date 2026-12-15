@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // Drafts belong to the execution environment and target/session, not the random

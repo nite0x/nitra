@@ -1,5 +1,5 @@
 'use strict';
-var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
+var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
 
 
 // One mounted browser serves the conversation page for every entry point.
@@ -383,7 +383,7 @@ function renderConversationList() {
     const context = window.WorkHubUI.conversationContext(session.cwd, session.provider === 'codex-cloud' ? undefined : overview, session.primary_project_id);
     return {...(session.terminal ? session : sessionWithUnread(session)), context};
   });
-  const matching = annotatedItems.filter(session => !text || [session.name, session.terminal ? uiText("终端") : '', session.yolu_assistant ? uiText("Yolu 助手") : '', session.cwd, session.provider === 'codex-cloud' ? 'Codex Cloud' : session.environment_name, session.cloud_environment, session.context.project, session.context.branch].join(' ').toLowerCase().includes(text));
+  const matching = annotatedItems.filter(session => !text || [session.name, session.terminal ? uiText("终端") : '', session.yolu_assistant ? uiText("Nitra 助手") : '', session.cwd, session.provider === 'codex-cloud' ? 'Codex Cloud' : session.environment_name, session.cloud_environment, session.context.project, session.context.branch].join(' ').toLowerCase().includes(text));
   const statusFilter = view.statusFilter || 'all';
   const filtered = !!text || statusFilter !== 'all' || view.archived;
   if (filtered) {
@@ -569,7 +569,7 @@ function renderConversationBrowser() {
   $('#sessionBrowserSearch').value = view.search;
   syncConversationSearchBar();
   $('#sessionBrowserArchived').checked = !!view.archived;
-  const showCreationDirectories = view.creating && !view.creatingYoluAssistant;
+  const showCreationDirectories = view.creating && !view.creatingNitraAssistant;
   $('#newBrowserSession').disabled = sessionReadOnly;
   $('#newBrowserSession').title = sessionReadOnly ? uiText("当前为只读模式，请在终端新建对话") : uiText("在当前栏新建对话");
   const sidebarNewChat = $('#sessionSidebarNewChat');
@@ -580,7 +580,7 @@ function renderConversationBrowser() {
   // The assistant shows setup in the empty thread and returns it here when messages appear.
   $('#sessionCreationSetupHost').hidden = !!window.WorkHubAssistant;
   $('#sessionCreationSetup').hidden = !view.creating;
-  $('#conversationCreationKind').hidden = !view.creating || view.creatingYoluAssistant || !window.WorkHubPage || window.WorkHubPage.navigationOnly;
+  $('#conversationCreationKind').hidden = !view.creating || view.creatingNitraAssistant || !window.WorkHubPage || window.WorkHubPage.navigationOnly;
   const terminalKind = $('[data-conversation-kind="terminal"]');
   const remoteTerminal = (view.targetEnvironment || activeEnvironment) !== 'local';
   terminalKind.disabled = remoteTerminal || !!sessionHistoryState?.submitting;
@@ -716,7 +716,7 @@ function showConversationSelection() {
   const selection = ++conversationState.selection;
   const tools = conversationHost.querySelector('.session-browser-list-tools');
   const focusedControl = tools.contains(document.activeElement) ? document.activeElement : null;
-  const chooseDraftDirectories = view.creating && !view.creatingYoluAssistant;
+  const chooseDraftDirectories = view.creating && !view.creatingNitraAssistant;
   const bindings = chooseDraftDirectories ? view.creationBindings?.[environment] : undefined;
   openSessionHistoryPanel(session?.id || null, {
     historyAnchor: view.historyAnchor,
@@ -857,7 +857,7 @@ function focusConversationCreationInput() {
 }
 async function chooseConversationCreationFolder() {
   const view = conversationState.current;
-  if (!view?.creating || view.creatingYoluAssistant) return;
+  if (!view?.creating || view.creatingNitraAssistant) return;
   const result = await api('/api/dialogs/directory', {environment:'local', method:'POST', body:'{}'});
   if (!result.path || conversationState.current !== view || !view.creating) return;
   const directory = {key:conversationEnvironmentKey('local',conversationPathKey(result.path)), cwd:result.path, environment:'local', name:result.path.split(/[\\/]/).filter(Boolean).at(-1) || result.path, branch:'', label:result.path.split(/[\\/]/).filter(Boolean).at(-1) || result.path, target:{cwd:result.path}};
@@ -912,15 +912,15 @@ function defaultConversationDirectory(view, dirs = conversationCreationDirectori
   }
   return dirs[0];
 }
-function startBrowserConversation(focus = true, restore = false, creatingYoluAssistant = false) {
+function startBrowserConversation(focus = true, restore = false, creatingNitraAssistant = false) {
   if (sessionReadOnly) return;
   const view = conversationState.current;
-  if (!restore) view.creatingYoluAssistant = creatingYoluAssistant;
+  if (!restore) view.creatingNitraAssistant = creatingNitraAssistant;
   window.WorkHubUI.resetCreationChoices($('#sessionBrowserDirectoryChoices'));
   view.creating = true; view.selected = null; view.pane = 'detail';
   if (!restore) view.creationBindings = {};
   view.draftTarget = undefined;
-  if (view.creatingYoluAssistant) {
+  if (view.creatingNitraAssistant) {
     // Prepare the new default while retaining the text and attachments of older drafts.
     if (restore && view.creationDirectory) {
       const saved = view.creationLocalDirectories?.find(item => item.key === view.creationDirectory);
@@ -1039,7 +1039,7 @@ document.addEventListener('click', event => {
         conversationState.current.environmentFilter = '';
         conversationState.current.creationDirectory = '';
       }
-      startBrowserConversation(true, false, button.dataset.yoluAssistant === 'true'); break;
+      startBrowserConversation(true, false, button.dataset.nitraAssistant === 'true'); break;
     case 'refresh': refreshConversations(true); break;
     case 'clear-search':
       conversationState.current.search = ''; resetConversationListWindow(); $('#sessionBrowserSearch').value = ''; $('#sessionBrowserList').scrollTop = 0;
@@ -1104,7 +1104,7 @@ if (typeof ResizeObserver !== 'undefined') {
   window.addEventListener('pagehide', () => pickerResize.disconnect());
 }
 $('#sessionBrowserNewDirectory').addEventListener('change', event => {
-  if (!conversationState.current?.creating || conversationState.current.creatingYoluAssistant) return;
+  if (!conversationState.current?.creating || conversationState.current.creatingNitraAssistant) return;
   const directory = conversationCreationDirectories(conversationState.current).find(d => d.key === event.target.value);
   selectConversationCreationDirectory(conversationState.current, directory);
   if (directory?.key) window.WorkHubUI.conversationDefaults.set(conversationDirectoryPreference(conversationState.current), directory.key);

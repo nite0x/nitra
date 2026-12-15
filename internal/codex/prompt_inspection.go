@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"sync"
 
-	"worktree-hub/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/agentprompt"
 )
 
 type promptClient struct {

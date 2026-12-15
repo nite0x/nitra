@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func (s *Store) ProjectMap() (map[string]model.Project, error) {

@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // SearchWorkspaceFiles uses Git's tracked/untracked inventory where available.

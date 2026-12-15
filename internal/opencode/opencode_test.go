@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
 type fakeACPClient struct {
@@ -73,7 +73,7 @@ func TestDiscoverCatalogDeletesProbeSession(t *testing.T) {
 }
 
 func TestIsOptionsDirectory(t *testing.T) {
-	dir := filepath.Join(os.TempDir(), "yolu-opencode-options-12345")
+	dir := filepath.Join(os.TempDir(), "nitra-opencode-options-12345")
 	if !IsOptionsDirectory(dir) {
 		t.Fatalf("expected %q to be recognized as options directory", dir)
 	}

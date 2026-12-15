@@ -126,7 +126,7 @@ export function ConversationQueue({controller, send}: Props) {
   }, [busy, status])
   if (!count && (!busy || !canQueue)) return null
   return (
-    <div className="yolu-queue">
+    <div className="nitra-queue">
       {count > 0 && <QueueList queue={queue} />}
       {busy && canQueue && (
         <Button
@@ -161,7 +161,7 @@ function QueueList({queue}: {queue: ReturnType<typeof createMessageQueue>}) {
       <section aria-label={uiText("待发送")}>
         <ComposerPrimitive.Queue>
           {() => (
-            <div className="yolu-queue-row">
+            <div className="nitra-queue-row">
               <QueueItemPrimitive.Text />
               <QueueItemPrimitive.Steer>{uiText("优先处理")}</QueueItemPrimitive.Steer>
               <QueueItemPrimitive.Remove>{uiText("移除")}</QueueItemPrimitive.Remove>

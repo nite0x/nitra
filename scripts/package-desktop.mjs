@@ -28,12 +28,12 @@ if (plan.dryRun) {
   mkdirSync(output, { recursive: true });
   const names = [];
   for (const artifact of artifacts) {
-    const name = `yolu${previewSuffix ? `-${previewSuffix}` : ''}_${version}_${plan.target}${artifact.suffix}`;
+    const name = `nitra${previewSuffix ? `-${previewSuffix}` : ''}_${version}_${plan.target}${artifact.suffix}`;
     cpSync(artifact.source, path.join(output, name));
     names.push(name);
   }
   const revision = run('git', ['rev-parse', 'HEAD']);
-  const documents = new Map([['LICENSE', 'LICENSE'], ['README.md', 'README.md'], ['docs/guide.md', 'GUIDE.md'], ['docs/development.md', 'DEVELOPMENT.md'], ['docs/brand/yolu/migration.md', 'MIGRATION.md']]);
+  const documents = new Map([['LICENSE', 'LICENSE'], ['README.md', 'README.md'], ['docs/guide.md', 'GUIDE.md'], ['docs/development.md', 'DEVELOPMENT.md'], ['docs/brand/nitra/migration.md', 'MIGRATION.md']]);
   for (const [source, name] of documents) {
     // Flatten exported guides without breaking their repository-relative links.
     const contents = readFileSync(path.join(root, source), 'utf8')
@@ -41,21 +41,21 @@ if (plan.dryRun) {
         if (/^(?:[a-z][a-z\d+.-]*:|#)/i.test(target)) return match;
         const [relative, fragment] = target.split('#');
         const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(source), relative));
-        const destination = documents.get(resolved) || `https://github.com/nite0x/yolu/blob/${revision}/${resolved}`;
+        const destination = documents.get(resolved) || `https://github.com/nite0x/nitra/blob/${revision}/${resolved}`;
         return `](${destination}${fragment ? '#' + fragment : ''})`;
-      }).replaceAll('src="web/yolu.png"', 'src="yolu.png"');
+      }).replaceAll('src="web/nitra.png"', 'src="nitra.png"');
     writeFileSync(path.join(output, name), contents);
     names.push(name);
   }
-  for (const [source, name] of [['web/yolu.png', 'yolu.png'], ['src-tauri/notices/THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES.txt']]) {
+  for (const [source, name] of [['web/nitra.png', 'nitra.png'], ['src-tauri/notices/THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES.txt']]) {
     cpSync(path.join(root, source), path.join(output, name));
     names.push(name);
   }
   if (plan.platform === 'win32') {
     for (const [source, name] of [
-      ['scripts/upgrade-windows.ps1', 'Upgrade-Yolu.ps1'],
+      ['scripts/upgrade-windows.ps1', 'Upgrade-Nitra.ps1'],
       ['scripts/upgrade-windows.cmd', 'Upgrade.cmd'],
-      [`src-tauri/binaries/yolu-backend-${plan.target}.exe`, 'yolu-upgrade.exe'],
+      [`src-tauri/binaries/nitra-backend-${plan.target}.exe`, 'nitra-upgrade.exe'],
     ]) {
       cpSync(path.join(root, source), path.join(output, name)); names.push(name);
     }

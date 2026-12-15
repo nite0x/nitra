@@ -3,8 +3,8 @@
 }
 body {
   margin: 0;
-  background: var(--yolu-canvas);
-  color: var(--yolu-foreground);
+  background: var(--nitra-canvas);
+  color: var(--nitra-foreground);
   font: 14px / 1.5 var(--font-sans, sans-serif);
 }
 main {

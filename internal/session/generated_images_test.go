@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 const generatedPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1cAAAAASUVORK5CYII="

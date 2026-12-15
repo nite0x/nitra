@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 func fixture(t *testing.T) (*Service, context.Context) {

@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/pi"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/pi"
 )
 
 const piMaxOutputBytes = 64 * 1024

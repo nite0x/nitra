@@ -38,7 +38,7 @@ for (const input of [...results.flatMap(result => Object.keys(result.metafile.in
   packages.set(match[1], `\n${"=".repeat(72)}\n${pkg.name} ${pkg.version}\nLicense: ${pkg.license}\n${texts.join("\n").replace(/\r\n/g, "\n").replace(/[ \t]+$/gm, "").trimEnd()}\n`);
 }
 const registryLicenses = `\nOfficial assistant-ui registry sources\n${await readFile(path.join(root, "frontend/features/conversations/components/assistant-ui/LICENSE"), "utf8")}\nOfficial shadcn UI sources\n${await readFile(path.join(root, "frontend/shared/ui/SHADCN-LICENSE.md"), "utf8")}`;
-await writeFile(path.join(root,"web/chat/THIRD-PARTY-NOTICES.txt"), ("Yolu conversation UI — browser dependency licenses\n" + registryLicenses + [...packages].sort(([a],[b])=>a.localeCompare(b)).map(([,text])=>text).join("")).trimEnd() + "\n");
+await writeFile(path.join(root,"web/chat/THIRD-PARTY-NOTICES.txt"), ("Nitra conversation UI — browser dependency licenses\n" + registryLicenses + [...packages].sort(([a],[b])=>a.localeCompare(b)).map(([,text])=>text).join("")).trimEnd() + "\n");
 const legalPath = path.join(root, "web/chat/assistant.js.LEGAL.txt");
 await writeFile(legalPath, (await readFile(legalPath, "utf8")).replace(/\r\n/g, "\n").replace(/^[ \t]+/gm, "").trimEnd() + "\n");
 console.log(`Built assistant-ui conversation UI (${packages.size} dependency license notices)`);

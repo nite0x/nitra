@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"strings"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type StartTurnInput struct {
@@ -78,7 +78,7 @@ func (a *Service) StartTurn(ctx context.Context, session string, input StartTurn
 		return ChatState{}, 0, err
 	}
 	if input.NativeCommand != "" {
-		if record.Provider == model.ProviderCodexCloud || model.NormalizeProvider(record.Provider) != model.ProviderCodex || record.YoluAssistant || len(input.Images) != 0 {
+		if record.Provider == model.ProviderCodexCloud || model.NormalizeProvider(record.Provider) != model.ProviderCodex || record.NitraAssistant || len(input.Images) != 0 {
 			return ChatState{}, 0, conversationFailure(400, "", "此对话或附件不支持原生命令")
 		}
 		method, _, err := nativeRequest(record.ID, input.NativeCommand, input.Text)

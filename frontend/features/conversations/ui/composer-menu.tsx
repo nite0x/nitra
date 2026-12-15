@@ -119,7 +119,7 @@ function ComposerTrigger(props: TriggerProps) {
   const hasRecent = !!(projects.length || primary?.git?.files?.length)
   const hasProjects = !!(projects.length || add)
   const hasFiles = !!(primary || props.directories.target.project_id)
-  const assistant = props.controller.isYoluAssistant()
+  const assistant = props.controller.isNitraAssistant()
   const groups = useMemo(
     () =>
       [
@@ -214,7 +214,7 @@ function Suggestions({
   const slash = char === "/"
   const needle = query.toLowerCase()
   const mention = slash === false
-  const assistant = controller.isYoluAssistant()
+  const assistant = controller.isNitraAssistant()
   const {projects, add, worktree, roots} = directories.suggestions
   const primary = roots.find((root) => root.role === "primary")
   const params = new URLSearchParams({path})
@@ -297,21 +297,21 @@ function Suggestions({
       if (!busy)
         for (const cmd of commands || []) command(agent, cmd.name.replace(/^\//, ""), cmd.description || "")
     }
-    command("Yolu", "settings", uiText("上下文与设置"), () =>
+    command("Nitra", "settings", uiText("上下文与设置"), () =>
       panel.current?.querySelector<HTMLButtonElement>(".chat-settings-trigger")?.click(),
     )
-    if (add) command("Yolu", "add-dir", uiText("添加附加目录"), add)
+    if (add) command("Nitra", "add-dir", uiText("添加附加目录"), add)
     if (session && !managing) {
-      command("Yolu", "rename", uiText("重命名"), () => editorRef.current?.("rename"))
-      if (fork && !busy) command("Yolu", "fork", uiText("从历史分叉"), () => editorRef.current?.("fork"))
+      command("Nitra", "rename", uiText("重命名"), () => editorRef.current?.("rename"))
+      if (fork && !busy) command("Nitra", "fork", uiText("从历史分叉"), () => editorRef.current?.("fork"))
     }
-    if (worktree) command("Yolu", "worktree", uiText("创建新 Worktree"), worktree)
+    if (worktree) command("Nitra", "worktree", uiText("创建新 Worktree"), worktree)
     if (primary) {
-      command("Yolu", "files", uiText("文件与改动"), primary.open)
-      if (primary.git) command("Yolu", "diff", uiText("文件与改动"), primary.diff)
-      if (openTerminal) command("Yolu", "terminal", uiText("终端"), () => openTerminal(primary))
+      command("Nitra", "files", uiText("文件与改动"), primary.open)
+      if (primary.git) command("Nitra", "diff", uiText("文件与改动"), primary.diff)
+      if (openTerminal) command("Nitra", "terminal", uiText("终端"), () => openTerminal(primary))
     }
-    if (newConversation) command("Yolu", "new", uiText("新建对话"), newConversation)
+    if (newConversation) command("Nitra", "new", uiText("新建对话"), newConversation)
   } else if (
     mention &&
     (searching || category === "recent" || category === "projects" || (assistant && query && !category))
@@ -328,7 +328,7 @@ function Suggestions({
       option({group: uiText("项目"), icon: Folder, label: `@${p.name}`, insert: `@${p.name} `})
     }
     if (add && category !== "recent")
-      option({group: "Yolu", icon: FolderOpen, label: uiText("选择本地目录…"), action: add})
+      option({group: "Nitra", icon: FolderOpen, label: uiText("选择本地目录…"), action: add})
   }
   if (mention && (query || category)) {
     if (add && source("projects"))

@@ -1,5 +1,5 @@
 'use strict';
-var uiText = (message, ...values) => globalThis.YoluI18n ? globalThis.YoluI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
+var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n.text(message, ...values) : message.replace(/\{(\d+)\}/g, (match, index) => Number(index) < values.length ? String(values[Number(index)]) : match);
 
 const chatDrafts = new Map();
 const chatLabels = { idle: uiText("可以在这里继续对话"), starting: uiText("正在连接并核实对话占用…"), running: uiText("Codex 正在工作…"), waiting: uiText("等待你的审批或回答"), stopping: uiText("正在请求停止…"), completed: uiText("本轮已完成"), interrupted: uiText("本轮已停止"), failed: uiText("本轮未完成，请检查进展"), conflict: uiText("对话暂不可发送") };
@@ -151,7 +151,7 @@ function closeSessionChat(current) {
 }
 $('#sessionChatInput').addEventListener('input', () => { if (sessionHistoryState) renderChatControls(sessionHistoryState); });
 $('#sessionChatInput').addEventListener('keydown', event => {
-  if (event.key === 'Enter' && ((window.YoluChatInput?.current() ?? 'enter') === 'enter' || event.ctrlKey || event.metaKey) && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); if (!$('#sendSessionChat').disabled) $('#sessionChatForm').requestSubmit(); }
+  if (event.key === 'Enter' && ((window.NitraChatInput?.current() ?? 'enter') === 'enter' || event.ctrlKey || event.metaKey) && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); if (!$('#sendSessionChat').disabled) $('#sessionChatForm').requestSubmit(); }
 });
 $('#sessionChatForm').addEventListener('submit', async event => {
   event.preventDefault();

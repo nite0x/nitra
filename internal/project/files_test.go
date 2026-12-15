@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func TestProjectFilesRequiresRegisteredWorktreeAndReadsUnchangedFiles(t *testing.T) {

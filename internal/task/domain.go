@@ -4,7 +4,7 @@ package task
 
 import (
 	"fmt"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type Task struct {

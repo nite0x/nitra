@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func TestSessionTitlesPreserveManualNamesAgainstStaleReads(t *testing.T) {
@@ -50,7 +50,7 @@ func TestSessionTitlesPreserveManualNamesAgainstStaleReads(t *testing.T) {
 	}
 }
 
-func TestYoluAssistantSessionSurvivesDiscoveryAndBackup(t *testing.T) {
+func TestNitraAssistantSessionSurvivesDiscoveryAndBackup(t *testing.T) {
 	dir := t.TempDir()
 	source, err := Open(dir)
 	if err != nil {
@@ -58,7 +58,7 @@ func TestYoluAssistantSessionSurvivesDiscoveryAndBackup(t *testing.T) {
 	}
 	defer source.DB.Close()
 	for _, record := range []model.Session{
-		{ID: "assistant", Cwd: "/repo", YoluAssistant: true},
+		{ID: "assistant", Cwd: "/repo", NitraAssistant: true},
 		{ID: "assistant", Cwd: "/repo", Source: "codex"},
 		{ID: "ordinary", Cwd: "/repo", Source: "codex"},
 	} {
@@ -66,7 +66,7 @@ func TestYoluAssistantSessionSurvivesDiscoveryAndBackup(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	snapshot, err := ExportMetadata(t.Context(), filepath.Join(dir, "worktree-hub.db"))
+	snapshot, err := ExportMetadata(t.Context(), filepath.Join(dir, "nitra.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestYoluAssistantSessionSurvivesDiscoveryAndBackup(t *testing.T) {
 	}
 	for _, id := range []string{"assistant", "ordinary"} {
 		record, err := target.Session(id)
-		if err != nil || record.YoluAssistant != (id == "assistant") {
+		if err != nil || record.NitraAssistant != (id == "assistant") {
 			t.Fatalf("unexpected restored session: %+v, %v", record, err)
 		}
 	}
@@ -103,7 +103,7 @@ func TestSessionTitleProvenanceSurvivesBackupAndOldSnapshotImport(t *testing.T) 
 	if err := s.SetSessionTitle("thread", "用户名称", "manual"); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := ExportMetadata(context.Background(), filepath.Join(dir, "worktree-hub.db"))
+	snapshot, err := ExportMetadata(context.Background(), filepath.Join(dir, "nitra.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ INSERT INTO sessions(id,name,cwd,created_at,updated_at,source) VALUES('legacy','
 		t.Fatal(err)
 	}
 	// Exporting an old database is read-only and also preserves its provenance.
-	snapshot, err := ExportMetadata(context.Background(), filepath.Join(dir, "worktree-hub.db"))
+	snapshot, err := ExportMetadata(context.Background(), filepath.Join(dir, "nitra.db"))
 	if err != nil || snapshot.Tables["sessions"][0][8] != "legacy" {
 		t.Fatal(snapshot, err)
 	}
@@ -176,7 +176,7 @@ func TestStandaloneSessionsSurviveMetadataTransferAndRemainEnvironmentLocal(t *t
 	if err := s.SaveSession(model.Session{ID: "thread", Name: "Updated", Cwd: "/repo", Source: "workspace", UpdatedAt: 30}); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := ExportMetadata(context.Background(), filepath.Join(dir, "worktree-hub.db"))
+	snapshot, err := ExportMetadata(context.Background(), filepath.Join(dir, "nitra.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestConversationOrganizationAndDraftsSurviveRestart(t *testing.T) {
 	if err != nil || !record.Pinned || !record.Archived {
 		t.Fatal(record, err)
 	}
-	snapshot, err := ExportMetadata(context.Background(), filepath.Join(dir, "worktree-hub.db"))
+	snapshot, err := ExportMetadata(context.Background(), filepath.Join(dir, "nitra.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

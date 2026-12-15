@@ -73,7 +73,7 @@ test('sidebar blank space drags while brand menus and resize handles keep their 
   const {dom,calls,mouse,doc} = setup();
   try {
     const sidebar = doc.createElement('aside'); sidebar.className = 'sidebar';
-    sidebar.innerHTML = '<span>空白</span><button>Yolu 菜单</button><summary>更多</summary><div role="menuitem">工作区首页</div><div role="separator"></div>';
+    sidebar.innerHTML = '<span>空白</span><button>Nitra 菜单</button><summary>更多</summary><div role="menuitem">工作区首页</div><div role="separator"></div>';
     doc.body.append(sidebar);
     mouse(sidebar.querySelector('span'));
     assert.deepEqual(calls,['plugin:window|start_dragging']);
@@ -253,7 +253,7 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     assert.equal(doc.querySelector('.window-search-trigger'), null);
     assert.equal(doc.querySelector('.window-utilities'), null);
     assert.equal(doc.querySelector('.codex-quota-trigger'), null);
-    assert(controls.querySelector('[data-view="assistant"] img[src="/yolu.svg"]'));
+    assert(controls.querySelector('[data-view="assistant"] img[src="/nitra.svg"]'));
     const navigation = controls.querySelector('.window-destinations');
     const destinations = [...navigation.querySelectorAll('button')];
     assert.deepEqual(destinations.map(button => button.dataset.view), ['assistant','projects','issues','tasks']);
@@ -294,7 +294,7 @@ test('Windows updates maximize and restore labels after resize and focus, ignori
     ? new Promise(resolve => pending.push(resolve)) : Promise.resolve());
   try {
     const maximize = doc.querySelector('[data-window-action=maximize]');
-    dom.window.YoluI18n = {text: message => ({'还原':'Restore','最大化':'Maximize'})[message] || message};
+    dom.window.NitraI18n = {text: message => ({'还原':'Restore','最大化':'Maximize'})[message] || message};
     dom.window.dispatchEvent(new dom.window.Event('resize'));
     pending[1](true);
     await new Promise(resolve => setImmediate(resolve));

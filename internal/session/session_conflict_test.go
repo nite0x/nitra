@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 // Opt-in real tool turn, isolated from existing user threads and projects.

@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 const uiSendShortcutKey = "ui_send_shortcut:v1"

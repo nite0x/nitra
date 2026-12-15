@@ -3,8 +3,8 @@ package session
 import (
 	"context"
 	"slices"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func (a *Service) sessionActivity(ctx context.Context, s codex.Session) codex.Activity {

@@ -5,12 +5,12 @@ import {chromium, webkit, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only child conversations', async t => {
-  assert(process.env.YOLU_TEST_BINARY, "Set YOLU_TEST_BINARY to the built Go executable.");
-  const app = await startBrowserApp(process.env.YOLU_TEST_BINARY);
+  assert(process.env.NITRA_TEST_BINARY, "Set NITRA_TEST_BINARY to the built Go executable.");
+  const app = await startBrowserApp(process.env.NITRA_TEST_BINARY);
   t.after(() => app.close());
-  const browser = await (process.env.YOLU_WEBKIT ? webkit : chromium).launch(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {});
+  const browser = await (process.env.NITRA_WEBKIT ? webkit : chromium).launch(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {});
   t.after(() => browser.close());
-  const page = await browser.newPage({viewport:{width:1440,height:1000}});
+  const page = await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:1000}});
   if (entry === 'desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
   const sessions = Array.from({length:14}, (_, i) => ({
     ...app.sessions[0], id:i ? 'indent-'+i : app.sessions[0].id,
@@ -40,9 +40,9 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await cloud.click();
   await toggle.click();
   await expect(project.locator('.session-browser-item').first()).toBeVisible();
-  if (process.env.YOLU_TEST_ARTIFACT_DIR) {
+  if (process.env.NITRA_TEST_ARTIFACT_DIR) {
     await page.mouse.move(500,300);
-    await nav.screenshot({path:process.env.YOLU_TEST_ARTIFACT_DIR+'/sidebar-'+entry+'.png'});
+    await nav.screenshot({path:process.env.NITRA_TEST_ARTIFACT_DIR+'/sidebar-'+entry+'.png'});
   }
   const left = locator => locator.first().evaluate(el => el.getBoundingClientRect().left);
   const start = await left(list.locator('.session-sidebar-section-label span'));

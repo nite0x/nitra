@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/agentprompt"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/agentprompt"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // BackgroundLaunch is emitted only from a live provider command, never history.
@@ -21,8 +21,8 @@ type BackgroundLaunch struct {
 }
 
 var (
-	backgroundEcho   = regexp.MustCompile(`[^&]&\s*echo\s+"?(YOLU_BACKGROUND_PID=)?\$!["']?(?:[\s;'"]|$)`)
-	backgroundMarker = regexp.MustCompile(`(?m)^YOLU_BACKGROUND_PID=([1-9][0-9]{0,9})\r?$`)
+	backgroundEcho   = regexp.MustCompile(`[^&]&\s*echo\s+"?((?:NITRA|YOLU)_BACKGROUND_PID=)?\$!["']?(?:[\s;'"]|$)`)
+	backgroundMarker = regexp.MustCompile(`(?m)^(?:NITRA|YOLU)_BACKGROUND_PID=([1-9][0-9]{0,9})\r?$`)
 )
 
 func launchPID(command, output string) int {
@@ -54,7 +54,7 @@ func addBackgroundContext(params map[string]any) {
 		extra = map[string]any{}
 		params["additionalContext"] = extra
 	}
-	extra["yolu-background"] = map[string]string{"kind": "application", "value": agentprompt.Background}
+	extra["nitra-background"] = map[string]string{"kind": "application", "value": agentprompt.Background}
 }
 
 // Called on the provider event loop, outside ChatRun.mu. Keep the observer

@@ -5,7 +5,7 @@ import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 const fileMarkdownElements: Components = {
   ...markdownElements,
   // Keep repository documents inside the reader. Repository-relative URLs
-  // otherwise resolve against Yolu's routes, and image requests use its origin.
+  // otherwise resolve against Nitra's routes, and image requests use its origin.
   a: ({href, children, node: _node, ...props}) => href?.startsWith("#") && href.length > 1 ? (
     <markdownElements.a {...props} href={href} onClick={event => {
       event.preventDefault()

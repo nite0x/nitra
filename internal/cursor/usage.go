@@ -124,7 +124,7 @@ func readUsage(ctx context.Context, client *http.Client, token string) (*Usage, 
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Connect-Protocol-Version", "1")
 		req.Header.Set("X-Cursor-Client-Type", "cli")
-		req.Header.Set("User-Agent", "yolu")
+		req.Header.Set("User-Agent", "nitra")
 		res, err := client.Do(req)
 		if err != nil {
 			return nil, ErrUsageNetwork

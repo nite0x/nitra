@@ -40,10 +40,10 @@
 .rc-center {width:100%;height:100%;min-height:0;background:var(--background)}
 .rc-center * {box-sizing:border-box}
 .rc-center :is(p,h3,dl,dd) {margin:0}
-.rc-center h3 {font-size:var(--yolu-font-size-row);font-weight:600}
+.rc-center h3 {font-size:var(--nitra-font-size-row);font-weight:600}
 .rc-center :is(.rc-modes,.rc-modes button,.rc-state,.rc-bar,.rc-mark,.rc-branches>div,.rc-dir,.rc-file,.rc-alert) {display:flex;align-items:center;gap:8px}
 .rc-center :is(button,summary) {cursor:pointer}
-.rc-center :is(time,small,summary,.rc-empty) {font-size:var(--yolu-font-size-label);color:var(--muted-foreground)}
+.rc-center :is(time,small,summary,.rc-empty) {font-size:var(--nitra-font-size-label);color:var(--muted-foreground)}
 .rc-center :is(time,dd,td) {font-variant-numeric:tabular-nums}
 .rc-center :is(.rc-state,.rc-dir,.rc-alert) svg {width:15px;height:15px;flex:none}
 .rc-center .ui-resource-filters {border-bottom:1px solid var(--border)}

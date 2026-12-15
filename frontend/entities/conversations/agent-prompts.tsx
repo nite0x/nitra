@@ -3,7 +3,7 @@ import {useCopyToClipboard} from "@/shared/hooks/use-copy-to-clipboard"
 import {Button} from "@/shared/ui/primitives/button"
 
 export interface UserInstructions {enabled: boolean; text: string; revision: number}
-export interface PromptFragment {owner: "user" | "yolu"; feature: string; version: number; text: string; destination: string}
+export interface PromptFragment {owner: "user" | "nitra"; feature: string; version: number; text: string; destination: string}
 export interface PromptPlan {user_revision: number; fragments: PromptFragment[]}
 export interface PromptFeature {id: string; version: number; condition: string; templates: string[]}
 export interface PromptCall {id: number; session?: string; purpose: string; method: string; status: string; created_at: number; user_revision: number; fragments: PromptFragment[]; input?: string; configuration?: Record<string, unknown>}
@@ -11,7 +11,7 @@ export interface PromptCatalog {catalog: PromptFeature[]; calls: PromptCall[]}
 export interface PromptPreview {plan: PromptPlan; supported: boolean; provider: string; status: string; user_enabled: boolean}
 
 export function promptFeatureName(id: string) {
-  return ({conversation: uiText("对话"), context: uiText("上下文"), questions: uiText("交互卡片"), directories: uiText("关联目录"), assistant: uiText("Yolu 助手"), memory: uiText("项目记忆"), attachment: uiText("文件附件"), merge: uiText("AI 合并"), title: uiText("标题生成"), prediction: uiText("消息建议"), voice: uiText("语音转写"), user: uiText("用户提示词")})[id.replace(/^yolu-/, "")] || id
+  return ({conversation: uiText("对话"), context: uiText("上下文"), questions: uiText("交互卡片"), directories: uiText("关联目录"), assistant: uiText("Nitra 助手"), memory: uiText("项目记忆"), attachment: uiText("文件附件"), merge: uiText("AI 合并"), title: uiText("标题生成"), prediction: uiText("消息建议"), voice: uiText("语音转写"), user: uiText("用户提示词")})[id.replace(/^nitra-/, "")] || id
 }
 
 function PromptText({text}: {text: string}) {
@@ -24,8 +24,8 @@ function PromptText({text}: {text: string}) {
 }
 
 export function PromptBlocks({fragments}: {fragments: PromptFragment[]}) {
-  return <div className="space-y-5">{(["user", "yolu"] as const).map(owner => <section key={owner} className="space-y-2" aria-label={owner === "user" ? uiText("用户提示词") : uiText("Yolu 增强说明")}>
-    <h3 className="font-semibold text-sm">{owner === "user" ? uiText("用户提示词") : uiText("Yolu 增强说明")}</h3>
+  return <div className="space-y-5">{(["user", "nitra"] as const).map(owner => <section key={owner} className="space-y-2" aria-label={owner === "user" ? uiText("用户提示词") : uiText("Nitra 增强说明")}>
+    <h3 className="font-semibold text-sm">{owner === "user" ? uiText("用户提示词") : uiText("Nitra 增强说明")}</h3>
     {!fragments.some(fragment => fragment.owner === owner) && <p className="text-muted-foreground text-sm">{uiText("本次未添加")}</p>}
     {fragments.filter(fragment => fragment.owner === owner).map(fragment => <details key={`${fragment.feature}:${fragment.destination}`} className="rounded-md border border-border p-3" open>
       <summary className="cursor-pointer text-sm">{promptFeatureName(fragment.feature)} <span className="text-muted-foreground text-xs">v{fragment.version} · {fragment.destination}</span></summary>

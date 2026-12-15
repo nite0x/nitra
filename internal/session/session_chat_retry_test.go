@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/codex"
+	"github.com/nite0x/nitra/internal/codex"
 )
 
 func handleRetryEvent(t *testing.T, run *ChatRun, method string, params map[string]any) bool {

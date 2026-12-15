@@ -17,9 +17,9 @@ import (
 	"syscall"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // Run starts the desktop host, HTTP service, or a command-line mode.
@@ -172,7 +172,7 @@ func Run() {
 	if err := a.browser.restore(); err != nil {
 		log.Printf("Browser access: %v", err)
 	}
-	log.Printf("Yolu: %s | SQLite: %s | worktrees: %s", address, *data, a.Execution.Root)
+	log.Printf("Nitra: %s | SQLite: %s | worktrees: %s", address, *data, a.Execution.Root)
 	go func() {
 		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Print(err)

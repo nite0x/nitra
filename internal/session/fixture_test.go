@@ -10,15 +10,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/agy"
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/opencode"
-	"worktree-hub/internal/pi"
-	"worktree-hub/internal/project"
-	"worktree-hub/internal/testutil"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/agy"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/opencode"
+	"github.com/nite0x/nitra/internal/pi"
+	"github.com/nite0x/nitra/internal/project"
+	"github.com/nite0x/nitra/internal/testutil"
 )
 
 type App struct {

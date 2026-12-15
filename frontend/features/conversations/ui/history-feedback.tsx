@@ -29,7 +29,7 @@ export function HistoryFeedback({error, code, provider, loading, running, hasMes
   } else if (code === "history_session_unavailable") {
     title = uiText("Agent 暂时无法读取此会话");
     guidance = provider === "agy"
-      ? uiText("请在 Antigravity 原生终端的 /resume 中检查此会话。如果列在 Other 下，请按提示导入，再刷新 Yolu 的会话列表并打开导入后的新会话。此错误不代表历史已删除。")
+      ? uiText("请在 Antigravity 原生终端的 /resume 中检查此会话。如果列在 Other 下，请按提示导入，再刷新 Nitra 的会话列表并打开导入后的新会话。此错误不代表历史已删除。")
       : uiText("会话列表中可能仍保留记录。请在原生终端中检查此会话后重试；此错误不代表历史已删除。");
   } else if (code === "history_auth_required") {
     title = uiText("需要重新登录 Agent");

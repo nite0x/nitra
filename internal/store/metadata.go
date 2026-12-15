@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 type metadataTable struct{ Name, Columns string }
@@ -38,7 +38,7 @@ type MetadataSnapshot struct {
 func ExportMetadata(ctx context.Context, file string) (MetadataSnapshot, error) {
 	snapshot := MetadataSnapshot{Tables: map[string][][]any{}}
 	if file == "" {
-		file = filepath.Join(platform.DefaultDataDir(), "worktree-hub.db")
+		file = filepath.Join(platform.DefaultDataDir(), "nitra.db")
 	}
 	if _, err := os.Stat(file); os.IsNotExist(err) {
 		return snapshot, nil

@@ -37,7 +37,7 @@ function protocol(fixtureFile) {
     const session = () => data.sessions.find(s => s.id === params.threadId);
     let result;
     switch (request.method) {
-      case 'initialize': result = { userAgent: 'Yolu isolated verification' }; break;
+      case 'initialize': result = { userAgent: 'Nitra isolated verification' }; break;
       case 'config/read': result = { config: {} }; break;
       case 'thread/goal/get': result = {goal:null}; break;
       case 'plugin/installed': result = {marketplaces:[{name:'Demo',plugins:[{name:'DemoPlugin',id:'demo@local',enabled:true,installed:true}]}]}; break;
@@ -123,10 +123,10 @@ function protocol(fixtureFile) {
             ]) send({ method: 'item/completed', params: { threadId, turnId: id, item } });
           }
           const background = text.match(/^\[background-pid:(\d+)\]$/);
-          if (!titleRequest && background && params.additionalContext?.['yolu-background']?.value?.includes('YOLU_BACKGROUND_PID=$!')) {
-            const item = {id:id+'-command',type:'commandExecution',command:'sleep 90 >test.log 2>&1 & echo "YOLU_BACKGROUND_PID=$!"',status:'inProgress'};
+          if (!titleRequest && background && params.additionalContext?.['nitra-background']?.value?.includes('NITRA_BACKGROUND_PID=$!')) {
+            const item = {id:id+'-command',type:'commandExecution',command:'sleep 90 >test.log 2>&1 & echo "NITRA_BACKGROUND_PID=$!"',status:'inProgress'};
             send({method:'item/started',params:{threadId,turnId:id,item}});
-            send({method:'item/completed',params:{threadId,turnId:id,item:{...item,status:'completed',exitCode:0,aggregatedOutput:'YOLU_BACKGROUND_PID='+background[1]+'\n'}}});
+            send({method:'item/completed',params:{threadId,turnId:id,item:{...item,status:'completed',exitCode:0,aggregatedOutput:'NITRA_BACKGROUND_PID='+background[1]+'\n'}}});
             complete();
           } else if (!titleRequest && text.includes('[request-directory]')) {
             const approvalID = 'directory-' + id;

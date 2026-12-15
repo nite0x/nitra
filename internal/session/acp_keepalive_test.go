@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type trackedACPClient struct {

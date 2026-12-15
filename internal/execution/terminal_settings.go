@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func DefaultTerminalSettings() model.TerminalSettings {

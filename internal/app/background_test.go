@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
-	"worktree-hub/internal/session"
+	"github.com/nite0x/nitra/internal/session"
 )
 
 func TestBackgroundTracking(t *testing.T) {

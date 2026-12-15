@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 // Opt in: only temporary repositories are created. No Codex turn is started.
@@ -25,7 +25,7 @@ func TestInstalledWSLProjectWorktrees(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("wsl.exe", execution.WSLArgs(distro, c.Identity.User, "mktemp", "-d", "/tmp/worktree-hub-native-smoke.XXXXXX")...)
+	cmd := exec.Command("wsl.exe", execution.WSLArgs(distro, c.Identity.User, "mktemp", "-d", "/tmp/nitra-native-smoke.XXXXXX")...)
 	platform.HideCommand(cmd)
 	raw, err := cmd.Output()
 	if err != nil {
@@ -33,7 +33,7 @@ func TestInstalledWSLProjectWorktrees(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := strings.TrimSpace(string(raw))
-	if !strings.HasPrefix(root, "/tmp/worktree-hub-native-smoke.") || strings.ContainsAny(root, "\r\n") {
+	if !strings.HasPrefix(root, "/tmp/nitra-native-smoke.") || strings.ContainsAny(root, "\r\n") {
 		c.Close()
 		t.Fatal("invalid fixture root")
 	}
@@ -87,7 +87,7 @@ func TestInstalledWSLProjectWorktrees(t *testing.T) {
 	if code != 200 || !strings.Contains(string(body), `"dirty":1`) {
 		t.Fatalf("status: %d %s", code, body)
 	}
-	if _, err := os.Stat(filepath.Join(a.Execution.DataDir, "worktree-hub.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(a.Execution.DataDir, "nitra.db")); err != nil {
 		t.Fatal("metadata was not stored on Windows", err)
 	}
 }

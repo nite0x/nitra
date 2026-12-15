@@ -3,7 +3,7 @@ package project
 import (
 	"net/http"
 
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 func (a *Service) AddProjectHandler(w http.ResponseWriter, r *http.Request) {

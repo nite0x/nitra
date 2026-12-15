@@ -2,22 +2,22 @@
    Elevation is reserved for temporary overlays and the composer.
    Loaded last on every page so it refines the per-feature stylesheets. */
 :root {
-  --yolu-pane-header-height: 36px;
-  --yolu-pane-radius: 14px;
-  --yolu-chip-radius: 9px;
-  --yolu-shadow-ink: var(--yolu-foreground, #182a2b);
-  --yolu-elevation-sm: 0 0 0 1px color-mix(in srgb, var(--yolu-shadow-ink) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--yolu-shadow-ink) 8%, transparent);
-  --yolu-elevation: 0 0 0 1px color-mix(in srgb, var(--yolu-shadow-ink) 5%, transparent), 0 1px 2px color-mix(in srgb, var(--yolu-shadow-ink) 4%, transparent), 0 10px 28px -14px color-mix(in srgb, var(--yolu-shadow-ink) 18%, transparent);
-  --yolu-shadow-float: 0 12px 32px -10px color-mix(in srgb, var(--yolu-shadow-ink) 22%, transparent);
-  --yolu-elevation-float: 0 0 0 1px color-mix(in srgb, var(--yolu-shadow-ink) 6%, transparent), var(--yolu-shadow-float);
+  --nitra-pane-header-height: 36px;
+  --nitra-pane-radius: 14px;
+  --nitra-chip-radius: 9px;
+  --nitra-shadow-ink: var(--nitra-foreground, #182a2b);
+  --nitra-elevation-sm: 0 0 0 1px color-mix(in srgb, var(--nitra-shadow-ink) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--nitra-shadow-ink) 8%, transparent);
+  --nitra-elevation: 0 0 0 1px color-mix(in srgb, var(--nitra-shadow-ink) 5%, transparent), 0 1px 2px color-mix(in srgb, var(--nitra-shadow-ink) 4%, transparent), 0 10px 28px -14px color-mix(in srgb, var(--nitra-shadow-ink) 18%, transparent);
+  --nitra-shadow-float: 0 12px 32px -10px color-mix(in srgb, var(--nitra-shadow-ink) 22%, transparent);
+  --nitra-elevation-float: 0 0 0 1px color-mix(in srgb, var(--nitra-shadow-ink) 6%, transparent), var(--nitra-shadow-float);
 }
 :root[data-color-scheme="dark"] {
-  --yolu-elevation-sm: 0 0 0 1px #ffffff12, 0 1px 2px #0000004d;
-  --yolu-elevation: 0 0 0 1px #ffffff0f, 0 12px 32px -14px #000000b3;
-  --yolu-shadow-float: 0 16px 40px -12px #000000cc;
-  --yolu-elevation-float: 0 0 0 1px #ffffff14, var(--yolu-shadow-float);
+  --nitra-elevation-sm: 0 0 0 1px #ffffff12, 0 1px 2px #0000004d;
+  --nitra-elevation: 0 0 0 1px #ffffff0f, 0 12px 32px -14px #000000b3;
+  --nitra-shadow-float: 0 16px 40px -12px #000000cc;
+  --nitra-elevation-float: 0 0 0 1px #ffffff14, var(--nitra-shadow-float);
 }
-* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--yolu-shadow-ink) 16%, transparent) transparent; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--nitra-shadow-ink) 16%, transparent) transparent; }
 
 html[data-workhub-desktop] {
   --workspace-pane-gap: 1px;
@@ -25,10 +25,10 @@ html[data-workhub-desktop] {
   --workspace-pane-top-inset: var(--workspace-pane-inset);
   --workspace-list-heading-height: 34px;
   --workspace-list-tools-gap: 8px;
-  --yolu-rail-canvas: #f3f5f4;
-  --yolu-rail-selected: #eaeaea;
-  --yolu-rail-muted: #737373;
-  --yolu-rail-active: #171717;
+  --nitra-rail-canvas: #f3f5f4;
+  --nitra-rail-selected: #eaeaea;
+  --nitra-rail-muted: #737373;
+  --nitra-rail-active: #171717;
 }
 html[data-workhub-desktop][data-workhub-platform=windows] {
   --workspace-pane-top-inset: 0px;
@@ -38,32 +38,32 @@ html[data-workhub-desktop][data-workhub-platform=windows] {
 /* Opt-in, transient drag diagnostics. These overlays never receive input. */
 .workhub-drag-hotspots { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
 .workhub-drag-hotspots > [data-drag-kind] { position: absolute; box-sizing: border-box; pointer-events: none; }
-.workhub-drag-hotspots [data-drag-kind=window] { color: var(--yolu-primary-ink, #173f3d); background: color-mix(in srgb, var(--yolu-primary, #1f5f5a) 22%, transparent); }
-.workhub-drag-hotspots [data-drag-kind=pane] { color: var(--yolu-foreground); background: color-mix(in srgb, var(--yolu-warning, #d98b21) 25%, transparent); }
-.workhub-drag-hotspots-legend { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--yolu-border); border-radius: 8px; background: var(--yolu-surface); color: var(--yolu-foreground); box-shadow: var(--yolu-elevation); font: 12px/1.4 var(--font-sans); }
+.workhub-drag-hotspots [data-drag-kind=window] { color: var(--nitra-primary-ink, #173f3d); background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 22%, transparent); }
+.workhub-drag-hotspots [data-drag-kind=pane] { color: var(--nitra-foreground); background: color-mix(in srgb, var(--nitra-warning, #d98b21) 25%, transparent); }
+.workhub-drag-hotspots-legend { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--nitra-border); border-radius: 8px; background: var(--nitra-surface); color: var(--nitra-foreground); box-shadow: var(--nitra-elevation); font: 12px/1.4 var(--font-sans); }
 .workhub-drag-hotspots-legend > span { padding: 4px 6px; border-radius: 4px; }
 html[data-workhub-desktop][data-color-scheme="dark"] {
-  --yolu-rail-canvas: #212121;
-  --yolu-rail-selected: #383838;
-  --yolu-rail-muted: #adadad;
-  --yolu-rail-active: #f4f4f4;
+  --nitra-rail-canvas: #212121;
+  --nitra-rail-selected: #383838;
+  --nitra-rail-muted: #adadad;
+  --nitra-rail-active: #f4f4f4;
 }
 
 /* Use the frame canvas for navigation and the gaps around the content panes. */
 html[data-workhub-desktop], html[data-workhub-desktop] body,
 html[data-workhub-desktop] .sidebar,
-html[data-workhub-desktop] .workspace-shared-navigation { background: var(--yolu-rail-canvas); }
+html[data-workhub-desktop] .workspace-shared-navigation { background: var(--nitra-rail-canvas); }
 html[data-workhub-desktop] .workhub-window-drag {
-  background: var(--yolu-rail-canvas);
+  background: var(--nitra-rail-canvas);
 }
-.workspace-shared-navigation { background: var(--yolu-canvas, #eef2ef); }
+.workspace-shared-navigation { background: var(--nitra-canvas, #eef2ef); }
 html[data-workhub-desktop] .workspace-shared-navigation[data-modal] { background: transparent; }
 
 /* Main pages and retained panes share the same surface so route
    changes and parallel readers keep the navigation/content distinction. */
 html[data-workhub-desktop][data-workspace-page]:not([data-workspace-navigation]),
 html[data-workhub-desktop][data-workspace-page]:not([data-workspace-navigation]) body,
-html[data-workhub-desktop] .workspace-page { background: var(--yolu-surface, #fff); }
+html[data-workhub-desktop] .workspace-page { background: var(--nitra-surface, #fff); }
 
 /* Product panes meet the navigator edge without a floating card frame. */
 body[data-workspace-conversations] .workspace-page,
@@ -72,30 +72,30 @@ html[data-workhub-desktop] .shell,
 html[data-workhub-desktop] .workspace-pane {
   border: 0;
   border-radius: 0;
-  background: var(--yolu-surface, #fff);
+  background: var(--nitra-surface, #fff);
   box-shadow: none;
 }
 .workspace-list-placeholder {
   border: 0;
   border-radius: 0;
-  background: var(--yolu-rail-canvas, var(--yolu-canvas));
+  background: var(--nitra-rail-canvas, var(--nitra-canvas));
   box-shadow: none;
 }
 body[data-workspace-conversations] .workspace-pages,
 html[data-workhub-desktop] body[data-workspace-conversations] .workspace-pages {
   padding: 0;
-  background: var(--yolu-surface, #fff);
+  background: var(--nitra-surface, #fff);
 }
-html[data-workhub-desktop] .shell main { background: var(--yolu-surface, #fff); }
+html[data-workhub-desktop] .shell main { background: var(--nitra-surface, #fff); }
 html[data-workhub-desktop] .workspace-pane { background: transparent; }
 html[data-workhub-desktop] .assistant-chat-scope,
-.terminal-page { --background: var(--yolu-surface, #fff); }
+.terminal-page { --background: var(--nitra-surface, #fff); }
 .terminal-page { background: var(--background); }
-html[data-workhub-desktop] .workspaces-page .workspace-projects-view { background: var(--yolu-surface, #fff); }
+html[data-workhub-desktop] .workspaces-page .workspace-projects-view { background: var(--nitra-surface, #fff); }
 html[data-workhub-desktop] .workspace-directory-overview {
   padding: 0 0 18px;
   border: 0;
-  border-bottom: 1px solid var(--yolu-border);
+  border-bottom: 1px solid var(--nitra-border);
   border-radius: 0;
   background: transparent;
 }
@@ -106,78 +106,78 @@ html[data-workhub-desktop][data-workspace-conversation] body .shell { border-rad
 /* Shared sidebar list splitter grip. Recursive pane split dividers are styled
    by frontend/app/pane-layout/components/pane-layout.css. */
 .workspace-shared-list-resize::after { width: 3px; inset: 50% auto auto 50%; height: 40px; transform: translate(-50%, -50%); border-radius: 3px; background: transparent; transition: background-color .15s; }
-.workspace-shared-list-resize:hover::after, .workspace-shared-list-resize:focus-visible::after, body[data-split-resizing] .workspace-shared-list-resize::after { background: color-mix(in srgb, var(--yolu-primary, #1f5f5a) 45%, transparent); }
+.workspace-shared-list-resize:hover::after, .workspace-shared-list-resize:focus-visible::after, body[data-split-resizing] .workspace-shared-list-resize::after { background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 45%, transparent); }
 
 /* Tabs: quiet text until active, then a lifted chip. */
 html[data-workhub-desktop] .workspace-tab-item { border-color: transparent; border-radius: 8px; background: transparent; transition: background-color .15s, box-shadow .15s; }
-html[data-workhub-desktop] .workspace-tab-item:hover { background: var(--yolu-hover, #e4ebe6); }
-html[data-workhub-desktop] .workspace-tab-item[data-active=true] { border-color: transparent; background: var(--yolu-surface, #fff); box-shadow: var(--yolu-elevation-sm); }
-html[data-workhub-desktop] .workspace-tab-trigger[data-state=active] { color: var(--yolu-foreground, #182a2b); font-weight: 550; }
-html[data-workhub-desktop] .workspace-tab-item[data-active=true] .workspace-tab-type { color: var(--yolu-primary, #1f5f5a); }
+html[data-workhub-desktop] .workspace-tab-item:hover { background: var(--nitra-hover, #e4ebe6); }
+html[data-workhub-desktop] .workspace-tab-item[data-active=true] { border-color: transparent; background: var(--nitra-surface, #fff); box-shadow: var(--nitra-elevation-sm); }
+html[data-workhub-desktop] .workspace-tab-trigger[data-state=active] { color: var(--nitra-foreground, #182a2b); font-weight: 550; }
+html[data-workhub-desktop] .workspace-tab-item[data-active=true] .workspace-tab-type { color: var(--nitra-primary, #1f5f5a); }
 .workspace-tab-actions [data-slot] { border-radius: 7px; }
-.workspace-tab-actions [data-slot]:hover { background: var(--yolu-hover, #e4ebe6); color: var(--yolu-foreground, #182a2b); }
+.workspace-tab-actions [data-slot]:hover { background: var(--nitra-hover, #e4ebe6); color: var(--nitra-foreground, #182a2b); }
 
 /* Sidebar controls share a flat selection surface. */
 html[data-workhub-desktop] .sidebar nav .nav-item { padding: 0; }
-html[data-workspace-navigation]:not([data-workhub-desktop]) .sidebar .nav-item[data-view="sessions"] { background: var(--yolu-surface, #fff); color: var(--yolu-foreground, #182a2b); box-shadow: var(--yolu-elevation-sm); }
-html[data-workspace-navigation]:not([data-workhub-desktop]) .sidebar .nav-item[data-view="sessions"] .nav-icon { color: var(--yolu-primary, #1f5f5a); }
+html[data-workspace-navigation]:not([data-workhub-desktop]) .sidebar .nav-item[data-view="sessions"] { background: var(--nitra-surface, #fff); color: var(--nitra-foreground, #182a2b); box-shadow: var(--nitra-elevation-sm); }
+html[data-workspace-navigation]:not([data-workhub-desktop]) .sidebar .nav-item[data-view="sessions"] .nav-icon { color: var(--nitra-primary, #1f5f5a); }
 html[data-workhub-desktop] .sidebar .nav-icon { color: inherit; }
 html[data-workhub-desktop] .sidebar .nav-count { font-variant-numeric: tabular-nums; }
 .shortcut-badge { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .sidebar-footer { border-top-color: transparent; }
 html[data-workhub-desktop] .sidebar-footer { border-top-color: transparent; }
-.codex-quota-trigger { border-radius: var(--yolu-chip-radius); }
-.codex-quota-trigger[data-tone=low] { box-shadow: inset 0 0 0 1px var(--yolu-warning-border, #f1dcb4); }
+.codex-quota-trigger { border-radius: var(--nitra-chip-radius); }
+.codex-quota-trigger[data-tone=low] { box-shadow: inset 0 0 0 1px var(--nitra-warning-border, #f1dcb4); }
 
 /* Conversation list: borderless tools, filled search, soft selection. */
 .session-browser-list-tools { padding: 16px 12px 8px; gap: 10px; border-bottom-color: transparent; }
 html[data-workhub-desktop] .session-browser-list-tools { gap: var(--workspace-list-tools-gap); }
 html[data-workhub-desktop] .session-browser-list-heading { min-height: var(--workspace-list-heading-height); }
 .session-browser-list-heading strong,
-html[data-workhub-desktop] :is(.workspace-browser-heading h1,.projects-page #panelTitle) { font-size: var(--yolu-font-size-list-title); font-weight: var(--yolu-font-weight-title); letter-spacing: -.01em; }
-html[data-workhub-desktop] .workspaces-page .page-heading h1 { font-size: var(--yolu-font-size-detail-title); font-weight: var(--yolu-font-weight-title); line-height: 1.4; }
-html[data-workhub-desktop] :is(.workspace-list-scroll .row-title,.project-list-name strong,.session-browser-item-title) { font-size: var(--yolu-font-size-row); font-weight: var(--yolu-font-weight-row); }
+html[data-workhub-desktop] :is(.workspace-browser-heading h1,.projects-page #panelTitle) { font-size: var(--nitra-font-size-list-title); font-weight: var(--nitra-font-weight-title); letter-spacing: -.01em; }
+html[data-workhub-desktop] .workspaces-page .page-heading h1 { font-size: var(--nitra-font-size-detail-title); font-weight: var(--nitra-font-weight-title); line-height: 1.4; }
+html[data-workhub-desktop] :is(.workspace-list-scroll .row-title,.project-list-name strong,.session-browser-item-title) { font-size: var(--nitra-font-size-row); font-weight: var(--nitra-font-weight-row); }
 /* Search fields are filled, not outlined. Utilities force a transparent
    background colour, so the fill is painted as a background image instead. */
-input[type="search"][data-slot="input"] { --input: transparent; --tw-shadow-color: transparent; --radius: 12px; background-image: linear-gradient(var(--yolu-subtle, #f4f7f5), var(--yolu-subtle, #f4f7f5)); }
+input[type="search"][data-slot="input"] { --input: transparent; --tw-shadow-color: transparent; --radius: 12px; background-image: linear-gradient(var(--nitra-subtle, #f4f7f5), var(--nitra-subtle, #f4f7f5)); }
 input[type="search"][data-slot="input"]:focus-visible { background-image: none; }
-.session-filter-picker > summary { border-color: transparent; border-radius: 10px; background: var(--yolu-subtle, #f4f7f5); }
-.session-status-filters { padding: 3px; border-radius: 10px; background: var(--yolu-subtle, #f4f7f5); }
+.session-filter-picker > summary { border-color: transparent; border-radius: 10px; background: var(--nitra-subtle, #f4f7f5); }
+.session-status-filters { padding: 3px; border-radius: 10px; background: var(--nitra-subtle, #f4f7f5); }
 .session-status-filters button { border-radius: 7px; }
-.session-status-filters button[aria-pressed="true"] { color: var(--yolu-foreground, #182a2b); box-shadow: var(--yolu-elevation-sm); }
-.session-browser-group-heading { padding: 16px 12px 6px; color: var(--yolu-faint-ink, #8a9a95); font-weight: 600; }
+.session-status-filters button[aria-pressed="true"] { color: var(--nitra-foreground, #182a2b); box-shadow: var(--nitra-elevation-sm); }
+.session-browser-group-heading { padding: 16px 12px 6px; color: var(--nitra-faint-ink, #8a9a95); font-weight: 600; }
 .session-browser-item { padding: 10px var(--session-row-inset, 12px); border-radius: 10px; transition: background-color .12s; }
-.session-browser-item:hover { background: var(--yolu-subtle, #f4f7f5); }
-.session-browser-item[aria-pressed="true"] { background: var(--yolu-selected, #dbe9e2); }
-.session-browser-item[aria-pressed="true"] .session-browser-item-title { color: var(--yolu-primary-ink, #173f3d); }
+.session-browser-item:hover { background: var(--nitra-subtle, #f4f7f5); }
+.session-browser-item[aria-pressed="true"] { background: var(--nitra-selected, #dbe9e2); }
+.session-browser-item[aria-pressed="true"] .session-browser-item-title { color: var(--nitra-primary-ink, #173f3d); }
 
 /* Conversation surface: open header, chat bubbles, floating composer. */
-.conversation-surface-header .chat-panel-toolbar .chat-panel-title { font-size: var(--yolu-font-size-compact); letter-spacing: -.01em; }
+.conversation-surface-header .chat-panel-toolbar .chat-panel-title { font-size: var(--nitra-font-size-compact); letter-spacing: -.01em; }
 .conversation-surface-header .chat-status { border-radius: 999px; }
-.conversation-icon-button { border-radius: 8px; color: var(--yolu-secondary-ink, #435856); }
-.conversation-icon-button:hover { color: var(--yolu-foreground, #182a2b); }
-.assistant-chat-scope .aui-user-message-content { --muted: var(--yolu-selected, #dbe9e2); --composer-radius: 18px; }
+.conversation-icon-button { border-radius: 8px; color: var(--nitra-secondary-ink, #435856); }
+.conversation-icon-button:hover { color: var(--nitra-foreground, #182a2b); }
+.assistant-chat-scope .aui-user-message-content { --muted: var(--nitra-selected, #dbe9e2); --composer-radius: 18px; }
 /* The composer's own border draws the entire edge, including its focus state. */
-.assistant-chat-scope [data-slot="aui_composer-shell"] { --composer-radius: 20px; --composer-bg: var(--yolu-surface, #fff); --composer-padding: 10px; box-shadow: var(--yolu-shadow-float); transition: border-color .15s; }
-.chat-permission-trigger { background: var(--yolu-subtle, #f4f7f5); }
+.assistant-chat-scope [data-slot="aui_composer-shell"] { --composer-radius: 20px; --composer-bg: var(--nitra-surface, #fff); --composer-padding: 10px; box-shadow: var(--nitra-shadow-float); transition: border-color .15s; }
+.chat-permission-trigger { background: var(--nitra-subtle, #f4f7f5); }
 .chat-change-summary { border-radius: 14px; }
 
 /* Legacy pages (workspaces, projects): rounder controls and borderless cards. */
 .button { border-radius: 8px; }
-.button.primary { background: var(--yolu-primary, #1f5f5a); border-color: transparent; color: var(--yolu-surface, #fff); box-shadow: var(--yolu-elevation-sm); }
-.button.primary:hover { background: color-mix(in srgb, var(--yolu-primary, #1f5f5a) 88%, #000); }
+.button.primary { background: var(--nitra-primary, #1f5f5a); border-color: transparent; color: var(--nitra-surface, #fff); box-shadow: var(--nitra-elevation-sm); }
+.button.primary:hover { background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 88%, #000); }
 .workspace-list-scroll .list-row { border-bottom-color: transparent; border-radius: 10px; }
-.workspace-list-scroll .list-row:hover { background: var(--yolu-subtle, #f4f7f5); }
+.workspace-list-scroll .list-row:hover { background: var(--nitra-subtle, #f4f7f5); }
 .workspace-list-scroll .list-row[aria-current="true"],
-.project-list-item[aria-pressed="true"] { background: var(--yolu-selected, #dcebe4) !important; box-shadow: none; }
-.workspace-list-scroll .list-row[aria-current="true"] .row-title { color: var(--yolu-primary-ink, #173f3d); }
-.project-card { border-color: transparent; border-radius: 12px; box-shadow: var(--yolu-elevation-sm); }
-.project-card:hover, .project-card.selected { border-color: transparent; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--yolu-primary, #1f5f5a) 35%, transparent); }
-.stat, .content-panel { border-color: transparent; border-radius: var(--yolu-pane-radius); box-shadow: var(--yolu-elevation-sm); }
+.project-list-item[aria-pressed="true"] { background: var(--nitra-selected, #dcebe4) !important; box-shadow: none; }
+.workspace-list-scroll .list-row[aria-current="true"] .row-title { color: var(--nitra-primary-ink, #173f3d); }
+.project-card { border-color: transparent; border-radius: 12px; box-shadow: var(--nitra-elevation-sm); }
+.project-card:hover, .project-card.selected { border-color: transparent; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--nitra-primary, #1f5f5a) 35%, transparent); }
+.stat, .content-panel { border-color: transparent; border-radius: var(--nitra-pane-radius); box-shadow: var(--nitra-elevation-sm); }
 
 /* Floating layers share one elevation and radius. */
-.workspace-tab-menu, .session-action-menu, .session-filter-menu, .codex-quota-popover { border-color: transparent; border-radius: 12px; box-shadow: var(--yolu-elevation-float); }
-dialog, .conversation-picker, .shortcut-icon-dialog { border-color: transparent; border-radius: 16px; box-shadow: var(--yolu-elevation-float); }
+.workspace-tab-menu, .session-action-menu, .session-filter-menu, .codex-quota-popover { border-color: transparent; border-radius: 12px; box-shadow: var(--nitra-elevation-float); }
+dialog, .conversation-picker, .shortcut-icon-dialog { border-color: transparent; border-radius: 16px; box-shadow: var(--nitra-elevation-float); }
 .toast { border-radius: 12px; }
 
 /* The shared navigator owns all navigation in the host. The main page gets the
@@ -193,7 +193,7 @@ html[data-workspace-navigation] .sidebar,
   padding: 8px 0 0;
   padding-inline-start: var(--navigator-content-inset);
   display: flex; flex-direction: column; gap: 4px; overflow: hidden;
-  border-inline-end: 1px solid var(--yolu-border);
+  border-inline-end: 1px solid var(--nitra-border);
 }
 .workspace-sidebar-nav {
   position: relative;
@@ -231,8 +231,8 @@ html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0;
   padding-inline-start: var(--navigator-start);
 }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) :is(.session-sidebar-section-label, .session-recent-toggle .session-workspace-name) {
-  color: var(--yolu-muted-ink);
-  font-size: var(--yolu-font-size-label);
+  color: var(--nitra-muted-ink);
+  font-size: var(--nitra-font-size-label);
   font-weight: 500;
 }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection]:not([data-collection="recent"]) {
@@ -249,9 +249,9 @@ html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0;
   margin-inline-start: calc(var(--navigator-start) + var(--navigator-child-indent, 0px) + var(--navigator-icon-column) - 8px);
 }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-collection-toggle .shortcut-badge { width: 16px; height: 16px; border-radius: 0; }
-:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-workspace-name { font-size: var(--yolu-font-size-compact); font-weight: 500; }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-workspace-name { font-size: var(--nitra-font-size-compact); font-weight: 500; }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item { min-height: 30px; padding: var(--session-row-block-inset, 6px) var(--session-row-inset, 8px); border-radius: 7px; }
-:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item-title { font-size: var(--yolu-font-size-compact); font-weight: 450; }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item-title { font-size: var(--nitra-font-size-compact); font-weight: 450; }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item-time { font-size: 11px; --session-time-muted-opacity: .75; }
 /* Shared 44px flush desktop pane header matching .conversation-surface-header. */
 html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage:not([hidden])) {
@@ -269,13 +269,13 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
   gap: 12px;
   min-height: 44px;
   padding: 6px 16px;
-  border-bottom: 1px solid color-mix(in srgb, var(--yolu-border, #e2e8e4) 70%, transparent);
-  background: var(--yolu-surface, #fff);
+  border-bottom: 1px solid color-mix(in srgb, var(--nitra-border, #e2e8e4) 70%, transparent);
+  background: var(--nitra-surface, #fff);
 }
 .desktop-pane-header :is(h1, h2) {
   margin: 0;
-  color: var(--yolu-foreground);
-  font-size: var(--yolu-font-size-row);
+  color: var(--nitra-foreground);
+  font-size: var(--nitra-font-size-row);
   font-weight: 600;
   line-height: 20px;
   letter-spacing: -.01em;
@@ -286,7 +286,7 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--yolu-surface);
+  background: var(--nitra-surface);
 }
 .issues-empty-stage {
   flex: 1;
@@ -310,20 +310,20 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
   height: 40px;
   margin-bottom: 4px;
   border-radius: 10px;
-  background: var(--yolu-subtle);
-  color: var(--yolu-muted-ink);
+  background: var(--nitra-subtle);
+  color: var(--nitra-muted-ink);
 }
 .issues-empty-icon svg { width: 20px; height: 20px; }
 .issues-empty-content h2 {
   margin: 0;
-  color: var(--yolu-foreground);
-  font-size: var(--yolu-font-size-body);
+  color: var(--nitra-foreground);
+  font-size: var(--nitra-font-size-body);
   font-weight: 600;
 }
 .issues-empty-content p {
   margin: 0 0 8px;
-  color: var(--yolu-muted-ink);
-  font-size: var(--yolu-font-size-compact);
+  color: var(--nitra-muted-ink);
+  font-size: var(--nitra-font-size-compact);
   line-height: 1.6;
 }
 .issues-open-button {
@@ -333,18 +333,18 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
   gap: 6px;
   min-height: 32px;
   padding: 0 14px;
-  border: 1px solid var(--yolu-border-strong);
+  border: 1px solid var(--nitra-border-strong);
   border-radius: 8px;
-  background: var(--yolu-surface);
-  color: var(--yolu-foreground);
-  font-size: var(--yolu-font-size-compact);
+  background: var(--nitra-surface);
+  color: var(--nitra-foreground);
+  font-size: var(--nitra-font-size-compact);
   font-weight: 500;
   text-decoration: none;
   transition: background-color .12s, border-color .12s;
 }
-.issues-open-button:hover { background: var(--yolu-subtle); border-color: var(--yolu-border-strong); }
-.issues-open-button:focus-visible { outline: 2px solid var(--yolu-ring); outline-offset: 2px; }
-.issues-open-button svg { width: 14px; height: 14px; flex: none; color: var(--yolu-muted-ink); }
+.issues-open-button:hover { background: var(--nitra-subtle); border-color: var(--nitra-border-strong); }
+.issues-open-button:focus-visible { outline: 2px solid var(--nitra-ring); outline-offset: 2px; }
+.issues-open-button svg { width: 14px; height: 14px; flex: none; color: var(--nitra-muted-ink); }
 @media (max-width: 760px) {
   html[data-workspace-navigation] .sidebar { width: 100%; }
 }

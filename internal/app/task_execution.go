@@ -10,14 +10,14 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"worktree-hub/internal/apitypes"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/platform"
-	"worktree-hub/internal/project"
-	"worktree-hub/internal/session"
-	"worktree-hub/internal/task"
+	"github.com/nite0x/nitra/internal/apitypes"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
+	"github.com/nite0x/nitra/internal/project"
+	"github.com/nite0x/nitra/internal/session"
+	"github.com/nite0x/nitra/internal/task"
 )
 
 // taskExecutionCoordinator adapts durable task intent to the existing runtime.

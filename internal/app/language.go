@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 const uiLanguageKey = "ui_language:v1"

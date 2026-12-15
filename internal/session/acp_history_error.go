@@ -6,10 +6,10 @@ import (
 	"net"
 	"strings"
 
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
-// Provider lookup failures do not mean the saved Yolu conversation is missing.
+// Provider lookup failures do not mean the saved Nitra conversation is missing.
 // Keep HTTP 503 so readers retain the conversation and can retry or import it
 // through the provider's native UI (for example, Antigravity's Other tab).
 func acpHistoryErrorCode(err error) string {

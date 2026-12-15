@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/acp"
+	"github.com/nite0x/nitra/internal/acp"
 )
 
 type Diagnostics = acp.Diagnostics
@@ -49,7 +49,7 @@ func Diagnose(ctx context.Context, open OpenRPCFunc) Diagnostics {
 	}
 	stop()
 
-	dir, err := os.MkdirTemp("", "yolu-pi-diag-")
+	dir, err := os.MkdirTemp("", "nitra-pi-diag-")
 	if err != nil {
 		check("rpc", "RPC 协议连接", "error", err.Error(), "请检查本机临时目录权限。")
 		return report

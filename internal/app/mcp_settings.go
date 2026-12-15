@@ -11,14 +11,14 @@ import (
 	"runtime"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 const (
 	mcpSettingsPath = "/api/settings/mcp"
-	mcpServerName   = "yolu"
+	mcpServerName   = "nitra"
 )
 
 type mcpInstallStatus struct {
@@ -39,7 +39,7 @@ type mcpLaunch struct {
 func (a *App) mcpSettingsHandler(w http.ResponseWriter, r *http.Request) {
 	if isBrowserRequest(r) || a.Execution.Remote != nil {
 		if r.Method == http.MethodPost {
-			httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Yolu 中安装 MCP")
+			httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Nitra 中安装 MCP")
 			return
 		}
 		httpx.WriteJSON(w, http.StatusOK, mcpAgentSettings{Agents: []mcpInstallStatus{}})

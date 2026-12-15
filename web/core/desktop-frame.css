@@ -1,32 +1,32 @@
 /* The retained desktop attribute selects the shared application layout.
    Native window integration is supplied separately by the desktop host. */
-html[data-workhub-desktop], html[data-workhub-desktop] body { background: var(--yolu-subtle,#f3f5fa); }
+html[data-workhub-desktop], html[data-workhub-desktop] body { background: var(--nitra-subtle,#f3f5fa); }
 html[data-workhub-desktop] .sidebar {
-  --yolu-rail-control-size: 36px;
-  --yolu-rail-icon-size: 20px;
-  --yolu-rail-gap: 8px;
+  --nitra-rail-control-size: 36px;
+  --nitra-rail-icon-size: 20px;
+  --nitra-rail-gap: 8px;
   position: fixed;
   width: var(--workspace-navigation-left,52px);
   max-height: none;
   gap: 0;
-  padding: calc(16px + var(--workspace-sidebar-inset,0px)) var(--yolu-rail-gap) 10px;
+  padding: calc(16px + var(--workspace-sidebar-inset,0px)) var(--nitra-rail-gap) 10px;
   border-right: 0;
   overflow: visible;
 }
 html[data-workhub-desktop]:not([data-workspace-conversation]) .sidebar { display: flex; }
 html[data-workhub-desktop] .sidebar :is(.brand,.nav-label,.nav-text,.nav-count,.sidebar-status-copy) { display: none; }
-html[data-workhub-desktop] .sidebar nav { grid-template-columns: 1fr; justify-items: center; margin: 0; gap: var(--yolu-rail-gap); }
+html[data-workhub-desktop] .sidebar nav { grid-template-columns: 1fr; justify-items: center; margin: 0; gap: var(--nitra-rail-gap); }
 html[data-workhub-desktop] .sidebar nav .nav-item { position: relative; justify-content: center; gap: 0; }
 html:not([data-workspace-page]) #openGlobalSearch,
 html[data-workhub-platform] #openGlobalSearch { display: none; }
 html[data-workhub-desktop] .sidebar .nav-icon { display: flex; flex: none; align-items: center; justify-content: center; }
 html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota-trigger) {
-  width: var(--yolu-rail-control-size);
-  height: var(--yolu-rail-control-size);
+  width: var(--nitra-rail-control-size);
+  height: var(--nitra-rail-control-size);
 }
 html[data-workhub-desktop] .sidebar :where(.nav-icon,.sidebar-settings,#refreshButton,.codex-quota-trigger) > svg {
-  width: var(--yolu-rail-icon-size);
-  height: var(--yolu-rail-icon-size);
+  width: var(--nitra-rail-icon-size);
+  height: var(--nitra-rail-icon-size);
   stroke-width: 1.8;
   flex: none;
 }
@@ -43,14 +43,14 @@ html[data-workhub-desktop] .sidebar .session-navigation-status {
 }
 html[data-workhub-desktop] .sidebar .session-navigation-status:empty { display: none; }
 html[data-workhub-desktop] .sidebar .sidebar-footer { justify-content: center; padding: 0; }
-html[data-workhub-desktop] .sidebar-footer-actions { flex-direction: column; gap: var(--yolu-rail-gap); }
+html[data-workhub-desktop] .sidebar-footer-actions { flex-direction: column; gap: var(--nitra-rail-gap); }
 html[data-workhub-desktop] .sidebar :is(.sidebar-settings) { align-items: center; justify-content: center; padding: 0; }
-html[data-workhub-desktop] .sidebar .codex-quota-mount { display: flex; justify-content: center; margin-top: auto; padding: 10px 0 var(--yolu-rail-gap); }
+html[data-workhub-desktop] .sidebar .codex-quota-mount { display: flex; justify-content: center; margin-top: auto; padding: 10px 0 var(--nitra-rail-gap); }
 html[data-workhub-desktop] .sidebar .codex-quota-trigger { justify-content: center; min-height: 0; padding: 0; }
 html[data-workhub-desktop] .sidebar .codex-quota-trigger :is(.codex-quota-copy,.codex-quota-chevron) { display: none; }
 
-html[data-workhub-desktop] .shell { margin: var(--workspace-pane-top-inset) var(--workspace-pane-inset) var(--workspace-pane-inset) var(--workspace-navigation-left,52px); border: 1px solid var(--yolu-border,#e0e5ef); background: var(--yolu-surface,#fff); }
-html[data-workhub-desktop] .shell main { background: var(--yolu-surface,#fff); }
+html[data-workhub-desktop] .shell { margin: var(--workspace-pane-top-inset) var(--workspace-pane-inset) var(--workspace-pane-inset) var(--workspace-navigation-left,52px); border: 1px solid var(--nitra-border,#e0e5ef); background: var(--nitra-surface,#fff); }
+html[data-workhub-desktop] .shell main { background: var(--nitra-surface,#fff); }
 html[data-workhub-desktop] :is(.workspaces-page,.projects-page,.sessions-page-open) main { padding: 0; }
 html[data-workhub-desktop] :is(#workContent,.session-browser) { border: 0; border-radius: 0; }
 html[data-workhub-desktop][data-workspace-conversation] body .shell { margin: 0; }
@@ -69,7 +69,7 @@ html[data-workhub-desktop] :is(.workspaces-page,.projects-page:not(.project-tool
 }
 
 html[data-workhub-desktop] .sidebar :where(.nav-item, #refreshButton,.codex-quota-trigger) { position: relative; }
-html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota-trigger):focus-visible { outline: 2px solid var(--yolu-ring,#818cf8); outline-offset: 1px; }
+html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota-trigger):focus-visible { outline: 2px solid var(--nitra-ring,#818cf8); outline-offset: 1px; }
 html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota-trigger):focus-visible::after {
   content: attr(title);
   position: absolute;
@@ -79,8 +79,8 @@ html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota
   transform: translateY(-50%);
   padding: 4px 7px;
   border-radius: 6px;
-  background: var(--yolu-foreground,#334155);
-  color: var(--yolu-surface,#fff);
+  background: var(--nitra-foreground,#334155);
+  color: var(--nitra-surface,#fff);
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;

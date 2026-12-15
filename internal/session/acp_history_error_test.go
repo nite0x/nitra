@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"testing"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/apitypes"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/apitypes"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type historyFailureClient struct {

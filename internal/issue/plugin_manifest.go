@@ -131,7 +131,7 @@ func compilePluginConfiguration(definition map[string]any) (*jsonschema.Schema, 
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.UseLoader(pluginSchemaLoader{})
-	const location = "https://yolu.invalid/provider-configuration.json"
+	const location = "https://nitra.invalid/provider-configuration.json"
 	if err := compiler.AddResource(location, definition); err != nil {
 		return nil, fmt.Errorf("invalid provider configuration schema: %w", err)
 	}

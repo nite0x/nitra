@@ -7,7 +7,7 @@ import (
 	"errors"
 	"strings"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 const runColumns = `id,task_id,request_id,fingerprint,purpose,COALESCE(conversation_id,''),provider,cwd,context_hash,requirements,status,error,started_at,ended_at,turn_id,runtime_status`

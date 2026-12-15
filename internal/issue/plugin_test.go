@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 func TestPluginProcessHelper(t *testing.T) {

@@ -7,8 +7,8 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 test('conversation scrollbars appear independently and fade without reserving space', {timeout:60000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Set YOLU_TEST_BINARY to the built Go executable.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
   for (let index = 0; index < 16; index++) {
     await app.request('/api/sessions/new', 'POST', {
@@ -23,7 +23,7 @@ test('conversation scrollbars appear independently and fade without reserving sp
   }
   await expect.poll(async () => (await app.request(`/api/sessions/${first}/chat`)).busy).toBe(false);
   await app.request(`/api/sessions/${first}/chat`, 'POST', {text:'[hold]', request_id:'show-running-status', allow_shared:true});
-  const browser = await chromium.launch({headless:true, args:['--disable-overlay-scrollbar'], ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, args:['--disable-overlay-scrollbar'], ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const page = await browser.newPage({viewport:{width:1440,height:680}});
   await page.addInitScript(() => localStorage.setItem('workhub:conversation-list-mode:v1', 'recent'));
@@ -89,11 +89,11 @@ test('conversation scrollbars appear independently and fade without reserving sp
 });
 
 test('project groups can be dropped in gaps and keep their order after reload', {timeout:45000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Set YOLU_TEST_BINARY to the built Go executable.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
   const projectIDs = new Map([['Browser fixture', app.project.id]]);
-  for (const name of ['Yolu', 'Zeta']) {
+  for (const name of ['Nitra', 'Zeta']) {
     const cwd = path.join(path.dirname(app.repository), name);
     execFileSync('git', ['clone', '--quiet', app.repository, cwd]);
     const project = await app.request('/api/projects', 'POST', {name, path:cwd});
@@ -104,9 +104,9 @@ test('project groups can be dropped in gaps and keep their order after reload', 
   // Exercise drag/drop from a known saved order, leaving the movement and
   // persistence assertions independent of that backend enumeration.
   await app.request('/api/settings/conversation-project-order', 'PUT', {
-    order: ['Yolu', 'Browser fixture', 'Zeta'].map(name => JSON.stringify(['local', 'project', projectIDs.get(name)])),
+    order: ['Nitra', 'Browser fixture', 'Zeta'].map(name => JSON.stringify(['local', 'project', projectIDs.get(name)])),
   });
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   const nav = page.locator('#workspaceSharedList');
@@ -115,15 +115,15 @@ test('project groups can be dropped in gaps and keep their order after reload', 
   const group = name => nav.locator(`[data-collection="project"][aria-label="${name}"]`);
   const zeta = group('Zeta').locator('[data-project-reorder]');
   await page.goto(app.url);
-  await expect(names).toHaveText(['Yolu','Browser fixture','Zeta']);
+  await expect(names).toHaveText(['Nitra','Browser fixture','Zeta']);
   // Project headings arrive before their conversation inventories. Measuring
   // the gap while rows are still filling would drag to obsolete coordinates.
-  await expect(group('Yolu').locator('[data-conversation-session]')).toHaveCount(1);
+  await expect(group('Nitra').locator('[data-conversation-session]')).toHaveCount(1);
   await expect(group('Browser fixture').locator('[data-conversation-session]')).toHaveCount(2);
   await expect(group('Zeta').locator('[data-conversation-session]')).toHaveCount(1);
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy', 'false');
   const source = await zeta.boundingBox();
-  const first = await group('Yolu').boundingBox();
+  const first = await group('Nitra').boundingBox();
   const second = await group('Browser fixture').boundingBox();
   assert(source && first && second);
   const gap = (first.y + first.height + second.y) / 2;
@@ -136,20 +136,20 @@ test('project groups can be dropped in gaps and keep their order after reload', 
     && response.request().method() === 'PUT' && response.url().endsWith('/api/settings/conversation-project-order'));
   await page.mouse.up();
   await saved;
-  await expect(names).toHaveText(['Yolu','Zeta','Browser fixture']);
+  await expect(names).toHaveText(['Nitra','Zeta','Browser fixture']);
   await expect(zeta).toHaveAttribute('aria-expanded','true');
   await expect(nav.locator('[data-project-drop], [data-project-dragging]')).toHaveCount(0);
   await page.reload();
-  await expect(names).toHaveText(['Yolu','Zeta','Browser fixture']);
+  await expect(names).toHaveText(['Nitra','Zeta','Browser fixture']);
   await zeta.click();
   await expect(zeta).toHaveAttribute('aria-expanded','false');
 });
 
 for (const entry of ['browser', 'desktop-chrome']) test(`${entry} switches between chat, terminal and Codex Cloud in the creation form`, {timeout:90000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Set YOLU_TEST_BINARY to the built Go executable.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY), path.resolve('bin'));
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY), path.resolve('bin'));
   t.after(() => app.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1240,height:860},locale:'zh-CN'});
   if (entry === 'desktop-chrome') {
@@ -220,13 +220,13 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} switches betwe
 });
 
 for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared directories without blocking confirmations`, {timeout:90000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Set YOLU_TEST_BINARY to the built Go executable.');
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
   // The picker filters system temporary directories out of the repository inventory.
   const fixtureRoot = path.resolve('bin');
   await mkdir(fixtureRoot, {recursive:true});
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY), fixtureRoot);
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY), fixtureRoot);
   t.after(() => app.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
   if (entry === 'desktop-chrome') {
@@ -259,7 +259,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
     await page.setViewportSize({width,height:900});
     await expect(worktree).toBeVisible();
     await expect(notice).toHaveCount(0);
-    const artifacts = process.env.YOLU_TEST_ARTIFACT_DIR;
+    const artifacts = process.env.NITRA_TEST_ARTIFACT_DIR;
     if (artifacts) {
       await mkdir(artifacts, {recursive:true});
       await page.screenshot({path:path.join(artifacts, `${entry}-shared-directory-${width}.png`)});
@@ -324,11 +324,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
 });
 
 for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves drafts, split panes and approvals through navigation and reconnect`, {timeout:120000}, async t => {
-  const binary = process.env.YOLU_TEST_BINARY;
-  assert(binary, 'Build Go after npm run build and set YOLU_TEST_BINARY to the executable.');
+  const binary = process.env.NITRA_TEST_BINARY;
+  assert(binary, 'Build Go after npm run build and set NITRA_TEST_BINARY to the executable.');
   const app = await startBrowserApp(path.resolve(binary));
   t.after(() => app.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1440,height:1000},locale:'zh-CN'});
   if (entry === 'desktop-chrome') {
@@ -338,9 +338,9 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const screenshot = async size => {
-    if (!process.env.YOLU_TEST_ARTIFACT_DIR) return;
-    await mkdir(process.env.YOLU_TEST_ARTIFACT_DIR, {recursive:true});
-    await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR, `${entry}-${size}.png`)});
+    if (!process.env.NITRA_TEST_ARTIFACT_DIR) return;
+    await mkdir(process.env.NITRA_TEST_ARTIFACT_DIR, {recursive:true});
+    await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR, `${entry}-${size}.png`)});
   };
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -447,11 +447,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   assert.equal(await inactiveHeader.evaluate(header => getComputedStyle(header).getPropertyValue('--conversation-header-tint').trim()), '');
   const initialGradient = await activeHeader.evaluate(header => getComputedStyle(header).backgroundImage);
   await expect(inactiveHeader).not.toHaveCSS('background-image', initialGradient);
-  const initialTheme = await page.evaluate(() => window.YoluTheme.current());
-  await page.evaluate(() => window.YoluTheme.apply('dark'));
+  const initialTheme = await page.evaluate(() => window.NitraTheme.current());
+  await page.evaluate(() => window.NitraTheme.apply('dark'));
   await expect(activeHeader).toHaveCSS('background-image', /^linear-gradient\(/);
   await expect(activeHeader).not.toHaveCSS('background-image', initialGradient);
-  await page.evaluate(theme => window.YoluTheme.apply(theme), initialTheme);
+  await page.evaluate(theme => window.NitraTheme.apply(theme), initialTheme);
   await expect(activeHeader).toHaveCSS('background-image', initialGradient);
   const firstFrame = await page.locator(`.workspace-page[data-session-id="${first}"]`).elementHandle();
   const secondFrame = await page.locator(`.workspace-page[data-session-id="${second}"]`).elementHandle();
@@ -556,14 +556,14 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
     await expect(pathInput).toHaveAttribute('aria-describedby', 'projectPath-help');
     await expect(pathInput).toHaveAttribute('required', '');
     await expect(dialog.locator('#projectCloneURL')).toBeDisabled();
-    if (process.env.YOLU_TEST_ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR, `${entry}-project-form-${width}.png`)});
+    if (process.env.NITRA_TEST_ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR, `${entry}-project-form-${width}.png`)});
     await dialog.getByRole('button', {name:'关闭',exact:true}).click();
     await expect(dialog).not.toBeVisible();
     await page.getByRole('button', {name:'设置',exact:true}).click();
     const settings=page.locator('#workspaceMainView');
     await expect(settings.locator('#appearanceTitle')).toBeVisible();
     await expect(settings.locator('#languageSelect')).toBeVisible();
-    if (process.env.YOLU_TEST_ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR, `${entry}-settings-${width}.png`)});
+    if (process.env.NITRA_TEST_ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR, `${entry}-settings-${width}.png`)});
     await page.locator('.window-sidebar-settings').click();
     await expect((await pane(second)).locator('textarea.aui-composer-input')).toHaveValue('Draft kept while offline');
   }
@@ -574,7 +574,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await page.setViewportSize({width:1440,height:1000});
   // Assistant now has a persistent primary page. A round trip keeps the active split intact.
   await page.locator('.window-nav-item[data-view="assistant"]').click();
-  await expect(page.locator('#workspaceMainView .yolu-assistant-composer textarea')).toBeVisible();
+  await expect(page.locator('#workspaceMainView .nitra-assistant-composer textarea')).toBeVisible();
   await row(second).click();
   await expect((await pane(second)).locator('textarea.aui-composer-input')).toHaveValue('Draft kept while offline');
   assert.deepEqual(errors, []);

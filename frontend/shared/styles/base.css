@@ -9,7 +9,7 @@
 @import "../ui/data-display/markdown-table.css";
 @source "../../";
 @source not "../../dev";
-/* dark: follows the saved Yolu palette, not prefers-color-scheme. */
+/* dark: follows the saved Nitra palette, not prefers-color-scheme. */
 @custom-variant dark (&:where([data-color-scheme=dark], [data-color-scheme=dark] *));
 
 /* App chrome should not select text while clicking or dragging. Keep editing
@@ -40,7 +40,7 @@ pre, .changes-text, .changes-text *, .file-preview-path,
 }
 
 @theme inline {
-  --text-xs: var(--yolu-font-size-label, 12px);
+  --text-xs: var(--nitra-font-size-label, 12px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -67,23 +67,23 @@ pre, .changes-text, .changes-text *, .file-preview-path,
 /* Scope shadcn tokens: legacy --accent/--muted have different meanings. */
 .shadcn-scope {
   --radius: 0.625rem;
-  --background: var(--yolu-surface,#fff);
-  --foreground: var(--yolu-foreground,#334155);
-  --card: var(--yolu-surface,#fff);
-  --card-foreground: var(--yolu-foreground,#334155);
-  --primary: var(--yolu-primary,#5964cf);
-  --primary-foreground: var(--yolu-surface,#fff);
-  --secondary: var(--yolu-sidebar,#f1f4fc);
-  --secondary-foreground: var(--yolu-primary-ink,#454b9b);
-  --muted: var(--yolu-subtle,#f2f3f9);
-  --muted-foreground: var(--yolu-muted-ink,#64748b);
-  --accent: var(--yolu-selected,#e4eaff);
-  --accent-foreground: var(--yolu-primary-ink,#454b9b);
-  --destructive: var(--yolu-danger,#a64f3b);
-  --destructive-foreground: var(--yolu-surface,#fff);
-  --border: var(--yolu-border,#e2e6f0);
-  --input: var(--yolu-border-strong,#d7d9e6);
-  --ring: var(--yolu-ring,#818cf8);
+  --background: var(--nitra-surface,#fff);
+  --foreground: var(--nitra-foreground,#334155);
+  --card: var(--nitra-surface,#fff);
+  --card-foreground: var(--nitra-foreground,#334155);
+  --primary: var(--nitra-primary,#5964cf);
+  --primary-foreground: var(--nitra-surface,#fff);
+  --secondary: var(--nitra-sidebar,#f1f4fc);
+  --secondary-foreground: var(--nitra-primary-ink,#454b9b);
+  --muted: var(--nitra-subtle,#f2f3f9);
+  --muted-foreground: var(--nitra-muted-ink,#64748b);
+  --accent: var(--nitra-selected,#e4eaff);
+  --accent-foreground: var(--nitra-primary-ink,#454b9b);
+  --destructive: var(--nitra-danger,#a64f3b);
+  --destructive-foreground: var(--nitra-surface,#fff);
+  --border: var(--nitra-border,#e2e6f0);
+  --input: var(--nitra-border-strong,#d7d9e6);
+  --ring: var(--nitra-ring,#818cf8);
 }
 
 /* Tailwind's border utilities normally rely on Preflight for border-style. */
@@ -124,7 +124,7 @@ pre, .changes-text, .changes-text *, .file-preview-path,
 .project-list-item:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 
 /* File types keep the same visual identity in the tree and chat changes. */
-.file-type-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; color: var(--yolu-muted-ink,#64748b); vertical-align: -3px; }
+.file-type-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; color: var(--nitra-muted-ink,#64748b); vertical-align: -3px; }
 .file-type-icon svg { width: 16px; height: 16px; }
 .file-type-label { border-radius: 4px; font: 700 9px/1 ui-sans-serif, system-ui, sans-serif; background: color-mix(in srgb, currentColor 12%, transparent); }
 .file-type-icon[data-file-kind="react"], .file-type-icon[data-file-kind="go"] { color: #0891b2; }
@@ -153,8 +153,8 @@ pre, .changes-text, .changes-text *, .file-preview-path,
   .browser-files .browser-folder { color: #8b949e; }
   .browser-files .browser-folder.is-open { color: #79c0ff; }
 }
-.browser-files [data-change-file][aria-pressed="true"] { color: var(--yolu-primary,#0969da); background-color: var(--yolu-selected,#edf4ff); }
-.browser-files [data-change-file][aria-pressed="true"]:hover { background-color: var(--yolu-selected,#e3eeff); }
-.browser-change-status[data-status="added"] { color: var(--yolu-success,#168447); }
-.browser-change-status[data-status="deleted"] { color: var(--yolu-danger,#d63838); }
-.browser-change-status[data-status="modified"] { color: var(--yolu-primary,#0969da); }
+.browser-files [data-change-file][aria-pressed="true"] { color: var(--nitra-primary,#0969da); background-color: var(--nitra-selected,#edf4ff); }
+.browser-files [data-change-file][aria-pressed="true"]:hover { background-color: var(--nitra-selected,#e3eeff); }
+.browser-change-status[data-status="added"] { color: var(--nitra-success,#168447); }
+.browser-change-status[data-status="deleted"] { color: var(--nitra-danger,#d63838); }
+.browser-change-status[data-status="modified"] { color: var(--nitra-primary,#0969da); }

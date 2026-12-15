@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/pi"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/pi"
 )
 
 func TestRepoPreviewIgnoresReadsAndKeepsBindingsSeparate(t *testing.T) {

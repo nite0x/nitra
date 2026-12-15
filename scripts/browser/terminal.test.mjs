@@ -6,13 +6,13 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends real PTY input before and after reconnect`, {timeout:90000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Build frontend assets and Go, then set YOLU_TEST_BINARY.');
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go, then set NITRA_TEST_BINARY.');
   // System temp directories are intentionally absent from creation inventories.
   const fixtureRoot = path.resolve('bin');
   await mkdir(fixtureRoot, {recursive:true});
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY), fixtureRoot);
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY), fixtureRoot);
   t.after(() => app.close());
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
   if (entry === 'desktop-chrome') {
@@ -63,26 +63,28 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends
   }
   // Octal input ensures observing the command echo cannot satisfy the output
   // assertion; only the shell executing printf produces the literal marker.
-  await input.pressSequentially("printf '\\131\\117\\114\\125\\137\\117\\113\\012'");
+  const printMarker = marker => input.pressSequentially("printf '" +
+    Array.from(Buffer.from(marker + "\n"), byte => "\\" + byte.toString(8).padStart(3, "0")).join("") + "'");
+  await printMarker('NITRA_OK');
   await input.press('Enter');
-  await expect.poll(() => output).toContain('YOLU_OK');
-  await expectRendered('YOLU_OK');
+  await expect.poll(() => output).toContain('NITRA_OK');
+  await expectRendered('NITRA_OK');
   const reconnected = page.waitForEvent('websocket', {predicate:socket => socket.url().includes('/terminal-stream/')});
   await terminalPane.getByRole('button', {name:'重连终端',exact:true}).click();
   await reconnected;
   await expect(terminalPane.getByText('已连接', {exact:true})).toBeVisible();
-  await input.pressSequentially("printf '\\131\\117\\114\\125\\137\\101\\106\\124\\105\\122\\012'");
+  await printMarker('NITRA_AFTER');
   await input.press('Enter');
-  await expect.poll(() => output).toContain('YOLU_AFTER');
-  await expectRendered('YOLU_AFTER');
+  await expect.poll(() => output).toContain('NITRA_AFTER');
+  await expectRendered('NITRA_AFTER');
   await expect.poll(() => sizes.length).toBeGreaterThan(0);
   const wideColumns = sizes.at(-1).cols;
   for (const width of [1440, 760]) {
     await page.setViewportSize({width,height:900});
     await expect(terminalPane.locator('.xterm')).toBeVisible();
-    if (process.env.YOLU_TEST_ARTIFACT_DIR) {
-      await mkdir(process.env.YOLU_TEST_ARTIFACT_DIR, {recursive:true});
-      await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR, `${entry}-terminal-${width}.png`)});
+    if (process.env.NITRA_TEST_ARTIFACT_DIR) {
+      await mkdir(process.env.NITRA_TEST_ARTIFACT_DIR, {recursive:true});
+      await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR, `${entry}-terminal-${width}.png`)});
     }
   }
   await expect.poll(() => sizes.at(-1)?.cols).toBeLessThan(wideColumns);

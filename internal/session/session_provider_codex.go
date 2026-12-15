@@ -5,14 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/platform"
 	"strings"
 	"time"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/platform"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/memory"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/memory"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func (a *Service) startCodexSession(startup context.Context, key, fingerprint string, input CreateSessionInput, execution executionContext) (*ChatRun, int, error) {
@@ -97,7 +97,7 @@ func (a *Service) startCodexSession(startup context.Context, key, fingerprint st
 	}
 	s.UpdatedAt = s.CreatedAt
 	record := model.Session{
-		ID: s.ID, Name: s.Name, Cwd: s.Cwd, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Source: "workbench", Permission: input.Settings.Permission, YoluAssistant: plan.YoluAssistant,
+		ID: s.ID, Name: s.Name, Cwd: s.Cwd, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Source: "workbench", Permission: input.Settings.Permission, NitraAssistant: plan.NitraAssistant,
 	}
 	if err := a.Execution.Store.SaveCreatedSession(ctx, key, record, execution.bindings); err != nil {
 		return nil, 500, err
@@ -243,7 +243,7 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 			run.change(func(s *ChatState) {
 				s.Status = "conflict"
 				s.Error = "另一个 Codex 后台仍持有此对话的写入锁，CLI 后台暂时无法继续。"
-				s.Notice = "消息已保留，可在原 Codex 窗口继续此对话；待原后台释放写入锁后，再在 Yolu 重试发送。"
+				s.Notice = "消息已保留，可在原 Codex 窗口继续此对话；待原后台释放写入锁后，再在 Nitra 重试发送。"
 			})
 			return
 		}

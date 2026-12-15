@@ -8,8 +8,8 @@ import {startBrowserApp} from '../fixtures/browser-app.mjs';
 // This uses the real application, SQLite, Git worktrees and local stdio provider.
 // Codex is the existing deterministic protocol fixture; no model service is used.
 for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a task with immutable requirements and retained conversations`, {timeout:150000}, async t => {
-  assert(process.env.YOLU_TEST_BINARY, 'Build frontend assets and Go before running this test.');
-  const app = await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY));
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go before running this test.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
   t.after(() => app.close());
   const sourcePath = path.join(app.repository, 'fixture-issues.json');
   const source = JSON.parse(await readFile(new URL('../../examples/issue-provider/issues.json', import.meta.url), 'utf8'));
@@ -20,7 +20,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a ta
   await app.request(`/api/issue-connections/${connection.id}/sync`, 'POST');
   await expect.poll(async () => (await app.request('/api/issues')).issues.length).toBe(1);
   const issue = (await app.request('/api/issues')).issues[0];
-  const browser = await chromium.launch({headless:true, ...(process.env.YOLU_BROWSER_EXECUTABLE ? {executablePath:process.env.YOLU_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(() => browser.close());
   const context = await browser.newContext({viewport:{width:1440,height:950},locale:'zh-CN'});
   if (entry === 'desktop-chrome') await context.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8') + '("windows");'});
@@ -150,11 +150,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a ta
   await sidePage().getByRole('button',{name:'刷新任务',exact:true}).click();
   await expect(sidePage().getByRole('alert').filter({hasText:'Fixture task context unavailable'})).toHaveCount(0);
 
-  const artifactDirectory = process.env.YOLU_TEST_ARTIFACT_DIR || path.resolve('bin');
+  const artifactDirectory = process.env.NITRA_TEST_ARTIFACT_DIR || path.resolve('bin');
   await mkdir(artifactDirectory, {recursive:true});
   for (const theme of ['light','dark']) for (const width of [1440,760]) {
     await page.setViewportSize({width,height:950});
-    await page.evaluate(value => window.YoluTheme.apply(value), theme);
+    await page.evaluate(value => window.NitraTheme.apply(value), theme);
     await expect(sidePage().getByRole('heading',{name:title,exact:true})).toBeVisible();
     await expect.poll(async () => {
       const box = await resource.boundingBox();

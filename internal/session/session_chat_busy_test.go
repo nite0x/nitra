@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"worktree-hub/internal/codex"
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func TestChatStateAndSendIgnoreIdleTerminalProcessPresence(t *testing.T) {
@@ -34,7 +34,7 @@ func TestChatStateAndSendIgnoreIdleTerminalProcessPresence(t *testing.T) {
 	}
 }
 
-func TestIdleManagedTerminalCanContinueAfterYoluTurn(t *testing.T) {
+func TestIdleManagedTerminalCanContinueAfterNitraTurn(t *testing.T) {
 	a, q, c, endpoint := chatFixture(t)
 	up, server := socketPair(t)
 	client, terminal := socketPair(t)
@@ -43,19 +43,19 @@ func TestIdleManagedTerminalCanContinueAfterYoluTurn(t *testing.T) {
 	b := &terminalBridge{app: a.Service, session: "session", cwd: q.Path, connected: true, bound: true, client: client, upstream: up, pending: map[string]bridgeCall{}}
 	a.bridges["standby"] = b
 	startFakeChat(t, a, endpoint)
-	// The managed CLI cannot race a Yolu turn, but its connection stays alive.
+	// The managed CLI cannot race a Nitra turn, but its connection stays alive.
 	request := []byte(`{"id":1,"method":"turn/start","params":{"threadId":"session"}}`)
 	if err := b.forward(request); err != nil {
 		t.Fatal(err)
 	}
 	_, rejected, err := terminal.ReadMessage()
 	if err != nil || !strings.Contains(string(rejected), "对话正在侧栏运行") {
-		t.Fatalf("CLI was allowed to start during Yolu turn: %s %v", rejected, err)
+		t.Fatalf("CLI was allowed to start during Nitra turn: %s %v", rejected, err)
 	}
 	c.event("turn/completed", map[string]any{"turn": map[string]any{"id": "turn", "status": "completed"}})
 	<-a.ChatFor("session").finished
 	if b.revoked || b.draining || !b.connected {
-		t.Fatal("Yolu turn closed or revoked the standby terminal")
+		t.Fatal("Nitra turn closed or revoked the standby terminal")
 	}
 	code, raw := call(t, a, "GET", endpoint, nil)
 	var state ChatState
@@ -67,7 +67,7 @@ func TestIdleManagedTerminalCanContinueAfterYoluTurn(t *testing.T) {
 	}
 	_, forwarded, err := server.ReadMessage()
 	if err != nil || string(forwarded) != string(request) {
-		t.Fatalf("CLI cannot continue after Yolu completes: %s %v", forwarded, err)
+		t.Fatalf("CLI cannot continue after Nitra completes: %s %v", forwarded, err)
 	}
 }
 

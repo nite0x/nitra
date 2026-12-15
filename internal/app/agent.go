@@ -3,8 +3,8 @@ package app
 import (
 	"io"
 
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/session"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/session"
 )
 
 func runExecutionAgent(input io.Reader, output io.Writer) error {

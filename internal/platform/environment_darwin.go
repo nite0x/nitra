@@ -25,7 +25,7 @@ func ConfigureCommandEnvironment() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, shell, "-ilc", `printf '\000WORK_HUB_PATH\000%s\000' "$PATH"`)
+	cmd := exec.CommandContext(ctx, shell, "-ilc", `printf '\000NITRA_PATH\000%s\000' "$PATH"`)
 	cmd.Dir = home
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = 100 * time.Millisecond
@@ -51,7 +51,7 @@ func (b *boundedPathOutput) Write(p []byte) (int, error) {
 }
 
 func loginPath(raw []byte) string {
-	_, value, found := bytes.Cut(raw, []byte("\x00WORK_HUB_PATH\x00"))
+	_, value, found := bytes.Cut(raw, []byte("\x00NITRA_PATH\x00"))
 	if !found {
 		return ""
 	}

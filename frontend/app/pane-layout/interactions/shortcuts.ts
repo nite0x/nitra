@@ -31,7 +31,7 @@ export interface ShortcutBinding {
 /**
  * Conflict-checked platform shortcut map:
  * - Avoids browser reserved chords (Cmd/Ctrl+W, T, N, R, L, Tab).
- * - Avoids Yolu existing chords (Cmd/Ctrl+K search, Cmd+[/] & Alt+Left/Right history,
+ * - Avoids Nitra existing chords (Cmd/Ctrl+K search, Cmd+[/] & Alt+Left/Right history,
  *   Cmd/Ctrl+Shift+D directory popover, Alt+Up/Down sidebar project reorder).
  * - Avoids text editing chords (Option+Arrow on macOS, Ctrl+Arrow on Win/Linux,
  *   Shift+Enter / Cmd+Enter / Ctrl+Enter composer send/newline).

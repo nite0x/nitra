@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 func TestProjectInventoryIncludesOfflineRegisteredProjectsWithoutConnecting(t *testing.T) {

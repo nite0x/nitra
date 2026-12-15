@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"time"
 
-	"worktree-hub/internal/agy"
-	"worktree-hub/internal/cursor"
-	"worktree-hub/internal/execution"
-	"worktree-hub/internal/httpx"
+	"github.com/nite0x/nitra/internal/agy"
+	"github.com/nite0x/nitra/internal/cursor"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
 )
 
 type RateLimitWindow struct {

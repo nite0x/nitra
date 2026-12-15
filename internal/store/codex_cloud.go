@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type CodexCloudSession struct {
@@ -48,7 +48,7 @@ func (s *Store) SaveCodexCloudSession(session model.Session, cloud CodexCloudSes
 	return tx.Commit()
 }
 
-// SaveCodexCloudListings preserves Yolu's local names and archive actions.
+// SaveCodexCloudListings preserves Nitra's local names and archive actions.
 func (s *Store) SaveCodexCloudListings(entries []CodexCloudListing, archived bool, observedAt int64) error {
 	if len(entries) == 0 {
 		return nil

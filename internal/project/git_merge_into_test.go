@@ -24,11 +24,11 @@ func previewMergeInto(t *testing.T, a *App, id, path, target string) GitAction {
 
 func assertNoMergeWorktree(t *testing.T, root string) {
 	t.Helper()
-	if trees := testGit(t, root, "worktree", "list", "--porcelain"); strings.Contains(trees, "yolu-merge-") {
+	if trees := testGit(t, root, "worktree", "list", "--porcelain"); strings.Contains(trees, "nitra-merge-") {
 		t.Fatalf("temporary worktree leaked: %s", trees)
 	}
 	common := testGit(t, root, "rev-parse", "--path-format=absolute", "--git-common-dir")
-	paths, err := filepath.Glob(filepath.Join(common, "yolu-merge-*"))
+	paths, err := filepath.Glob(filepath.Join(common, "nitra-merge-*"))
 	if err != nil || len(paths) != 0 {
 		t.Fatalf("temporary directory leaked: %v %v", paths, err)
 	}

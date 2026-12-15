@@ -5,7 +5,7 @@ import { root, run, targets } from './desktop-lib.mjs';
 // Include full license texts from the locked frontend, Go and Rust dependencies, including
 // build dependencies. No registry paths or developer home directories are shipped.
 const frontendOnly = process.argv.includes('--frontend-only');
-const sections = [`Yolu — Third-party notices\nGenerated from package-lock.json${frontendOnly ? '' : ', go.mod/go.sum and src-tauri/Cargo.lock'}.\n`];
+const sections = [`Nitra — Third-party notices\nGenerated from package-lock.json${frontendOnly ? '' : ', go.mod/go.sum and src-tauri/Cargo.lock'}.\n`];
 const overrides = JSON.parse(readFileSync(path.join(root, 'scripts/licenses/overrides.json')));
 function add(name, directory, license, licenseFile, override) {
   const names = readdirSync(directory).filter(file => /^(licen[cs]e|copying|copyright|notice|unlicense)([._-]|$)/i.test(file) && statSync(path.join(directory, file)).isFile());

@@ -1,6 +1,6 @@
 # Issues, tasks and execution context
 
-Yolu keeps external demand separate from local execution. An Issue belongs to
+Nitra keeps external demand separate from local execution. An Issue belongs to
 its source tracker. A Task is a local goal that may reference zero or more
 Issues, and an Issue may be linked to several Tasks. A Conversation remains an
 independent interaction with an existing agent runtime. A Run records one
@@ -38,12 +38,12 @@ service on supported hosts. They are never returned to the frontend or written
 to the ordinary SQLite/configuration records. For a headless host without a
 credential service, set a dedicated environment variable in the backend's
 environment and enter `env:VARIABLE_NAME` as the credential reference. Restart
-the backend after changing its environment. Yolu persists the reference, not the
+the backend after changing its environment. Nitra persists the reference, not the
 secret. Connection `config` is public provider configuration and must not contain
 credentials. Windows hosts can use the environment-reference configuration when
 system credential storage is unavailable.
 
-Frontend requests use Yolu's authenticated backend. They do not contact GitHub
+Frontend requests use Nitra's authenticated backend. They do not contact GitHub
 or Linear APIs or retain provider tokens after saving the connection.
 
 ## Local synchronization
@@ -140,7 +140,7 @@ The Run record saves Task, conversation, provider, directory, resolved-context
 hash, requirement snapshot IDs, status, timestamps and error. A durable request
 ID reserves execution before starting an external provider. Replays return the
 same Run. Worktree preparation uses its own durable receipt because a SQLite
-rollback cannot undo a Git operation. Yolu never retries an uncertain external
+rollback cannot undo a Git operation. Nitra never retries an uncertain external
 effect automatically or claims that a lost runtime is still running. Inspect
 the recorded outcome before explicitly resolving uncertainty or starting another
 attempt. Stopping a task-related run calls the existing runtime stop command;

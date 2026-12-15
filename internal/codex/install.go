@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 type InstallPlan struct {
@@ -76,7 +76,7 @@ func (i *Installer) run(ctx context.Context, plan InstallPlan, cmd *exec.Cmd) {
 		checkCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		check := Command(checkCtx, "--version")
 		if !sameInstallPath(commandLocation(check), plan.Path) {
-			err = errors.New("安装程序已完成，但 Yolu 找到了其他 Codex。请检查 PATH 后重新检测。")
+			err = errors.New("安装程序已完成，但 Nitra 找到了其他 Codex。请检查 PATH 后重新检测。")
 		} else {
 			var output []byte
 			output, err = diagnosticOutput(check)
@@ -265,7 +265,7 @@ func npmUpgrade(ctx context.Context, prefix string) *exec.Cmd {
 
 func runInstaller(ctx context.Context, plan InstallPlan, cmd *exec.Cmd) error {
 	if plan.Manager == "standalone" {
-		dir, err := os.MkdirTemp("", "yolu-codex-install-")
+		dir, err := os.MkdirTemp("", "nitra-codex-install-")
 		if err != nil {
 			return err
 		}

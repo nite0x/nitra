@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 func encode(v any) string { b, _ := json.Marshal(v); return string(b) }

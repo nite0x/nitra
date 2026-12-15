@@ -6,7 +6,7 @@ import (
 )
 
 // The native Codex Cloud client mirrors these protobuf fields in its public
-// source. Keep transport and field numbers isolated from Yolu's session model.
+// source. Keep transport and field numbers isolated from Nitra's session model.
 type message []byte
 
 func (m message) bytes(tag uint64, value []byte) message {

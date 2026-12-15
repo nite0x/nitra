@@ -83,9 +83,9 @@ pub fn binary_path() -> Result<PathBuf, String> {
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;
     let directory = executable.parent().ok_or("无法确定桌面程序目录")?;
     let path = directory.join(if cfg!(windows) {
-        "yolu-backend.exe"
+        "nitra-backend.exe"
     } else {
-        "yolu-backend"
+        "nitra-backend"
     });
     if !path.is_file() {
         return Err(format!("未找到随应用提供的 Go 后台：{}", path.display()));
@@ -100,7 +100,7 @@ pub fn start(
 ) -> Result<Service, String> {
     let mut command = options.command(binary, false);
     if let Some(agent) = agent {
-        command.env("WORKTREE_HUB_AGENT", agent);
+        command.env("NITRA_AGENT", agent);
     }
     let output = command
         .output()

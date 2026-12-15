@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
-	"worktree-hub/internal/model"
-	"worktree-hub/internal/store"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/store"
 )
 
 func TestAuthorizationRespectsDatabaseDeadlineAndRevocation(t *testing.T) {

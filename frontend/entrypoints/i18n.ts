@@ -23,7 +23,7 @@ function applyStatic(root: ParentNode = document) {
     }
   }
 }
-window.YoluI18n = { language, locale, text, applyStatic };
+window.NitraI18n = { language, locale, text, applyStatic };
 if (document.documentElement) document.documentElement.lang = locale;
 applyStatic();
 

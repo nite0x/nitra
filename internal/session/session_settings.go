@@ -3,7 +3,7 @@ package session
 import (
 	"fmt"
 
-	"worktree-hub/internal/apitypes"
+	"github.com/nite0x/nitra/internal/apitypes"
 )
 
 type TurnSettings = apitypes.TurnSettings

@@ -128,7 +128,7 @@ func TestStdioClientInitializeBurstAndPermissionRoundTrip(t *testing.T) {
 	}
 	defer c.Close()
 
-	initRes, err := Initialize(ctx, c, ClientInfo{Name: "yolu-test", Version: "0.1.0"})
+	initRes, err := Initialize(ctx, c, ClientInfo{Name: "nitra-test", Version: "0.1.0"})
 	if err != nil || initRes.AgentInfo.Name != "Mock ACP" || !initRes.AgentCapabilities.LoadSession {
 		t.Fatalf("initialize failed: %+v %v", initRes, err)
 	}

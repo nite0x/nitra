@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/acp"
-	"worktree-hub/internal/model"
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/model"
 )
 
 type OptionCatalog struct {
@@ -43,7 +43,7 @@ func DiscoverCatalog(ctx context.Context, open OpenRPCFunc) (OptionCatalog, erro
 	if open == nil {
 		open = OpenRPC
 	}
-	dir, err := os.MkdirTemp("", "yolu-pi-options-")
+	dir, err := os.MkdirTemp("", "nitra-pi-options-")
 	if err != nil {
 		return OptionCatalog{}, err
 	}

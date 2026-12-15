@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"worktree-hub/internal/execution"
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 // WatchCodexHistoryRaw adapts display snapshots to the execution peer wire format.

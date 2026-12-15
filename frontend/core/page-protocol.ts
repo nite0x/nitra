@@ -40,7 +40,7 @@ export interface PageSnapshot {
   environment?: string
   title?: string
   kind?: string
-  conversation?: {draftId?: string; selected?: string | null; creating?: boolean; creatingYoluAssistant?: boolean; draftExecution?: "local" | "cloud"; historyAnchor?: string; scope?: object; directory?: string; creationDirectory?: string; environmentFilter?: string; pane?: string; session?: unknown; creationBindings?: unknown; creationLocalDirectories?: unknown} | null
+  conversation?: {draftId?: string; selected?: string | null; creating?: boolean; creatingNitraAssistant?: boolean; draftExecution?: "local" | "cloud"; historyAnchor?: string; scope?: object; directory?: string; creationDirectory?: string; environmentFilter?: string; pane?: string; session?: unknown; creationBindings?: unknown; creationLocalDirectories?: unknown} | null
   terminal?: {id?: string; cwd?: string; projectID?: string; sessionID?: string; bindingID?: string}
   file?: {cwd: string; path?: string; projectId?: string; sessionId?: string; bindingId?: string; line?: number; git?: boolean; mode?: 'all' | 'working' | 'index'}
   context?: string
@@ -104,7 +104,7 @@ export function isPageSnapshot(value: unknown): value is PageSnapshot {
   if (value.route === '/files' && value.file === undefined) return false
   if (value.conversation != null) {
     const view = value.conversation
-    if (!record(view) || !optional(view.draftId, string) || !optional(view.selected, v => v === null || string(v)) || !optional(view.creating, bool) || !optional(view.creatingYoluAssistant, bool) || !optional(view.draftExecution, v => v === 'local' || v === 'cloud')) return false
+    if (!record(view) || !optional(view.draftId, string) || !optional(view.selected, v => v === null || string(v)) || !optional(view.creating, bool) || !optional(view.creatingNitraAssistant, bool) || !optional(view.draftExecution, v => v === 'local' || v === 'cloud')) return false
     if (!optional(view.historyAnchor, v => string(v) && v.length <= 2000)) return false
     if (view.scope !== undefined && (!record(view.scope) || !['all', 'project', 'directory'].includes(String(view.scope.kind)))) return false
   }

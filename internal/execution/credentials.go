@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/platform"
+	"github.com/nite0x/nitra/internal/platform"
 )
 
 func WindowsCredentialManager() string {

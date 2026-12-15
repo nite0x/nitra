@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"worktree-hub/internal/assistant"
-	"worktree-hub/internal/httpx"
-	"worktree-hub/internal/issue"
-	"worktree-hub/internal/task"
+	"github.com/nite0x/nitra/internal/assistant"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/issue"
+	"github.com/nite0x/nitra/internal/task"
 )
 
 func (a *App) setupAssistant() {
@@ -377,7 +377,7 @@ func (a *App) assistantToolCallHandler(w http.ResponseWriter, r *http.Request) {
 	token := r.Header.Get(assistant.GrantHeader)
 	if token == "" || isBrowserRequest(r) || r.Header.Get("Origin") != "" || !httpx.IsLocalHost(r.RemoteAddr) ||
 		a.Execution.Remote != nil || a.Execution.ReadOnlySessions || a.Execution.Closing.Load() {
-		httpx.WriteError(w, http.StatusForbidden, "Yolu Assistant tools are unavailable for this client")
+		httpx.WriteError(w, http.StatusForbidden, "Nitra Assistant tools are unavailable for this client")
 		return
 	}
 	var req assistant.ToolRequest

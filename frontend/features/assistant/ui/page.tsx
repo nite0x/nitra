@@ -51,7 +51,7 @@ const STARTERS = [
   "记住我的日常开发偏好：功能分支用 feat/ 前缀，提交前先跑单测",
 ]
 
-function parseYoluLink(href: string) {
+function parseNitraLink(href: string) {
   if (!href.startsWith("#/")) return null
   const [pathPart, queryPart] = href.slice(1).split("?")
   const params = new URLSearchParams(queryPart || "")
@@ -152,7 +152,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       setError("")
       context.onUnreadChange?.(data.profile.unread_count || 0)
     } catch (err) {
-      setError((err as Error).message || uiText("无法加载 Yolu 助手"))
+      setError((err as Error).message || uiText("无法加载 Nitra 助手"))
     } finally {
       setLoading(false)
     }
@@ -314,7 +314,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
 
   const openDeepLink = useCallback(
     (href: string) => {
-      const parsed = parseYoluLink(href)
+      const parsed = parseNitraLink(href)
       if (!parsed) return false
       if (parsed.kind === "project") {
         context.openProject?.(parsed.id, parsed.directory, parsed.environment)
@@ -336,11 +336,11 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   const markdownComponents = useMemo(
     () => ({
       a: ({href, children}: {href?: string; children?: React.ReactNode}) => {
-        if (href && parseYoluLink(href)) {
+        if (href && parseNitraLink(href)) {
           return (
             <button
               type="button"
-              className="yolu-assistant-deep-link"
+              className="nitra-assistant-deep-link"
               onClick={() => {
                 openDeepLink(href)
               }}
@@ -350,7 +350,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
           )
         }
         return (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="yolu-assistant-ext-link">
+          <a href={href} target="_blank" rel="noopener noreferrer" className="nitra-assistant-ext-link">
             {children}
           </a>
         )
@@ -362,16 +362,16 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   const busy = !!live?.busy
 
   return (
-    <div className="yolu-assistant-shell" data-memory-open={memoryOpen ? "true" : undefined}>
-      <div className="yolu-assistant-main">
-        <header className="yolu-assistant-header">
-          <div className="yolu-assistant-identity">
-            <img src="/yolu.svg" alt="" width={18} height={18} className="yolu-assistant-logo" />
-            <h1 className="yolu-assistant-title">{uiText("Yolu 助手")}</h1>
-            <span className="yolu-assistant-status" data-state={busy ? "running" : live?.status === "failed" ? "failed" : "idle"}>
+    <div className="nitra-assistant-shell" data-memory-open={memoryOpen ? "true" : undefined}>
+      <div className="nitra-assistant-main">
+        <header className="nitra-assistant-header">
+          <div className="nitra-assistant-identity">
+            <img src="/nitra.svg" alt="" width={18} height={18} className="nitra-assistant-logo" />
+            <h1 className="nitra-assistant-title">{uiText("Nitra 助手")}</h1>
+            <span className="nitra-assistant-status" data-state={busy ? "running" : live?.status === "failed" ? "failed" : "idle"}>
               {busy ? (
                 <>
-                  <LoaderCircle size={12} className="yolu-spin" aria-hidden="true" />
+                  <LoaderCircle size={12} className="nitra-spin" aria-hidden="true" />
                   <span>{uiText("处理中…")}</span>
                 </>
               ) : (
@@ -380,8 +380,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
             </span>
           </div>
 
-          <div className="yolu-assistant-controls">
-            <div className="yolu-assistant-select-wrap">
+          <div className="nitra-assistant-controls">
+            <div className="nitra-assistant-select-wrap">
               <NativeSelect
                 value={currentProvider}
                 disabled={busy}
@@ -396,7 +396,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
               </NativeSelect>
             </div>
 
-            <div className="yolu-assistant-select-wrap">
+            <div className="nitra-assistant-select-wrap">
               <NativeSelect
                 value={profile?.model || ""}
                 disabled={busy}
@@ -434,23 +434,23 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
               <Brain size={14} aria-hidden="true" />
               <span>{uiText("记忆")}</span>
               {(profile?.memory_count || 0) > 0 && (
-                <span className="yolu-assistant-count-pill">{profile?.memory_count}</span>
+                <span className="nitra-assistant-count-pill">{profile?.memory_count}</span>
               )}
             </Button>
           </div>
         </header>
 
         {error && (
-          <div className="yolu-assistant-banner-error" role="alert">
+          <div className="nitra-assistant-banner-error" role="alert">
             <AlertCircle size={14} aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="yolu-assistant-timeline" ref={scrollRef} onScroll={handleScroll}>
-          <div className="yolu-assistant-timeline-inner">
+        <div className="nitra-assistant-timeline" ref={scrollRef} onScroll={handleScroll}>
+          <div className="nitra-assistant-timeline-inner">
             {hasMore && (
-              <div className="yolu-assistant-load-more">
+              <div className="nitra-assistant-load-more">
                 <Button type="button" variant="ghost" size="sm" disabled={loadingMore} onClick={() => void handleLoadEarlier()}>
                   {loadingMore ? uiText("加载中…") : uiText("加载更早记录")}
                 </Button>
@@ -458,11 +458,11 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
             )}
 
             {loading ? (
-              <div className="yolu-assistant-empty-muted">{uiText("正在连接 Yolu 助手…")}</div>
+              <div className="nitra-assistant-empty-muted">{uiText("正在连接 Nitra 助手…")}</div>
             ) : items.length === 0 ? (
-              <section className="yolu-assistant-welcome" aria-label={uiText("开始使用 Yolu 助手")}>
-                <div className="yolu-assistant-welcome-mark">
-                  <img src="/yolu.svg" alt="" width={36} height={36} />
+              <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Nitra 助手")}>
+                <div className="nitra-assistant-welcome-mark">
+                  <img src="/nitra.svg" alt="" width={36} height={36} />
                 </div>
                 <h2>{uiText("你的常驻个人开发助理")}</h2>
                 <p>
@@ -470,12 +470,12 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                     "跨越所有项目、Worktree、对话与任务。你可以随时切换底层引擎，聊到的偏好和目标会自动沉淀到个人记忆中。",
                   )}
                 </p>
-                <div className="yolu-assistant-starters">
+                <div className="nitra-assistant-starters">
                   {STARTERS.map(prompt => (
                     <button
                       key={prompt}
                       type="button"
-                      className="yolu-assistant-starter-chip"
+                      className="nitra-assistant-starter-chip"
                       onClick={() => void handleSend(prompt)}
                     >
                       <Sparkles size={13} aria-hidden="true" />
@@ -488,7 +488,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
               items.map(item => {
                 if (item.kind === "topic_divider") {
                   return (
-                    <div key={item.id} className="yolu-assistant-divider">
+                    <div key={item.id} className="nitra-assistant-divider">
                       <span>
                         {uiText("新话题")} · {formatTime(item.created_at)}
                       </span>
@@ -498,10 +498,10 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
 
                 if (item.kind === "user_message") {
                   return (
-                    <div key={item.id} className="yolu-assistant-row is-user">
-                      <div className="yolu-assistant-user-bubble">
+                    <div key={item.id} className="nitra-assistant-row is-user">
+                      <div className="nitra-assistant-user-bubble">
                         <p>{item.content}</p>
-                        <time className="yolu-assistant-time">{formatTime(item.created_at)}</time>
+                        <time className="nitra-assistant-time">{formatTime(item.created_at)}</time>
                       </div>
                     </div>
                   )
@@ -509,13 +509,13 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
 
                 if (item.kind === "proactive_alert" || item.kind === "briefing") {
                   return (
-                    <article key={item.id} className="yolu-assistant-event-card">
-                      <div className="yolu-assistant-event-card-head">
+                    <article key={item.id} className="nitra-assistant-event-card">
+                      <div className="nitra-assistant-event-card-head">
                         <Bell size={14} aria-hidden="true" />
                         <strong>{item.payload.alert?.title || uiText("工作台简报")}</strong>
-                        <time className="yolu-assistant-time">{formatTime(item.created_at)}</time>
+                        <time className="nitra-assistant-time">{formatTime(item.created_at)}</time>
                       </div>
-                      <div className="yolu-assistant-markdown">
+                      <div className="nitra-assistant-markdown">
                         <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                           {item.content}
                         </Markdown>
@@ -534,21 +534,21 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                 const itemError = isStreaming ? live?.error : item.payload.error
 
                 return (
-                  <article key={item.id} className="yolu-assistant-row is-assistant">
-                    <div className="yolu-assistant-avatar" aria-hidden="true">
-                      <img src="/yolu.svg" alt="" width={18} height={18} />
+                  <article key={item.id} className="nitra-assistant-row is-assistant">
+                    <div className="nitra-assistant-avatar" aria-hidden="true">
+                      <img src="/nitra.svg" alt="" width={18} height={18} />
                     </div>
-                    <div className="yolu-assistant-reply-body">
+                    <div className="nitra-assistant-reply-body">
                       {tools.length > 0 && (
-                        <div className="yolu-assistant-tools">
+                        <div className="nitra-assistant-tools">
                           {tools.map((tool, index) => (
                             <span
                               key={tool.id || `${tool.name}-${index}`}
-                              className="yolu-assistant-tool-pill"
+                              className="nitra-assistant-tool-pill"
                               data-status={tool.status}
                             >
                               {tool.status === "running" ? (
-                                <LoaderCircle size={11} className="yolu-spin" aria-hidden="true" />
+                                <LoaderCircle size={11} className="nitra-spin" aria-hidden="true" />
                               ) : tool.status === "failed" ? (
                                 <AlertCircle size={11} aria-hidden="true" />
                               ) : (
@@ -561,30 +561,30 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                       )}
 
                       {displayText ? (
-                        <div className="yolu-assistant-markdown">
+                        <div className="nitra-assistant-markdown">
                           <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                             {displayText}
                           </Markdown>
                         </div>
                       ) : isStreaming ? (
-                        <div className="yolu-assistant-thinking">
-                          <LoaderCircle size={14} className="yolu-spin" aria-hidden="true" />
+                        <div className="nitra-assistant-thinking">
+                          <LoaderCircle size={14} className="nitra-spin" aria-hidden="true" />
                           <span>{uiText("正在思考并检查工作台状态…")}</span>
                         </div>
                       ) : null}
 
                       {itemError && (
-                        <div className="yolu-assistant-inline-error" role="alert">
+                        <div className="nitra-assistant-inline-error" role="alert">
                           <AlertCircle size={13} aria-hidden="true" />
                           <span>{itemError}</span>
                         </div>
                       )}
 
-                      <div className="yolu-assistant-reply-foot">
+                      <div className="nitra-assistant-reply-foot">
                         {memoryUpdates.length > 0 && (
                           <button
                             type="button"
-                            className="yolu-assistant-memory-pill"
+                            className="nitra-assistant-memory-pill"
                             onClick={() => setMemoryOpen(true)}
                           >
                             <CheckCircle2 size={12} aria-hidden="true" />
@@ -594,7 +594,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                             </span>
                           </button>
                         )}
-                        <span className="yolu-assistant-meta-stamp">
+                        <span className="nitra-assistant-meta-stamp">
                           {item.payload.provider || currentProvider}
                           {item.payload.model ? ` · ${item.payload.model}` : ""}
                           {" · "}
@@ -609,19 +609,19 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
           </div>
         </div>
 
-        <footer className="yolu-assistant-composer-wrap">
-          <div className="yolu-assistant-composer">
+        <footer className="nitra-assistant-composer-wrap">
+          <div className="nitra-assistant-composer">
             <textarea
               ref={inputRef}
               value={draft}
               onChange={event => setDraft(event.target.value)}
               onKeyDown={handleKeyDown}
               rows={2}
-              placeholder={uiText("向 Yolu 助手询问项目进度、检索历史对话，或交代你的偏好与目标…")}
-              aria-label={uiText("发送给 Yolu 助手的消息")}
+              placeholder={uiText("向 Nitra 助手询问项目进度、检索历史对话，或交代你的偏好与目标…")}
+              aria-label={uiText("发送给 Nitra 助手的消息")}
             />
-            <div className="yolu-assistant-composer-bar">
-              <span className="yolu-assistant-composer-hint">
+            <div className="nitra-assistant-composer-bar">
+              <span className="nitra-assistant-composer-hint">
                 {uiText("Enter 发送 · Shift+Enter 换行 · 跨项目记忆自动维护")}
               </span>
               {busy ? (

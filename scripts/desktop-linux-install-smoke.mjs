@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const installer = path.resolve(process.argv[2]);
-const directory = mkdtempSync(path.join(os.tmpdir(), 'yolu-installed-'));
+const directory = mkdtempSync(path.join(os.tmpdir(), 'nitra-installed-'));
 const data = path.join(directory, 'data');
 const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', timeout: 60000 });
 const name = run('dpkg-deb', ['-f', installer, 'Package']).trim();
@@ -13,17 +13,17 @@ const name = run('dpkg-deb', ['-f', installer, 'Package']).trim();
 const contents = path.join(directory, 'contents');
 try {
   run('dpkg-deb', ['--extract', installer, contents]);
-  for (const file of ['usr/bin/yolu', 'usr/bin/yolu-backend', 'usr/bin/engram-core', 'usr/lib/Yolu/notices/THIRD-PARTY-NOTICES.txt', 'usr/lib/Yolu/notices/ENGRAM-CORE-NOTICES.txt']) {
+  for (const file of ['usr/bin/nitra', 'usr/bin/nitra-backend', 'usr/bin/engram-core', 'usr/lib/Nitra/notices/THIRD-PARTY-NOTICES.txt', 'usr/lib/Nitra/notices/ENGRAM-CORE-NOTICES.txt']) {
     assert(existsSync(path.join(contents, file)), `Missing package file: ${file}`);
   }
   assert.match(run(path.join(contents, 'usr/bin/engram-core'), ['--version']), /^engram-core protocol 1 \(Engram v/);
 } finally {
   rmSync(contents, { recursive: true, force: true });
 }
-const backend = '/usr/bin/yolu-backend';
+const backend = '/usr/bin/nitra-backend';
 try {
   run('sudo', ['dpkg', '-i', installer]);
-  const start = () => JSON.parse(run('/usr/bin/yolu', ['--backend-info', '--data', data, '--root', path.join(directory, 'workspaces')]));
+  const start = () => JSON.parse(run('/usr/bin/nitra', ['--backend-info', '--data', data, '--root', path.join(directory, 'workspaces')]));
   const info = start();
   const descriptor = JSON.parse(readFileSync(path.join(data, 'service.json')));
   let response = await fetch(info.url + '/api/settings/terminal', { method: 'PUT', headers: { 'X-CSRF-Token': descriptor.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'auto' }) });
@@ -37,7 +37,7 @@ try {
   assert.equal((await response.json()).terminal.settings.kind, 'auto');
   run(backend, ['--prepare-upgrade', '--data', data]);
   run('sudo', ['dpkg', '--remove', name]);
-  assert(existsSync(path.join(data, 'worktree-hub.db')));
+  assert(existsSync(path.join(data, 'nitra.db')));
   console.log('Linux package contents, active-process upgrade guard, saved settings and uninstall retention passed.');
 } finally {
   if (existsSync(backend)) { try { run(backend, ['--prepare-upgrade', '--data', data]); } catch {} }

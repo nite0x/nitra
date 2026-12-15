@@ -6,11 +6,11 @@ import {chromium, expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
 for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor conversation lifecycle`, {timeout:120000}, async t=>{
- assert(process.env.YOLU_TEST_BINARY,'Set YOLU_TEST_BINARY to the built Go executable.');
+ assert(process.env.NITRA_TEST_BINARY,'Set NITRA_TEST_BINARY to the built Go executable.');
  await mkdir(path.resolve('bin'),{recursive:true});
- const app=await startBrowserApp(path.resolve(process.env.YOLU_TEST_BINARY),path.resolve('bin'));
+ const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
  t.after(()=>app.close());
- const browser=await chromium.launch({headless:true,...(process.env.YOLU_BROWSER_EXECUTABLE?{executablePath:process.env.YOLU_BROWSER_EXECUTABLE}:{})});
+ const browser=await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE?{executablePath:process.env.NITRA_BROWSER_EXECUTABLE}:{})});
  t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:1440,height:1000},locale:'zh-CN'});
  if(entry==='desktop-chrome'){
@@ -35,7 +35,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
   await page.setViewportSize({width,height:1000});
   await expect(settings.locator('#cursorDiagnosticsTitle')).toBeVisible();
   await settings.locator('#cursorDiagnosticsTitle').evaluate(node=>node.closest('.settings-card').scrollIntoView({block:'start',behavior:'instant'}));
-  if(process.env.YOLU_TEST_ARTIFACT_DIR)await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR,`${entry}-cursor-diagnostics-${width}.png`)});
+  if(process.env.NITRA_TEST_ARTIFACT_DIR)await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,`${entry}-cursor-diagnostics-${width}.png`)});
  }
  await page.setViewportSize({width:1440,height:1000});
  await page.getByRole('button',{name:'新建对话',exact:true}).click();
@@ -83,6 +83,6 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
   await page.locator('.window-nav-item[data-view="projects"]').click();
   await page.goBack();
   await expect(editor()).toBeVisible();
-  if(process.env.YOLU_TEST_ARTIFACT_DIR)await page.screenshot({path:path.join(process.env.YOLU_TEST_ARTIFACT_DIR,`${entry}-cursor-conversation-${width}.png`)});
+  if(process.env.NITRA_TEST_ARTIFACT_DIR)await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,`${entry}-cursor-conversation-${width}.png`)});
  }
 });
