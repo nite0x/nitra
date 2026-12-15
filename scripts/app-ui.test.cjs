@@ -952,6 +952,14 @@ test('conversation scope menu uses the top layer, fits the viewport and closes o
   await h.navigate('/sessions');
   const picker = h.$('#sessionScopePicker'), panel = picker.querySelector('[popover]');
   assert.equal(panel.getAttribute('popover'), 'manual');
+  // A details toggle is a queued DOM task. setImmediate alone can run before it.
+  const nextToggle = () => new Promise(resolve => picker.addEventListener('toggle', resolve, {once:true}));
+  const openPicker = async () => {
+    const opened = nextToggle();
+    picker.open = true;
+    await opened;
+    assert.equal(visible, true);
+  };
   let visible = false;
   panel.showPopover = () => { visible = true; };
   panel.hidePopover = () => { visible = false; };
@@ -960,8 +968,7 @@ test('conversation scope menu uses the top layer, fits the viewport and closes o
   h.window.innerWidth = 800; h.window.innerHeight = 600;
   picker.querySelector('summary').getBoundingClientRect = () => ({left:650, right:780, top:500, bottom:530});
   h.$('#sessionBrowserScopeBar').getBoundingClientRect = () => ({left:300, width:280});
-  picker.open = true; await new Promise(resolve=>h.window.setTimeout(resolve,0)); await settle();
-  assert.equal(visible, true);
+  await openPicker();
   assert.equal(panel.style.top, 'auto');
   assert.equal(panel.style.bottom, '106px');
   assert.equal(panel.style.left, '300px');
@@ -970,16 +977,19 @@ test('conversation scope menu uses the top layer, fits the viewport and closes o
   assert(parseFloat(panel.style.maxHeight) <= 482);
   assert.equal(h.document.activeElement, h.$('#sessionScopeSearch'));
   h.input('#sessionScopeSearch', 'Backend');
+  const selected = nextToggle();
   [...h.document.querySelectorAll('[data-conversation-scope]')].find(button => JSON.parse(button.dataset.conversationScope).kind === 'project').click();
+  await selected;
   await settle();
   assert.equal(visible, false);
   assert.match(h.$('#sessionScopeLabel').textContent, /项目 · Backend/);
-  picker.open = true; await new Promise(resolve=>h.window.setTimeout(resolve,0)); await settle();
+  await openPicker();
+  const escaped = nextToggle();
   h.$('#sessionScopeSearch').dispatchEvent(new h.window.KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}));
-  await settle();
+  await escaped;
   assert.equal(visible, false);
   assert.equal(h.document.activeElement, picker.querySelector('summary'));
-  picker.open = true; await new Promise(resolve=>h.window.setTimeout(resolve,0)); await settle();
+  await openPicker();
   await h.navigate('/projects');
   assert.equal(visible, false);
   assert.equal(picker.open, false);
