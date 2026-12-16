@@ -5,19 +5,31 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/nite0x/nitra/internal/execution"
-	"github.com/nite0x/nitra/internal/platform"
 )
 
 // A process boundary fixture: no real Codex data or model turns are used.
 func TestExecutionCatalogCodexProcess(t *testing.T) {
 	if os.Getenv("WORK_HUB_CATALOG_FIXTURE") != "1" {
 		return
+	}
+	// The execution client starts a second process with --codex-live
+	// for the catalog. Keep workspace RPCs on the real read-only helper.
+	switch os.Args[len(os.Args)-1] {
+	case "--workspace-agent":
+		if err := runExecutionAgent(os.Stdin, os.Stdout); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	case "--codex-live":
+	default:
+		os.Exit(1)
 	}
 	scan := bufio.NewScanner(os.Stdin)
 	for scan.Scan() {
@@ -58,13 +70,22 @@ func TestRemoteChatOptionsCrossExecutionHelperBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	wrapper := "#!/bin/sh\nexec " + platform.ShellQuote(bin) + " -test.run=^TestExecutionCatalogCodexProcess$\n"
+	// Keep the optional CLI schema probe isolated from an installed Codex.
+	wrapper := `#!/bin/sh
+[ "$1 $2 $3" = "app-server generate-json-schema --out" ] || exit 1
+echo '{"oneOf":[]}' > "$4/ClientRequest.json"
+`
 	if err := os.WriteFile(filepath.Join(dir, "codex"), []byte(wrapper), 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("WORK_HUB_CATALOG_FIXTURE", "1")
-	client := testExecutionClient(t)
+	cmd := exec.Command(bin, "-test.run=^TestExecutionCatalogCodexProcess$", "--", "--workspace-agent")
+	cmd.Env = append(os.Environ(), "WORK_HUB_CATALOG_FIXTURE=1", "CODEX_HOME="+t.TempDir(),
+		"PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	client, err := execution.StartClient(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
 	a, err := openAppForExecution(filepath.Join(t.TempDir(), "metadata"), t.TempDir(), client)
 	if err != nil {
 		t.Fatal(err)
