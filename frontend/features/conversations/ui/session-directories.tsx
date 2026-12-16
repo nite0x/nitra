@@ -330,10 +330,13 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
               <small className="session-dir-badge" data-status={binding.status} data-access={binding.access}>{binding.automatic ? uiText("自动关联") : bindingStatusLabel(binding)}</small>
             </span>
           </button>
-          <button type="button" className="session-dir-quick-action" title={hasChanges ? uiText("查看改动") : uiText("查看文件")}
-            aria-label={hasChanges ? uiText("查看 {0} 的改动", name) : uiText("查看 {0} 的文件", name)}
-            onClick={() => showFiles(binding, undefined, hasChanges ? "working" : "all")}>
-            {hasChanges ? <FileDiff aria-hidden="true" /> : <FolderOpen aria-hidden="true" />}
+          {hasChanges && <button type="button" className="session-dir-quick-action" title={uiText("查看改动")}
+            aria-label={uiText("查看 {0} 的改动", name)} onClick={() => showFiles(binding, undefined, "working")}>
+            <FileDiff aria-hidden="true" />
+          </button>}
+          <button type="button" className="session-dir-quick-action" title={uiText("查看文件")}
+            aria-label={uiText("查看 {0} 的文件", name)} onClick={() => showFiles(binding, undefined, "all")}>
+            <FolderOpen aria-hidden="true" />
           </button>
         </div>
         {alertText && <p className="session-dir-inline-alert" role="status">{alertText}</p>}

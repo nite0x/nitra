@@ -1,3 +1,4 @@
+import {splitConversation} from '../fixtures/split-conversation.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -24,7 +25,14 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the nav
   const row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
   await row(app.sessions[0].id).click();
   const readers=page.locator('.workspace-page:visible');
-  const draft=readers.first().locator('textarea.aui-composer-input');
+  // Keep width queries local. A container surrounding the whole history
+  // makes WebKit recompute message styles at every divider position.
+  const reader=readers.first();
+  await expect(reader.locator('.aui-thread-root')).toHaveCSS('container-type','normal');
+  await expect(reader.locator('.assistant-chat-scope')).toHaveCSS('container-type','normal');
+  await expect(reader.locator('.conversation-surface-header')).toHaveCSS('container-type','inline-size');
+  await expect(reader.locator('.aui-thread-viewport-footer')).toHaveCSS('container-type','inline-size');
+  const draft=reader.locator('textarea.aui-composer-input');
   await draft.fill('Retain this draft across the drag');
   const drag=async (handle,label) => {
     const reader=await readers.first().elementHandle();
@@ -32,6 +40,9 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the nav
     const before=await current();
     const navWidth=()=>nav.evaluate(el=>el.getBoundingClientRect().width);
     const sidebarStart=label==='sidebar'?await navWidth():0;
+    const globalWidth=()=>page.evaluate(()=>document.body.style.getPropertyValue('--workspace-navigation-width'));
+    const footerWidth=()=>page.locator('.window-sidebar-footer').evaluate(el=>el.getBoundingClientRect().width);
+    const footerStart=label==='sidebar'?await footerWidth():0;
     const box=await handle.boundingBox(), x=box.x+box.width/2, y=box.y+box.height/2;
     await page.mouse.move(x,y);await page.mouse.down();
     const text=readers.first().locator('[data-role=user]').getByText(passage.trim(),{exact:true});
@@ -47,15 +58,20 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the nav
       sizes.add(await current());
     }
     assert.equal(await current(),before+(label==='sidebar'?-64:64), 'reader reaches the pointer before release');
-    if(label==='sidebar') assert.equal(await navWidth(),sidebarStart+64,'sidebar rows follow the divider before release');
+    if(label==='sidebar') {
+      assert.equal(await navWidth(),sidebarStart+64,'sidebar rows follow the divider before release');
+      assert.equal(await footerWidth(),footerStart+64,'footer tracks the live sidebar');
+      assert.equal(await globalWidth(),sidebarStart+'px','drag avoids invalidating inherited reader styles');
+    }
     if(label==='conversation') assert.notEqual(await lineCount(),lines, 'message text wraps at the live width');
     t.diagnostic(`${label}: ${sizes.size} distinct reader widths across 16 pointer positions`);
     await page.mouse.up();
     await expect.poll(async()=>Math.abs((await current())-before)).toBe(64);
+    if(label==='sidebar') assert.equal(await globalWidth(),(sidebarStart+64)+'px','publish the committed width');
     return sizes.size;
   };
   const sidebar=await drag(page.locator('.workspace-shared-list-resize'),'sidebar');
-  await readers.first().locator('[data-pane-action=split-right]').first().click();
+  await splitConversation(readers.first());
   await expect(readers).toHaveCount(2);
   // In an odd-width stage the extra pixel belongs to exactly one reader.
   await page.setViewportSize({width:1441,height:900});

@@ -8,7 +8,11 @@ import type {ChatOptions} from "../frontend/features/conversations/runtime/contr
 
 let bundle = "";
 before(async () => {
-  const output = await build({entryPoints:["frontend/entrypoints/conversation.tsx"], bundle:true, write:false, outfile:"chat-test.js", format:"iife", globalName:"ChatTest", jsx:"automatic", define:{"process.env.NODE_ENV":'"production"'}, plugins:[{name:"test-css",setup(builder){builder.onLoad({filter:/frontend[\\/]features[\\/]conversations[\\/]ui[\\/]controls\.tsx$/},args=>{let contents=readFileSync(args.path,'utf8');for(const name of ['ChatStatusView','ChatControlsView']){const start=contents.indexOf('function '+name+'(');const brace=contents.indexOf(') {',start)+3;contents=contents.slice(0,brace)+' window.__widgetRenders ||= {}; window.__widgetRenders["'+name+'"] = (window.__widgetRenders["'+name+'"] || 0) + 1;'+contents.slice(brace);}return {loader:'tsx',contents};});builder.onLoad({filter:/frontend[\\/]features[\\/]conversations[\\/]ui[\\/]panel\.tsx$/},args=>({loader:'tsx',contents:readFileSync(args.path,'utf8').replace('export function ChatPanel({controller}: {controller: ChatController}) {','export function ChatPanel({controller}: {controller: ChatController}) { window.__panelRenders = (window.__panelRenders || 0) + 1;')}));builder.onLoad({filter:/\.css$/},()=>({contents:"",loader:"css"}));}}]});
+  const output = await build({entryPoints:["frontend/entrypoints/conversation.tsx"], bundle:true, write:false, outfile:"chat-test.js", format:"iife", globalName:"ChatTest", jsx:"automatic", define:{"process.env.NODE_ENV":'"production"'}, plugins:[{name:"test-css",setup(builder){
+    builder.onLoad({filter:/code-source\.tsx$/},args=>({
+      loader:'tsx', contents:readFileSync(args.path,'utf8').replace('import(highlighterURL)', 'window.__testHighlighter || import(highlighterURL)')
+    }));
+    builder.onLoad({filter:/frontend[\\/]features[\\/]conversations[\\/]ui[\\/]controls\.tsx$/},args=>{let contents=readFileSync(args.path,'utf8');for(const name of ['ChatStatusView','ChatControlsView']){const start=contents.indexOf('function '+name+'(');const brace=contents.indexOf(') {',start)+3;contents=contents.slice(0,brace)+' window.__widgetRenders ||= {}; window.__widgetRenders["'+name+'"] = (window.__widgetRenders["'+name+'"] || 0) + 1;'+contents.slice(brace);}return {loader:'tsx',contents};});builder.onLoad({filter:/frontend[\\/]features[\\/]conversations[\\/]ui[\\/]panel\.tsx$/},args=>({loader:'tsx',contents:readFileSync(args.path,'utf8').replace('export function ChatPanel({controller}: {controller: ChatController}) {','export function ChatPanel({controller}: {controller: ChatController}) { window.__panelRenders = (window.__panelRenders || 0) + 1;')}));builder.onLoad({filter:/\.css$/},()=>({contents:"",loader:"css"}));}}]});
   bundle = output.outputFiles.find(file=>file.path.endsWith(".js"))!.text + "\nwindow.ChatTest = ChatTest;";
 });
 
@@ -134,6 +138,48 @@ test("hidden retained views stop subscriptions and renew exactly one owner when 
   } finally {h.dispose();}
 });
 
+test("inactive workspace panes pause effects and restore their draft and DOM", async () => {
+  const h = mount();
+  const {w} = h;
+  const host = w.document.body.appendChild(w.document.createElement("div"));
+  host.className = "workspace-conversation-pane";
+  const {renderConversationPane,unmountConversationPane} = (w as any).ChatTest;
+  let reads = 0;
+  Object.assign(w,{Headers});
+  const render = (active:boolean) => {
+    host.hidden = !active;
+    renderConversationPane(host,{
+      active, layout:{focused:false}, snapshot:{environment:"local",conversation:{creating:true,draftId:"pane"}},
+      read:async (path:string) => {
+        if(path.endsWith("/chat-options")) reads++;
+        return Response.json(path==="/api/state"?overview:{});
+      },
+      onRestored(){},onRefresh(){},onActivity(){},onFocus(){},onState(){},
+    });
+  };
+  try {
+    await until(h.input);
+    h.bridge.close();
+    render(true);
+    await until(()=>h.input() && reads>0);
+    const editor=h.input();
+    h.type("Retained pane text");
+    await tick();
+    render(false);
+    await until(()=>host.querySelector<HTMLElement>(".chat-retained-view")?.style.display==="none");
+    await tick();
+    const before=reads;
+    w.dispatchEvent(new w.CustomEvent("workhub:conversation-defaults",{detail:{environment:"local"}}));
+    await tick();
+    assert.equal(reads,before);
+    render(true);
+    await until(()=>reads>before);
+    assert.equal(h.input(),editor);
+    assert.equal(editor.value,"Retained pane text");
+    assert.deepEqual(h.errors,[]);
+  } finally {unmountConversationPane(host); h.dispose();}
+});
+
 test("a pending send settles into its retained owner without overwriting another conversation draft", async () => {
   let complete: ((chat: ChatState) => void) | undefined;
   let sends = 0;
@@ -232,6 +278,38 @@ test("saved and live desktop attachment messages show only the request and the e
       assert.deepEqual(h.errors, []);
     } finally {h.dispose();}
   }
+});
+
+test("code token windows keep source searchable and reuse highlighting", async () => {
+  const h=mount(true,[{id:"code",turn_id:"turn",kind:"assistant",text:"```js\nlet count=1\n```"}]);
+  let highlighted=0;
+  const targets=new Map<Element,(near:boolean)=>void>();
+  Object.assign(h.w,{
+    __testHighlighter:{highlightCode:(code:string)=>{highlighted++;return [[{content:code,variants:{}}]]}},
+    IntersectionObserver:class {
+      constructor(private notify:(entries:unknown[])=>void){}
+      observe(node:Element){ targets.set(node,near=>this.notify([{target:node,isIntersecting:near}])) }
+      unobserve(node:Element){targets.delete(node)}
+      disconnect(){}
+    }
+  });
+  try {
+    const code=()=>h.w.document.querySelector("code.language-js")!;
+    await until(()=>targets.get(code()));
+    assert.equal(highlighted,0);
+    const original=code().textContent;
+    assert.match(original||"",/let count=1/);
+    const near=targets.get(code())!;
+    near(true);
+    await until(()=>code().querySelector(".aui-code-token"));
+    near(false);
+    await until(()=>!code().querySelector(".aui-code-token"));
+    assert.equal(code().textContent,original);
+    near(true);
+    await until(()=>code().querySelector(".aui-code-token"));
+    assert.equal(highlighted,1);
+    assert.deepEqual(h.errors,[]);
+  } finally {h.dispose()}
 });
 
 test("Markdown fences preview GFM and retain copyable source", async () => {
@@ -849,14 +927,14 @@ test("failed file edits retain readable error output and stay out of the success
   } finally {h.dispose();}
 });
 
-test("the icon next to Files opens working details and its project link", async () => {
+test("working details contains Files and the project link", async () => {
   const opened: [string, string | undefined][] = [];
   const h = mount(true, [], {openProject: (id, path) => {opened.push([id, path]);}}, true);
   try {
     await until(() => h.input());
     const context = h.w.document.querySelector<HTMLDetailsElement>(".chat-workspace-context")!;
     assert(context.matches(".chat-panel-actions > .chat-workspace-context"));
-    assert(context.nextElementSibling?.querySelector("#toggleConversationFiles"));
+    assert(context.querySelector("#toggleConversationFiles"));
     const trigger = context.querySelector(":scope > summary")!;
     assert.equal(trigger.getAttribute("aria-label"), "工作详情");
     assert.equal(trigger.textContent, "");
@@ -1780,17 +1858,17 @@ test("file citations hand off to the adjacent reader when the active workspace a
 });
 
 
-test("the files button shares the chat title toolbar and retains its native controller across remounts", async () => {
+test("the files button lives inside working details and retains its native controller across remounts", async () => {
   const h=mount(true,[],{readOnly:true},true);
   try {
-    await until(()=>h.w.document.querySelector('.chat-panel-actions #toggleConversationFiles'));
+    await until(()=>h.w.document.querySelector('.chat-workspace-context #toggleConversationFiles'));
     const button=h.w.document.getElementById('toggleConversationFiles')!;
     let clicks=0;button.addEventListener('click',()=>clicks++);
     button.click();assert.equal(clicks,1);
     h.bridge.close();
     await until(()=>h.w.document.querySelector('#sessionHistoryFilesSlot #toggleConversationFiles'));
     h.bridge.open(h.options);
-    await until(()=>h.w.document.querySelector('.chat-panel-actions #toggleConversationFiles'));
+    await until(()=>h.w.document.querySelector('.chat-workspace-context #toggleConversationFiles'));
     assert.equal(h.w.document.getElementById('toggleConversationFiles'),button);
     button.click();assert.equal(clicks,2);
     assert.deepEqual(h.errors,[]);

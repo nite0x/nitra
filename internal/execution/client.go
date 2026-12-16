@@ -112,7 +112,8 @@ func StartClient(cmd *exec.Cmd) (*Client, error) {
 	c := &Client{cmd: cmd, in: in, pending: map[uint64]chan Response{}, done: make(chan struct{})}
 	go func() {
 		scan := bufio.NewScanner(out)
-		scan.Buffer(make([]byte, 4096), 16<<20)
+		// JSON can expand one preview byte into six bytes (e.g. < becomes \u003c).
+		scan.Buffer(make([]byte, 4096), 6*TextPreviewLimit+(1<<20))
 		for scan.Scan() {
 			var response Response
 			if err := json.Unmarshal(scan.Bytes(), &response); err != nil {

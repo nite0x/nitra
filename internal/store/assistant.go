@@ -1,27 +1,23 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+	"strings"
+)
 
-// MigrateAssistant creates the tables for Nitra's single persistent personal
-// assistant, its underlying engine segments, continuous timeline, SQLite FTS5
-// personal memories, and proactive watch rules.
-func MigrateAssistant(tx *sql.Tx) error {
-	_, err := tx.Exec(`
+const assistantEngineSchema = `
 CREATE TABLE IF NOT EXISTS yolu_assistant_profile (
  id INTEGER PRIMARY KEY CHECK(id = 1),
- provider TEXT NOT NULL DEFAULT 'codex' CHECK(provider IN ('codex','agy','cursor')),
+ provider TEXT NOT NULL DEFAULT 'codex' CHECK(provider IN ('codex','agy','cursor','opencode','pi')),
  model TEXT NOT NULL DEFAULT '',
  reasoning_effort TEXT NOT NULL DEFAULT '',
  active_segment_id TEXT NOT NULL DEFAULT '',
  proactive_config TEXT NOT NULL DEFAULT '{}',
  last_read_item_id INTEGER NOT NULL DEFAULT 0,
  updated_at INTEGER NOT NULL DEFAULT 0);
-INSERT OR IGNORE INTO yolu_assistant_profile(id, provider, model, reasoning_effort, active_segment_id, proactive_config, last_read_item_id, updated_at)
- VALUES(1, 'codex', '', '', '', '{}', 0, 0);
-
 CREATE TABLE IF NOT EXISTS yolu_assistant_segments (
  id TEXT PRIMARY KEY,
- provider TEXT NOT NULL CHECK(provider IN ('codex','agy','cursor')),
+ provider TEXT NOT NULL CHECK(provider IN ('codex','agy','cursor','opencode','pi')),
  native_session_id TEXT NOT NULL DEFAULT '',
  model TEXT NOT NULL DEFAULT '',
  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','rolled')),
@@ -29,6 +25,47 @@ CREATE TABLE IF NOT EXISTS yolu_assistant_segments (
  summary TEXT NOT NULL DEFAULT '',
  created_at INTEGER NOT NULL,
  updated_at INTEGER NOT NULL);
+`
+
+// SQLite cannot alter a CHECK constraint in place. Rebuild only tables
+// with the original three-provider constraint inside the startup transaction.
+func migrateAssistantEngines(tx *sql.Tx) error {
+	for _, table := range []struct{ name, columns string }{
+		{"yolu_assistant_profile", "id, provider, model, reasoning_effort, active_segment_id, proactive_config, last_read_item_id, updated_at"},
+		{"yolu_assistant_segments", "id, provider, native_session_id, model, status, turn_count, summary, created_at, updated_at"},
+	} {
+		var ddl string
+		err := tx.QueryRow("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?", table.name).Scan(&ddl)
+		if err == sql.ErrNoRows {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !strings.Contains(ddl, "provider IN ('codex','agy','cursor')") {
+			continue
+		}
+		old := table.name + "_legacy"
+		if _, err := tx.Exec("ALTER TABLE " + table.name + " RENAME TO " + old + ";" +
+			assistantEngineSchema +
+			"INSERT INTO " + table.name + " (" + table.columns + ") SELECT " + table.columns + " FROM " + old + "; DROP TABLE " + old); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// MigrateAssistant creates the tables for Nitra's single persistent personal
+// assistant, its underlying engine segments, continuous timeline, SQLite FTS5
+// personal memories, and proactive watch rules.
+func MigrateAssistant(tx *sql.Tx) error {
+	if err := migrateAssistantEngines(tx); err != nil {
+		return err
+	}
+	_, err := tx.Exec(assistantEngineSchema + `
+INSERT OR IGNORE INTO yolu_assistant_profile(id, provider, model, reasoning_effort, active_segment_id, proactive_config, last_read_item_id, updated_at)
+ VALUES(1, 'codex', '', '', '', '{}', 0, 0);
+
 CREATE INDEX IF NOT EXISTS yolu_assistant_segments_status ON yolu_assistant_segments(status, updated_at);
 
 CREATE TABLE IF NOT EXISTS yolu_assistant_timeline (

@@ -48,6 +48,9 @@ async function exerciseNativeReaders(ids, measure) {
     await wait(()=>Math.abs(reader.clientWidth-before)<=1 && readers().every(f=>!f.querySelector('[data-chat-resize-held]')));
   }
   const nextFrame=()=>new Promise(r=>requestAnimationFrame(r));
+  // Start at 220px so the 120px reflow probe fits below the 360px cap.
+  document.querySelector('.workspace-shared-list-resize').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));
+  await wait(()=>nav().offsetWidth===220);
   // Check real text geometry outside the timed sweeps so forcing a DOM Range
   // measurement cannot affect the measured frame intervals.
   for(const selector of ['.workspace-shared-list-resize','.pane-layout-divider']){
@@ -88,6 +91,19 @@ async function exerciseNativeReaders(ids, measure) {
     results[selector==='.workspace-shared-list-resize'?0:1].readingDrift=drift;
   }
   const retained = readers();
+  const toggle=()=>document.querySelector('.sidebar-mode-button').click();
+  const started=performance.now();
+  toggle();
+  const collapseMs=performance.now()-started;
+  if(document.body.dataset.sidebarMode!=='compact' || !retained.every(p=>p.querySelector('[data-chat-resize-held]')))
+    throw Error('Collapsing must defer distant messages in both readers');
+  await nextFrame();
+  const reversed=performance.now();
+  toggle();
+  results[0].toggleMs=[collapseMs,performance.now()-reversed].map(Math.round);
+  await wait(()=>document.body.dataset.sidebarMode==='docked' && retained.every(p=>
+    p.isConnected && !p.querySelector('[data-chat-resize-held]') && p.querySelectorAll('[data-chat-body-slot] > *').length>=96));
+
   const visible = selector => document.querySelector(selector)?.getClientRects().length;
   document.querySelector('.window-functions').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
   await wait(()=>visible('.window-functions-menu [data-view="projects"]'));
@@ -98,7 +114,7 @@ async function exerciseNativeReaders(ids, measure) {
   document.querySelector('.window-functions').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
   await wait(()=>visible('.window-functions-menu [data-view="projects"]'));
   document.querySelector('.window-functions-menu [data-view="projects"]').click();
-  await wait(()=>visible('#workspaceMainView [data-action="new-project"]'));
+  await wait(()=>visible('#workspaceMainView [data-action="select-project"]'));
   nav().querySelector(`[data-conversation-session="${ids[1]}"]`).click();
   await wait(()=>readers().length===2 && retained.every(pane=>pane.isConnected && !pane.hidden));
   if (document.querySelector('iframe.workspace-page, iframe.workspace-navigation-frame'))
@@ -127,6 +143,7 @@ test('native macOS WebKit long conversation drag', {skip:process.platform!=='dar
   await writeFile(scenario,`return JSON.stringify(await (${exerciseNativeReaders})(${JSON.stringify(app.sessions.map(s=>s.id))},${measureResize}))`);
   const result=await run(binary,[app.url,setup,scenario],{timeout:90000});
   const metrics=JSON.parse(result.stdout);
+  t.diagnostic(`sidebar synchronous collapse / reversal: ${metrics[0].toggleMs.join(' / ')} ms`);
   for(const [i,m] of metrics.entries()){
     t.diagnostic(`${i?'split':'sidebar'}: median ${m.p50} ms, p95 ${m.p95} ms, ${m.long}/120 over 50 ms, pointerdown ${Math.round(m.startMs)} ms, pointerup ${Math.round(m.releaseMs)} ms, two frames after release ${Math.round(m.releaseFramesMs)} ms, anchor drift ${m.readingDrift} px`);
   }

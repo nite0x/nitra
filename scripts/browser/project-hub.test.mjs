@@ -51,5 +51,15 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project hub fil
  }
  await f.getByRole('link',{name:'返回项目列表',exact:true}).click();
  await expect(f.locator('.project-list-group')).toHaveAttribute('data-view-mode','card');
+ await f.locator('[data-action="select-project"]').first().click();
+ const dialog=f.getByRole('dialog',{name:'移除项目登记'});
+ for(const label of ['取消','移除登记']){
+  await f.locator('.project-more > summary').click();
+  await f.locator('[data-action="remove-project"]').click();
+  await dialog.getByRole('button',{name:label,exact:true}).click();
+  await expect(dialog).toBeHidden();
+ }
+ await expect(f.locator('.project-list-empty')).toBeVisible();
+ await expect(f.locator('[data-action="select-project"]')).toHaveCount(0);
  assert.deepEqual(errors,[]);
 });

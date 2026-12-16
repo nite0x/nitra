@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod backend;
+#[cfg(target_os = "macos")]
+mod window_buttons;
 
 use backend::{Options, Service};
 use std::{
@@ -293,13 +295,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(target_os = "macos")]
             let builder = {
                 // Match panels.css: canvas inset + panel border + half the header.
-                let card_inset = 6.0;
-                let header_center = card_inset + 1.0 + 36.0 / 2.0;
-                let lights_x = card_inset + (76.0 - 54.0) / 2.0;
-                // Tao uses button.height + y as the titlebar height. AppKit's
-                // 14pt buttons retain their 9pt bottom origin, so their center
-                // is y - 2pt. The resulting center is 25pt from the window top.
-                let lights_y = header_center + 9.0 - 14.0 / 2.0;
+                let card_inset = 4.0;
+                let header_center = window_buttons::HEADER_CENTER;
+                // Center the three native buttons in the 60pt compact card.
+                // Keep the same position when navigation expands.
+                let lights_x = card_inset + (60.0 - 54.0) / 2.0;
+                // The overlay's button centers sit 2pt below the Tao inset.
+                let lights_y = header_center - 2.0;
                 builder.title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
                     .traffic_light_position(tauri::LogicalPosition::new(lights_x, lights_y))
@@ -324,6 +326,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 })
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .build()?;
+            #[cfg(target_os = "macos")]
+            window_buttons::keep_aligned(&window)?;
             #[cfg(windows)]
             {
                 // Hiding retains native menu accelerators and popup handling.

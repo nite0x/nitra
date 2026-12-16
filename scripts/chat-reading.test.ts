@@ -58,6 +58,7 @@ function mount(t: {after: (callback: () => void) => void}, observeResize = false
     nodes = new Set<Element>()
     constructor(callback: ResizeObserverCallback) { sizeObservers.push({callback, nodes: this.nodes}) }
     observe(node: Element) { this.nodes.add(node) }
+    unobserve(node: Element) { this.nodes.delete(node) }
     disconnect() { this.nodes.clear() }
   }})
   w.eval(bundle)
@@ -71,6 +72,13 @@ function mount(t: {after: (callback: () => void) => void}, observeResize = false
   return {
     w, viewport, controller, listeners, dispose,
     scroll(top: number) {viewport.scrollTop = top; viewport.dispatchEvent(new w.Event("scroll"))},
+    measureRows() {
+      for (const o of sizeObservers) {
+        const entries = [...o.nodes].filter(n=>n.hasAttribute("data-chat-message-id")).map(target =>
+          ({target, borderBoxSize:[{blockSize:100}]} as unknown as ResizeObserverEntry))
+        if (entries.length) o.callback(entries, {} as ResizeObserver)
+      }
+    },
     resizeContent(height: number) {
       const target = viewport.firstElementChild!
       const entry = {target, borderBoxSize:[{blockSize:height}]} as unknown as ResizeObserverEntry
@@ -135,8 +143,9 @@ test("message replacement and ID changes invalidate the anchor index, and teardo
 })
 
 test("live resizing holds only distant messages, reveals approaching messages, and restores the reading anchor",async t=>{
-  const h=mount(t)
+  const h=mount(t,true)
   await settle()
+  h.measureRows()
   const {w,viewport}=h
   viewport.getBoundingClientRect=()=>({top:0,bottom:500,height:500,width:800}) as DOMRect
   const observed=new Set<Element>()
@@ -162,7 +171,9 @@ test("live resizing holds only distant messages, reveals approaching messages, a
   w.getSelection()!.removeAllRanges()
   w.getSelection()!.addRange(range)
   assert.equal(w.getSelection()!.toString(),selected.textContent)
+  const beforeDrag = h.counts().rectReads
   w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:'start'}))
+  assert.ok(h.counts().rectReads-beforeDrag <= 30, "probe boundaries without measuring all 256 rows")
   assert.equal(original.isConnected,false)
   original.textContent='Updated during the drag'
   assert.equal(media.hasAttribute('data-chat-resize-held'),false)

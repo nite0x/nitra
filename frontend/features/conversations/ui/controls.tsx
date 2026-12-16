@@ -1,6 +1,6 @@
 import {uiText} from "@/shared/i18n"
 import {memo, useEffect, useImperativeHandle, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject} from "react"
-import {Activity, ArchiveIcon, ArchiveRestoreIcon, ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, GaugeIcon, ListTodo, GitForkIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, RefreshCwIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldIcon, ShieldQuestionMarkIcon, XIcon, ZapIcon} from "lucide-react"
+import {Activity, ArchiveIcon, ArchiveRestoreIcon, ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, ChevronRight, Columns2, GaugeIcon, ListTodo, GitForkIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, RefreshCwIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldIcon, ShieldQuestionMarkIcon, XIcon, ZapIcon} from "lucide-react"
 import {Collapsible, DropdownMenu, Popover} from "radix-ui"
 import {TooltipIconButton} from "../components/assistant-ui/elements/tooltip-icon-button"
 import {Button} from "@/shared/ui/primitives/button"
@@ -194,7 +194,11 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
 }
 
 export type SessionEditor = (mode:"rename"|"fork") => void
-export function ChatSessionMenu({controller, portal, onSearch, onTrack, editorRef}: ControlsProps & {onTrack?: () => void; onSearch: () => void; editorRef?:RefObject<SessionEditor|null>}) {
+type SplitLayout = {
+  canSplitRight: boolean; canSplitDown: boolean; canSplitLeft: boolean; canSplitUp: boolean
+  command: (name: string) => void
+}
+export function ChatSessionMenu({controller, portal, onSearch, onTrack, editorRef, layout}: ControlsProps & {layout?: SplitLayout; onTrack?: () => void; onSearch: () => void; editorRef?:RefObject<SessionEditor|null>}) {
   const s = useSyncExternalStore(controller.subscribe, controller.getViewSnapshot);
   const [editor, setEditor] = useState<"rename" | "fork" | null>(null);
   const [name, setName] = useState("");
@@ -206,7 +210,7 @@ export function ChatSessionMenu({controller, portal, onSearch, onTrack, editorRe
   const readOnly = !!controller.options.readOnly;
   const openEditor = (mode: "rename" | "fork") => {setName(s.session?.name || ""); setTurn(""); setEditor(mode);};
   useImperativeHandle(editorRef,()=>openEditor);
-  if (!s.session) return null;
+  if (!s.session && !layout) return null;
   const submit = async () => {
     if (!editor) return;
     await controller.manage(editor, editor === "rename" ? name.trim() : undefined, turn);
@@ -216,11 +220,30 @@ export function ChatSessionMenu({controller, portal, onSearch, onTrack, editorRe
     <Popover.Anchor asChild><span className="inline-flex"><DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild><TooltipIconButton ref={trigger} data-chat-menu-trigger tooltip={uiText("更多对话操作")} aria-label={uiText("更多对话操作")} disabled={s.managing}><MoreHorizontalIcon /></TooltipIconButton></DropdownMenu.Trigger>
       <DropdownMenu.Portal container={portal.current}><DropdownMenu.Content className={`${overlayClass} chat-session-menu`} align="end" sideOffset={8} collisionPadding={12} onCloseAutoFocus={event => {if (editor || skipMenuFocus.current) event.preventDefault(); skipMenuFocus.current = false;}}>
+        {s.session && <>
         <DropdownMenu.Item className="chat-menu-item" onSelect={() => {skipMenuFocus.current = true; onSearch();}}><SearchIcon />{uiText("查找消息")}</DropdownMenu.Item>
         <DropdownMenu.Item className="chat-menu-item" disabled={s.loading} onSelect={() => void controller.history()}><RefreshCwIcon />{uiText("刷新历史")}</DropdownMenu.Item>
         {onTrack && <DropdownMenu.Item className="chat-menu-item" onSelect={() => {skipMenuFocus.current = true; onTrack();}}><Activity />{uiText("跟踪进程")}</DropdownMenu.Item>}
-        {!readOnly && controller.options.openTask && <DropdownMenu.Item className="chat-menu-item" onSelect={() => controller.options.openTask?.()}><ListTodo />{uiText("从对话创建任务")}</DropdownMenu.Item>}
-        {!readOnly && <>
+        </>}
+        {layout && <DropdownMenu.Sub>
+          <DropdownMenu.SubTrigger className="chat-menu-item"><Columns2 />{uiText("分栏")}<ChevronRight className="ml-auto" /></DropdownMenu.SubTrigger>
+          <DropdownMenu.Portal container={portal.current}>
+            <DropdownMenu.SubContent className={`${overlayClass} chat-session-menu`} sideOffset={4} collisionPadding={8}>
+              {([
+                ["split-right", uiText("向右分屏"), layout.canSplitRight],
+                ["split-down", uiText("向下分屏"), layout.canSplitDown],
+                ["split-left", uiText("向左分屏"), layout.canSplitLeft],
+                ["split-up", uiText("向上分屏"), layout.canSplitUp],
+              ] as const).map(([command, label, enabled]) =>
+                <DropdownMenu.Item key={command} className="chat-menu-item" disabled={!enabled} onSelect={() => {
+                  skipMenuFocus.current = true
+                  layout.command(command)
+                }}>{label}</DropdownMenu.Item>)}
+            </DropdownMenu.SubContent>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Sub>}
+        {s.session && !readOnly && controller.options.openTask && <DropdownMenu.Item className="chat-menu-item" onSelect={() => controller.options.openTask?.()}><ListTodo />{uiText("从对话创建任务")}</DropdownMenu.Item>}
+        {s.session && !readOnly && <>
         <DropdownMenu.Separator className="my-1 border-t" />
         <DropdownMenu.Item className="chat-menu-item" onSelect={() => openEditor("rename")}><PencilIcon />{uiText("重命名")}</DropdownMenu.Item>
         <DropdownMenu.Item className="chat-menu-item" onSelect={() => void controller.manage(s.session?.pinned ? "unpin" : "pin")}>{s.session.pinned ? <PinOffIcon /> : <PinIcon />}{s.session.pinned ? uiText("取消固定") : uiText("固定对话")}</DropdownMenu.Item>
@@ -248,18 +271,27 @@ export function ChatSearch({controller, container, open, onClose}: {controller: 
   const matches = useRef<HTMLElement[]>([]);
   const previousSearch = useRef("");
   useEffect(() => {
-    const nodes = [...container.current?.querySelectorAll<HTMLElement>("[data-chat-message-id]") || []];
     const text = open ? s.search.trim().toLocaleLowerCase() : "";
-    const hitIDs = new Set(text ? convertEntries(mergeEntries(s.entries, s.chat.entries)).filter(message => {
+    if (!text) {
+      if (previousSearch.current) {
+        previousSearch.current = "";
+        matches.current = [];
+        setCount(0);
+        setIndex(0);
+      }
+      return;
+    }
+    const nodes = [...container.current?.querySelectorAll<HTMLElement>("[data-chat-message-id]") || []];
+    const hitIDs = new Set(convertEntries(mergeEntries(s.entries, s.chat.entries)).filter(message => {
       const content = typeof message.content === "string" ? message.content : message.content.map(part => part.type === "text" ? part.text : part.type === "tool-call" ? [part.toolName, part.argsText, JSON.stringify(part.result)].join(" ") : "").join(" ");
       return content.toLocaleLowerCase().includes(text);
-    }).map(message => String(message.id)) : []);
+    }).map(message => String(message.id)));
     const found = nodes.filter(n => hitIDs.has(n.dataset.chatMessageId || ""));
     matches.current = found; setCount(found.length);
     const changed = previousSearch.current !== text; previousSearch.current = text;
     setIndex(i => changed ? 0 : Math.max(0, Math.min(i, found.length - 1)));
-    for (const node of nodes) node.toggleAttribute("data-search-hit", found.includes(node));
-    return () => nodes.forEach(n => { n.removeAttribute("data-search-hit"); });
+    for (const node of found) node.setAttribute("data-search-hit", "");
+    return () => found.forEach(n => { n.removeAttribute("data-search-hit"); });
   }, [s.search, s.entries, s.chat.entries, container, open]);
   const jump = (delta: number) => {if (!matches.current.length) return; const next = (index + delta + matches.current.length) % matches.current.length; setIndex(next); matches.current[next].scrollIntoView({block: "center", behavior: "smooth"});};
   if (!open) return null;

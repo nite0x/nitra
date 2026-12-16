@@ -93,8 +93,7 @@
 html[data-workspace-navigation] .session-browser-item[data-conversation-session] { cursor: grab; }
 html[data-workspace-navigation] .session-browser-item[data-dragging-row] { opacity: 0.55; cursor: grabbing; }
 .session-browser-item:hover { background: var(--muted); }
-.session-browser-item[data-parallel-member]:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--nitra-selected,#edf0ff) 62%, transparent); }
-.session-browser-item[aria-pressed="true"] { background: var(--nitra-selected,#edf0ff); }
+.session-browser-item:is([aria-pressed="true"], [data-parallel-member]) { background: var(--nitra-selected,#edf0ff); }
 .session-browser-item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .session-browser-item-heading { display: flex; align-items: center; gap: var(--session-heading-gap); min-width: 0; }
 .session-browser-item[data-conversation-terminal] .session-browser-item-heading,
@@ -102,7 +101,7 @@ html[data-workspace-navigation] .session-browser-item[data-dragging-row] { opaci
 .session-browser-item-trailing { display: flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }
 .session-browser-item-agent { flex: none; width: var(--session-agent-size); height: var(--session-agent-size); }
 .session-browser-item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 1.6; font-weight: 500; }
-.session-browser-item[aria-pressed="true"] .session-browser-item-title { font-weight: 600; color: var(--nitra-primary-ink,#3e478f); }
+.session-browser-item:is([aria-pressed="true"], [data-parallel-member]) .session-browser-item-title { font-weight: 600; color: var(--nitra-primary-ink,#3e478f); }
 .session-browser-unread-dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--primary); }
 .session-browser-item-meta { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; overflow: hidden; margin-top: 2px; color: var(--muted-foreground); font-size: 11px; line-height: 1.5; }
 .session-browser-item-time { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 10px; line-height: 1.6; font-weight: 400; font-variant-numeric: tabular-nums; opacity: var(--session-time-muted-opacity, 1); }

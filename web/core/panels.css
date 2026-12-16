@@ -1,13 +1,13 @@
 /* Application canvas and shared work surfaces. Floating surfaces keep their own elevation. */
 :root {
   --layout-background: #f2f3f5;
-  --layout-padding: 6px;
-  --layout-gap: 6px;
+  --layout-padding: 4px;
+  --layout-gap: 4px;
   --layout-resize-hit-size: 8px;
   --layout-separator: transparent;
   --panel-surface: #fff;
   --panel-background: var(--panel-surface);
-  --panel-radius: 14px;
+  --panel-radius: 10px;
   --panel-border-width: 1px;
   --panel-ink: 0 0 0;
   --panel-border-color: rgb(var(--panel-ink) / 5.5%);
@@ -155,14 +155,15 @@ body :is(.workspace-shared-list-resize,.workspace-right-panel-resize):active::af
 body .pane-layout-divider[data-active]::after { background: var(--nitra-primary); }
 
 body[data-split-resizing] { user-select: none; }
+/* Avoid repainting blurred edges while the divider is moving. Keep
+   the panel border and composer focus indicator in place. */
+html[data-workhub-desktop] [data-split-resizing="x"] :is(.workspace-conversation-pane, #workspaceSharedList),
+[data-split-resizing="x"] .workspace-conversation-pane .assistant-chat-scope [data-slot="aui_composer-shell"]:not(:focus-within) {
+  box-shadow: none;
+}
 body .workspace-shared-list-resize::before { display: none; }
 body .workspace-shared-list-resize::after { opacity: 0; border-radius: 999px; transition: opacity 150ms ease-out; }
 body .workspace-shared-list-resize:is(:hover,:focus-visible,[data-dragging])::after { opacity: 1; }
-body .workspace-shared-list-resize[data-floating-preview]::before {
-  content: attr(aria-description); display: block; position: absolute;
-  inset: 12px auto auto 8px; width: max-content; height: auto; padding: 5px 8px;
-  border-radius: 6px; background: var(--nitra-foreground); color: var(--nitra-surface); font-size: 12px;
-}
 /* The same retained list is temporarily hosted by Radix; no independent window. */
 html[data-workhub-desktop] body .sidebar-conversation-popover #workspaceSharedList {
   position: relative; inset: auto; width: 100%; height: auto;
@@ -176,3 +177,41 @@ html[data-workhub-desktop] body .sidebar-conversation-popover #workspaceSharedLi
 .sidebar-conversation-popover .session-browser-list-scroll { flex: 0 1 auto; overflow-y: auto; overscroll-behavior: contain; }
 .sidebar-conversation-popover .workspace-shared-list-size { display: none; }
 @media (prefers-reduced-motion:reduce) { body .workspace-shared-list-resize::after { transition: none; } }
+
+/* The compact column includes both gutters. Leave every pane rectangular. */
+body[data-compact-sidebar] .workspace-pages > [data-panel] { --outer-left: 0px; }
+body[data-compact-sidebar][data-resource-focus] #workspaceRightPanel {
+  left: var(--workspace-navigation-width);
+}
+body[data-compact-sidebar] .floating-toolbar {
+  inset: var(--panel-edge) auto var(--panel-edge) var(--panel-edge);
+  width: calc(var(--workspace-navigation-width) - var(--panel-edge) - var(--layout-gap));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+html[data-workhub-platform=macos] body[data-compact-sidebar] .floating-toolbar {
+  padding-top: var(--panel-header-height);
+}
+.toolbar-actions-scroll { display: contents; }
+body[data-compact-sidebar] .toolbar-actions-scroll {
+  width: calc(var(--workspace-navigation-width) - var(--panel-edge) - var(--layout-gap) - 2 * var(--panel-border-width));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: inherit;
+  flex: 1;
+  padding: 10px 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+body[data-compact-sidebar] .toolbar-utilities { margin-top: auto; }
+
+body[data-compact-sidebar] .workspace-shared-list-resize { z-index: 19; }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-compact-sidebar] .toolbar-actions-scroll,
+  body[data-sidebar-mode=docked] :is(.window-header-leading,.window-sidebar-footer) {
+    animation: sidebar-appear 160ms ease-out;
+  }
+  @keyframes sidebar-appear { from { opacity: 0; translate: -6px 0; } }
+}

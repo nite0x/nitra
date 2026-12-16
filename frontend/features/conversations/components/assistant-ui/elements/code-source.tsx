@@ -1,9 +1,45 @@
-import {Fragment, useEffect, useState, type ComponentProps, type CSSProperties} from "react"
+import {Fragment, useEffect, useRef, useState, type ComponentProps, type CSSProperties} from "react"
 import {useAuiState} from "@assistant-ui/react"
 import {cn} from "@/shared/lib/utils"
 
 const highlighterURL = "/chat/highlight/code-highlight.js";
 type HighlightedLines = Awaited<ReturnType<typeof import("./code-highlight").highlightCode>>;
+
+// Keep the source searchable at every scroll position. Only nearby fences
+// need the syntax token DOM. Share one observer per scrolling reader.
+const windows = new WeakMap<Element, {observer: IntersectionObserver; listeners: Map<Element, (near: boolean) => void>}>();
+function observeCode(node: HTMLElement, update: (near: boolean) => void) {
+  const root = node.closest('[data-slot="aui_thread-viewport"]');
+  if (!root || typeof IntersectionObserver === "undefined") {
+    update(true);
+    return;
+  }
+  let group = windows.get(root);
+  if (!group) {
+    const listeners = new Map<Element, (near: boolean) => void>();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const element = entry.target;
+        const selection = element.ownerDocument.getSelection();
+        if (selection && !selection.isCollapsed && selection.containsNode(element, true)) continue;
+        listeners.get(element)?.(entry.isIntersecting);
+      }
+    }, {root, rootMargin: "640px 0px"});
+    group = {observer, listeners};
+    windows.set(root, group);
+  }
+  const {observer, listeners} = group;
+  listeners.set(node, update);
+  observer.observe(node);
+  return () => {
+    observer.unobserve(node);
+    listeners.delete(node);
+    if (!listeners.size) {
+      observer.disconnect();
+      windows.delete(root);
+    }
+  };
+}
 
 export function CodePre({ className, ...props }: ComponentProps<"pre">) {
   return (
@@ -13,10 +49,16 @@ export function CodePre({ className, ...props }: ComponentProps<"pre">) {
 
 export function CodeSource({ code, language, wrap }: { code: string; language: string; wrap: boolean }) {
   const running = useAuiState(state => state.part.status.type === "running");
+  const source = useRef<HTMLElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (source.current) return observeCode(source.current, setNear);
+  }, []);
   const [highlight, setHighlight] = useState<{ code: string; language: string; lines: HighlightedLines }>();
+  const cached = highlight?.code === code && highlight.language === language;
   useEffect(() => {
     // Render streaming output immediately and bound the work for large fences.
-    if (running || !language || !code.trim() || code.length > 50_000) return;
+    if (!near || cached || running || !language || code.length > 50_000 || !code.trim()) return;
     let active = true;
     void (async () => {
       try {
@@ -29,12 +71,12 @@ export function CodeSource({ code, language, wrap }: { code: string; language: s
       }
     })();
     return () => { active = false; };
-  }, [code, language, running]);
+  }, [code, language, running, near, cached]);
 
-  const lines = !running && highlight?.code === code && highlight.language === language ? highlight.lines : undefined;
+  const lines = near && !running && cached ? highlight.lines : undefined;
   return (
     <CodePre data-wrap={wrap} tabIndex={wrap ? undefined : 0}>
-      <code className={language ? `language-${language}` : undefined}>
+      <code ref={source} className={language ? `language-${language}` : undefined}>
         {lines ? lines.map((line, row) => (
           /* biome-ignore lint/suspicious/noArrayIndexKey: Syntax rows and tokens are stateless positions within one immutable highlighted source snapshot. */
           <Fragment key={row}>

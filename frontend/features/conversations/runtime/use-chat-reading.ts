@@ -33,11 +33,32 @@ export function useChatReading(controller: ConversationReadingController, thread
     let initialized = false;
     let disposed = false;
     const visible = () => !disposed && viewport.isConnected && !!viewport.ownerDocument.documentElement && !viewport.ownerDocument.documentElement.hasAttribute('data-workspace-inactive') && !viewport.closest('[hidden]') && (typeof viewport.checkVisibility !== 'function' || viewport.checkVisibility());
+    // Cache border boxes supplied by the browser without forcing layout
+    // of content-visibility:auto rows. Observe only long histories.
+    const heights = new WeakMap<Element, number>();
+    const observed = new Set<HTMLElement>();
+    const sizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const size = entry.borderBoxSize?.[0]?.blockSize;
+        if (size && !entry.target.hasAttribute('data-chat-resize-held')) heights.set(entry.target, size);
+      }
+    });
     let messageIndex: {nodes: HTMLElement[]; byID: Map<string, HTMLElement>} | undefined;
     const messages = () => {
       if (!messageIndex) {
         const nodes = [...viewport.querySelectorAll<HTMLElement>('[data-chat-message-id]')];
         messageIndex = {nodes, byID: new Map(nodes.map(node => [node.dataset.chatMessageId!, node]))};
+        if (sizes) {
+          const next = new Set(nodes.length >= 20 ? nodes : []);
+          for (const node of observed) if (!next.has(node)) {
+            sizes.unobserve(node);
+            observed.delete(node);
+          }
+          for (const node of next) if (!observed.has(node)) {
+            sizes.observe(node, {box:'border-box'});
+            observed.add(node);
+          }
+        }
       }
       return messageIndex;
     };
@@ -115,10 +136,16 @@ export function useChatReading(controller: ConversationReadingController, thread
       else if (detail?.visible) schedule();
     };
     const observer = new MutationObserver(records => {
-      if (records.some(record => record.type !== 'characterData')) messageIndex = undefined;
+      // Streaming and parking only change descendants of a message root.
+      if (records.some(record => record.type === 'attributes' ||
+        record.type === 'childList' && !(record.target as Element).closest('[data-chat-message-id]'))) {
+        messageIndex = undefined;
+        if (!resizing) messages();
+      }
       schedule();
     });
     observer.observe(viewport.querySelector('[data-slot="aui_message-group"]') || viewport, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-chat-message-id']});
+    messages();
     const blockSizes = new Map<Element, number>();
     const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(entries => {
       // A change in line count, header height or viewport height can move the
@@ -150,10 +177,14 @@ export function useChatReading(controller: ConversationReadingController, thread
         if (resizing || !visible()) return;
         record(); resizing = true;
         cancelAnimationFrame(frame); frame = 0;
-        if (held) held.resume(messages().nodes);
-        else held = holdOffscreenMessages(viewport, messages().nodes);
+        const rows = messages().nodes;
+        sizes?.disconnect();
+        if (held) held.resume(rows);
+        else held = holdOffscreenMessages(viewport, rows, heights);
       } else if (resizing) {
         resizing = false;
+        messages();
+        for (const node of observed) sizes?.observe(node, {box:'border-box'});
         held?.finish(() => { held = undefined; schedule(); });
         schedule();
       }
@@ -182,7 +213,7 @@ export function useChatReading(controller: ConversationReadingController, thread
       window.removeEventListener('keydown', findOrSelect, true);
       window.removeEventListener('beforeprint', flushHeld);
       resizeTarget.removeEventListener('workhub:reader-resize', resizeHistory);
-      record(); disposed = true; cancelAnimationFrame(frame); observer.disconnect(); resize?.disconnect();
+      record(); disposed = true; cancelAnimationFrame(frame); observer.disconnect(); resize?.disconnect(); sizes?.disconnect();
       disposeScrollbar();
       reader.style.removeProperty('--chat-header-height');
       viewport.removeEventListener('scroll', onScroll); window.removeEventListener('workhub:chat-layout', layout);

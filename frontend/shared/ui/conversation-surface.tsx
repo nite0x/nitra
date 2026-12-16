@@ -1,6 +1,6 @@
 import {uiText} from "../i18n"
 import {useEffect, useRef, useState, type ComponentProps, type ReactNode} from "react"
-import {ChevronDown, Columns2, ListTree, Maximize2, Minimize2, X} from "lucide-react"
+import {ChevronDown, Columns2, FolderGit2, Maximize2, Minimize2, X} from "lucide-react"
 
 interface CreationModeProps {
   kind: "ui" | "terminal" | "cloud"
@@ -170,8 +170,8 @@ export function ConversationWorkingContext({id, trigger, triggerTitle, header, c
       {trigger ? <>
         <span className="conversation-context-summary">{trigger}</span>
         <ChevronDown className="conversation-context-chevron" aria-hidden="true" />
-        <ListTree className="conversation-context-fallback-icon" aria-hidden="true" />
-      </> : <ListTree aria-hidden="true" />}
+        <FolderGit2 className="conversation-context-fallback-icon" aria-hidden="true" />
+      </> : <FolderGit2 aria-hidden="true" />}
     </summary>
     <section className="conversation-context-popover" aria-label={uiText("工作详情")}>
       <div className="conversation-context-popover-heading">

@@ -26,6 +26,8 @@ import {createResourceIcons} from "@/shared/lib/resource-icons"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {ListCreateButton, ListSearch} from "@/shared/ui/list-controls"
+import {ModalFooter, ModalHeader} from "@/shared/ui/layout/dialog"
+import {Button} from "@/shared/ui/primitives/button"
 import {ResourceListHeader} from "@/shared/ui/layout/resource-list"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {ShortcutBadge} from "@/shared/ui/resource-icons"
@@ -259,6 +261,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const latest = useRef(props)
   latest.current = props
   const rootRef = useRef<HTMLDivElement>(null)
+  const removalDialogRef = useRef<HTMLDialogElement>(null)
   const addDialogRef = useRef<HTMLDialogElement>(null)
   const worktreeDialogRef = useRef<HTMLDialogElement>(null)
   const gitDialogRef = useRef<HTMLDialogElement>(null)
@@ -1009,14 +1012,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         return
       }
       if (action === "remove-project" && id) {
-        if (!window.confirm(uiText("确定从 Nitra 移除此项目登记？不会删除磁盘上的 Git 仓库和文件。"))) return
-        void request(`/api/projects/${encodeURIComponent(id)}`, {method: "DELETE", environment})
-          .then(() => {
-            notify(uiText("项目登记已移除"))
-            latest.current.onNavigate("/projects", environment)
-            void loadState(false)
-          })
-          .catch((cause) => notify(cause instanceof Error ? cause.message : String(cause), true))
+        if (id === selectedProject?.id) removalDialogRef.current?.showModal()
         return
       }
       if (action === "remove-worktree" && id && itemPath) {
@@ -1316,6 +1312,27 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
           />,
           filesMountNode,
         )}
+
+      {selectedProject && (
+        <dialog key={JSON.stringify([environment, selectedProject.id])} ref={removalDialogRef}
+          className="shadcn-scope" aria-labelledby="projectRemovalTitle">
+          <ModalHeader id="projectRemovalTitle" title={uiText("移除项目登记")}
+            closeButton={{onClick: () => removalDialogRef.current?.close()}} />
+          <p className="dialog-description">{uiText("确定移除「{0}」的项目登记？仓库、工作目录和对话记录都会保留。", selectedProject.name)}</p>
+          <ModalFooter closeButton={{onClick: () => removalDialogRef.current?.close()}}>
+            <Button type="button" variant="destructive" onClick={() => {
+              removalDialogRef.current?.close()
+              void request(`/api/projects/${encodeURIComponent(selectedProject.id)}`, {method: "DELETE", environment})
+                .then(() => {
+                  notify(uiText("项目登记已移除"))
+                  latest.current.onNavigate("/projects", environment)
+                  void loadState(false)
+                })
+                .catch((cause) => notify(cause instanceof Error ? cause.message : String(cause), true))
+            }}>{uiText("移除登记")}</Button>
+          </ModalFooter>
+        </dialog>
+      )}
 
       <dialog
         ref={addDialogRef}

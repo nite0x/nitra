@@ -7,7 +7,7 @@ import {ConversationHeader, ConversationPaneButtons, ConversationWorkingContext}
 import {useChatState} from "../runtime/use-chat-state"
 import {memo, useId, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from "react"
 import {WebSpeechSynthesisAdapter, makeAssistantToolUI, ExportedMessageRepository, MessageNotSentError, type ThreadMessage} from "@assistant-ui/react"
-import {Files, ChevronDownIcon, PlusIcon, TerminalIcon} from "lucide-react"
+import {FolderOpen, ChevronDownIcon, PlusIcon, TerminalIcon} from "lucide-react"
 import {ConversationPanel, ConversationFeedback, ConversationOccupied, ConversationNotice, ConversationRunIndicator, useConversationRuntime} from "./conversation-panel"
 import {TooltipIconButton} from "../components/assistant-ui/elements/tooltip-icon-button"
 import {Alert, AlertDescription} from "@/shared/ui/primitives/alert"
@@ -73,7 +73,7 @@ const readParallelLayout = (root:HTMLElement) => {
     canClose: split || root.hasAttribute("data-workspace-can-close"),
   }
 }
-function ParallelPaneControls({controller}:{controller: ChatController}) {
+function useParallelLayout(controller: ChatController) {
   const pane = controller.options.pane
   const root = pane?.host || document.documentElement
   const events = pane?.host || window
@@ -83,20 +83,8 @@ function ParallelPaneControls({controller}:{controller: ChatController}) {
     events.addEventListener("workhub:parallel-layout",update)
     return () => events.removeEventListener("workhub:parallel-layout",update)
   }, [events,root])
-  if (!layout.hosted) return null
   const command = pane?.command || ((detail: string) => window.dispatchEvent(new CustomEvent("workhub:parallel-command",{detail})))
-  return <ConversationPaneButtons
-    split={layout.split}
-    canZoom={layout.canZoom}
-    zoomed={layout.zoomed}
-    canSplitRight={layout.canSplitRight}
-    canSplitDown={layout.canSplitDown}
-    canSplitLeft={layout.canSplitLeft}
-    canSplitUp={layout.canSplitUp}
-    canClose={layout.canClose}
-    showSplitControls
-    command={command}
-  />
+  return layout.hosted ? {...layout, command} : undefined
 }
 
 const CommandTool = makeAssistantToolUI({toolName:uiText("执行命令"),render:ChatToolFallback});
@@ -104,7 +92,7 @@ const ChangeTool = makeAssistantToolUI({toolName:uiText("文件修改"),render:C
 const chatComponents = {Text: ChatMessageText, UserText: ChatUserText, UserImage: ChatUserImage, ToolFallback: ChatToolFallback, ToolGroup: ChatToolGroup, AssistantMessageEnd: ChatChangeSummary};
 
 // The workspace owns this stable button and its file-panel controller. Move it
-// into the active chat toolbar, returning it before the React slot unmounts.
+// into working details, returning it before the React slot unmounts.
 function ChatFileToggle() {
   const slot = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -280,6 +268,7 @@ export function ChatPanel({controller}: {controller: ChatController}) {
   const editorRef = useRef<SessionEditor>(null);
 
   const panel = useRef<HTMLElement>(null);
+  const layout = useParallelLayout(controller);
   const [trackProcess, setTrackProcess] = useState<() => void>();
   const [searchOpen, setSearchOpen] = useState(false);
   const [terminalMode, setTerminalMode] = useState(false);
@@ -398,6 +387,9 @@ export function ChatPanel({controller}: {controller: ChatController}) {
   const contextTitle = [context.project || draftDirectoryName || (context.branch ? uiText("工作目录") : ""), context.branch].filter(Boolean).join(" · ") || (!state.session ? uiText("默认目录") : "");
   const workingDetails = <ConversationWorkingContext trigger={contextSummary} triggerTitle={contextTitle || undefined} header={directories.header}>
     {directories.context}
+    {controller.options.pane ? path && !directories.suggestions.roots.length &&
+      <Button type="button" variant="ghost" size="sm" onClick={controller.options.pane.files}><FolderOpen />{uiText("查看文件")}</Button>
+      : <ChatFileToggle />}
     <div className="chat-context-footer">
       <div className="chat-context-footer-row">
         <details className="chat-context-meta">
@@ -424,9 +416,8 @@ export function ChatPanel({controller}: {controller: ChatController}) {
             {(state.session || state.submitting || state.chat.blocked || state.chat.status !== "idle") && <ChatStatus controller={controller} />}
             {!readOnly && state.session && controller.options.newConversation && <TooltipIconButton tooltip={uiText("新建对话")} aria-label={uiText("新建对话")} onClick={controller.options.newConversation}><PlusIcon /></TooltipIconButton>}
             {!cloud && !assistantDraft && !showDirectoryPicker && workingDetails}
-            {!cloud && (controller.options.pane ? <TooltipIconButton aria-label={uiText("文件")} tooltip={uiText("文件")} disabled={!path} onClick={controller.options.pane.files}><Files /></TooltipIconButton> : <ChatFileToggle />)}
-            <ChatSessionMenu onTrack={trackProcess} editorRef={editorRef} controller={controller} portal={panel} onSearch={() => setSearchOpen(true)} />
-            <ParallelPaneControls controller={controller} />
+            <ChatSessionMenu layout={layout} onTrack={trackProcess} editorRef={editorRef} controller={controller} portal={panel} onSearch={() => setSearchOpen(true)} />
+            {layout?.split && <ConversationPaneButtons {...layout} />}
         </>}
         context={!assistantDraft && cloud ? <span className="chat-workspace-project">{"Codex Cloud" + (state.session?.cloud_environment ? " · " + state.session.cloud_environment : "")}</span> : undefined}>
         {!cloud && directories.dialog}

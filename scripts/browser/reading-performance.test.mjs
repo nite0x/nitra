@@ -1,3 +1,4 @@
+import {splitConversation} from '../fixtures/split-conversation.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -101,7 +102,6 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} keeps long-thr
   // the available width. Preserve the same text within two CSS pixels.
   await expect.poll(async () => Math.abs((await readingPosition()).offset - savedPosition.offset)).toBeLessThanOrEqual(2);
   await expect(resource).toBeHidden();
-  await expect(reader.getByRole('button', {name:'分栏', exact:true})).toBeEnabled();
-  await reader.getByRole('button', {name:'分栏', exact:true}).click();
+  await splitConversation(reader);
   await expect(page.locator('.workspace-page:visible')).toHaveCount(2);
 });

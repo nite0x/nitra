@@ -303,20 +303,88 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     return Math.min(sidebar.expandedMaxWidth, innerWidth - required - reserve);
   }
   function sidebarMode() {
+    // A live divider gesture controls the rendered mode until commit or cancellation.
+    if (liveListWidth !== undefined) return liveListWidth === sidebar.compactWidth ? 'compact' : 'docked';
     return window.WorkHubLayout.effectiveSidebarMode(preferredMode,sidebarMaximum());
   }
   const sidebarExpanded = () => sidebarMode() === 'docked';
+  const compactWidth = sidebar.compactWidth;
+  const compactSidebar = () => sidebarMode() === 'compact';
   const preferredWidth = () => sidebarState.dockedWidth;
   const renderedConversationListWidth = () => liveListWidth ?? Math.max(sidebar.expandedMinWidth, Math.min(preferredWidth(), sidebarMaximum()));
-  const navigationWidth = () => sidebarExpanded() ? renderedConversationListWidth() : 0;
+  const navigationWidth = () => sidebarExpanded() ? renderedConversationListWidth() : compactSidebar() ? compactWidth : 0;
+  // Commit the new mode synchronously. Animate from the visible edge so a
+  // reversed drag can interrupt the transition without jumping to its end.
+  const sidebarMotion = new Set();
+  let movingEdge;
+  function renderSidebarChange() {
+    const reducedMotion = !pages.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const previous = document.body.dataset.sidebarMode;
+    // Read the interpolated edge without forcing a layout of the readers.
+    const progress = movingEdge?.animation.effect.getComputedTiming().progress;
+    const from = (parseFloat(pages.style.left) || 0) + (progress == null ? 0 : movingEdge.delta * (1 - progress));
+    movingEdge = undefined;
+    for (const animation of sidebarMotion) animation.cancel();
+    sidebarMotion.clear();
+    renderLayout();
+    if (reducedMotion || previous === sidebarMode()) return;
+    const timing = {duration:180, easing:'cubic-bezier(.2,.8,.25,1)'};
+    // Keep text and controls at their final pixel size. Only the moving
+    // boundary and its reveal masks animate, never the width of a reader.
+    function enter(node, start, end = {}) {
+      if (!node) return;
+      const animation = node.animate([{...start, offset:0}, end], timing);
+      sidebarMotion.add(animation);
+      animation.onfinish = animation.oncancel = () => {
+        sidebarMotion.delete(animation);
+        if (movingEdge?.animation === animation) movingEdge = undefined;
+      };
+      return animation;
+    }
+    const delta = from - navigationWidth();
+    if (delta > 0) enter(pages, {clipPath:`inset(0 0 0 ${delta}px)`}, {clipPath:'inset(0)'});
+
+    const toolbar = header.querySelector('.floating-toolbar');
+    if (sidebarMode() === 'floating') {
+      enter(toolbar, {opacity:0, transform:'scale(.96)'});
+    } else {
+      if (sidebarExpanded()) {
+        // Reveal the already sized rows and controls together without reflow.
+        // The second header row extends below its parent.
+        const reveal = right => ({clipPath:`inset(0 ${right}px -100% 0)`});
+        for (const node of [navigation.wrapper, header.querySelector('.window-header-leading'), header.querySelector('.window-sidebar-footer')]) {
+          enter(node, reveal(Math.max(0, -delta)), reveal(0));
+        }
+      } else {
+        enter(toolbar, {opacity:0, transform:'translateX(-6px)'});
+      }
+      const animation = enter(navigation.resizeHandle, {transform:`translateX(${delta}px)`});
+      if (animation) movingEdge = {animation, delta};
+    }
+  }
   function setSidebarMode(mode) {
+    const previous = sidebarMode();
+    if (mode === 'floating' && previous !== 'floating') sidebarState.lastFixed = previous;
     preferredMode = mode;
     conversationPopoverOpen = false;
     saveSidebarState();
-    renderLayout();
+    // A mode switch reflows the same long readers as a divider drag.
+    // A reversed animation must never release a newer gesture's readers.
+    if (previous === sidebarMode() || document.querySelector('[data-split-resizing]')) {
+      renderSidebarChange();
+      return;
+    }
+    startReaderResize();
+    const readers = resizingReaders;
+    renderSidebarChange();
+    if (!sidebarMotion.size) endReaderResize();
+    else Promise.allSettled([...sidebarMotion].map(animation => animation.finished)).then(() => {
+      if (resizingReaders === readers) endReaderResize();
+    });
   }
   function toggleSidebar() {
-    setSidebarMode(sidebarExpanded() ? 'floating' : 'docked');
+    if (sidebarExpanded()) setSidebarMode('compact');
+    else if (sidebarMaximum() >= sidebar.expandedMinWidth) setSidebarMode('docked');
   }
   let resizingPane;
   function rightPanelVisible() {
@@ -337,7 +405,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const fallbackWidth = Math.max(0, innerWidth - navigationWidth() - rightReserve);
     const fallbackHeight = Math.max(0, (typeof innerHeight === 'number' && innerHeight > 0 ? innerHeight : 900));
     return {
-      width: box && box.width > 0 ? box.width : fallbackWidth,
+      width: !sidebarMotion.size && box && box.width > 0 ? box.width : fallbackWidth,
       height: box && box.height > 0 ? box.height : fallbackHeight,
     };
   }
@@ -668,8 +736,10 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       ready,
       environment: page?.snapshot.environment || 'local',
       sidebarExpanded: sidebarExpanded(),
+      compactSidebar: compactSidebar(),
       railStyle,
-      toggleSidebar,
+      setSidebarMode,
+      canCompactSidebar: sidebarMaximum() >= compactWidth,
       canDockSidebar: sidebarMaximum() >= sidebar.expandedMinWidth,
       conversationList: navigation?.wrapper,
       navigationScrollTop,
@@ -850,22 +920,23 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function syncNativeWindowInsets() {
     const platform = document.documentElement.getAttribute('data-workhub-platform');
     const nativeActions = platform === 'windows';
-    const lights = platform === 'macos' && !sidebarExpanded();
+    const lights = platform === 'macos' && navigationWidth() === 0;
+    const leftEdge = pages.getBoundingClientRect().left + 76;
     const resourcesOpen = rightPanelVisible();
     document.body.toggleAttribute('data-workspace-native-actions', nativeActions);
     for (const surface of [rightPanelContainer, ...paneChrome.querySelectorAll('.pane-layout-pane')]) {
       const box = surface.getBoundingClientRect();
-      surface.toggleAttribute('data-traffic-lights', lights && !surface.hidden && box.width > 0 && box.left < 76 && box.top < 36);
+      surface.toggleAttribute('data-traffic-lights', lights && !surface.hidden && box.width > 0 && box.left < leftEdge && box.top < 36);
     }
     const mainBox = mainView.getBoundingClientRect();
-    mainView.toggleAttribute('data-traffic-lights', lights && !mainView.hidden && mainBox.left < 76 && mainBox.top < 36);
+    mainView.toggleAttribute('data-traffic-lights', lights && !mainView.hidden && mainBox.left < leftEdge && mainBox.top < 36);
     const mainInset = nativeActions && !resourcesOpen && !mainView.hidden && mainBox.top < 32
       ? Math.max(0, Math.min(138, mainBox.right - (innerWidth - 138))) : 0;
     document.documentElement.toggleAttribute('data-workspace-native-controls', mainInset > 0);
     document.documentElement.style.setProperty('--workspace-native-controls-inset', mainInset + 'px');
     for (const page of panePages.values()) {
       const box = page.element.getBoundingClientRect();
-      page.element.toggleAttribute('data-traffic-lights', lights && !page.element.hidden && box.left < 76 && box.top < 36);
+      page.element.toggleAttribute('data-traffic-lights', lights && !page.element.hidden && box.left < leftEdge && box.top < 36);
       const inset = nativeActions && !resourcesOpen && !page.element.hidden && box.top < 32
         ? Math.max(0, Math.min(138, box.right - (innerWidth - 138))) : 0;
       const root = page.element;
@@ -962,15 +1033,31 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (navigation) {
       if (expanded) navigation.wrapper.style.width = width;
       else navigation.wrapper.style.removeProperty('width');
-      navigation.resizeHandle.hidden = !expanded;
+      navigation.resizeHandle.hidden = sidebarMode() === 'floating' || sidebarMaximum() < sidebar.expandedMinWidth;
+      navigation.resizeHandle.setAttribute('aria-valuemin', String(expanded ? sidebar.expandedMinWidth : compactWidth));
+      navigation.resizeHandle.setAttribute('aria-valuemax', String(Math.max(sidebarMaximum(), navigationWidth())));
       navigation.resizeHandle.setAttribute('aria-expanded', String(expanded));
-      navigation.resizeHandle.setAttribute('aria-valuenow', String(listWidth));
-      navigation.resizeHandle.style.left = `calc(${listWidth}px + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2)`;
+      navigation.resizeHandle.setAttribute('aria-valuenow', String(navigationWidth()));
+      navigation.resizeHandle.style.left = !expanded ? 'calc(var(--workspace-navigation-width) - var(--half-gap) - var(--layout-resize-hit-size) / 2)' : `calc(${listWidth}px + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2)`;
     }
-    pages.style.left = expanded ? listWidth + 'px' : '0px';
+    const navigationSize = navigationWidth() + 'px';
+    pages.style.left = navigationSize;
     header.style.width = expanded ? width : '0px';
-    document.body.dataset.sidebarMode = expanded ? 'docked' : 'floating';
-    document.body.style.setProperty('--workspace-navigation-width', expanded ? width : '0px');
+    // During a wide drag only the rail, its footer and the stage edge move.
+    // Avoid invalidating inherited styles in every retained reader each frame.
+    // Mode changes and resource drawers still need the global geometry.
+    if (expanded && liveListWidth !== undefined && document.body.dataset.sidebarMode === 'docked' && !rightPanelOverlay()) {
+      header.style.setProperty('--workspace-sidebar-toolbar-width', width);
+      navigation.wrapper.style.setProperty('--workspace-shared-list-width', width);
+      navigation.wrapper.style.setProperty('--workspace-conversation-list-width', width);
+      return;
+    }
+    header.style.removeProperty('--workspace-sidebar-toolbar-width');
+    navigation?.wrapper.style.removeProperty('--workspace-shared-list-width');
+    navigation?.wrapper.style.removeProperty('--workspace-conversation-list-width');
+    document.body.toggleAttribute('data-compact-sidebar', compactSidebar());
+    document.body.dataset.sidebarMode = sidebarMode();
+    document.body.style.setProperty('--workspace-navigation-width', navigationSize);
     document.body.style.setProperty('--workspace-sidebar-toolbar-width', expanded ? width : '0px');
     document.body.style.setProperty('--workspace-sidebar-toolbar-height', expanded ? '72px' : '0px');
     document.body.style.setProperty('--workspace-sidebar-footer-height', expanded ? '40px' : '0px');
@@ -1206,10 +1293,13 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (event.defaultPrevented || event.isComposing || event.repeat) return;
     const mac = navigator.platform.startsWith('Mac');
     if (event.key.toLowerCase() === 'b' && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
-      && !event.altKey && !event.shiftKey && !event.target?.closest?.('input,textarea,select,[contenteditable],.xterm,.cm-editor,.monaco-editor,[role=textbox],dialog')
+      && !event.altKey && !event.target?.closest?.('input,textarea,select,[contenteditable],.xterm,.cm-editor,.monaco-editor,[role=textbox],dialog')
       && !document.querySelector('dialog[open],[data-split-resizing],.floating-toolbar[data-dragging]')) {
       event.preventDefault();
-      toggleSidebar();
+      if (event.shiftKey) {
+        if (sidebarMode() !== 'floating') setSidebarMode('floating');
+        else if (sidebarMaximum() >= compactWidth) setSidebarMode(sidebarState.lastFixed ?? 'compact');
+      } else toggleSidebar();
       return;
     }
     const direction = !event.shiftKey && (mac && event.metaKey && !event.ctrlKey && !event.altKey && ['[', ']'].includes(event.key)
@@ -1348,7 +1438,10 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       (!shared || !!navigation?.restored);
     conversationsPresented = conversationsVisible && (conversationsPresented || destinationReady);
 
-    const navVisible = sidebarExpanded() || conversationPopoverOpen;
+    // Responsive docking replaces the popover with the permanent list.
+    const expanded = sidebarExpanded();
+    if (expanded) conversationPopoverOpen = false;
+    const navVisible = expanded || conversationPopoverOpen;
     const splitVisible = conversationsPresented;
     navigationToggle.setAttribute('aria-expanded', String(navVisible));
     navigationToggle.textContent = navVisible ? uiText("关闭导航") : uiText("打开导航");
@@ -1583,7 +1676,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     resizeHandle.setAttribute('aria-orientation', 'vertical');
     resizeHandle.setAttribute('aria-controls', wrapper.id);
     resizeHandle.setAttribute('aria-keyshortcuts', navigator.platform.startsWith('Mac') ? 'Meta+B' : 'Control+B');
-    resizeHandle.title = uiText("拖动调整宽度，双击切换悬浮工具栏");
+    resizeHandle.title = uiText("拖动调整宽度，双击切换宽窄侧栏");
     wrapper.append(listSize);
     document.body.append(wrapper, resizeHandle);
     navigation = {
@@ -1654,7 +1747,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     navigation.handle = handle || null;
     const rememberScroll = event => { if (event.target.id === 'sessionBrowserList' && !wrapper.hidden && (sidebarExpanded() || wrapper.closest('.sidebar-conversation-popover'))) navigation.scrollTop = event.target.scrollTop; };
     wrapper.addEventListener('scroll',rememberScroll,true);
-    let pendingFloating = false, initialWidth;
+    let startedCompact, initialWidth;
     const saveWidth = width => {
       sidebarState = {...sidebarState,dockedWidth:width};
       if (sharedListWidth) { sharedListWidth.resize(width); sharedListWidth.save(); }
@@ -1662,30 +1755,42 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     };
     const dispose = window.WorkHubLayout.setupSplitResize({
       handle: resizeHandle, container: document.body, panel: wrapper, axis: 'x',
-      bounds: () => sidebarExpanded() ? {min:sidebar.expandedMinWidth, max:Math.max(sidebar.expandedMinWidth,sidebarMaximum())} : null,
+      bounds: () => sidebarMode() !== 'floating' && sidebarMaximum() >= sidebar.expandedMinWidth
+        ? {min:compactSidebar() ? compactWidth : sidebar.expandedMinWidth, max:sidebarMaximum()} : null,
       measure: navigationWidth,
-      before: () => { initialWidth = renderedConversationListWidth(); },
+      before: () => {
+        startedCompact = compactSidebar();
+        initialWidth = renderedConversationListWidth();
+      },
       cancelOnBlur: true,
       beforePointer: () => { resizeHandle.dataset.dragging = ''; startReaderResize(); },
-      pointerSize: raw => {
-        const next = window.WorkHubLayout.sidebarPreview(raw,sidebarMaximum());
-        pendingFloating = next.floating;
-        resizeHandle.toggleAttribute('data-floating-preview',pendingFloating);
-        resizeHandle.setAttribute('aria-description',pendingFloating ? uiText('松开以切换悬浮工具栏') : '');
-        return next.width;
+      pointerSize: raw => window.WorkHubLayout.sidebarDragWidth(raw, sidebarMaximum(), startedCompact ? initialWidth : undefined),
+      keyboardSize: (size,key) => {
+        if (startedCompact) {
+          if (key === 'End') return sidebarMaximum();
+          return key === 'ArrowRight' ? initialWidth : compactWidth;
+        }
+        return Math.max(sidebar.expandedMinWidth, Math.min(sidebarMaximum(), size));
       },
-      resize: width => { liveListWidth = width; paintConversationListWidth(); },
-      commitUnchanged: () => pendingFloating,
+      resize: width => {
+        const changedMode = compactSidebar() !== (width === compactWidth);
+        liveListWidth = width;
+        if (changedMode) {
+          conversationPopoverOpen = false;
+          renderSidebarChange();
+        } else paintConversationListWidth();
+      },
       commit: () => {
-        saveWidth(pendingFloating ? initialWidth : liveListWidth ?? initialWidth);
+        const width = liveListWidth;
+        if (width === undefined) return;
+        const compact = width === compactWidth;
         liveListWidth = undefined;
-        if (pendingFloating) setSidebarMode('floating');
+        if (compact !== startedCompact) preferredMode = compact ? 'compact' : 'docked';
+        if (!compact && width !== initialWidth) saveWidth(width);
+        else if (compact !== startedCompact) saveSidebarState();
       },
       after: () => {
         resizeHandle.removeAttribute('data-dragging');
-        resizeHandle.removeAttribute('data-floating-preview');
-        resizeHandle.removeAttribute('aria-description');
-        pendingFloating = false;
         liveListWidth = undefined;
         endReaderResize();
         renderLayout();
@@ -1831,6 +1936,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     replacement.alternate = page;
     page.element.hidden = true;
     page.visible = false;
+    // Alternates leave panePages and will not receive the next layout pass.
+    if (!page.isTerminalPane) renderPane(page, false, view.isSplit, view, null);
     panePages.set(page.id, replacement);
     store.setMaximized(null);
     update();

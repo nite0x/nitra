@@ -121,8 +121,11 @@ export const SplitContainer = memo(function SplitContainer({
         startCoordinate: horizontal ? event.clientX : event.clientY,
         applied: latestNode.current.ratio,
       }
-      container.dataset.splitResizing = latestNode.current.direction === "horizontal" ? "x" : "y"
+      // Measure and park distant messages before inherited drag styles
+      // invalidate the full reader subtree in WebKit.
       callbacksRef.current.onResizeStart(latestNode.current.id, latestNode.current.direction)
+      if (!drag) return
+      container.dataset.splitResizing = horizontal ? "x" : "y"
       handle.setPointerCapture?.(event.pointerId)
     }
 

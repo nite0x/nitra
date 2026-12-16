@@ -1,6 +1,6 @@
 import type {ConversationPopoverProps, mountConversationPopover} from "./conversation-popover"
 import {setupFloatingToolbar} from "./floating-toolbar"
-import type {ToolbarPosition} from "./sidebar-layout"
+import type {SidebarMode, ToolbarPosition} from "./sidebar-layout"
 import {loadSidebarNavigation} from "@/app/bridge/sidebar-nav"
 import type {FunctionsMenuProps, MenuDestination, mountFunctionsMenu} from "./functions-menu"
 import {useEffect, useLayoutEffect, useRef} from "react"
@@ -10,7 +10,7 @@ import {uiText} from "@/shared/i18n"
 import type {Root} from "react-dom/client"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
 import {flushSync} from "react-dom"
-import {ChevronsDownUp, PanelRight, Search, Settings, SquarePen, Pin} from "lucide-react"
+import {ChevronsDownUp, PanelRight, Search, Settings, SquarePen, Pin, PinOff, PanelLeftClose, PanelLeftOpen} from "lucide-react"
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/shared/ui/primitives/tooltip"
 import {setupSplitResize} from "@/shared/lib/split-resize"
 import {LayoutRoot, type LayoutRootProps} from "@/app/pane-layout/components/layout-root"
@@ -41,12 +41,14 @@ type RefreshResult = "updated" | "pending" | "failed" | "cancelled"
 interface WindowChromeProps {
   ready: boolean
   sidebarExpanded?: boolean
+  compactSidebar?: boolean
   canDockSidebar?: boolean
   navigationScrollTop?: () => number
   conversationList?: HTMLElement
   conversationPopoverOpen?: boolean
   changeConversationPopover?: (open: boolean) => void
-  toggleSidebar?: () => void
+  setSidebarMode?: (mode: SidebarMode) => void
+  canCompactSidebar?: boolean
   toolbarPosition?: ToolbarPosition | null
   saveToolbarPosition?: (position: ToolbarPosition) => void
   railStyle?: React.CSSProperties
@@ -145,13 +147,13 @@ function WindowChrome(props: WindowChromeProps) {
   const latest = useRef(props)
   latest.current = props
   useLayoutEffect(() => {
-    if (props.sidebarExpanded || !toolbar.current || !drag.current) return
+    if (props.sidebarExpanded || props.compactSidebar || !toolbar.current || !drag.current) return
     return setupFloatingToolbar(toolbar.current,drag.current,props.toolbarPosition ?? null,
       p => latest.current.saveToolbarPosition?.(p),() => latest.current.changeConversationPopover?.(false))
-  },[props.sidebarExpanded,props.toolbarPosition])
+  },[props.sidebarExpanded,props.compactSidebar,props.toolbarPosition])
   const dismiss = () => props.changeConversationPopover?.(false)
   const unread = props.assistantUnreadCount ?? 0
-  const assistant = uiText("Nitra 助手")
+  const assistant = uiText("Bot")
   const assistantLabel = unread > 0 ? `${assistant} · ${uiText("{0} 条未读", unread)}` : assistant
   const settingsActive = props.activeView === "settings"
   const settingsLabel = uiText("设置")
@@ -175,7 +177,35 @@ function WindowChrome(props: WindowChromeProps) {
   const floating = !props.sidebarExpanded
   const local = !!props.openRunResource && props.environment === "local"
   const tooltipSide = floating ? "right" : "bottom"
-  const functions = <FunctionsSlot side={tooltipSide} align="start" ready={props.ready} navigate={view => { dismiss(); props.navigate(view) }} activeView={props.activeView} activeTaskCount={props.activeTaskCount} />
+  const mode = props.sidebarExpanded ? "docked" : props.compactSidebar ? "compact" : "floating"
+  const ModeIcon = floating ? PanelLeftOpen : PanelLeftClose
+  const floatLabel = mode === "floating" ? uiText("固定到左侧") : uiText("切换为悬浮工具栏")
+  const modeLabel = floating ? uiText("展开侧栏") : uiText("收起侧栏")
+  const selectMode = (next: SidebarMode) => props.setSidebarMode?.(next)
+  const floatButton = <Tooltip>
+    <TooltipTrigger asChild>
+      <button type="button" className="window-utility-button sidebar-float-button" aria-label={floatLabel} disabled={mode === "floating" && props.canCompactSidebar === false}
+        onClick={() => selectMode(mode === "floating" ? "compact" : "floating")}>
+        {mode === "floating" ? <Pin aria-hidden="true" /> : <PinOff aria-hidden="true" />}
+      </button>
+    </TooltipTrigger>
+    <TooltipContent side={floating ? "right" : "top"} className="window-header-tooltip">
+      {floatLabel}{mode !== "floating" && (modifier === "⌘" ? " · ⌘⇧B" : " · Ctrl+Shift+B")}
+    </TooltipContent>
+  </Tooltip>
+  const modeButton = <Tooltip>
+    <TooltipTrigger asChild>
+      <button type="button" className="window-utility-button sidebar-mode-button" aria-label={modeLabel}
+        aria-haspopup="menu" disabled={floating ? props.canDockSidebar === false : props.canCompactSidebar === false}
+        onClick={() => selectMode(floating ? "docked" : "compact")}>
+        <ModeIcon aria-hidden="true" />
+      </button>
+    </TooltipTrigger>
+    <TooltipContent side={floating ? "right" : "top"} className="window-header-tooltip">
+      {modeLabel} · {modifier}B · {uiText("右键切换侧栏模式")}
+    </TooltipContent>
+  </Tooltip>
+  const functions = <FunctionsSlot sidebarMode={mode} setSidebarMode={selectMode} canDock={props.canDockSidebar} canCompact={props.canCompactSidebar} side={tooltipSide} align="start" ready={props.ready} navigate={view => { dismiss(); props.navigate(view) }} activeView={props.activeView} activeTaskCount={props.activeTaskCount} />
   const actions = <div className="window-conversation-actions" role="group" aria-label={uiText("快捷操作")}>
     {props.search && <Tooltip>
       <TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={searchLabel} aria-controls={floating ? "globalSearch" : undefined}
@@ -207,15 +237,18 @@ function WindowChrome(props: WindowChromeProps) {
   const usage = <AgentUsage load={loadSidebarNavigation} side={tooltipSide} align="start" key={JSON.stringify([props.environment, props.activeView])} environment={props.environment || "local"} expanded={!!props.sidebarExpanded} />
   const run = props.openRunResource && local && <RunDock side={tooltipSide} open={snapshot => { dismiss(); props.openRunResource?.(snapshot) }} target={props.runTarget} />
   return <TooltipProvider delayDuration={450}>
-    {floating ? <div ref={toolbar} role="group" aria-label={uiText("悬浮工具栏")} className="window-header-row floating-toolbar" data-no-window-drag="" style={props.railStyle}
+    {floating ? <div key="toolbar" ref={toolbar} role="group" aria-label={props.compactSidebar ? uiText("导航") : uiText("悬浮工具栏")} className="window-header-row floating-toolbar" data-no-window-drag="" style={props.railStyle}
       onClickCapture={event => { if ((event.target as Element).closest(".floating-toolbar") && !(event.target as Element).closest(".window-conversations-trigger")) dismiss() }}>
-      <div ref={drag} className="floating-toolbar-drag" data-no-window-drag="" />
-      <div className="floating-toolbar-group">{functions}{actions}
-        <ConversationSlot list={props.conversationList} getScrollTop={props.navigationScrollTop} open={!!props.conversationPopoverOpen} change={props.changeConversationPopover || (() => {})} />
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The drag handle duplicates the keyboard-accessible Pin button on double-click. */}
+      {!props.compactSidebar && <div ref={drag} onDoubleClick={() => props.canCompactSidebar && selectMode("compact")} className="floating-toolbar-drag" data-no-window-drag="" />}
+      <div className="toolbar-actions-scroll">
+        <div className="floating-toolbar-group">{functions}{actions}
+          <ConversationSlot list={props.conversationList} getScrollTop={props.navigationScrollTop} open={!!props.conversationPopoverOpen} change={props.changeConversationPopover || (() => {})} />
+        </div>
+        <div className="floating-toolbar-group">{run}{assistantButton}</div>
+        <div className="floating-toolbar-group toolbar-utilities">{usage}<Tooltip><TooltipTrigger asChild>{settingsButton}</TooltipTrigger><TooltipContent side="right" className="window-header-tooltip">{settingsLabel}</TooltipContent></Tooltip></div>
+        <div className="floating-toolbar-group">{floatButton}{modeButton}</div>
       </div>
-      <div className="floating-toolbar-group">{assistantButton}{run}</div>
-      <div className="floating-toolbar-group">{usage}<Tooltip><TooltipTrigger asChild>{settingsButton}</TooltipTrigger><TooltipContent side="right" className="window-header-tooltip">{settingsLabel}</TooltipContent></Tooltip></div>
-      <div className="floating-toolbar-group"><Tooltip><TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={uiText("固定到左侧")} disabled={props.canDockSidebar === false} onClick={props.toggleSidebar}><Pin aria-hidden="true" /></button></TooltipTrigger><TooltipContent side="right" className="window-header-tooltip">{uiText("固定到左侧")} · {modifier}B</TooltipContent></Tooltip></div>
     </div> : <div role="group" aria-label={uiText("主导航")} className="window-header-row">
       <div className="window-header-leading">{functions}{run}{actions}
         <nav className="window-destinations" aria-label={uiText("主导航")}>
@@ -223,7 +256,7 @@ function WindowChrome(props: WindowChromeProps) {
           {props.canCollapseGroups && props.collapseAllGroups && <Tooltip><TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={uiText("全部收起")} onClick={props.collapseAllGroups}><ChevronsDownUp aria-hidden="true" /></button></TooltipTrigger><TooltipContent side="bottom" className="window-header-tooltip">{uiText("全部收起")}</TooltipContent></Tooltip>}
         </nav>
       </div>
-      <div className="window-sidebar-footer">{settingsButton}{companionButton}{usage}</div>
+      <div className="window-sidebar-footer">{settingsButton}{companionButton}{usage}{floatButton}{modeButton}</div>
     </div>}
   </TooltipProvider>
 }

@@ -262,6 +262,7 @@ test("SplitContainer resizes both panes during a drag and supports keyboard resi
           onClose: () => {},
           onFocus: () => {},
           onResizeStart: splitId => {
+            assert.equal(host.hasAttribute("data-split-resizing"), false, "measure readers before applying drag styles")
             store.setResizingSplit(splitId)
             render()
           },

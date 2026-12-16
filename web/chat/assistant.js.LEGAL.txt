@@ -108,8 +108,8 @@ lucide-react/dist/esm/icons/file-cog.mjs:
 lucide-react/dist/esm/icons/file-image.mjs:
 lucide-react/dist/esm/icons/file-pen-line.mjs:
 lucide-react/dist/esm/icons/file-text.mjs:
-lucide-react/dist/esm/icons/files.mjs:
 lucide-react/dist/esm/icons/file.mjs:
+lucide-react/dist/esm/icons/folder-git-2.mjs:
 lucide-react/dist/esm/icons/folder-open.mjs:
 lucide-react/dist/esm/icons/folder-search.mjs:
 lucide-react/dist/esm/icons/folder.mjs:
@@ -121,7 +121,6 @@ lucide-react/dist/esm/icons/image-off.mjs:
 lucide-react/dist/esm/icons/image.mjs:
 lucide-react/dist/esm/icons/info.mjs:
 lucide-react/dist/esm/icons/list-todo.mjs:
-lucide-react/dist/esm/icons/list-tree.mjs:
 lucide-react/dist/esm/icons/loader-circle.mjs:
 lucide-react/dist/esm/icons/loader.mjs:
 lucide-react/dist/esm/icons/lock-keyhole.mjs:

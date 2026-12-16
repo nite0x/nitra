@@ -71,7 +71,7 @@ The Git panel supports fetching branches, branch creation and switching, fast-fo
 
 Switching branches and pulling require the relevant working-directory checks to pass. A branch checked out by another worktree cannot be checked out again. A divergent branch is not silently force-updated. Shared directories can affect several conversations. Confirm the shared-directory warning when switching branches and stop any active runs using the directory first.
 
-Change previews cover working-tree changes, untracked files and staged changes. They are read-only and subject to size and file-type limits: HTML reports can be up to 10 MiB, other untracked text files up to 512 KiB, and Git diffs up to 256 KiB. HTML previews show static content and embedded images. On a local Mac, use the file toolbar to reveal the selected file in Finder or open it with the default application even if the preview fails. Use an editor for larger or binary files.
+Change previews cover working-tree changes, untracked files and staged changes. They are read-only and subject to size and file-type limits: UTF-8 text files (including HTML reports, Markdown, source code and logs) and supported images can be up to 10 MiB each. Git diffs are truncated at 256 KiB. HTML previews show static content and embedded images. On a local Mac, use the file toolbar to reveal the selected file in Finder or open it with the default application even if the preview fails. Use an editor for larger or binary files.
 
 Project actions open the selected working directory in a terminal, VS Code or IntelliJ IDEA. Install the tool first. On Windows, WSL editor actions use the appropriate WSL path. An unavailable directory reports an error.
 

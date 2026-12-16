@@ -178,7 +178,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
 
   return (
     <ThreadPrimitive.Root
-      className="aui-root aui-thread-root @container flex h-full flex-col"
+      className="aui-root aui-thread-root flex h-full flex-col"
       style={{
         ["--thread-max-width" as string]: "var(--conversation-content-width, 820px)",
         ["--composer-bg" as string]:

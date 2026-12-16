@@ -1,15 +1,15 @@
 import assert from "node:assert/strict"
 import {test} from "node:test"
-import {SIDEBAR_STORAGE_KEY, effectiveSidebarMode, sidebarPreview, fitToolbar, readSidebarLayout, snapToolbar, toolbarTarget} from "../frontend/app/shell/sidebar-layout"
+import {SIDEBAR_STORAGE_KEY, effectiveSidebarMode, sidebarDragWidth, fitToolbar, readSidebarLayout, snapToolbar, toolbarTarget} from "../frontend/app/shell/sidebar-layout"
 
 const storage = (initial: Record<string,string> = {}) => {
   const values = new Map(Object.entries(initial))
   return {getItem:(key:string) => values.get(key) ?? null,setItem:(key:string,value:string) => {values.set(key,value)},removeItem:(key:string) => {values.delete(key)}}
 }
-test("only leftward targets below 150 switch to floating; rightward drag stops at 360", () => {
-  for (const raw of [0,100,149]) assert.deepEqual(sidebarPreview(raw,360),{width:220,floating:true})
-  for (const raw of [150,180,219,220,260,360,400,900]) assert.deepEqual(sidebarPreview(raw,360),{width:Math.max(220,Math.min(raw,360)),floating:false})
-  assert.deepEqual(sidebarPreview(800,280),{width:280,floating:false})
+test("only leftward targets below 150 switch to compact; rightward drag stops at 360", () => {
+  for (const raw of [0,100,149]) assert.equal(sidebarDragWidth(raw,360),68)
+  for (const raw of [150,180,219,220,260,360,400,900]) assert.equal(sidebarDragWidth(raw,360),Math.max(220,Math.min(raw,360)))
+  assert.equal(sidebarDragWidth(800,280),280)
 })
 test("layout migration changes preferences only and never restores a list window", () => {
   for (const [legacy,mode] of [["expanded","docked"],["collapsed","floating"],["floating","floating"]] as const) {
@@ -31,8 +31,10 @@ test("toolbar stays in resized windows and clears macOS window controls", () => 
   assert.deepEqual(fitToolbar({x:400,y:900},{width:520,height:700},440,true),{x:400,y:252})
 })
 
-test("narrow windows use the same floating mode without a reserved rail", () => {
-  assert.equal(effectiveSidebarMode("docked",219),"floating")
+test("narrow windows step down through compact to floating", () => {
+  assert.equal(effectiveSidebarMode("docked",219),"compact")
+  assert.equal(effectiveSidebarMode("compact",67),"floating")
+  assert.equal(effectiveSidebarMode("compact",68),"compact")
   assert.equal(effectiveSidebarMode("docked",220),"docked")
   assert.equal(effectiveSidebarMode("floating",900),"floating")
 })
@@ -58,4 +60,18 @@ test("six pointer zones persist independently of window and toolbar size", () =>
   assert.equal(snapToolbar({x:597,y:630},viewport,"bottom-right"),"bottom-right")
   const invalid = {mode:"floating",toolbarPosition:{x:5,y:6,anchor:"rail"}}
   assert.deepEqual(readSidebarLayout(storage({[SIDEBAR_STORAGE_KEY]:JSON.stringify(invalid)})).toolbarPosition,{x:5,y:6})
+})
+
+test("compact drag restores the saved width or resizes directly beyond 220", () => {
+  assert.equal(sidebarDragWidth(140,360,310),68)
+  assert.equal(sidebarDragWidth(150,360,310),310)
+  assert.equal(sidebarDragWidth(270,360,310),270)
+  assert.equal(sidebarDragWidth(190,250,310),250)
+})
+
+test("all three preferences and the return mode survive reload", () => {
+  for (const mode of ["compact","docked","floating"]) {
+    const saved = {mode,lastFixed:"docked",dockedWidth:320,toolbarPosition:null}
+    assert.deepEqual(readSidebarLayout(storage({[SIDEBAR_STORAGE_KEY]:JSON.stringify(saved)})),saved)
+  }
 })

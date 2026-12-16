@@ -1,6 +1,6 @@
 // Avoid laying out distant Markdown tables and code blocks at every drag
 // position. Keep their measured border boxes in the normal scrolling flow.
-export function holdOffscreenMessages(viewport: HTMLElement, nodes: readonly HTMLElement[]) {
+export function holdOffscreenMessages(viewport: HTMLElement, nodes: readonly HTMLElement[], heights?: WeakMap<Element, number>) {
   const win = viewport.ownerDocument.defaultView
   if (!win || nodes.length < 20 || typeof IntersectionObserver === "undefined") return
   const margin = Math.min(160, viewport.clientHeight / 3)
@@ -25,11 +25,26 @@ export function holdOffscreenMessages(viewport: HTMLElement, nodes: readonly HTM
     const selection = viewport.ownerDocument.getSelection()
     const ranges = selection && !selection.isCollapsed ? Array.from({length: selection.rangeCount}, (_, i) => selection.getRangeAt(i)) : []
     const sizes = new Map<HTMLElement, number>()
-    for (const node of nodes) {
-      if (held.has(node)) continue
-      const r = node.getBoundingClientRect()
-      if (ranges.some(range => range.intersectsNode(node))) continue
-      if (r.height && (r.bottom < box.top - margin || r.top > box.bottom + margin) && !node.contains(viewport.ownerDocument.activeElement)) sizes.set(node, r.height)
+    // Message roots are ordered. Only probe the overscan boundaries and
+    // rows without a measured size, leaving skipped content out of layout.
+    const boundary = (edge: number, side: "top" | "bottom") => {
+      let lo = 0, hi = nodes.length
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1
+        if (nodes[mid].getBoundingClientRect()[side] <= edge) lo = mid + 1
+        else hi = mid
+      }
+      return lo
+    }
+    const first = boundary(box.top - margin, "bottom")
+    const end = boundary(box.bottom + margin, "top")
+    const focused = viewport.ownerDocument.activeElement
+    for (let i = 0; i < nodes.length; i++) {
+      if (i >= first && i < end) continue
+      const node = nodes[i]
+      if (held.has(node) || node.contains(focused) || ranges.some(range => range.intersectsNode(node))) continue
+      const height = heights?.get(node) || node.getBoundingClientRect().height
+      if (height) sizes.set(node, height)
     }
     // Finish all geometry reads before changing styles.
     for (const [node, height] of sizes) {
@@ -62,11 +77,12 @@ export function holdOffscreenMessages(viewport: HTMLElement, nodes: readonly HTM
     pause()
     const batch = () => {
       timer = undefined
+      const deadline = win.performance.now() + 4
       let count = 0
       for (const node of held.keys()) {
         observer.unobserve(node)
         release(node)
-        if (++count === 8) break
+        if (++count === 8 || win.performance.now() >= deadline) break
       }
       if (held.size) timer = win.setTimeout(batch, 16)
       else { observer.disconnect(); done() }

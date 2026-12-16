@@ -1,3 +1,4 @@
+import {splitConversation} from '../fixtures/split-conversation.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -7,7 +8,7 @@ import codexFixture from '../fixtures/desktop-codex.cjs';
 import {chromium,expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
-for (const platform of ['browser','macos','windows']) test(`${platform} docked sidebar and floating toolbar retain the same list, readers and drafts`, {timeout:90000}, async t => {
+for (const platform of ['browser','macos','windows']) test(`${platform} docked sidebar and compact toolbar retain the same list, readers and drafts`, {timeout:90000}, async t => {
   const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
   t.after(() => app.close());
   const browser=await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
@@ -23,19 +24,56 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(app.url);
   const nav=page.locator('#workspaceSharedList');
+  await expect(page.locator('.window-destinations [data-view=assistant] .window-nav-label')).toHaveText('Bot');
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy','false');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const reader=page.locator('[data-panel=conversation]:visible');
   const editor=reader.locator('textarea.aui-composer-input');
   const checkHeaderAlignment=async () => {
     const sidebarIcon=await page.locator('.window-header-leading .window-utility-button svg').first().boundingBox();
-    const paneIcon=await reader.locator('.chat-panel-actions > button svg').first().boundingBox();
+    const paneIcon=await reader.locator('.chat-panel-actions > .chat-workspace-context > summary svg').first().boundingBox();
     assert(sidebarIcon && paneIcon);
-    assert.equal(sidebarIcon.y+sidebarIcon.height/2,25,'Sidebar controls include the canvas inset and panel border');
-    assert.equal(paneIcon.y+paneIcon.height/2,25,'Conversation actions share the sidebar center line');
+    assert.equal(sidebarIcon.y+sidebarIcon.height/2,23,'Sidebar controls include the canvas inset and panel border');
+    assert.equal(paneIcon.y+paneIcon.height/2,23,'Conversation actions share the sidebar center line');
   };
   await checkHeaderAlignment();
-  await editor.fill('Retain this sidebar draft');
+  await editor.fill('Retain this sidebar ');
+  await editor.press('End');
+  await page.locator('.window-functions').hover();
+  const projectItem=page.locator('.window-functions-menu [data-view=projects]');
+  await projectItem.hover();
+  await expect(editor).toBeFocused();
+  await page.mouse.move(700,500);
+  await expect(projectItem).toBeHidden();
+  await page.keyboard.type('draft');
+  await expect(editor).toHaveValue('Retain this sidebar draft');
+
+  const resizeSidebar=async (width,expected) => {
+    await page.setViewportSize({width,height:900});
+    await expect(page.locator('body')).toHaveAttribute('data-sidebar-mode',expected);
+  };
+  const listPopover=page.locator('.sidebar-conversation-popover');
+  await resizeSidebar(480,'compact');
+  await page.locator('.window-conversations-trigger').click();
+  const sessionRow=listPopover.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first();
+  await expect(sessionRow).toBeVisible();
+  const openList=await listPopover.elementHandle();
+  for (const [width,expected] of [[400,'floating'],[480,'compact']]) {
+    await resizeSidebar(width,expected);
+    await expect(page.locator('.floating-toolbar-drag')).toHaveCount(expected==='floating'?1:0);
+    await expect(sessionRow).toBeVisible();
+    assert.ok(await openList.evaluate(node=>node.isConnected),'keep the open list mounted across toolbar modes');
+  }
+  await resizeSidebar(1440,'docked');
+  await expect(listPopover).toBeHidden();
+  await expect(nav).toBeVisible();
+  await editor.focus();
+  await resizeSidebar(480,'compact');
+  await expect(page.locator('.window-conversations-trigger')).toHaveAttribute('aria-expanded','false');
+  await expect(nav).toBeHidden();
+  await expect(editor).toBeFocused();
+  await resizeSidebar(1440,'docked');
+  await expect(nav).toBeVisible();
   const retained=await editor.elementHandle();
   const screenshots=async name => {
     if (!process.env.NITRA_SCREENSHOTS || platform!=='macos') return;
@@ -43,8 +81,35 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
     await page.screenshot({animations:'disabled',path:path.join(process.env.NITRA_SCREENSHOTS,name+'.png')});
   };
   await screenshots('01-docked');
+  // Sample the actual transition without depending on host frame timing.
+  await page.locator('#workspacePages').evaluate(async stage=>{
+    const toggle=()=>document.querySelector('.sidebar-mode-button').click();
+    const edge=document.querySelector('.workspace-shared-list-resize');
+    const sample=ms=>{
+      const [animation]=edge.getAnimations();
+      animation.pause();
+      animation.currentTime=ms;
+      const {width,right}=stage.getBoundingClientRect();
+      if(Math.abs(width-stage.clientWidth)>1 || getComputedStyle(stage).transform!=='none')
+        throw Error('The transition should never stretch the conversation text');
+      const offset=new DOMMatrixReadOnly(getComputedStyle(edge).transform).m41;
+      return {left:stage.offsetLeft+offset,right,width:stage.clientWidth};
+    };
+    toggle();
+    const start=sample(0), midway=sample(45);
+    if(start.width!==midway.width || midway.left>=start.left || midway.left<=68)
+      throw Error('Collapse should move the edge without reflowing the reader');
+    toggle();
+    const reverse=sample(0), expanding=sample(45);
+    if(Math.abs(reverse.left-midway.left)>1 || expanding.left<=reverse.left ||
+       reverse.width!==expanding.width || Math.abs(expanding.right-start.right)>1)
+      throw Error('Reversing should continue from the visible edge and keep the right edge fixed');
+    edge.getAnimations()[0].finish();
+    await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().duration===180).map(a=>a.finished));
+  });
   const splitter=page.locator('.workspace-shared-list-resize');
   const dragWidth=async (target,release=true) => {
+    await splitter.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     const box=await splitter.boundingBox();
     await page.mouse.move(box.x+box.width/2,450); await page.mouse.down();
     await page.mouse.move(target,450,{steps:10});
@@ -54,26 +119,58 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await expect(page.locator('body')).toHaveAttribute('data-sidebar-mode','docked');
   await expect(nav).toHaveCSS('width','360px');
   await dragWidth(110,false);
+  await expect(page.locator('body')).toHaveAttribute('data-sidebar-mode','compact');
+  await expect(nav).toBeHidden();
+  await expect(page.locator('.floating-toolbar')).toHaveCSS('width','60px');
+  await page.mouse.move(286,450);
   await expect(nav).toBeVisible();
-  await expect(splitter).toHaveAttribute('data-floating-preview','');
+  await page.mouse.move(110,450);
+  await expect(nav).toBeHidden();
   await page.keyboard.press('Escape'); await page.mouse.up();
   await expect(nav).toHaveCSS('width','360px');
   await dragWidth(110);
   const toolbar=page.locator('.floating-toolbar');
   await expect(toolbar).toBeVisible();
-  await expect(toolbar).toHaveCSS('width','52px');
+  await expect(toolbar).toHaveCSS('width','60px');
   await expect(nav).toBeHidden();
-  await expect(splitter).toBeHidden();
-  assert.equal((await page.locator('#workspacePages').boundingBox()).x,0);
-  assert((await toolbar.boundingBox()).height<600);
-  await expect.poll(async()=>{const box=await toolbar.boundingBox();return Math.abs(box.y+box.height/2-450)}).toBeLessThanOrEqual(1);
-  await screenshots('02-floating');
+  await expect(splitter).toBeVisible();
+  await expect.poll(async () => (await page.locator('#workspacePages').boundingBox()).x).toBe(68);
+  await expect.poll(()=>toolbar.boundingBox()).toEqual({x:4,y:4,width:60,height:892});
+  await expect(toolbar).toHaveCSS('border-radius','10px');
+  await expect(reader).toHaveCSS('border-radius','10px');
+  await expect(toolbar).toHaveCSS('box-shadow','none');
+  const header=reader.locator('.chat-panel-header');
+  assert.equal((await header.boundingBox()).x,69);
+  assert.equal((await header.boundingBox()).y,5);
+  assert.equal(await reader.evaluate(el=>el.hasAttribute('data-traffic-lights')),false);
+  if (platform==='macos') {
+    const actions=toolbar.locator('.toolbar-actions-scroll');
+    assert.equal((await actions.boundingBox()).y,41);
+  }
+  const checkToolbar=async () => {
+    const buttons=toolbar.locator('.window-utility-button');
+    await expect(buttons).toHaveCount(10);
+    await expect(buttons.nth(4)).toHaveClass(/rc-dock/);
+    await expect(buttons.nth(5)).toHaveAttribute('data-view','assistant');
+    await expect(buttons.nth(8)).toHaveClass(/sidebar-float-button/);
+    await expect(buttons.last()).toHaveAttribute('aria-label','展开侧栏');
+    await expect(buttons.last()).toHaveCSS('border-radius','8px');
+    await toolbar.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+    const boxes=await buttons.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()));
+    boxes.forEach(({width,height,y},i)=>{
+      assert.deepEqual([width,height],[36,36]);
+      if(i && i!==6) assert.equal(y-boxes[i-1].y,[4,8].includes(i)?48:40);
+    });
+  };
+  await checkToolbar();
+  await screenshots('02-compact');
   const trigger=page.getByRole('button',{name:'对话列表',exact:true});
   await trigger.click();
   const popover=page.locator('.sidebar-conversation-popover');
   await expect(popover).toBeVisible();
   await expect(nav).toHaveCount(1);
   await expect(nav).toBeVisible();
+  await expect(popover).toHaveCSS('border-radius','10px');
   assert((await popover.boundingBox()).height<=630);
   await screenshots('03-conversation-popover');
   const group=nav.locator('.session-collection-toggle').first();
@@ -115,7 +212,68 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await expect(page.locator('#sidebarTestDialog')).toBeVisible(); await expect(popover).toBeVisible();
   await page.getByRole('button',{name:'Cancel rename'}).click(); await expect(popover).toBeVisible();
   await page.keyboard.press('Escape');
-  // Move only the toolbar, dismiss the list, and flip the list near the right edge.
+  await page.reload();
+  await expect(toolbar).toBeVisible(); await expect(nav).toBeHidden();
+  await expect(toolbar).toHaveCSS('width','60px');
+  const modeButton=page.locator('.sidebar-mode-button');
+  const mode=expected=>expect(page.locator('body')).toHaveAttribute('data-sidebar-mode',expected);
+  const mod=await page.evaluate(()=>navigator.platform.startsWith('Mac')?'Meta':'Control');
+  await dragWidth(185,false);
+  await mode('docked');
+  await expect(nav).toHaveCSS('width','360px');
+  await page.mouse.move(100,450);
+  await mode('compact');
+  await page.mouse.move(280,450);
+  await mode('docked');
+  await page.keyboard.press('Escape'); await page.mouse.up();
+  await mode('compact');
+  await dragWidth(185);
+  await mode('docked'); await expect(nav).toHaveCSS('width','360px');
+  const floatButton=page.getByRole('button',{name:'切换为悬浮工具栏',exact:true});
+  await floatButton.click(); await mode('floating');
+  await expect(floatButton).toHaveCount(0);
+  await checkToolbar();
+  await modeButton.click(); await mode('docked');
+  const pin=page.getByRole('button',{name:'固定到左侧',exact:true});
+  await floatButton.click(); await mode('floating');
+  await pin.click(); await mode('compact');
+  await floatButton.click(); await mode('floating');
+  await pin.click(); await mode('compact');
+  await modeButton.click({button:'right'});
+  await page.getByRole('menuitemradio',{name:/悬浮工具栏/}).click();
+  await mode('floating');
+  await page.locator('.floating-toolbar-drag').dblclick(); await mode('compact');
+  await modeButton.click();
+  await mode('docked');
+  await splitter.focus();
+  await page.keyboard.press(mod+'+Shift+b'); await mode('floating');
+  await page.reload(); await mode('floating');
+  await toolbar.click({position:{x:3,y:100}});
+  await page.keyboard.press(mod+'+Shift+b'); await mode('docked');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await splitter.focus(); await page.keyboard.press(mod+'+b'); await mode('compact');
+  assert.equal(await page.locator('#workspacePages').evaluate(el=>el.getAnimations().length),0);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.keyboard.press(mod+'+Shift+b'); await mode('floating');
+  await pin.click(); await mode('compact');
+  await modeButton.click();
+  await expect(nav).toBeVisible(); await expect(nav).toHaveCSS('width','360px');
+  await expect(toolbar).toHaveCount(0);
+  await expect(editor).toHaveValue('Retain this sidebar draft');
+  await checkHeaderAlignment();
+  await splitConversation(reader);
+  await expect(page.locator('[data-panel=conversation]:visible')).toHaveCount(2);
+  await splitter.dblclick();
+  await expect(toolbar).toHaveCSS('width','60px');
+  await expect.poll(()=>reader.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).paddingLeft).sort())).toEqual(['0px','0px']);
+  await screenshots('05-split-compact');
+  await splitConversation(reader.first(), '向下分屏');
+  await expect(reader).toHaveCount(3);
+  await expect.poll(()=>reader.evaluateAll(nodes=>nodes.filter(el=>el.getBoundingClientRect().left===68).length)).toBe(2);
+  await screenshots('06-stacked-compact');
+  await page.setViewportSize({width:540,height:900});
+  await expect(toolbar).toHaveCSS('width','52px');
+  await expect(toolbar).toHaveCSS('box-shadow','none');
   await trigger.click();
   const handle=page.locator('.floating-toolbar-drag');
   const dragToolbar=async (x,y,cancel=false) => {
@@ -139,7 +297,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   };
   for (const side of ['left','right']) {
     for (const [band,y] of [['top',100],['bottom',810],['middle',450]]) {
-      await dragToolbar(side==='left'?180:1260,y);
+      await dragToolbar(side==='left'?100:480,y);
       await expect(popover).toBeHidden();
       await checkAnchor(side,band);
     }
@@ -151,20 +309,9 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await trigger.click(); await expect(popover).toHaveAttribute('data-side','left');
   await screenshots('04-popover-left');
   await page.keyboard.press('Escape');
-  await page.reload();
-  await expect(toolbar).toBeVisible(); await expect(nav).toBeHidden();
-  await checkAnchor('right','middle');
-  await page.getByRole('button',{name:'固定到左侧',exact:true}).click();
-  await expect(nav).toBeVisible(); await expect(nav).toHaveCSS('width','360px');
-  await expect(toolbar).toHaveCount(0);
-  await expect(editor).toHaveValue('Retain this sidebar draft');
-  await checkHeaderAlignment();
-  await reader.locator('[data-pane-action=split-right]').click();
-  await expect(page.locator('[data-panel=conversation]:visible')).toHaveCount(2);
-  await splitter.dblclick();
-  await screenshots('05-split-floating');
   await page.setViewportSize({width:540,height:700});
   await checkAnchor('right','middle');
+  await expect(toolbar).toHaveCSS('width','52px');
   await expect.poll(async()=>{const box=await toolbar.boundingBox();return box.x+box.width}).toBeLessThanOrEqual(532);
   await page.evaluate(()=>window.NitraTheme.apply('dark'));
   await trigger.click(); await expect(popover).toBeVisible();
@@ -183,13 +330,14 @@ test('panel overrides preserve nested gutters, active leaf and composer identity
   const input = leaves.first().locator('textarea.aui-composer-input');
   await input.fill('Retained draft');
   const original = await input.elementHandle();
-  await leaves.first().locator('[data-pane-action=split-right]').click();
-  await leaves.first().locator('.pane-split-directions').click();
-  await page.getByRole('menuitem',{name:'向下分屏'}).click();
+  await expect(leaves.locator('.pane-split-control, [aria-label="文件"], [aria-label="关闭面板"]')).toHaveCount(0);
+  await splitConversation(leaves.first());
+  await expect(leaves.first().getByRole('button',{name:'关闭面板'})).toBeVisible();
+  await splitConversation(leaves.first(), '向下分屏');
   await expect(leaves).toHaveCount(3);
   await expect(page.locator('[data-panel-active]:visible')).toHaveCount(1);
   const sidebar = page.locator('[data-panel=sidebar]');
-  await expect(sidebar).toHaveCSS('border-radius','14px');
+  await expect(sidebar).toHaveCSS('border-radius','10px');
   const checkGap = async gap => {
     const [left,right,bottom] = await leaves.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect())
       .sort((a,b) => a.y-b.y || a.x-b.x));
@@ -200,7 +348,7 @@ test('panel overrides preserve nested gutters, active leaf and composer identity
     assert.equal(bottom.x,left.x);
     assert.equal(bottom.bottom,right.bottom);
   };
-  await checkGap(6);
+  await checkGap(4);
   await page.evaluate(() => {
     const style = document.documentElement.style;
     style.setProperty('--sidebar-panel-radius','0px');

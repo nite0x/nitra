@@ -41,6 +41,13 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await expect(page.locator('.window-sidebar-toggle')).toHaveCount(0);
   assert.equal((await page.locator('[aria-label="全部收起"]').boundingBox()).x, composeBox.x);
   const before = await nav.boundingBox();
+  await grid.focus();
+  await grid.hover();
+  await expect(menu).toBeVisible();
+  await expect(grid).toBeFocused();
+  await menu.locator('[data-view="projects"]').hover();
+  await page.mouse.move(425,175);
+  await expect(menu).toBeHidden();
   await grid.click();
   await expect(menu.getByRole('menuitem')).toHaveCount(3);
   assert.deepEqual(await nav.boundingBox(), before);
@@ -73,19 +80,18 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   }
   const left = locator => locator.first().evaluate(el => el.getBoundingClientRect().left);
   const start = await left(toggle.locator('.shortcut-badge'));
-  const title = await left(toggle.locator('.session-workspace-name'));
+  const titleStart = start + 4 + 12 + 6;
   assert.equal(await left(list.locator('.session-collection-fallback-icon')), start);
   for (const group of ['project','cloud']) {
     const section = list.locator(`[data-collection="${group}"]`).first();
-    const indent = 8;
-    assert.equal(await left(section.locator('.session-browser-item-agent')), start + indent);
-    assert.equal(await left(section.locator('.session-browser-item-title')), title + indent);
+    assert.equal(await left(section.locator('.session-browser-item-heading')), start + 4);
+    assert.equal(await left(section.locator('.session-browser-item-title')), titleStart);
     if (group === 'project') {
       const more = section.locator('.session-workspace-preview button').first();
-      assert.equal(await more.evaluate(el => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)), title + indent);
+      assert.equal(await more.evaluate(el => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)), titleStart);
     }
   }
-  await page.setViewportSize({width:1440,height:500});
+  await page.setViewportSize({width:1100,height:500});
   const projectRow = project.locator('.session-browser-item').first();
   await expect(list.locator('[data-conversation-session="'+app.sessions[0].id+'"]')).toHaveCount(1);
   await projectRow.evaluate(row => row.scrollIntoView({block:'center'}));
@@ -93,8 +99,17 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await projectRow.click();
   await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
   await expect(projectRow).toBeInViewport();
+  const title = projectRow.locator('.session-browser-item-title');
+  await expect(title).toHaveAttribute('title', sessions[0].name);
+  await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+  assert.equal(await projectRow.evaluate(row => getComputedStyle(row).paddingRight), '4px');
   assert.equal(await list.evaluate(node => node.scrollTop), top);
   await page.setViewportSize({width:1440,height:1000});
+  const assistant = page.locator('.window-destinations [data-view="assistant"]');
+  await assistant.click();
+  await page.mouse.move(500,300);
+  await expect(assistant).toHaveAttribute('aria-current','page');
+  await expect(assistant).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await page.getByRole('button', {name:'新建对话',exact:true}).click();
   await expect(page.locator('.workspace-page:visible').locator('.conversation-creation-setup')).toBeVisible();
   await projectRow.click();

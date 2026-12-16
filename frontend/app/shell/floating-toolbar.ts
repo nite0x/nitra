@@ -72,6 +72,10 @@ export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, 
   if (saved && !saved.anchor) save({...placement(),anchor})
   return () => {
     cancel(); observer?.disconnect()
+    // The compact rail reuses this node and gets its geometry from CSS.
+    toolbar.style.removeProperty("left")
+    toolbar.style.removeProperty("top")
+    toolbar.style.removeProperty("max-height")
     handle.removeEventListener("pointerdown",down)
     handle.removeEventListener("pointermove",move)
     handle.removeEventListener("pointerup",up)

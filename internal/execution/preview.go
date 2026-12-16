@@ -12,8 +12,6 @@ import (
 	"unicode/utf8"
 )
 
-const HTMLPreviewLimit = 10 << 20
-
 type FilePreview struct {
 	Path    string `json:"path"`
 	Text    string `json:"text"`
@@ -70,11 +68,9 @@ func ReadFilePreview(ctx context.Context, path string, roots []string) (FilePrev
 	}
 	mime := http.DetectContentType(header[:n])
 	image := mime == "image/png" || mime == "image/jpeg" || mime == "image/gif" || mime == "image/webp"
-	limit, message := int64(TextPreviewLimit), "文本超过 512 KiB，无法预览"
+	limit, message := int64(TextPreviewLimit), "文本超过 10 MiB，无法预览"
 	if image {
 		limit, message = ImageLimit, "图片超过 10 MiB，无法预览"
-	} else if ext := strings.ToLower(filepath.Ext(path)); ext == ".html" || ext == ".htm" {
-		limit, message = HTMLPreviewLimit, "HTML 超过 10 MiB，无法预览"
 	}
 	if info.Size() > limit {
 		return FilePreview{}, fmt.Errorf("%s", message)

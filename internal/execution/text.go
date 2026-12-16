@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-const TextPreviewLimit = 512 << 10
+const TextPreviewLimit = 10 << 20
 
 type TextFile struct {
 	Path string `json:"path"`
@@ -55,7 +55,7 @@ func ReadWorkspaceText(ctx context.Context, path string, roots []string) (TextFi
 		return TextFile{}, fmt.Errorf("仅支持预览普通文本文件")
 	}
 	if info.Size() > TextPreviewLimit {
-		return TextFile{}, fmt.Errorf("文件超过 512 KiB，无法预览")
+		return TextFile{}, fmt.Errorf("文件超过 10 MiB，无法预览")
 	}
 	f, err := os.Open(resolved)
 	if err != nil {
@@ -71,7 +71,7 @@ func ReadWorkspaceText(ctx context.Context, path string, roots []string) (TextFi
 		return TextFile{}, err
 	}
 	if len(raw) > TextPreviewLimit {
-		return TextFile{}, fmt.Errorf("文件超过 512 KiB，无法预览")
+		return TextFile{}, fmt.Errorf("文件超过 10 MiB，无法预览")
 	}
 	if !utf8.Valid(raw) || strings.ContainsRune(string(raw), 0) {
 		return TextFile{}, fmt.Errorf("此文件不是 UTF-8 文本，无法预览")

@@ -46,6 +46,17 @@ test('conversation scrollbars appear independently and fade without reserving sp
   await row(second).click({modifiers:['ControlOrMeta']});
   await expect(frames).toHaveCount(2);
 
+  await page.mouse.move(500, 20);
+  await expect(row(first)).toHaveAttribute('data-parallel-member','true');
+  await expect(row(second)).toHaveAttribute('data-parallel-member','true');
+  const selection = id => row(id).evaluate(node => [
+    getComputedStyle(node).backgroundColor,
+    getComputedStyle(node.querySelector('.session-browser-item-title')).color,
+    getComputedStyle(node.querySelector('.session-browser-item-agent')).opacity,
+  ]);
+  await expect.poll(async () => (await selection(first))[0]).not.toBe('rgba(0, 0, 0, 0)');
+  await expect.poll(async () => JSON.stringify(await selection(first)) === JSON.stringify(await selection(second))).toBe(true);
+
   const checkScroll = async (viewport, bar, delta, inactive, drag = false) => {
     const thumb = bar.locator(':scope > div');
     await expect.poll(() => viewport.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
@@ -450,7 +461,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await expect(inactiveHeader).toHaveCSS('background-image', /^linear-gradient\(/);
   assert.equal(await inactiveHeader.evaluate(header => getComputedStyle(header).getPropertyValue('--conversation-header-tint').trim()), '');
   const initialGradient = await activeHeader.evaluate(header => getComputedStyle(header).backgroundImage);
-  await expect(inactiveHeader).not.toHaveCSS('background-image', initialGradient);
+  // The active panel uses its border and elevation, while headers share a scroll fade.
+  const activePanel = page.locator('.workspace-page:visible[data-focused="true"]');
+  const inactivePanel = page.locator('.workspace-page:visible[data-focused="false"]');
+  await expect(activePanel).toHaveAttribute('data-panel-active','');
+  await expect(inactivePanel).not.toHaveCSS('border-color', await activePanel.evaluate(el => getComputedStyle(el).borderColor));
   const initialTheme = await page.evaluate(() => window.NitraTheme.current());
   await page.evaluate(() => window.NitraTheme.apply('dark'));
   await expect(activeHeader).toHaveCSS('background-image', /^linear-gradient\(/);
@@ -520,7 +535,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
     const fullHeader = {headerGradient:true, headerFades:true, startsAtHeaderTop:true, compensatesForOverlap:true};
     await expect.poll(messageEdge).toEqual(fullHeader);
     await expect(workingDetails).toBeVisible();
-    await expect(filesButton).toBeVisible();
+    await expect(filesButton).toHaveCount(0);
+    await expect(conversationHeader.locator(".pane-split-control")).toHaveCount(0);
     await expect(workingDetails).toHaveText('');
     await workingDetails.press('Enter');
     await expect(workingPopover).toBeVisible();
@@ -544,14 +560,15 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
     assert(toolbar && canvas);
     assert.equal(canvas.y, 0);
     const navigator = page.locator('#workspaceSharedList');
-    if (await page.locator('body').getAttribute('data-sidebar-mode') === 'floating') {
+    const sidebarMode = await page.locator('body').getAttribute('data-sidebar-mode');
+    if (sidebarMode !== 'docked') {
       await expect(page.locator('.floating-toolbar')).toBeVisible();
-      assert.equal(canvas.x,0);
+      assert.equal(canvas.x,sidebarMode === 'compact' ? 68 : 0);
       await expect(page.locator('#workspacePages')).not.toHaveAttribute('inert','');
     } else {
       const card = await navigator.boundingBox();
       assert.equal(toolbar.x,card.x+1);
-      assert.equal(toolbar.y,card.y);
+      assert.equal(toolbar.y,card.y+1);
       assert.equal(canvas.x,card.width);
     }
     await page.locator('.window-functions').click();

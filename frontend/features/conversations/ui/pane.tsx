@@ -1,3 +1,4 @@
+import {Activity} from "react"
 import {createRoot} from "react-dom/client"
 import {createAPIClient} from "@/core/api-client"
 import type {ReadRequest} from "@/core/request-cache"
@@ -117,9 +118,11 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
   const draw = () =>
     root.render(
       <RenderBoundary key={version}>
-        <div className="chat-retained-view">
-          <ChatPanel controller={controller} />
-        </div>
+        <Activity mode={props.active ? "visible" : "hidden"}>
+          <div className="chat-retained-view">
+            <ChatPanel controller={controller} />
+          </div>
+        </Activity>
       </RenderBoundary>,
     )
   function open() {
@@ -331,8 +334,11 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
     ) {
       controller?.dispose()
       open()
+    } else if (changed) {
+      // Activity preserves the composer and message DOM while suspending
+      // subscriptions. Reconnecting already refreshes history and status.
+      draw()
     }
-    if (changed) host.dispatchEvent(new Event("workhub:page-visibility"))
   }
   update(initial)
   queueMicrotask(() => {

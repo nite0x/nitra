@@ -259,7 +259,8 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     assert.equal(navigation.querySelectorAll('button').length, 1);
     assert(controls.querySelector('.window-header-leading .window-functions-slot'));
     const assistant = navigation.querySelector('[data-view="assistant"]');
-    assert.equal(assistant.getAttribute('aria-label'), 'Nitra 助手');
+    assert.equal(assistant.querySelector('.window-nav-label').textContent, 'Bot');
+    assert.equal(assistant.getAttribute('aria-label'), 'Bot');
     assistant.click();
     assert.deepEqual(navigated, ['assistant']);
     const settingsButton = controls.querySelector('.window-sidebar-footer [data-view="settings"]');

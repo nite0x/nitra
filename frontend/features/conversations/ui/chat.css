@@ -11,9 +11,15 @@
   background: var(--reader-canvas, var(--background));
 }
 
+/* Limit size queries to the controls that use them. WebKit otherwise
+   recomputes styles throughout the message history on every resize. */
+.assistant-chat-scope :is(.conversation-surface-header, .aui-thread-viewport-footer, .chat-change-summary),
+.assistant-chat-scope:has(.conversation-start) {
+  container: chat-panel / inline-size;
+}
+
 /* Inline registry styles use these aliases in addition to Tailwind utilities. */
 .assistant-chat-scope {
-  container: chat-panel / inline-size;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);

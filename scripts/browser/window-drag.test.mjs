@@ -1,3 +1,4 @@
+import {splitConversation} from '../fixtures/split-conversation.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -47,7 +48,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const readers = page.locator('.workspace-page:visible');
   await expect(readers).toHaveCount(1);
-  await readers.first().getByRole('button', {name:'分栏',exact:true}).click();
+  await splitConversation(readers.first());
   await expect(readers).toHaveCount(2);
   const newDraftComposer = readers.nth(1).locator('textarea.aui-composer-input');
   await expect(newDraftComposer).toBeVisible();
@@ -104,7 +105,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
     await expect(first.locator('.chat-panel-title')).toHaveCSS('cursor', 'grab');
     await page.mouse.move(title.x + focusHit.position.x, title.y + focusHit.position.y);
     await expect(first.locator('.chat-panel-title')).toHaveCSS('cursor', 'grab');
-    const split = first.getByRole('button', {name:'分栏方向',exact:true});
+    const split = first.getByRole('button', {name:'更多对话操作',exact:true});
     await split.hover();
     await expect(first.locator('[data-workhub-window-drag-hover]')).toHaveCount(0);
     await expect(split).toHaveCSS('cursor', 'pointer');
@@ -205,6 +206,8 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
     await page.keyboard.press(platform === 'macos' ? 'Meta+Alt+h' : 'Control+Alt+h');
     await expect(page.locator('.workhub-drag-hotspots-legend')).toBeVisible();
     await page.reload();
+    await expect(page.locator('.floating-toolbar')).toBeVisible();
+    await page.setViewportSize({width:1440,height:900});
     await expect(page.locator('.workspace-shared-list-resize')).toBeVisible();
     await expect(page.locator('.workhub-drag-hotspots')).toHaveCount(0);
   }
@@ -225,7 +228,7 @@ for (const platform of ['macos', 'windows']) test(`${platform} lower panes never
   await page.locator('#workspaceSharedList').locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const readers = page.locator('.workspace-page:visible');
   await expect(readers).toHaveCount(1);
-  await readers.first().getByRole('button', {name:'分栏',exact:true}).click();
+  await splitConversation(readers.first());
   await expect(readers).toHaveCount(2);
   const newDraftComposer = readers.nth(1).locator('textarea.aui-composer-input');
   await expect(newDraftComposer).toBeVisible();
@@ -235,8 +238,7 @@ for (const platform of ['macos', 'windows']) test(`${platform} lower panes never
   const focusHit = await clickTitleText(first.locator('.chat-panel-title'));
   assert.equal(await page.evaluate(() => window.windowCommands?.filter(command => command === 'plugin:window|start_dragging').length || 0), beforeFocus, 'A click on actual title text never starts native dragging');
   await expect(first).toHaveAttribute('data-workspace-focused', '');
-  await first.getByRole('button', {name:'分栏方向',exact:true}).click();
-  await first.getByRole('menuitem', {name:'向下分屏',exact:true}).click();
+  await splitConversation(first, '向下分屏');
   await expect(readers).toHaveCount(3);
   let lowerIndex = -1;
   for (let index = 0; index < 3; index++) if ((await readers.nth(index).boundingBox()).y > 100) lowerIndex = index;
