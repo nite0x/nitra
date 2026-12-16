@@ -18,7 +18,8 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
   await context.addInitScript({content:chrome+'("windows");'});
  }
  const page=await context.newPage();page.setDefaultTimeout(15000);
- await page.goto(app.url);
+ // Start outside the composer so a saved Codex draft cannot override the new default.
+ await page.goto(app.url+'#/projects');
  await page.getByRole('button',{name:'设置',exact:true}).click();
  const settings=page.locator('#workspaceMainView');
  await settings.getByRole('button',{name:'对话',exact:true}).click();
