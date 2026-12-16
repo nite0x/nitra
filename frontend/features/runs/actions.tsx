@@ -15,7 +15,7 @@ import {request, type Controls, type Panel} from "./common"
 import {keyOf, phase, type Run} from "./model"
 import "./actions.css"
 
-type Props = {row: Run; controls: Controls; compact?: boolean; close: () => void; panel?: Panel}
+type Props = {row: Run; controls: Controls; compact?: boolean; close: () => void; panel?: Panel; onDetachedSuccess?: () => void}
 
 function questionsFrom(form: HTMLFormElement, questions: Question[]) {
   const fields = new FormData(form)
@@ -211,7 +211,7 @@ export function RunActions(props: Props) {
 // the lock through panel changes until the server answers or the request expires.
 const inFlight = new Set<string>()
 
-function ActionPanel({row, panel, controls, close, approval, compact}: Props & {approval?: Approval}) {
+function ActionPanel({row, panel, controls, close, approval, compact, onDetachedSuccess}: Props & {approval?: Approval}) {
   const owner = useRef(true)
   const key = keyOf(row)
   const [busy, setBusy] = useState("")
@@ -232,7 +232,10 @@ function ActionPanel({row, panel, controls, close, approval, compact}: Props & {
     setProblem("")
     try {
       await send()
-      if (!owner.current) return
+      if (!owner.current) {
+        if (finish) onDetachedSuccess?.()
+        return
+      }
       if (finish) {
         controls.refresh()
         close()

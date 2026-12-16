@@ -119,23 +119,39 @@ test("Run center handles Cursor ACP multi-select, plans, scoped permission choic
   await page.locator(".rc-card[data-phase=approval]").getByText("查看详情").click()
   await page.getByRole("tab",{name:"计划"}).click()
   await expect(page.locator(".rc-detail-panel:visible")).toContainText("Read, edit and verify")
-  await button("执行计划").click()
-  await expect.poll(current).toBe("completed")
+  // Force the snapshot to reach the dialog before the HTTP acknowledgement.
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  await page.route("**/chat/approval", async route => {
+    const response = await route.fetch()
+    await gate
+    await route.fulfill({response})
+  }, {times:1})
+  try {
+    await button("执行计划").click()
+    await expect.poll(current).toBe("completed")
+    await expect(page.locator(".rc-inspector")).toContainText("待验收")
+    await expect(button("执行计划")).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(page.locator(".rc-inspector")).toHaveCount(0)
   await send("approval")
-  await button("授权选项").click()
+  await page.locator('.rc-card:has(.rc-row[data-key*="rc-acp-approval"])').getByText("授权选项").click()
   await button("Reject").click()
   expect(submitted).toHaveLength(2)
   await button("确认").click()
   await expect.poll(current).toBe("completed")
   expect(submitted[2]).toMatchObject({run_id:"rc-acp-approval",decision:"reject-once"})
   await send("hold")
-  const live = page.locator(".rc-card[data-phase=running]")
+  const live = page.locator('.rc-card[data-phase=running]:has(.rc-row[data-key*="rc-acp-hold"])')
   await live.hover()
   await live.getByLabel("更多操作").click()
   await page.getByRole("menuitem",{name:"停止本轮"}).click()
   await button("确认停止").click()
   await expect.poll(current).toBe("interrupted")
   await expect(live).toHaveCount(0)
+  await expect(page.locator(".rc-inspector")).toHaveCount(0)
   await button("运行历史").click()
   await expect(page.locator(".rc-history")).toContainText("已停止")
 })

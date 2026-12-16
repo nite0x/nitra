@@ -65,7 +65,7 @@ function Overview({ row, controls, onStep }: Pick<DetailProps, "row" | "controls
   )
 }
 
-function Details({ row, panel, controls, close }: DetailProps) {
+function Details({ row, panel, controls, close, onDetachedSuccess }: DetailProps & {onDetachedSuccess: () => void}) {
   const [tab, setTab] = useState<string>(row.has_log && row.kind !== "agent" && panel === "overview" ? "log" : panel)
   const [step, setStep] = useState<string>()
   const showStep = (id: string) => {
@@ -122,12 +122,12 @@ function Details({ row, panel, controls, close }: DetailProps) {
         <div className="rc-review">
           {row.summary && <p className="rc-summary">{row.summary}</p>}
           {row.files?.length ? <RunFiles row={row} controls={controls} review /> : <Records row={row} limit={4} />}
-          <RunActions row={row} panel={panel} controls={controls} close={close} />
+          <RunActions row={row} panel={panel} onDetachedSuccess={onDetachedSuccess} controls={controls} close={close} />
         </div>
       ) : (
         <>
           {(confirming || decision) && <div className="rc-detail-actions">
-            <RunActions row={row} panel={panel} controls={controls} close={close} />
+            <RunActions row={row} panel={panel} onDetachedSuccess={onDetachedSuccess} controls={controls} close={close} />
           </div>}
           {!confirming && <DetailTabs prefix="run" label={t("运行详情")} items={tabs} value={selected}
             onChange={id => { setTab(id); setStep(undefined) }}
@@ -161,6 +161,17 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
   const id = useId()
   const ref = useRef<HTMLDialogElement>(null)
   const scope = row ? keyOf(row) : ""
+  // A stream update can remove a resolved form before its HTTP receipt.
+  // Only the same dialog, with no replacement request, may close on that receipt.
+  const request = row?.request_id
+  const destination = useRef({scope, panel, request})
+  useLayoutEffect(() => {
+    destination.current = {scope, panel, request}
+  }, [scope, panel, request])
+  const onDetachedSuccess = () => {
+    const next = destination.current
+    if (ref.current?.open && next.panel === panel && (!next.scope || next.scope === scope) && !next.request) close()
+  }
   const ready = !loading && !(error && row)
   useLayoutEffect(() => {
     const dialog = ref.current
@@ -193,7 +204,7 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
         : !ready || (error && !rows.length) ? null
         : panel === "history" ? <History rows={rows} controls={controls} />
         : panel === "services" ? <Services rows={rows} controls={controls} />
-        : row ? <Details key={scope + panel} row={row} panel={panel} controls={controls} close={close} />
+        : row ? <Details key={scope + panel} onDetachedSuccess={onDetachedSuccess} row={row} panel={panel} controls={controls} close={close} />
         : <p className="rc-empty">{t("此运行已不可用")}</p>}
     </dialog>
   )
