@@ -1,0 +1,58 @@
+.rc-actions,.rc-decision,.rc-question {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  min-width:0;
+  margin:0;
+  color:var(--foreground);
+  font:var(--nitra-font-size-compact)/1.5 var(--font-sans);
+  text-align:start;
+  overflow-wrap:anywhere;
+  user-select:text;
+  -webkit-user-select:text;
+}
+.rc-actions[data-compact=false] {
+  background:var(--muted);
+  border-radius:var(--ui-row-radius);
+  padding:12px;
+}
+.rc-actions[data-compact=true] {font-size:var(--nitra-font-size-label);gap:5px}
+.rc-actions .rc-action-title,.rc-actions .rc-decisions {
+  display:flex;
+  gap:5px;
+  align-items:center;
+  justify-content:space-between;
+}
+.rc-actions .rc-decisions {flex-wrap:wrap;justify-content:flex-end}
+.rc-actions .rc-decisions button:first-child:not(:last-child) {margin-inline-end:auto}
+.rc-actions .rc-decisions button {
+  height:auto;
+  min-height:28px;
+  padding:4px 8px;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.rc-actions[data-compact=true] .rc-decisions button[data-variant=default] {
+  --primary:light-dark(color-mix(in srgb,var(--rc-tint) 72%,black),color-mix(in srgb,var(--rc-tint) 58%,black));
+  --primary-foreground:white;
+}
+.rc-actions pre {
+  white-space:pre-wrap;
+  font:var(--nitra-font-size-label)/1.5 var(--font-mono);
+  overflow-wrap:anywhere;
+  max-height:180px;
+  overflow:auto;
+  margin:0;
+  padding:0;
+}
+.rc-actions :is(input,select,textarea) {max-width:100%;min-width:0;font-size:inherit}
+.rc-actions .rc-question {border:0;padding:0;gap:4px}
+.rc-question legend {padding:0;margin-bottom:5px;font-weight:550}
+.rc-question label {display:flex;gap:7px;align-items:baseline;cursor:pointer}
+.rc-question label small {display:block}
+.rc-question input[type=radio] {accent-color:var(--primary);flex:none;width:14px;height:14px;margin:0;align-self:flex-start;margin-top:2px}
+.rc-actions [role=alert] {color:var(--destructive)}
+@media (pointer:coarse) {
+  .rc-actions .rc-decisions button,.rc-question label {min-height:40px}
+}
