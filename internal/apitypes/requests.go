@@ -2,6 +2,7 @@
 package apitypes
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -61,4 +62,31 @@ func (s TurnSettings) Validate() error {
 		return fmt.Errorf("不支持的思考强度")
 	}
 	return nil
+}
+
+// Run commands use the conversation's admitted request ID. This differs from
+// the provider's native turn ID and from any pending approval or item ID.
+type RunCommandRequest struct {
+	RunID string `json:"run_id" ts:"required"`
+}
+
+type RunReviewRequest struct {
+	Session string `json:"session" ts:"required"`
+	ID      string `json:"id" ts:"required"`
+}
+
+type RunApprovalRequest struct {
+	RunID      string              `json:"run_id" ts:"required"`
+	ApprovalID string              `json:"approval_id" ts:"required"`
+	Decision   string              `json:"decision" ts:"required"`
+	Answers    map[string][]string `json:"answers"`
+	Content    json.RawMessage     `json:"content,omitempty"`
+}
+
+type RunQuestionRequest struct {
+	RunID    string              `json:"run_id,omitempty"`
+	ItemID   string              `json:"item_id" ts:"required"`
+	TurnID   string              `json:"turn_id" ts:"required"`
+	Decision string              `json:"decision" ts:"required"`
+	Answers  map[string][]string `json:"answers"`
 }

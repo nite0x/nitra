@@ -66,6 +66,10 @@ func (a *Service) reserveTurnReceipt(ctx context.Context, session string, prompt
 func (a *Service) StartTurn(ctx context.Context, session string, input StartTurnInput) (ChatState, int, error) {
 	releaseControl := a.lockSessionControl(session)
 	defer releaseControl()
+	return a.startTurnLocked(ctx, session, input, nil)
+}
+
+func (a *Service) startTurnLocked(ctx context.Context, session string, input StartTurnInput, retry *ChatRun) (ChatState, int, error) {
 	if err := validateChatImages(input.Images); err != nil {
 		return ChatState{}, 0, conversationFailure(400, "", err.Error())
 	}
@@ -76,6 +80,9 @@ func (a *Service) StartTurn(ctx context.Context, session string, input StartTurn
 	record, err := a.resolveSession(ctx, session)
 	if err != nil {
 		return ChatState{}, 0, err
+	}
+	if retry != nil && (model.NormalizeProvider(record.Provider) != model.NormalizeProvider(retry.provider) || a.ChatFor(record.ID) != retry) {
+		return ChatState{}, 0, conversationFailure(409, "stale_run", "页面运行已变化，请重新打开对话后重试")
 	}
 	if input.NativeCommand != "" {
 		if record.Provider == model.ProviderCodexCloud || model.NormalizeProvider(record.Provider) != model.ProviderCodex || record.NitraAssistant || len(input.Images) != 0 {
@@ -136,9 +143,15 @@ func (a *Service) StartTurn(ctx context.Context, session string, input StartTurn
 		return ChatState{}, 0, err
 	}
 	defer releaseDirectories()
+	if retry != nil && !retry.matchesRetryPlan(planCtx, plan) {
+		return ChatState{}, 0, conversationFailure(409, "retry_context_changed", "对话目录、分支或权限已变化，请打开原对话后重试")
+	}
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	run := &ChatRun{provider: model.NormalizeProvider(record.Provider), session: record.ID, cwd: plan.Cwd, cancel: cancel, finished: make(chan struct{}), state: ChatState{ID: input.RequestID, Status: "starting", Busy: true, Entries: []HistoryEntry{}, Approvals: []ChatApproval{}}}
 	run.settings = input.Settings
+	if input.NativeCommand == "" {
+		run.rememberPrompt(plan, input.Text, input.Images)
+	}
 	run.directoryRoots = uniqueDirectories(append([]string{plan.Cwd}, plan.AdditionalDirectories...))
 	run.managedBindings = plan.ManagedBindings
 	if !plan.ManagedBindings || model.IsACPProvider(run.provider) || model.IsPiProvider(run.provider) {

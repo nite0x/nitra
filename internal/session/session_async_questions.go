@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nite0x/nitra/internal/apitypes"
 	"github.com/nite0x/nitra/internal/codex"
 	"github.com/nite0x/nitra/internal/execution"
 	"github.com/nite0x/nitra/internal/httpx"
@@ -112,12 +113,7 @@ func (a *Service) pendingAsyncQuestion(ctx context.Context, session, item, turn 
 func (a *Service) AsyncQuestionHandler(w http.ResponseWriter, r *http.Request) {
 	releaseControl := a.lockSessionControl(r.PathValue("session"))
 	defer releaseControl()
-	var input struct {
-		ItemID   string              `json:"item_id"`
-		TurnID   string              `json:"turn_id"`
-		Decision string              `json:"decision"`
-		Answers  map[string][]string `json:"answers"`
-	}
+	var input apitypes.RunQuestionRequest
 	if !httpx.Decode(w, r, &input) {
 		return
 	}
@@ -129,6 +125,10 @@ func (a *Service) AsyncQuestionHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// The conversation and Run center can submit the same answer. The
+	// optional live-run precondition must not change its durable fingerprint.
+	expectedRun := input.RunID
+	input.RunID = ""
 	raw, _ := json.Marshal(input)
 	fingerprint := fmt.Sprintf("%x", sha256.Sum256(raw))
 	requestID := fmt.Sprintf("async-%x", sha256.Sum256([]byte(record.ID+"\x00"+input.TurnID+"\x00"+input.ItemID)))
@@ -137,6 +137,17 @@ func (a *Service) AsyncQuestionHandler(w http.ResponseWriter, r *http.Request) {
 			return run.snapshot()
 		}
 		return ChatState{Status: "idle", Entries: []HistoryEntry{}, Approvals: []ChatApproval{}}
+	}
+	if expectedRun != "" {
+		current := state()
+		matches := current.ID == expectedRun && current.TurnID == input.TurnID
+		if current.ID == "" {
+			matches = a.currentAsyncRun(r.Context(), record.ID, expectedRun, input.TurnID, input.ItemID)
+		}
+		if !matches {
+			httpx.WriteErrorCode(w, 409, "stale_run", "页面运行已变化，请重新打开对话后重试")
+			return
+		}
 	}
 	key := store.AsyncQuestionKey{Item: input.ItemID, Turn: input.TurnID}
 	previous, status, err := a.Execution.Store.AsyncAnswer(r.Context(), record.ID, key)

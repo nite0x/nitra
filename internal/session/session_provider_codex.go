@@ -111,6 +111,9 @@ func (a *Service) startCodexSession(startup context.Context, key, fingerprint st
 	run.directoryRoots = uniqueDirectories(append([]string{plan.Cwd}, plan.AdditionalDirectories...))
 	run.managedBindings = plan.ManagedBindings
 	plan.Permission = input.Settings.Permission
+	if input.Purpose == "" {
+		run.rememberPrompt(plan, input.Text, input.Images)
+	}
 	if err := a.publishRun(run); err != nil {
 		return nil, 503, err
 	}

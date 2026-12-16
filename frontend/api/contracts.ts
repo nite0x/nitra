@@ -38,6 +38,31 @@ export interface CreateSessionInput {
   allow_shared?: boolean
 }
 
+export interface RunCommandRequest {
+  run_id: string
+}
+
+export interface RunReviewRequest {
+  session: string
+  id: string
+}
+
+export interface RunApprovalRequest {
+  run_id: string
+  approval_id: string
+  decision: string
+  answers?: Record<string, string[]>
+  content?: unknown
+}
+
+export interface RunQuestionRequest {
+  run_id?: string
+  item_id: string
+  turn_id: string
+  decision: string
+  answers?: Record<string, string[]>
+}
+
 export interface APIErrorResponse {
   conflict_directory?: string
   error: string

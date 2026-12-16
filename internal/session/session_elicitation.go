@@ -9,8 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/nite0x/nitra/internal/apitypes"
 	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 // IDs refer to choices retained on the server. The browser never supplies RPC
@@ -56,13 +57,7 @@ type ChatFormField struct {
 	MaxLength   *int             `json:"max_length,omitempty"`
 }
 
-type TurnApprovalInput struct {
-	RunID      string              `json:"run_id"`
-	ApprovalID string              `json:"approval_id"`
-	Decision   string              `json:"decision"`
-	Answers    map[string][]string `json:"answers"`
-	Content    json.RawMessage     `json:"content,omitempty"`
-}
+type TurnApprovalInput = apitypes.RunApprovalRequest
 
 // The URL is taken from the pending server request, never from HTTP input.
 // Opening the browser does not resolve or approve the elicitation.

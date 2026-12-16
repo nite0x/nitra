@@ -55,6 +55,7 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/sessions/{session}/chat", s.ChatStateHandler)
 	mux.HandleFunc("POST /api/sessions/{session}/chat", s.ChatStartHandler)
 	mux.HandleFunc("GET /api/sessions/{session}/chat/events", s.ChatEventsHandler)
+	mux.HandleFunc("POST /api/sessions/{session}/chat/retry", s.ChatRetryHandler)
 	mux.HandleFunc("POST /api/sessions/{session}/chat/stop", s.ChatStopHandler)
 	mux.HandleFunc("POST /api/sessions/{session}/chat/approval", s.ChatApprovalHandler)
 	mux.HandleFunc("POST /api/sessions/{session}/chat/question", s.AsyncQuestionHandler)

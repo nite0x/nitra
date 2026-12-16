@@ -127,6 +127,9 @@ func (a *Service) startPiSession(startup context.Context, key, fingerprint strin
 		state:      ChatState{ID: input.RequestID, Status: "starting", Busy: true, Entries: []HistoryEntry{}, Approvals: []ChatApproval{}},
 	}
 	run.state.Notice = a.unsupportedInstructionsNotice(ctx)
+	if input.Purpose == "" {
+		run.rememberPrompt(plan, input.Text, input.Images)
+	}
 	if err := a.publishRun(run); err != nil {
 		return nil, 503, err
 	}
