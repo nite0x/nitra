@@ -55,8 +55,31 @@ func (run *ChatRun) handle(event codex.Event) bool {
 	}
 	run.mu.Lock()
 	turn, retrying := run.state.TurnID, run.state.Retrying
+	if p.TurnID != "" && p.TurnID != turn || run.monitor.ended != 0 {
+		run.mu.Unlock()
+		return false
+	}
+	// A replayed request must not get a second approval identity, even if it
+	// arrives after serverRequest/resolved. A completed item owns its final
+	// text and cannot be reopened by a late start or output delta.
+	stale := false
+	switch {
+	case len(event.ID) > 0:
+		stale = run.seenRequestLocked(event.ID)
+	case event.Method == "serverRequest/resolved":
+		run.seenRequestLocked(p.RequestID)
+	case event.Method == "item/completed" && p.Item.ID != "":
+		if run.completedItems == nil {
+			run.completedItems = map[string]bool{}
+		}
+		run.completedItems[p.Item.ID] = true
+	case event.Method == "item/started":
+		stale = run.completedItems[p.Item.ID]
+	case strings.HasSuffix(event.Method, "/delta") || event.Method == "item/commandExecution/outputDelta":
+		stale = run.completedItems[p.ItemID]
+	}
 	run.mu.Unlock()
-	if p.TurnID != "" && p.TurnID != turn {
+	if stale {
 		return false
 	}
 	if len(event.ID) > 0 {
@@ -297,4 +320,17 @@ func makeChatApproval(event codex.Event) (ChatApproval, error) {
 		return a, fmt.Errorf("侧栏暂不支持此交互（%s），已请求停止本轮工作，请在终端继续", event.Method)
 	}
 	return a, nil
+}
+
+func (run *ChatRun) seenRequestLocked(id json.RawMessage) bool {
+	if len(id) == 0 {
+		return false
+	}
+	if run.seenRequests == nil {
+		run.seenRequests = map[string]bool{}
+	}
+	key := string(id)
+	seen := run.seenRequests[key]
+	run.seenRequests[key] = true
+	return seen
 }

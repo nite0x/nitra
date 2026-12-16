@@ -7,8 +7,9 @@ import (
 	"net/http"
 	"sync"
 	"time"
-	"github.com/nite0x/nitra/internal/acp"
 
+	"github.com/nite0x/nitra/internal/acp"
+	"github.com/nite0x/nitra/internal/apitypes"
 	"github.com/nite0x/nitra/internal/codex"
 	"github.com/nite0x/nitra/internal/httpx"
 	"github.com/nite0x/nitra/internal/model"
@@ -67,6 +68,10 @@ type approvalConnection interface {
 }
 
 type ChatRun struct {
+	seenRequests           map[string]bool
+	completedItems         map[string]bool
+	retryInput             *retryPrompt
+	monitor                runMonitor
 	admittedAt             int64
 	activityTimes          []int64
 	children               map[string]RunChild
@@ -124,6 +129,7 @@ func (run *ChatRun) change(fn func(*ChatState)) {
 func (run *ChatRun) publishChangeLocked() {
 	run.state.Revision++
 	now := time.Now().Unix()
+	run.observeTimingLocked(now)
 	if n := len(run.activityTimes); n == 0 || now != run.activityTimes[n-1] {
 		run.activityTimes = append(run.activityTimes, now)
 		if len(run.activityTimes) > 60 {
@@ -267,9 +273,7 @@ func (a *Service) currentRun(ctx context.Context, session, id string) (*ChatRun,
 }
 
 func (a *Service) ChatStopHandler(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		RunID string `json:"run_id"`
-	}
+	var input apitypes.RunCommandRequest
 	if !httpx.Decode(w, r, &input) {
 		return
 	}

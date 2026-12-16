@@ -24,7 +24,7 @@ type liveRun struct {
 }
 
 func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
-	if !a.localTerminals(w, r) {
+	if a.Execution.Remote == nil && !a.localTerminals(w, r) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -32,19 +32,46 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	db := a.Execution.Store.DB
 	list := []liveRun{}
-	agents := map[string]int{}
-	for _, row := range a.Sessions.RunOverviews(ctx, q.Get("agent")) {
-		if record, err := a.Execution.Store.SessionContext(ctx, row.Session); err == nil && record.Name != "" {
-			row.Title = record.Name
+	agents := map[[2]string]int{}
+	history := q.Get("history") == "1"
+	var agentRows []session.RunOverview
+	if history || q.Get("desk") == "1" || q.Get("run") != "" {
+		var err error
+		agentRows, err = a.Sessions.RunSnapshots(ctx, session.RunQuery{Agent: q.Get("agent"), ID: q.Get("run"), History: history})
+		if err != nil {
+			httpx.DbError(w, err)
+			return
 		}
-		if row.Title == "" {
-			row.Title = row.Session
+	} else {
+		for _, row := range a.Sessions.RunOverviews(ctx, q.Get("agent")) {
+			record, err := a.Execution.Store.SessionContext(ctx, row.Session)
+			if err != nil {
+				httpx.DbError(w, err)
+				return
+			}
+			if record.Archived {
+				continue
+			}
+			if record.Name != "" {
+				row.Title = record.Name
+			}
+			if row.Title == "" {
+				row.Title = row.Session
+			}
+			agentRows = append(agentRows, row)
 		}
-		agents[row.Session] = len(list)
-		list = append(list, liveRun{RunOverview: row, Kind: "agent", HasLog: row.Commands > 0})
+	}
+	for _, row := range agentRows {
+		agents[[2]string{row.Session, row.ID}] = len(list)
+		list = append(list, liveRun{RunOverview: row, Kind: "agent", HasLog: row.Commands > 0 && (!row.Historical || row.Output != "")})
 	}
 	if a.Tasks != nil {
-		tasks, err := db.QueryContext(ctx, `SELECT r.id,r.task_id,t.title,COALESCE(r.conversation_id,''),r.cwd,r.provider,r.status,r.started_at FROM task_runs r JOIN tasks t ON t.id=r.task_id WHERE t.archived=0 AND r.status IN ('running','starting','reserved','uncertain')`)
+		tasks, err := db.QueryContext(ctx, `SELECT r.id,r.task_id,t.title,COALESCE(NULLIF(r.conversation_id,''),c.session_id,''),r.cwd,r.provider,r.status,r.started_at,r.ended_at FROM task_runs r JOIN tasks t ON t.id=r.task_id
+   LEFT JOIN conversation_create_requests c ON c.request_id='task-'||r.id
+   LEFT JOIN session_organization o ON o.session_id=COALESCE(NULLIF(r.conversation_id,''),c.session_id)
+   WHERE t.archived=0 AND COALESCE(o.archived,0)=0 AND (? OR r.status IN ('running','starting','reserved','uncertain')
+    OR EXISTS (SELECT 1 FROM conversation_runs v WHERE v.session_id=r.conversation_id AND v.run_id='task-'||r.id AND v.reviewed_at=0))
+   ORDER BY r.started_at DESC`, history)
 		if err != nil {
 			httpx.DbError(w, err)
 			return
@@ -52,15 +79,27 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 		defer tasks.Close()
 		for tasks.Next() {
 			x := liveRun{Kind: "task"}
-			var stamp string
-			if err := tasks.Scan(&x.ID, &x.Task, &x.Title, &x.Session, &x.Cwd, &x.Provider, &x.Status, &stamp); err != nil {
+			var stamp, ended string
+			if err := tasks.Scan(&x.ID, &x.Task, &x.Title, &x.Session, &x.Cwd, &x.Provider, &x.Status, &stamp, &ended); err != nil {
 				httpx.DbError(w, err)
 				return
 			}
-			if i, ok := agents[x.Session]; ok && list[i].ID == "task-"+x.ID {
+			if i, ok := agents[[2]string{x.Session, "task-" + x.ID}]; ok {
 				list[i].Task = x.Task
 				continue
 			}
+			switch x.Status {
+			case "running", "starting", "reserved", "uncertain":
+			default:
+				if !history {
+					continue
+				}
+				x.Historical = true
+				if t, err := time.Parse(time.RFC3339Nano, ended); err == nil {
+					x.Ended = t.Unix()
+				}
+			}
+			x.ReadOnly = x.Historical || a.Execution.ReadOnlySessions
 			if t, err := time.Parse(time.RFC3339Nano, stamp); err == nil {
 				x.Started = t.Unix()
 			}
@@ -71,12 +110,19 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if a.Execution.Remote != nil {
+		httpx.WriteJSON(w, 200, list)
+		return
+	}
 	for _, t := range a.Terminals.List() {
 		x := liveRun{Kind: "terminal", PID: t.PID, HasLog: true, Attached: t.Attached, ExitCode: t.ExitCode}
 		x.ID = t.ID
 		x.Title = t.Name
 		x.Session = t.SessionID
 		x.Started = t.CreatedAt
+		x.Ended = t.EndedAt
+		x.ReadOnly = a.Execution.ReadOnlySessions
+		x.ProjectID = t.ProjectID
 		x.Status = t.State
 		x.Cwd = t.Cwd
 		if t.ExitCode != nil && *t.ExitCode != 0 {
@@ -89,7 +135,12 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		list = append(list, x)
 	}
-	rows, err := db.QueryContext(ctx, `SELECT b.id,b.session_id,b.pid,b.started,b.executable,b.title,b.log_path,b.file_key,s.cwd,s.name FROM background_tracks b JOIN sessions s ON s.id=b.session_id ORDER BY b.started DESC`)
+	rows, err := db.QueryContext(ctx, `SELECT b.id,b.session_id,b.pid,b.started,b.executable,b.title,b.log_path,b.file_key,s.cwd,s.name,COALESCE(p.id,''),COALESCE(p.name,'')
+  FROM background_tracks b JOIN sessions s ON s.id=b.session_id
+  LEFT JOIN session_project_bindings d ON d.session_id=s.id AND d.role='primary'
+  LEFT JOIN projects p ON p.id=d.project_id OR (d.project_id IS NULL AND p.path=s.cwd)
+  LEFT JOIN session_organization o ON o.session_id=s.id
+  WHERE COALESCE(o.archived,0)=0 AND s.provider<>'codex-cloud' ORDER BY b.started DESC`)
 	if err != nil {
 		httpx.DbError(w, err)
 		return
@@ -99,11 +150,12 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var t backgroundTrack
 		x := liveRun{Kind: "process", CanUntrack: canTrackProcesses && !a.Execution.ReadOnlySessions}
-		if err := rows.Scan(&t.ID, &x.Session, &t.PID, &t.Started, &t.executable, &t.Title, &t.Log, &t.fileKey, &x.Cwd, &x.SessionName); err != nil {
+		if err := rows.Scan(&t.ID, &x.Session, &t.PID, &t.Started, &t.executable, &t.Title, &t.Log, &t.fileKey, &x.Cwd, &x.SessionName, &x.ProjectID, &x.Project); err != nil {
 			httpx.DbError(w, err)
 			return
 		}
 		x.ID = t.ID
+		x.ReadOnly = a.Execution.ReadOnlySessions
 		x.Title = t.Title
 		x.PID = t.PID
 		x.Started = t.Started

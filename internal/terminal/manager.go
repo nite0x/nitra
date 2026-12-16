@@ -41,6 +41,7 @@ type Info struct {
 	Name      string `json:"name"`
 	ProfileID string `json:"profile_id"`
 	CreatedAt int64  `json:"created_at"`
+	EndedAt   int64  `json:"-"`
 	State     string `json:"state"`
 	ExitCode  *int   `json:"exit_code,omitempty"`
 	Attached  bool   `json:"attached"`
@@ -288,6 +289,7 @@ func (s *Session) read() {
 }
 func (s *Session) wait() {
 	_ = s.cmd.Wait()
+	ended := time.Now().Unix()
 	// ConPTY closure can wait for its output pipe to drain. Release the
 	// frontend flow-control gate before closing the console, even if the
 	// browser has stopped acknowledging output.
@@ -306,6 +308,7 @@ func (s *Session) wait() {
 		code = s.cmd.ProcessState.ExitCode()
 	}
 	s.info.State = "exited"
+	s.info.EndedAt = ended
 	s.info.ExitCode = &code
 	close(s.done)
 	s.signal()

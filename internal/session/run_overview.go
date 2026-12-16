@@ -11,6 +11,7 @@ import (
 )
 
 type RunChild struct {
+	StepID string `json:"step_id,omitempty"`
 	ID     string `json:"id"`
 	Path   string `json:"path,omitempty"`
 	Model  string `json:"model,omitempty"`
@@ -27,6 +28,9 @@ func (run *ChatRun) observeChildren(item codexHistoryItem) {
 		}
 		child := run.children[id]
 		child.ID = id
+		if item.Type == "collabAgentToolCall" && item.ID != "" {
+			child.StepID = run.state.TurnID + "|" + item.ID
+		}
 		if status != "" {
 			child.Status = status
 		}
@@ -66,105 +70,208 @@ type RunStep struct {
 }
 
 type RunOverview struct {
-	ID        string              `json:"id"`
-	Session   string              `json:"session"`
-	Cwd       string              `json:"cwd"`
-	Provider  string              `json:"provider"`
-	Title     string              `json:"title"`
-	Status    string              `json:"status"`
-	Started   int64               `json:"started"`
-	Pulse     []int64             `json:"pulse,omitempty"`
-	Attention []string            `json:"attention,omitempty"`
-	Steps     []RunStep           `json:"steps,omitempty"`
-	Children  []RunChild          `json:"children,omitempty"`
-	Files     []HistoryFileChange `json:"files,omitempty"`
-	Commands  int                 `json:"commands"`
-	Failures  int                 `json:"failures"`
-	Output    string              `json:"output,omitempty"`
+	admitted         int64
+	Revision         uint64              `json:"revision,omitempty"`
+	TurnID           string              `json:"turn_id,omitempty"`
+	Project          string              `json:"project,omitempty"`
+	ProjectID        string              `json:"project_id,omitempty"`
+	Branch           string              `json:"branch,omitempty"`
+	CloudEnvironment string              `json:"cloud_environment,omitempty"`
+	Ended            int64               `json:"ended,omitempty"`
+	Updated          int64               `json:"updated,omitempty"`
+	WaitingSince     int64               `json:"waiting_since,omitempty"`
+	RequestKind      string              `json:"request_kind,omitempty"`
+	RequestID        string              `json:"request_id,omitempty"`
+	Review           string              `json:"review,omitempty"`
+	CanStop          bool                `json:"can_stop,omitempty"`
+	CanRetry         bool                `json:"can_retry,omitempty"`
+	ReadOnly         bool                `json:"read_only,omitempty"`
+	Historical       bool                `json:"historical,omitempty"`
+	Error            string              `json:"error,omitempty"`
+	Summary          string              `json:"summary,omitempty"`
+	Plan             string              `json:"plan,omitempty"`
+	Entries          []HistoryEntry      `json:"entries,omitempty"`
+	Approvals        []ChatApproval      `json:"approvals,omitempty"`
+	ID               string              `json:"id"`
+	Session          string              `json:"session"`
+	Cwd              string              `json:"cwd"`
+	Provider         string              `json:"provider"`
+	Title            string              `json:"title"`
+	Status           string              `json:"status"`
+	Started          int64               `json:"started"`
+	Pulse            []int64             `json:"pulse,omitempty"`
+	Attention        []string            `json:"attention,omitempty"`
+	Steps            []RunStep           `json:"steps,omitempty"`
+	Children         []RunChild          `json:"children,omitempty"`
+	Files            []HistoryFileChange `json:"files,omitempty"`
+	Commands         int                 `json:"commands"`
+	Failures         int                 `json:"failures"`
+	Output           string              `json:"output,omitempty"`
 }
 
-// Copy live state without opening provider sessions. Only the selected run
-// includes output. Never publish private messages, arguments or approval payloads.
+// Local in-memory view used by the original /api/runs client.
 func (a *Service) RunOverviews(ctx context.Context, tail string) []RunOverview {
+	var out []RunOverview
+	for _, r := range a.runList() {
+		row, err := a.overview(ctx, r, tail == r.session && tail != "", false)
+		if err == nil && row.Provider != model.ProviderCodexCloud {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+func (a *Service) runList() []*ChatRun {
 	a.chatMu.Lock()
+	defer a.chatMu.Unlock()
 	a.pruneCompletedLocked(time.Now())
 	runs := make([]*ChatRun, 0, len(a.chats))
 	for _, r := range a.chats {
 		runs = append(runs, r)
 	}
-	a.chatMu.Unlock()
-	out := []RunOverview{}
-	for _, r := range runs {
-		r.mu.Lock()
-		state := r.snapshotLocked()
-		row := RunOverview{ID: state.ID, Session: r.session, Cwd: r.cwd, Provider: model.NormalizeProvider(r.provider), Title: state.SessionName, Status: state.Status, Started: r.admittedAt, Pulse: append([]int64(nil), r.activityTimes...)}
-		for _, child := range r.children {
-			row.Children = append(row.Children, child)
-		}
-		r.mu.Unlock()
-		if row.Provider == model.ProviderCodexCloud {
-			continue
-		}
-		sort.Slice(row.Children, func(i, j int) bool { return row.Children[i].ID < row.Children[j].ID })
+	return runs
+}
+
+func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (RunOverview, error) {
+	r.mu.Lock()
+	state := r.snapshotLocked()
+	row := RunOverview{ID: state.ID, TurnID: state.TurnID, Revision: state.Revision, Session: r.session, Cwd: r.cwd, Provider: model.NormalizeProvider(r.provider), Title: state.SessionName, Status: state.Status, Started: r.admittedAt, Pulse: append([]int64(nil), r.activityTimes...), Updated: r.monitor.updated, Ended: r.monitor.ended, Branch: r.monitor.branch}
+	if row.Cwd == "" && state.Context != nil {
+		row.Cwd = state.Context.Cwd
+	}
+	for _, child := range r.children {
+		row.Children = append(row.Children, child)
+	}
+	row.ReadOnly = a.Execution != nil && a.Execution.ReadOnlySessions
+	row.CanRetry = !row.ReadOnly && !strings.HasPrefix(row.ID, "task-") && r.canRetryLocked()
+	row.CanStop = !row.ReadOnly && state.Busy && !r.stopRequested && !r.handoff && (row.Provider != model.ProviderCodexCloud || state.TurnID != "")
+	if state.Busy && !r.stopRequested {
 		for _, approval := range state.Approvals {
 			row.Attention = append(row.Attention, approval.Title)
-		}
-		if err := a.decorateAsyncQuestions(ctx, row.Session, state.Entries); err == nil {
-			for i := len(state.Entries) - 1; i >= 0; i-- {
-				e := state.Entries[i]
-				if e.Kind == "user" {
-					break
-				}
-				if e.Delivery == "async" && len(e.Questions) > 0 && e.QuestionStatus != "accepted" && e.QuestionStatus != "skipped" {
-					row.Attention = append(row.Attention, e.Questions[0].Header)
-				}
-			}
-		}
-		files := map[string]HistoryFileChange{}
-		for _, e := range state.Entries {
-			step := RunStep{ID: e.TurnID + "|" + e.ID, Kind: e.Kind, Status: e.Status, Duration: e.DurationMs}
-			switch e.Kind {
-			case "command":
-				row.Commands++
-				if e.ExitCode != nil && *e.ExitCode != 0 || e.Status == "failed" {
-					row.Failures++
-					step.Status = "failed"
-				}
-				if fields := strings.Fields(e.Command); len(fields) > 0 {
-					step.Label = filepath.Base(fields[0])
-				}
-				if tail == row.Session && tail != "" && e.Output != nil {
-					text := *e.Output
-					text = text[max(0, len(text)-(32<<10)):]
-					text = row.Output + "\n" + text
-					row.Output = text[max(0, len(text)-(32<<10)):]
-				}
-			case "activity":
-				step.Label = e.Tool
-			case "change":
-				for _, f := range e.FileChanges {
-					if e.Status == "failed" || f.Path == "" {
-						continue
-					}
-					sum := files[f.Path]
-					sum.Path = f.Path
-					sum.Additions += f.Additions
-					sum.Deletions += f.Deletions
-					files[f.Path] = sum
-				}
-			default:
+			if row.RequestID != "" {
 				continue
 			}
-			row.Steps = append(row.Steps, step)
+			row.RequestID = approval.ID
+			row.RequestKind = "approval"
+			if len(approval.Questions) > 0 || approval.method == "cursor/ask_question" || approval.method == "pi/input" || approval.method == "pi/editor" || approval.method == "pi/select" || (approval.Elicitation != nil && len(approval.Elicitation.Fields) > 0) {
+				row.RequestKind = "question"
+			}
+			row.WaitingSince = r.monitor.waiting[approval.ID]
 		}
-		if len(row.Steps) > 100 {
-			row.Steps = row.Steps[len(row.Steps)-100:]
+		if detail {
+			row.Approvals = state.Approvals
 		}
-		for _, file := range files {
-			row.Files = append(row.Files, file)
-		}
-		sort.Slice(row.Files, func(i, j int) bool { return row.Files[i].Path < row.Files[j].Path })
-		out = append(out, row)
 	}
-	return out
+	r.mu.Unlock()
+	sort.Slice(row.Children, func(i, j int) bool { return row.Children[i].ID < row.Children[j].ID })
+	if err := a.decorateAsyncQuestions(ctx, row.Session, state.Entries); err != nil {
+		return row, err
+	}
+	if detail {
+		row.Error = state.Error
+		row.Entries = state.Entries
+		for i := range row.Entries {
+			row.Entries[i].Images = nil
+			row.Entries[i].LocalImages = nil
+			row.Entries[i].Visualizations = nil
+		}
+		for _, approval := range state.Approvals {
+			if approval.method == "cursor/create_plan" {
+				row.Plan = approval.Details
+			}
+		}
+	}
+	row.collectSteps(state.Entries, log, detail)
+	if row.Status != "stopping" && row.Status != "interrupted" && row.Status != "failed" {
+		if q := pendingQuestion(state.Entries); q != nil {
+			row.Attention = append(row.Attention, q.Questions[0].Header)
+			if row.RequestID == "" {
+				row.RequestKind = "question"
+				row.RequestID = q.ID
+				r.mu.Lock()
+				row.WaitingSince = r.monitor.waiting[q.ID]
+				r.mu.Unlock()
+			}
+		}
+	}
+	if !state.Busy && state.Status == "completed" && row.RequestID == "" && (len(row.Files) > 0 || lastResult(state.Entries) != "") {
+		row.Review = "pending"
+	}
+	return row, nil
+}
+
+func pendingQuestion(entries []HistoryEntry) *HistoryEntry {
+	for i := len(entries) - 1; i >= 0; i-- {
+		e := &entries[i]
+		if e.Kind == "user" {
+			break
+		}
+		if e.Delivery == "async" && len(e.Questions) > 0 && e.QuestionStatus != "accepted" && e.QuestionStatus != "skipped" {
+			return e
+		}
+	}
+	return nil
+}
+
+func lastResult(entries []HistoryEntry) string {
+	for i := len(entries) - 1; i >= 0; i-- {
+		e := entries[i]
+		if e.Kind == "assistant" && e.Delivery != "async" && strings.TrimSpace(e.Text) != "" {
+			return e.Text
+		}
+	}
+	return ""
+}
+
+func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
+	if detail {
+		row.Summary = lastResult(entries)
+	}
+	files := map[string]HistoryFileChange{}
+	for _, e := range entries {
+		step := RunStep{ID: e.TurnID + "|" + e.ID, Kind: e.Kind, Status: e.Status, Duration: e.DurationMs}
+		switch e.Kind {
+		case "command":
+			row.Commands++
+			if e.ExitCode != nil && *e.ExitCode != 0 || e.Status == "failed" {
+				row.Failures++
+				step.Status = "failed"
+			}
+			if fields := strings.Fields(e.Command); len(fields) > 0 {
+				step.Label = filepath.Base(fields[0])
+			}
+			if log && e.Output != nil {
+				text := *e.Output
+				text = text[max(0, len(text)-(32<<10)):]
+				text = row.Output + "\n" + text
+				row.Output = text[max(0, len(text)-(32<<10)):]
+			}
+		case "activity":
+			step.Label = e.Tool
+			if detail && (e.ActivityType == "plan" || e.Tool == "计划") {
+				row.Plan = e.Text
+			}
+		case "change":
+			for _, f := range e.FileChanges {
+				if e.Status == "failed" || f.Path == "" {
+					continue
+				}
+				sum := files[f.Path]
+				sum.Path = f.Path
+				sum.Additions += f.Additions
+				sum.Deletions += f.Deletions
+				files[f.Path] = sum
+			}
+		default:
+			continue
+		}
+		row.Steps = append(row.Steps, step)
+	}
+	if len(row.Steps) > 100 {
+		row.Steps = row.Steps[len(row.Steps)-100:]
+	}
+	for _, file := range files {
+		row.Files = append(row.Files, file)
+	}
+	sort.Slice(row.Files, func(i, j int) bool { return row.Files[i].Path < row.Files[j].Path })
 }

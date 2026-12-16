@@ -23,6 +23,7 @@ type chatRuntime struct {
 	acpIdle        acpSessionPool
 	chatsClosing   bool
 	streamShutdown chan struct{}
+	runEvents      runChanges
 }
 type backgroundTask struct {
 	cancel   context.CancelFunc
@@ -86,8 +87,10 @@ func (a *chatRuntime) publishRun(run *ChatRun) error {
 		a.active = make(map[*ChatRun]struct{})
 	}
 	run.admittedAt = time.Now().Unix()
+	run.monitor.events = &a.runEvents
 	a.active[run] = struct{}{}
 	a.chats[run.session] = run
+	a.runEvents.notify()
 	return nil
 }
 

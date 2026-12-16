@@ -211,6 +211,9 @@ func TestFlowControlBoundsAndStopWithoutAcknowledgement(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("stop blocked behind unacknowledged output")
 	}
+	if info := s.Info(); info.EndedAt < info.CreatedAt || info.EndedAt > time.Now().Unix() {
+		t.Fatalf("invalid exit timing: %+v", info)
+	}
 	if s.Info().State != "exited" {
 		t.Fatal("process still running")
 	}

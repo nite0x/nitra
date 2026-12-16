@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS sessions (
  permission TEXT NOT NULL DEFAULT '',
  yolu_assistant INTEGER NOT NULL DEFAULT 0 CHECK(yolu_assistant IN (0,1)));
 CREATE INDEX IF NOT EXISTS sessions_cwd ON sessions(cwd);
+CREATE TABLE IF NOT EXISTS conversation_runs (
+ session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+ run_id TEXT NOT NULL, admitted INTEGER NOT NULL, snapshot BLOB NOT NULL, preview BLOB,
+ reviewed_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(session_id,run_id));
+CREATE INDEX IF NOT EXISTS conversation_runs_order ON conversation_runs(session_id,admitted DESC);
 CREATE TABLE IF NOT EXISTS background_tracks (
  id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
  pid INTEGER NOT NULL, started INTEGER NOT NULL, executable TEXT NOT NULL, title TEXT NOT NULL,

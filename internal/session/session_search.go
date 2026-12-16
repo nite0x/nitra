@@ -61,7 +61,9 @@ func (a *Service) closeSearchIndex() {
 // Finishing a native turn invalidates its indexed revision even when the
 // provider's second-resolution update timestamp has not advanced yet.
 func (a *Service) finishRun(run *ChatRun) {
+	a.recordRun(run, false)
 	a.chatRuntime.finishRun(run)
+	a.runEvents.notify()
 	a.searchMu.Lock()
 	index := a.searchIndexer
 	if index != nil && !a.searchClosed {
