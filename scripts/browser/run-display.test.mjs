@@ -111,3 +111,100 @@ test("Run cards keep controls stationary, respect the floating toolbar and persi
     return (await cards.first().boundingBox()).x >= rail.x+rail.width
   }).toBe(true)
 })
+
+test("Run center shares one live feed and clock and retains selection during updates at scale", {timeout:90000}, async t => {
+  const data = []
+  const {page,rows,cards,open,click,order,drag,url} = await workspace(t,data)
+  await page.addInitScript(() => {
+    const fetch = window.fetch
+    const interval = window.setInterval
+    const clear = window.clearInterval
+    const clocks = new Set()
+    const streams = new Set()
+    window.fetch = function(path,opts) {
+      if (path === "/api/runs/events") {
+        streams.add(opts.signal)
+        opts.signal.addEventListener("abort", () => streams.delete(opts.signal), {once:true})
+      }
+      return fetch.call(this,path,opts)
+    }
+    window.setInterval = function(fn,ms,...args) {
+      const id = interval.call(this,fn,ms,...args)
+      if (ms === 1000) clocks.add(id)
+      return id
+    }
+    window.clearInterval = function(id) {
+      clocks.delete(id)
+      clear.call(this,id)
+    }
+    window.resources = () => ({clocks:clocks.size,streams:streams.size})
+  })
+  const resources = () => page.evaluate(() => window.resources())
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("online")))
+  await page.goto(url)
+  await open()
+  await expect(page.locator(".rc-empty")).toContainText("暂无运行记录")
+  await expect.poll(async () => (await resources()).streams).toBe(1)
+  const base = (await resources()).clocks
+  for (const count of [1,10,50,200]) {
+    const begin = Date.now()
+    while (data.length < count) data.push(run(null,data.length))
+    await refresh()
+    await expect(cards).toHaveCount(count)
+    await expect.poll(resources).toEqual({clocks:base+1,streams:1})
+    t.diagnostic(count+" runs visible in "+(Date.now()-begin)+"ms including polling")
+    if (count===10) await drag(2,4)
+  }
+  const initial = await order()
+  expect(initial.slice(0,5)).toEqual(["id0","id1","id3","id4","id2"])
+  await drag(0,3)
+  const moved = await order()
+  expect(moved[3]).toBe("id0")
+  const focused = rows.nth(115)
+  await focused.focus()
+  const element = await focused.elementHandle()
+  const scroll = () => page.locator(".rc-scroll").evaluate(el => el.scrollTop)
+  const top = await scroll()
+  expect(top).toBeGreaterThan(0)
+  for (let revision=2; revision<=5; revision++) {
+    Object.assign(data[5],{summary:"Stream "+revision,revision})
+    await refresh()
+    await expect(cards.nth(5)).toContainText("Stream "+revision)
+    expect(await element.evaluate(el => el.isConnected && document.activeElement===el)).toBe(true)
+    expect(await scroll()).toBe(top)
+  }
+  expect(await order()).toEqual(moved)
+  await click("画布")
+  await expect(page.locator(".rc-map-node")).toHaveCount(200)
+  await click("放大")
+  await expect(page.locator(".rc-map-tools")).toContainText("115%")
+  await click("适应窗口")
+  await click("定位当前任务")
+  const node = page.locator(".rc-map-node").nth(4)
+  await node.click()
+  const key = await node.getAttribute("data-key")
+  const title = data.find(r => r.id===JSON.parse(key).at(-1)).title
+  await expect(page.locator(".rc-map-inspector")).toContainText(title)
+  await click("卡片")
+  await expect(page.locator('.rc-row[aria-pressed="true"]')).toHaveAttribute("data-key",key)
+  await page.locator('.rc-row[aria-pressed="true"]').click()
+  await expect(page.locator(".rc-inspector")).toContainText(title)
+  await click("返回列表")
+  await page.evaluate(() => {
+    Object.defineProperty(document,"hidden",{value:true,configurable:true})
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await expect.poll(resources).toEqual({clocks:base,streams:0})
+  await page.evaluate(() => {
+    delete document.hidden
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await expect.poll(resources).toEqual({clocks:base+1,streams:1})
+  await click("新任务")
+  await expect(page.locator(".rc-center")).toHaveCount(0)
+  await expect(page.locator(".workspace-page:visible .chat-panel-title")).toHaveText("新建对话")
+  await expect.poll(async () => (await resources()).streams).toBe(0)
+  await open()
+  await expect.poll(resources).toEqual({clocks:base+1,streams:1})
+  await expect(page.locator('.rc-row[aria-pressed="true"]')).toHaveAttribute("data-key",key)
+})

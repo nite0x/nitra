@@ -29,6 +29,22 @@ func saveReviewableTurn(t *testing.T, a *App, id, title string) {
 	}
 }
 
+func TestRunCenterSidebarAgreesWithRestoredDesk(t *testing.T) {
+	a, _, _ := executionTaskFixture(t)
+	saveReviewableTurn(t, a, "restored", "Restored turn")
+	for _, path := range []string{"/api/runs", "/api/runs?desk=1"} {
+		if code, raw := call(t, a, "GET", path, nil); code != 200 || !strings.Contains(string(raw), `"review":"pending"`) {
+			t.Fatalf("%s: %d %s", path, code, raw)
+		}
+	}
+	if code, raw := call(t, a, "POST", "/api/runs/review", map[string]string{"session": "s", "id": "restored"}); code != 200 {
+		t.Fatalf("%d %s", code, raw)
+	}
+	if code, raw := call(t, a, "GET", "/api/runs", nil); code != 200 || strings.Contains(string(raw), "restored") {
+		t.Fatalf("reviewed run leaked to sidebar: %d %s", code, raw)
+	}
+}
+
 func TestRunCenterKeepsTaskAcceptanceSeparate(t *testing.T) {
 	a, goal, _ := executionTaskFixture(t)
 	run, _, err := a.Tasks.BeginRun(t.Context(), goal.ID, "execute-test", "execute")

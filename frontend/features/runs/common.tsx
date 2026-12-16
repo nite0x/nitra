@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react"
+import { useMemo, useSyncExternalStore } from "react"
 import { Server, SquareTerminal } from "lucide-react"
 import { createAPIClient } from "@/core/api-client"
 import type { PageSnapshot } from "@/core/page-protocol"
@@ -39,28 +39,44 @@ export function Mark({ row }: { row: Run }) {
 // One clock per mounted workspace. Only visible live time labels subscribe.
 const listeners = new Set<() => void>()
 let timer: number | undefined
+function tick() {
+  for (const notify of listeners) notify()
+}
+function clockVisibility() {
+  if (document.hidden || !listeners.size) {
+    window.clearInterval(timer)
+    timer = undefined
+  } else if (timer === undefined) {
+    timer = window.setInterval(tick, 1000)
+    tick()
+  }
+}
 const subscribe = (notify: () => void) => {
   listeners.add(notify)
-  if (timer === undefined) timer = window.setInterval(() => {
-    if (!document.hidden) for (const listener of listeners) listener()
-  }, 1000)
+  if (listeners.size === 1) {
+    document.addEventListener("visibilitychange", clockVisibility)
+    clockVisibility()
+  }
   return () => {
     listeners.delete(notify)
     if (!listeners.size) {
-      window.clearInterval(timer)
-      timer = undefined
+      document.removeEventListener("visibilitychange", clockVisibility)
+      clockVisibility()
     }
   }
 }
 const idle = () => () => {}
 const seconds = () => Math.floor(Date.now() / 1000)
+export function useClock(live = true) {
+  return useSyncExternalStore(live ? subscribe : idle, seconds, seconds)
+}
 export function RunTime({ row }: { row: Run }) {
   const waiting = pending(row) && !failed(row.status)
   const live = waiting ? !!row.waiting_since : active(row.status) && !row.ended
-  const now = useSyncExternalStore(live ? subscribe : idle, seconds, seconds)
+  const now = useClock(live)
   const text = elapsed(row, now)
   const start = waiting ? row.waiting_since : row.started
-  const title = [phaseName(row), start && new Date(start * 1000).toLocaleString(),
-    row.ended && new Date(row.ended * 1000).toLocaleString()].filter(Boolean).join(" · ")
+  const title = useMemo(() => [phaseName(row), start && new Date(start * 1000).toLocaleString(),
+    row.ended && new Date(row.ended * 1000).toLocaleString()].filter(Boolean).join(" · "), [row,start])
   return text ? <time title={title}>{text}</time> : null
 }

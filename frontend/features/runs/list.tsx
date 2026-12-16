@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Mark, request } from "./common"
+import { Mark, request, RunTime, useClock } from "./common"
 import {
   LayoutGrid,
   Folder,
@@ -101,13 +101,13 @@ function runTone(status: string): StatusTone {
   return done(status) ? "neutral" : "warning"
 }
 
-function Inspector({ row, go, now, back, onUntrack }: {
+function Inspector({ row, go, back, onUntrack }: {
   row: Run
   go: Navigate
-  now: number
   back: () => void
   onUntrack: () => void
 }) {
+  const now = useClock()
   const [tab, setTab] = useState(row.has_log && row.kind !== "agent" ? "log" : "overview")
   const [problem, setProblem] = useState("")
   const [removing, setRemoving] = useState(false)
@@ -324,7 +324,8 @@ function Inspector({ row, go, now, back, onUntrack }: {
   )
 }
 
-function Comparison({ rows, now, select }: { rows: Run[]; now: number; select: (row: Run) => void }) {
+function Comparison({ rows, select }: { rows: Run[]; select: (row: Run) => void }) {
+  const now = useClock()
   const fields: [string, (r: Run) => string | number][] = [
     [t("状态"), (r) => stateName(waiting(r) ? "waiting" : r.status)],
     [t("耗时"), (r) => elapsed(r, now) || "—"],
@@ -401,12 +402,7 @@ export function ListView({navigate,rows,loaded,error,away,clear,select,selected,
   const [search, setSearch] = useState("")
   const [reading, setReading] = useState(false)
   const [compare, setCompare] = useState<string[] | null>(null)
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const panel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000)
-    return () => clearInterval(timer)
-  }, [])
   const [pending, errors, running, ended] = [0, 1, 2, 3].map((i) => rows.filter((r) => category(r) === i))
   const digest = rows.filter((r) => away.includes(keyOf(r)))
   const groups = [
@@ -496,7 +492,7 @@ export function ListView({navigate,rows,loaded,error,away,clear,select,selected,
   )
   const list = (
     <div className="rc-items" data-view={view}>
-      {view === 3 && <Comparison rows={compareRows} now={now} select={choose} />}
+      {view === 3 && <Comparison rows={compareRows} select={choose} />}
       {!loaded && !error && <LoadingState className="rc-empty">{t("加载中…")}</LoadingState>}
       {loaded && !visible.length && <p className="rc-empty">{t("暂无匹配的运行记录")}</p>}
       {headings.map(({ label: heading, group, isBackground }) => {
@@ -555,7 +551,7 @@ export function ListView({navigate,rows,loaded,error,away,clear,select,selected,
                     }
                     trailing={
                       <>
-                        <time>{elapsed(r, now)}</time>
+                        <RunTime row={r} />
                         <State status={waiting(r) ? "waiting" : r.status} />
                       </>
                     }
@@ -582,7 +578,6 @@ export function ListView({navigate,rows,loaded,error,away,clear,select,selected,
       key={keyOf(chosen)}
       row={chosen}
       go={go}
-      now={now}
       back={back}
       onUntrack={() => {
         refresh()

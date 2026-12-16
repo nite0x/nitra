@@ -71,6 +71,10 @@
   line-height: 1.5;
   container: run-card / inline-size;
 }
+.rc-card[data-expanded=false] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--rc-height);
+}
 .rc-card[data-phase=approval] { --rc-tint: var(--nitra-warning,#cc7b17); }
 .rc-card[data-phase=question] { --rc-tint: light-dark(#8755c8,#c3a2f7); }
 .rc-card[data-phase=failed] { --rc-tint: var(--nitra-danger,#ce5044); }

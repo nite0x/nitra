@@ -34,7 +34,9 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	agents := map[[2]string]int{}
 	history := q.Get("history") == "1"
 	var agentRows []session.RunOverview
-	if history || q.Get("desk") == "1" || q.Get("run") != "" {
+	// The sidebar and workspace must agree after acceptance, eviction or a
+	// restart. Retain the original session-only log query for older clients.
+	if q.Get("agent") == "" || history || q.Get("desk") == "1" || q.Get("run") != "" {
 		var err error
 		agentRows, err = a.Sessions.RunSnapshots(ctx, session.RunQuery{Agent: q.Get("agent"), ID: q.Get("run"), History: history})
 		if err != nil {
