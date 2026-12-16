@@ -56,7 +56,7 @@ func (r *ChatRun) observeTimingLocked(now int64) {
 // Read the branch once at admission, in the correct execution environment.
 // Do not run Git during list refreshes or treat recorded bindings as current.
 func (a *Service) publishRun(r *ChatRun) error {
-	if a.Execution != nil && r.cwd != "" && r.provider != model.ProviderCodexCloud {
+	if !r.handoff && a.Execution != nil && r.cwd != "" && r.provider != model.ProviderCodexCloud {
 		ctx, cancel := context.WithTimeout(execution.WithClient(context.Background(), a.Execution.Remote), time.Second)
 		branch, err := execution.Git(ctx, r.cwd, "symbolic-ref", "--short", "HEAD")
 		cancel()
@@ -121,7 +121,7 @@ func (a *Service) recordRun(r *ChatRun, starting bool) {
 		}
 	}
 	row.Approvals, row.Entries, row.Summary, row.Plan, row.Error = nil, nil, "", "", ""
-	row.ReadOnly, row.CanRetry, row.CanStop = false, false, false
+	row.ReadOnly, row.CanRetry, row.CanStop, row.HasLog = false, false, false, false
 	receipt.Snapshot, err = json.Marshal(row)
 	if err == nil {
 		err = a.Execution.Store.SaveRunReceipt(ctx, receipt)
@@ -146,6 +146,21 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 	var out []RunOverview
 	live := map[string]*ChatRun{}
 	for _, r := range a.runList() {
+		// Terminal handoffs have no provider turn or durable acceptance.
+		if r.handoff {
+			record, err := a.Execution.Store.SessionContext(ctx, r.session)
+			if err != nil {
+				return nil, err
+			}
+			if !record.Archived {
+				row, err := a.overview(ctx, r, false, false)
+				if err != nil {
+					return nil, err
+				}
+				row.Title = record.Name
+				out = append(out, row)
+			}
+		}
 		live[r.session] = r
 	}
 	var identity string
@@ -179,7 +194,7 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 			if err = json.Unmarshal(receipt.Snapshot, &row); err != nil {
 				return nil, err
 			}
-			if row.ID != receipt.ID || row.Session != receipt.Session || row.Provider == model.ProviderCodexCloud && receipt.Identity == "" {
+			if row.ID != receipt.ID || row.Session != receipt.Session {
 				continue
 			}
 			if selected && len(receipt.Preview) > 0 {
@@ -209,8 +224,15 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 				}
 			}
 		}
+		if row.Provider == model.ProviderCodexCloud && receipt.Identity == "" {
+			continue
+		}
 		row.admitted = receipt.Admitted
-		row.Historical = receipt.Historical || receipt.Reviewed
+		interrupted := row.Status == "interrupted" || row.Status == "canceled" || row.Status == "stopped"
+		row.Historical = interrupted || receipt.Historical || receipt.Reviewed || r != nil && r.monitor.admitted > receipt.Admitted
+		if row.Historical && !q.History {
+			continue
+		}
 		if row.Historical {
 			row.CanStop, row.CanRetry, row.ReadOnly = false, false, true
 			row.RequestID, row.RequestKind, row.WaitingSince, row.Attention, row.Approvals = "", "", 0, nil, nil

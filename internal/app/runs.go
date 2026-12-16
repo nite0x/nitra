@@ -18,7 +18,6 @@ type liveRun struct {
 	Ports       []int  `json:"ports,omitempty"`
 	Task        string `json:"task,omitempty"`
 	Attached    bool   `json:"attached,omitempty"`
-	HasLog      bool   `json:"has_log,omitempty"`
 	LogError    bool   `json:"log_error,omitempty"`
 	ExitCode    *int   `json:"exit_code,omitempty"`
 }
@@ -63,7 +62,7 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, row := range agentRows {
 		agents[[2]string{row.Session, row.ID}] = len(list)
-		list = append(list, liveRun{RunOverview: row, Kind: "agent", HasLog: row.Commands > 0 && (!row.Historical || row.Output != "")})
+		list = append(list, liveRun{RunOverview: row, Kind: "agent"})
 	}
 	if a.Tasks != nil {
 		tasks, err := db.QueryContext(ctx, `SELECT r.id,r.task_id,t.title,COALESCE(NULLIF(r.conversation_id,''),c.session_id,''),r.cwd,r.provider,r.status,r.started_at,r.ended_at FROM task_runs r JOIN tasks t ON t.id=r.task_id
@@ -115,10 +114,11 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, t := range a.Terminals.List() {
-		x := liveRun{Kind: "terminal", PID: t.PID, HasLog: true, Attached: t.Attached, ExitCode: t.ExitCode}
+		x := liveRun{Kind: "terminal", PID: t.PID, Attached: t.Attached, ExitCode: t.ExitCode}
 		x.ID = t.ID
 		x.Title = t.Name
 		x.Session = t.SessionID
+		x.HasLog = true
 		x.Started = t.CreatedAt
 		x.Ended = t.EndedAt
 		x.ReadOnly = a.Execution.ReadOnlySessions

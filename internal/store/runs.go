@@ -37,8 +37,9 @@ func (s *Store) RunReceipts(ctx context.Context, session, id string, history boo
  LEFT JOIN projects p ON p.id=b.project_id OR (b.project_id IS NULL AND s.cwd=p.path)
  LEFT JOIN codex_cloud_sessions c ON c.session_id=s.id
  WHERE COALESCE(o.archived,0)=0 AND (s.provider<>'codex-cloud' OR c.account_identity<>'')
- AND (? OR (r.admitted=latest.stamp AND r.reviewed_at=0))
- ORDER BY r.admitted DESC LIMIT 1000`, session, id, history)
+ AND ((r.admitted=latest.stamp AND r.reviewed_at=0)
+      OR (? AND r.rowid IN (SELECT rowid FROM conversation_runs ORDER BY admitted DESC LIMIT 1000)))
+ ORDER BY r.admitted DESC`, session, id, history)
 	if err != nil {
 		return nil, err
 	}

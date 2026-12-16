@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS conversation_runs (
  run_id TEXT NOT NULL, admitted INTEGER NOT NULL, snapshot BLOB NOT NULL, preview BLOB,
  reviewed_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(session_id,run_id));
 CREATE INDEX IF NOT EXISTS conversation_runs_order ON conversation_runs(session_id,admitted DESC);
+CREATE INDEX IF NOT EXISTS conversation_runs_recent ON conversation_runs(admitted DESC);
 CREATE TABLE IF NOT EXISTS background_tracks (
  id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
  pid INTEGER NOT NULL, started INTEGER NOT NULL, executable TEXT NOT NULL, title TEXT NOT NULL,

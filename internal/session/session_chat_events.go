@@ -70,13 +70,13 @@ func (run *ChatRun) handle(event codex.Event) bool {
 		run.seenRequestLocked(p.RequestID)
 	case event.Method == "item/completed" && p.Item.ID != "":
 		if run.completedItems == nil {
-			run.completedItems = map[string]bool{}
+			run.completedItems = map[[2]string]bool{}
 		}
-		run.completedItems[p.Item.ID] = true
+		run.completedItems[[2]string{turn, p.Item.ID}] = true
 	case event.Method == "item/started":
-		stale = run.completedItems[p.Item.ID]
+		stale = run.completedItems[[2]string{turn, p.Item.ID}]
 	case strings.HasSuffix(event.Method, "/delta") || event.Method == "item/commandExecution/outputDelta":
-		stale = run.completedItems[p.ItemID]
+		stale = run.completedItems[[2]string{turn, p.ItemID}]
 	}
 	run.mu.Unlock()
 	if stale {
@@ -327,9 +327,9 @@ func (run *ChatRun) seenRequestLocked(id json.RawMessage) bool {
 		return false
 	}
 	if run.seenRequests == nil {
-		run.seenRequests = map[string]bool{}
+		run.seenRequests = map[[2]string]bool{}
 	}
-	key := string(id)
+	key := [2]string{run.state.TurnID, string(id)}
 	seen := run.seenRequests[key]
 	run.seenRequests[key] = true
 	return seen

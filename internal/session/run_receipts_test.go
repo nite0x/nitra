@@ -226,3 +226,38 @@ func TestRunEventsStreamReconnectAndShutdown(t *testing.T) {
 		resp.Body.Close()
 	}
 }
+
+func TestRunCenterSelectedEntriesAndInterruptedHistory(t *testing.T) {
+	a := testApp(t).Service
+	r := monitoredTurn(t, a, "s", "one")
+	private := "PRIVATE"
+	r.change(func(s *ChatState) {
+		s.Entries = []HistoryEntry{
+			{Kind: "user", Text: private},
+			{Kind: "reasoning", Text: private},
+			{ID: "write", Kind: "tool", Tool: "write", Command: private, Output: &private, FileChanges: []HistoryFileChange{{Path: "a.txt"}}},
+			{ID: "tool", Kind: "tool", Tool: "api", Command: private, Output: &private},
+			{ID: "edit", Kind: "change", Text: "patch", FileChanges: []HistoryFileChange{{Path: "b.txt", Additions: 2}}},
+			{ID: "activity", Kind: "activity", Tool: "mcp", Text: private},
+		}
+	})
+	q := RunQuery{Agent: "s", ID: "one"}
+	check := func(row RunOverview) {
+		raw, _ := json.Marshal(row)
+		if strings.Contains(string(raw), private) || len(row.Files) != 2 || row.Files[0].Path != "a.txt" || len(row.Steps) != 4 || !strings.Contains(string(raw), "patch") {
+			t.Fatal(string(raw))
+		}
+	}
+	check(snapshots(t, a, q, 1)[0])
+	r.change(func(s *ChatState) { s.Status = "interrupted"; s.Busy = false })
+	a.finishRun(r)
+	b := New(a.Execution)
+	defer b.Close()
+	snapshots(t, b, q, 0)
+	q.History = true
+	row := snapshots(t, b, q, 1)[0]
+	if !row.Historical || !row.ReadOnly || row.Review != "" {
+		t.Fatal(row)
+	}
+	check(row)
+}

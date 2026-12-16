@@ -68,8 +68,8 @@ type approvalConnection interface {
 }
 
 type ChatRun struct {
-	seenRequests           map[string]bool
-	completedItems         map[string]bool
+	seenRequests           map[[2]string]bool
+	completedItems         map[[2]string]bool
 	retryInput             *retryPrompt
 	monitor                runMonitor
 	admittedAt             int64

@@ -71,6 +71,7 @@ type RunStep struct {
 
 type RunOverview struct {
 	admitted         int64
+	HasLog           bool                `json:"has_log,omitempty"`
 	Revision         uint64              `json:"revision,omitempty"`
 	TurnID           string              `json:"turn_id,omitempty"`
 	Project          string              `json:"project,omitempty"`
@@ -135,7 +136,13 @@ func (a *Service) runList() []*ChatRun {
 func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (RunOverview, error) {
 	r.mu.Lock()
 	state := r.snapshotLocked()
-	row := RunOverview{ID: state.ID, TurnID: state.TurnID, Revision: state.Revision, Session: r.session, Cwd: r.cwd, Provider: model.NormalizeProvider(r.provider), Title: state.SessionName, Status: state.Status, Started: r.admittedAt, Pulse: append([]int64(nil), r.activityTimes...), Updated: r.monitor.updated, Ended: r.monitor.ended, Branch: r.monitor.branch}
+	row := RunOverview{
+		ID: state.ID, TurnID: state.TurnID, Revision: state.Revision,
+		Session: r.session, Cwd: r.cwd, Provider: model.NormalizeProvider(r.provider),
+		Title: state.SessionName, Status: state.Status, Started: r.admittedAt,
+		Pulse: append([]int64(nil), r.activityTimes...), Updated: r.monitor.updated,
+		Ended: r.monitor.ended, Branch: r.monitor.branch,
+	}
 	if row.Cwd == "" && state.Context != nil {
 		row.Cwd = state.Context.Cwd
 	}
@@ -158,8 +165,8 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 			}
 			row.WaitingSince = r.monitor.waiting[approval.ID]
 		}
-		if detail {
-			row.Approvals = state.Approvals
+		if detail && len(state.Approvals) > 0 {
+			row.Approvals = state.Approvals[:1]
 		}
 	}
 	r.mu.Unlock()
@@ -169,19 +176,15 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 	}
 	if detail {
 		row.Error = state.Error
-		row.Entries = state.Entries
-		for i := range row.Entries {
-			row.Entries[i].Images = nil
-			row.Entries[i].LocalImages = nil
-			row.Entries[i].Visualizations = nil
-		}
-		for _, approval := range state.Approvals {
+		row.Entries = runEntries(state.Entries)
+		for _, approval := range row.Approvals {
 			if approval.method == "cursor/create_plan" {
 				row.Plan = approval.Details
 			}
 		}
 	}
 	row.collectSteps(state.Entries, log, detail)
+	row.HasLog = row.Commands > 0
 	if row.Status != "stopping" && row.Status != "interrupted" && row.Status != "failed" {
 		if q := pendingQuestion(state.Entries); q != nil {
 			row.Attention = append(row.Attention, q.Questions[0].Header)
@@ -198,6 +201,45 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 		row.Review = "pending"
 	}
 	return row, nil
+}
+
+// Explicitly project the fields used by records, review and async answers.
+// Native entries may also contain private reasoning, tool arguments, media
+// and original user prompts. Never serialize the raw stream for Run center.
+func runEntries(entries []HistoryEntry) []HistoryEntry {
+	var out []HistoryEntry
+	for _, e := range entries {
+		part := HistoryEntry{ID: e.ID, TurnID: e.TurnID, Kind: e.Kind, Status: e.Status, StartedAtMs: e.StartedAtMs, CompletedAtMs: e.CompletedAtMs, DurationMs: e.DurationMs}
+		switch e.Kind {
+		case "command":
+			part.Command, part.Output, part.Cwd, part.ExitCode = e.Command, e.Output, e.Cwd, e.ExitCode
+		case "activity":
+			part.Tool = e.Tool
+			if e.ActivityType == "plan" || e.Tool == "计划" {
+				part.Text = e.Text
+				part.ActivityType = "plan"
+			}
+		case "assistant":
+			part.Text = e.Text
+			if e.Delivery == "async" {
+				part.Delivery, part.Questions, part.QuestionStatus = e.Delivery, e.Questions, e.QuestionStatus
+			}
+		case "change":
+			part.Text, part.FileChanges = e.Text, e.FileChanges
+		case "tool":
+			// Pi stores raw argument excerpts in Command for generic tools.
+			part.Kind = "activity"
+			part.Tool = e.Tool
+			if len(e.FileChanges) > 0 {
+				part.Kind = "change"
+				part.FileChanges = e.FileChanges
+			}
+		default:
+			continue
+		}
+		out = append(out, part)
+	}
+	return out
 }
 
 func pendingQuestion(entries []HistoryEntry) *HistoryEntry {
@@ -237,7 +279,7 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 				row.Failures++
 				step.Status = "failed"
 			}
-			if fields := strings.Fields(e.Command); len(fields) > 0 {
+			if fields := strings.Fields(e.Command); len(fields) > 0 && !strings.Contains(fields[0], "=") {
 				step.Label = filepath.Base(fields[0])
 			}
 			if log && e.Output != nil {
@@ -246,11 +288,13 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 				text = row.Output + "\n" + text
 				row.Output = text[max(0, len(text)-(32<<10)):]
 			}
-		case "activity":
-			step.Label = e.Tool
-			if detail && (e.ActivityType == "plan" || e.Tool == "计划") {
-				row.Plan = e.Text
+		case "tool":
+			step.Kind, step.Label = "activity", e.Tool
+			if len(e.FileChanges) == 0 {
+				break
 			}
+			step.Kind = "change"
+			fallthrough
 		case "change":
 			for _, f := range e.FileChanges {
 				if e.Status == "failed" || f.Path == "" {
@@ -261,6 +305,11 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 				sum.Additions += f.Additions
 				sum.Deletions += f.Deletions
 				files[f.Path] = sum
+			}
+		case "activity":
+			step.Label = e.Tool
+			if detail && (e.ActivityType == "plan" || e.Tool == "计划") {
+				row.Plan = e.Text
 			}
 		default:
 			continue
