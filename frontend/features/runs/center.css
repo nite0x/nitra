@@ -58,13 +58,13 @@
 .rc-items h3[data-group="1"],.rc-center [data-error=true] {color:var(--destructive)}
 .rc-items h3 span {font-weight:400;font-variant-numeric:tabular-nums}
 .rc-entry {margin-block:3px}
-.rc-center .rc-mark {width:34px;height:34px;border:1px solid var(--border);border-radius:9px;flex:none;justify-content:center;background:var(--background)}
+.rc-legacy .rc-mark {width:34px;height:34px;border:1px solid var(--border);border-radius:9px;flex:none;justify-content:center;background:var(--background)}
 .rc-mark svg {width:17px;height:17px}
 .rc-row .rc-state>span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .rc-row .rc-state {width:16px;justify-content:center}
 .rc-row time {flex:none}
 .rc-center .rc-alert {padding:12px;border-radius:var(--ui-row-radius);background:color-mix(in srgb,currentColor 7%,transparent);flex-wrap:wrap}
-.rc-inspector .ui-resource-actions button {min-height:var(--ui-control);padding-inline:12px}
+.rc-legacy .rc-inspector .ui-resource-actions button {min-height:var(--ui-control);padding-inline:12px}
 .rc-panel {padding:var(--ui-page-gutter)}
 .rc-panel section+section,.rc-panel dl+section {margin-top:24px}
 .rc-panel h3 {margin-bottom:12px}
@@ -73,7 +73,7 @@
 .rc-metrics div+div {border-inline-start:1px solid var(--border)}
 .rc-metrics dt {color:var(--muted-foreground);font-size:12px}
 .rc-metrics dd {font-size:19px;font-weight:600}
-.rc-center .rc-file {justify-content:space-between;width:100%;overflow-wrap:anywhere;text-align:left}
+.rc-legacy .rc-file {justify-content:space-between;width:100%;overflow-wrap:anywhere;text-align:left}
 .rc-file small {flex:none}
 .rc-compare {overflow:auto;margin:16px 0;border:1px solid var(--border);border-radius:10px}
 .rc-compare table {width:100%;border-collapse:collapse;text-align:left;font-size:13px}
@@ -98,4 +98,134 @@
   .rc-center .rc-metrics {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
   .rc-log {grid-template-columns:minmax(0,1fr)}
   .rc-log .rc-log-search {grid-column:1}
+}
+
+.rc-center {
+  display:flex;
+  flex-direction:column;
+  container: run-center / inline-size;
+  position:relative;
+  color:var(--foreground);
+  overflow:hidden;
+  font-size:var(--nitra-font-size-compact);
+}
+.rc-legacy { flex:1; min-height:0 }
+.rc-center .rc-header {
+  padding:9px calc(14px + var(--workspace-native-controls-inset,0px)) 9px 18px;
+  gap:14px;
+  min-height:52px;
+  flex:none;
+  flex-wrap:nowrap;
+}
+.rc-center .rc-header h1 {font-size:var(--nitra-font-size-compact);white-space:nowrap}
+.rc-header .ui-resource-actions {flex:1;min-width:0;gap:4px;flex-wrap:nowrap}
+.rc-header .ui-resource-actions > button {
+  color:var(--muted-foreground);
+  gap:5px;
+  border-radius:7px;
+  font-weight:500;
+  font-size:var(--nitra-font-size-label);
+  min-height:30px;
+}
+.rc-header .ui-resource-actions > button:is(:hover,[data-state=open]) {
+  color:var(--foreground);background:var(--muted)
+}
+.rc-header .ui-resource-actions > button.rc-start,
+.rc-statuses button[aria-pressed=true], .rc-ranges button {
+  color:var(--nitra-link,light-dark(#1c61ac,#94bfff));
+  background:color-mix(in srgb,currentColor 9%,var(--background));
+  font-weight:550;
+}
+.rc-header .rc-number {background:var(--muted);padding:0 5px;border-radius:5px;font-variant-numeric:tabular-nums}
+.rc-statuses {
+  display:flex;
+  gap:3px;
+  align-items:center;
+  min-width:0;
+  padding:0 10px;
+  margin-right:auto;
+  border-left:1px solid var(--border);
+  overflow:auto;
+  scrollbar-width:thin;
+}
+.rc-statuses button, .rc-options>div>button:not([data-slot]), .rc-ranges button {
+  border:0;
+  border-radius:7px;
+  display:inline-flex;
+  align-items:center;
+  white-space:nowrap;
+  font:inherit;
+  font-size:var(--nitra-font-size-label);
+  gap:6px;
+  padding:5px 9px;
+  cursor:pointer;
+  min-height:28px;
+  background-color:transparent;
+}
+.rc-statuses button {color:var(--muted-foreground)}
+.rc-statuses button:hover,.rc-options>div>button:not([data-slot]):hover {background:var(--muted)}
+.rc-statuses span {font-size:11px;font-variant-numeric:tabular-nums}
+.rc-statuses button.rc-failures,.rc-statuses button.rc-failures[aria-pressed=true] {
+  font-size:11px;gap:3px;
+  padding:2px 6px;min-height:21px;
+  color:var(--destructive);
+  background:color-mix(in srgb,currentColor 9%,var(--background));
+}
+.rc-statuses button[aria-pressed=true]:is(:hover,.rc-failures) {box-shadow:inset 0 0 0 1px currentColor}
+.rc-statuses button:focus-visible {outline:2px solid var(--ring);outline-offset:-2px}
+.rc-header .ui-search-field {width:clamp(115px,14cqw,202px);margin-inline:4px}
+.rc-header .ui-search-field input {border-radius:7px;background:var(--muted);box-shadow:none;border-color:transparent}
+.rc-header .ui-search-field input:focus {border-color:var(--ring);background:var(--background)}
+.rc-ranges {display:flex;gap:6px;padding:8px 18px;overflow:auto;flex:none}
+.rc-ranges button {background-color:var(--muted);max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.rc-ranges svg {flex:none}
+.rc-options.shadcn-scope {
+  z-index:1800;
+  background:var(--background);
+  color:var(--foreground);
+  border:1px solid var(--border);
+  border-radius:13px;
+  padding:12px 15px;
+  width:min(304px,95vw);
+  max-height:min(80vh,var(--radix-popover-content-available-height));
+  overflow:auto;
+  box-shadow:var(--nitra-elevation-float);
+  display:grid;
+  gap:9px;
+  font-size:var(--nitra-font-size-label);
+}
+.rc-options > div, .rc-options > label {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rc-options > div {border-top:1px solid var(--border);padding-top:6px}
+.rc-options > div:first-child {border-top:0;padding:0 0 6px;border-bottom:1px solid var(--border)}
+.rc-options > div > button:not([data-slot]) {color:var(--nitra-link,light-dark(#1c61ac,#94bfff))}
+.rc-options label > div {width:60%}
+.rc-options label select {height:30px;font-size:12px;cursor:pointer}
+.rc-options > span, .rc-options small {font-size:11px;color:var(--muted-foreground)}
+.rc-options .ui-filter-group {width:100%}
+.rc-options .ui-filter-group button {flex:auto}
+.rc-center > .rc-error {padding:6px 18px;font-size:12px;max-height:90px;overflow:auto;overflow-wrap:anywhere;flex:none}
+.rc-center > .rc-notice {
+  position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:5;
+  padding:7px 12px;border-radius:9px;color:var(--background);background:var(--foreground);
+  pointer-events:none;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+@container run-center (max-width:1050px) {
+  .rc-center .rc-header {gap:6px;padding-inline-start:10px}
+  .rc-header .rc-statuses {padding:0 4px;gap:1px}
+  .rc-statuses button {gap:3px;padding:4px 5px}
+}
+@container run-center (max-width:900px) {
+  .rc-center .rc-header {flex-wrap:wrap}
+  .rc-header .ui-resource-actions {display:contents}
+  .rc-header .rc-statuses {order:5;flex:1 0 100%;border:0}
+  .rc-header h1 {margin-inline-end:auto}
+}
+@container run-center (max-width:575px) {
+  .rc-center .rc-header {padding:6px 9px;gap:3px;justify-content:flex-start}
+  .rc-header .ui-search-field {order:4;width:100%}
+  .rc-header .ui-resource-actions > button {padding-inline:6px}
+  .rc-header .rc-statuses {padding:0}
+}
+@media(pointer:coarse) {
+  .rc-header .ui-resource-actions > button,.rc-statuses button {min-height:40px}
 }

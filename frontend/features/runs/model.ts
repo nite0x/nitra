@@ -1,6 +1,15 @@
 import { uiText as t } from "@/shared/i18n"
 
+import type { Approval, Entry as ConversationEntry } from "@/features/conversations/model/messages"
+
+export interface Entry extends ConversationEntry {
+  started_at_ms?: number
+  completed_at_ms?: number
+}
+export type { Approval }
+
 export interface Child {
+  step_id?: string
   id: string
   path?: string
   model?: string
@@ -14,6 +23,29 @@ export interface Step {
   duration?: number
 }
 export interface Run {
+  environment: string
+  environment_name?: string
+  cloud_environment?: string
+  project?: string
+  project_id?: string
+  branch?: string
+  ended?: number
+  updated?: number
+  waiting_since?: number
+  review?: "pending" | "accepted"
+  request_kind?: "approval" | "question"
+  request_id?: string
+  can_stop?: boolean
+  can_retry?: boolean
+  read_only?: boolean
+  revision?: number
+  turn_id?: string
+  plan?: string
+  error?: string
+  summary?: string
+  historical?: boolean
+  approvals?: Approval[]
+  entries?: Entry[]
   kind: "agent" | "task" | "terminal" | "process"
   id: string
   session: string
@@ -40,7 +72,7 @@ export interface Run {
   output?: string
   exit_code?: number
 }
-export const keyOf = (r: Run) => JSON.stringify([r.kind, r.session, r.id])
+export const keyOf = (r: Run) => JSON.stringify([r.environment, r.kind, r.session, r.id])
 export const waiting = (r: Run) => !!r.attention?.length || ["waiting", "uncertain", "conflict"].includes(r.status)
 export const active = (status: string) =>
   ["running", "inProgress", "starting", "reserved", "pendingInit", "stopping", "handoff"].includes(status)
@@ -56,10 +88,34 @@ export const stateName = (status: string) => {
   if (["interrupted", "canceled", "stopped"].includes(status)) return t("已停止")
   return done(status) ? t("已完成") : t("状态未知")
 }
+export function phase(r: Run) {
+  if (failed(r.status)) return "failed"
+  if (r.request_kind || waiting(r)) return r.request_kind || "approval"
+  if (r.review === "pending") return "review"
+  if (active(r.status)) return "running"
+  return done(r.status) ? "ended" : "unknown"
+}
+export const pending = (r: Run) => failed(r.status) || !!r.request_kind || waiting(r)
+export function phaseName(r: Run) {
+  switch (phase(r)) {
+    case "approval": return r.request_kind ? t("待授权") : t("待处理")
+    case "question": return t("待回答")
+    case "review": return t("待验收")
+    case "ended": return r.review === "accepted" ? t("已验收") : stateName(r.status)
+    default: return stateName(r.status)
+  }
+}
+export function duration(r: Run, now: number) {
+  const end = r.ended || (active(r.status) || r.status === "waiting" ? now : 0)
+  return r.started > 0 && end >= r.started ? end - r.started : undefined
+}
+export function waitDuration(r: Run, now: number) {
+  return r.waiting_since && r.waiting_since <= now && !failed(r.status) && pending(r)
+    ? now - r.waiting_since : undefined
+}
 export function elapsed(r: Run, now: number) {
-  const end = active(r.status) || r.status === "waiting" ? now : r.pulse?.at(-1)
-  if (!end || !r.started) return ""
-  const seconds = Math.max(0, end - r.started)
+  const seconds = pending(r) && !failed(r.status) ? waitDuration(r, now) : duration(r, now)
+  if (seconds === undefined) return ""
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .slice(seconds >= 3600 ? 0 : 1)
     .map((n) => String(n).padStart(2, "0"))
@@ -84,6 +140,8 @@ export function summarize(r: Run) {
   return [
     r.status,
     r.attention?.length,
+    r.request_id,
+    r.review,
     r.commands,
     r.failures,
     r.pulse?.at(-1),
@@ -93,3 +151,28 @@ export function summarize(r: Run) {
     r.children?.map((c) => c.status).join(","),
   ].join("|")
 }
+export const projectName = (r: Run) =>
+  r.project || r.cwd?.split(/[\\/]/).filter(Boolean).at(-1) || t("未关联项目")
+export const envName = (r: Run) =>
+  r.cloud_environment || (r.environment === "local" ? t("本机") : r.environment_name || r.environment)
+export function agentName(r: Run) {
+  switch (r.provider) {
+    case "codex": return "Codex"
+    case "codex-cloud": return "Codex Cloud"
+    case "agy": return "Antigravity"
+    case "cursor": return "Cursor"
+    case "pi": return "Pi"
+    case "opencode": return "OpenCode"
+    default: return r.provider || labels()[r.kind]
+  }
+}
+export function activity(r: Run) {
+  const step = r.steps?.at(-1)
+  if (failed(r.status)) return r.error || (step && failed(step.status) ? stepName(step) : phaseName(r))
+  if (pending(r)) return r.attention?.find(Boolean) || phaseName(r)
+  if (r.summary) return r.summary
+  return step && !done(r.status) ? stepName(step) : phaseName(r)
+}
+export const envKey = (r: Run) => r.cloud_environment
+  ? JSON.stringify([r.environment, r.cloud_environment]) : r.environment
+export const projectKey = (r: Run) => JSON.stringify([envKey(r), r.project_id || r.project || r.cwd])

@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import { uiText as t } from "@/shared/i18n"
+import { request, token } from "./common"
+import { active, done, keyOf, pending, phaseName, summarize, type Run } from "./model"
+
+type Environment = { id: string; name: string; connected: boolean }
+type Slice = { query?:string; rows: Run[]; loaded: boolean; error?: string }
+const local: Environment = { id: "local", name: t("本机"), connected: true }
+
+export function reconcile(previous: Run[], next: Run[], env: Environment) {
+  const prior = new Map(previous.map(row => [keyOf(row), row]))
+  const fresh = new Map<string, Run>()
+  for (const value of next) {
+    if (!value.id || !value.kind || typeof value.status !== "string") continue
+    const row = { ...value, environment: env.id, environment_name: env.name }
+    const key = keyOf(row)
+    const old = fresh.get(key) || prior.get(key)
+    // A newer turn has a different key. Late frames cannot revive the old one.
+    if (old && ((old.revision ?? 0) > (row.revision ?? 0) && !row.historical ||
+      done(old.status) && active(row.status) || JSON.stringify(old) === JSON.stringify(row))) {
+      fresh.set(key, old)
+    } else fresh.set(key, row)
+  }
+  return [...fresh.values()].sort((a,b) => b.started - a.started || keyOf(a).localeCompare(keyOf(b)))
+}
+
+// Stream payloads invalidate a snapshot, never carry actions. A lost connection
+// is covered by the shared periodic refresh and the first event on reconnect.
+async function subscribe(environment: string, signal: AbortSignal, invalidate: () => void) {
+  const response = await fetch("/api/runs/events", {
+    headers: { "X-Environment-ID": environment, "X-CSRF-Token": token }, signal,
+  })
+  if (!response.ok || !response.body || !response.headers.get("Content-Type")?.startsWith("text/event-stream")) return
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ""
+  try {
+    while (!signal.aborted) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const events = (buffer + value).split("\n\n")
+      buffer = events.pop() || ""
+      if (buffer.length > 1024) break
+      if (events.some(event => event.trim() === "data: 1")) invalidate()
+    }
+  } finally {
+    await reader.cancel()
+  }
+}
+
+export function useRuns(open: boolean, detail: string, history: boolean) {
+  const [slices, setSlices] = useState(new Map<string, Slice>())
+  const [notice, setNotice] = useState<{key: string; text: string} | null>(null)
+  const [away, setAway] = useState<string[]>([])
+  const [environments, setEnvironments] = useState([local])
+  const [inventoryError, setInventoryError] = useState("")
+  const prev = useRef(new Map<string, Run[]>())
+  const hidden = useRef(new Map<string, Run[]>())
+  const [revision, advance] = useState(0)
+  const refresh = useCallback(() => advance(x => x+1), [])
+  const [visible, setVisible] = useState(!document.hidden)
+  useEffect(() => {
+    const change = () => {
+      if (document.hidden) hidden.current = new Map(prev.current)
+      setVisible(!document.hidden)
+    }
+    document.addEventListener("visibilitychange", change)
+    window.addEventListener("online", refresh)
+    return () => {
+      document.removeEventListener("visibilitychange", change)
+      window.removeEventListener("online", refresh)
+    }
+  }, [refresh])
+
+  // Keep a single environment inventory and drop disconnected sources immediately.
+  useEffect(() => {
+    if (!visible) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let timer: number
+    const inventory = async () => {
+      try {
+        const data = await request<{environments: Environment[]}>("/api/environments", { signal })
+        if (signal.aborted) return
+        const remote = data.environments.filter(env => env.id && env.id !== "local")
+        const connected = [local, ...remote.filter(env => env.connected)]
+        setEnvironments(old => JSON.stringify(connected) === JSON.stringify(old) ? old : connected)
+        setInventoryError(remote.filter(e => !e.connected).map(e => t("{0} 未连接", e.name)).join(" · "))
+        for (const id of prev.current.keys()) if (!connected.some(e => e.id === id)) prev.current.delete(id)
+      } catch (error) {
+        if (!signal.aborted) setInventoryError(String(error))
+      }
+      if (!signal.aborted) timer = window.setTimeout(inventory, open ? 15000 : 60000)
+    }
+    void inventory()
+    return () => { controller.abort(); clearTimeout(timer) }
+  }, [visible, open])
+
+  const readers = useRef(new Map<string, () => void>())
+  useEffect(() => {
+    if (!visible || !open) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const timers = new Map<string, number>()
+    for (const {id} of environments) {
+      const connect = () => {
+        void subscribe(id, signal, () => readers.current.get(id)?.()).catch(() => {}).finally(() => {
+          if (!signal.aborted) timers.set(id, window.setTimeout(connect, 5000))
+        })
+      }
+      connect()
+    }
+    return () => {
+      controller.abort()
+      for (const timer of timers.values()) clearTimeout(timer)
+    }
+  }, [visible, open, environments])
+
+  // A query change cancels the entire previous generation before starting the
+  // next. Within a generation each environment serializes its own requests.
+  useEffect(() => {
+    if (!visible) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const timers = new Map<string, number>()
+    const dispatch = readers.current
+    for (const env of environments) {
+      const {id} = env
+      const params = new URLSearchParams()
+      if (open) {
+        params.set("desk", "1")
+        if (id === "local") params.set("ports", "1")
+        if (history) params.set("history", "1")
+        if (detail) {
+          const [target, kind, session, run] = JSON.parse(detail)
+          if (target === id) {
+            params.set(kind, kind === "agent" ? session : run)
+            params.set("run", run)
+          }
+        }
+      }
+      let reading = false
+      let dirty = false
+      const poll = async () => {
+        if (signal.aborted) return
+        if (reading) { dirty = true; return }
+        clearTimeout(timers.get(id))
+        reading = true
+        dirty = false
+        const timeout = new AbortController()
+        const deadline = window.setTimeout(() => timeout.abort(), 12000)
+        try {
+          const next = await request<Run[]>(params.size ? "/api/runs?" + params : "/api/runs", {
+            environment:id, signal:AbortSignal.any([signal, timeout.signal]),
+          })
+          if (signal.aborted) return
+          const old = prev.current.get(id)
+          const rows = reconcile(old || [], next, env)
+          const lookup = new Map(old?.map(row => [keyOf(row), row]))
+          const visibleRows = rows.filter(row => !row.historical)
+          const changes = visibleRows.filter(row => {
+            const prior = lookup.get(keyOf(row))
+            if (!prior) return !!old && pending(row)
+            return (!pending(prior) && pending(row)) || (!done(prior.status) && done(row.status)) ||
+              (!!row.request_id && prior.request_id !== row.request_id)
+          })
+          if (changes.length) setNotice({key:keyOf(changes[0]), text:changes.map(r => r.title+" · "+phaseName(r)).join(" · ")})
+          const before = hidden.current.get(id)
+          if (before) {
+            const previous = new Map(before.map(r => [keyOf(r), summarize(r)]))
+            const changed = visibleRows.filter(r => previous.get(keyOf(r)) !== summarize(r)).map(keyOf)
+            if (changed.length) setAway(keys => [...new Set([...keys,...changed])])
+            hidden.current.delete(id)
+          }
+          prev.current.set(id, rows)
+          setSlices(current => {
+            const prior = current.get(id)
+            if (prior?.loaded && prior.query === detail+history && !prior.error && prior.rows.length === rows.length &&
+              prior.rows.every((v,i) => v === rows[i])) return current
+            return new Map(current).set(id, {rows,loaded:true,query:detail+history})
+          })
+        } catch (error) {
+          if (!signal.aborted) setSlices(current => new Map(current).set(id, {
+            rows:prev.current.get(id) || [], loaded:prev.current.has(id), error:env.name+" · "+String(error),
+          }))
+        } finally {
+          reading = false
+          clearTimeout(deadline)
+          if (!signal.aborted) timers.set(id, window.setTimeout(poll, dirty ? 80 : open ? 3000 : 10000))
+        }
+      }
+      dispatch.set(id, poll)
+      void poll()
+    }
+    return () => {
+      controller.abort()
+      dispatch.clear()
+      for (const timer of timers.values()) clearTimeout(timer)
+    }
+  }, [visible, open, environments, history, detail])
+  useEffect(() => {
+    if (revision) for (const read of readers.current.values()) read()
+  }, [revision])
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), 8000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  const activeSlices = environments.map(env => slices.get(env.id))
+  return {
+    sourceError:(row:Run) => slices.get(row.environment)?.error,
+    loading:activeSlices.some(slice => !slice?.error && slice?.query !== detail+history),
+    rows:activeSlices.flatMap(slice => slice?.rows || []),
+    loaded:activeSlices.every(slice => slice?.loaded || slice?.error) && activeSlices.some(slice => slice?.loaded),
+    error:[inventoryError,...activeSlices.map(slice => slice?.error)].filter(Boolean).join(" · "),
+    away, clear:() => setAway([]), notice, refresh,
+  }
+}

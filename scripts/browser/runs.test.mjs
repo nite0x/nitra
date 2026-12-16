@@ -54,6 +54,8 @@ for (const entry of ["browser", "desktop-chrome"])
     await expect(center.locator(".rc-row")).toHaveCount(3)
     expect((await center.boundingBox()).width).toBeGreaterThan(900)
     await expect(center).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+    await expect(center.locator(".rc-card")).toHaveCount(3)
+    await center.getByRole("button", {name:"列表",exact:true}).click()
     for (const mode of ["执行树", "关系图", "并行对比", "列表"]) {
       await center.getByRole("button", { name: mode, exact: true }).click({ timeout: 3000 })
       if (mode === "并行对比") {
