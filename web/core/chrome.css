@@ -253,6 +253,10 @@ html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0;
   .ui-session-menu .ui-menu-trigger:not([aria-expanded="true"]),
   .session-item-menu > summary
 ):hover { background-color: transparent; }
+/* Match the button utility layer so its important hover fill cannot win. */
+@layer utilities {
+  .workspace-sidebar-nav .session-collection-actions :is(a, button):hover { background-color: transparent !important; }
+}
 /* Keep the cropped mark legible inside the smaller agent column. */
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection] .session-browser-item-agent[src="/agent-codex.png"] {
   scale: 1.5;

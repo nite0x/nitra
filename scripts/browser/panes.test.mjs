@@ -62,8 +62,9 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   const newDraft=frames.nth(1);
   const newEditor=newDraft.locator('textarea.aui-composer-input');
   await expect(newEditor).toHaveValue('');
-  const created=page.waitForResponse(response=>response.url().endsWith('/api/sessions/new'));
   await newEditor.fill('Project drop end-to-end');
+  await expect(newDraft.locator('.aui-composer-send')).toBeEnabled();
+  const created=page.waitForResponse(response=>response.url().endsWith('/api/sessions/new'));
   await newEditor.press('Enter');
   const response=await created;
   assert(response.ok(),await response.text());

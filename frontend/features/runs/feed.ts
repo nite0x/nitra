@@ -62,6 +62,7 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
   useEffect(() => {
     const change = () => {
       if (document.hidden) hidden.current = new Map(prev.current)
+      else if (visible) refresh() // The host also signals activation without a hidden transition.
       setVisible(!document.hidden)
     }
     document.addEventListener("visibilitychange", change)
@@ -70,7 +71,7 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
       document.removeEventListener("visibilitychange", change)
       window.removeEventListener("online", refresh)
     }
-  }, [refresh])
+  }, [refresh, visible])
 
   // Keep a single environment inventory and drop disconnected sources immediately.
   useEffect(() => {
