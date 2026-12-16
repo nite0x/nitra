@@ -70,7 +70,7 @@ function FunctionsMenu(props: FunctionsMenuProps) {
   const hovering = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const cancelTimer = () => window.clearTimeout(timer.current)
-  useEffect(() => cancelTimer, [])
+  useEffect(() => () => window.clearTimeout(timer.current), [])
 
   function changeOpen(next: boolean) {
     cancelTimer()

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nite0x/nitra/internal/execution"
 )
 
 func TestSessionFilePreviewResolvesLinesAndRemoteEnvironment(t *testing.T) {
@@ -65,7 +67,7 @@ func TestSessionFilePreviewAllowsExplicitOutsideFilesAndRestrictsFileTypes(t *te
 	if err := os.WriteFile(filepath.Join(c.cwd, "binary"), []byte{0, 1, 2}, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(c.cwd, "large"), []byte(strings.Repeat("a", 513<<10)), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(c.cwd, "large"), []byte(strings.Repeat("a", execution.TextPreviewLimit+1)), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if code, raw := call(t, a, "GET", "/api/sessions/session/file?path="+url.QueryEscape(filepath.Join(outside, "secret.txt")), nil); code != 200 {

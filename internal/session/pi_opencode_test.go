@@ -372,7 +372,9 @@ func TestPiDirectNativeLifecycle(t *testing.T) {
 	deadline = time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		code, raw = call(t, a, "GET", "/api/sessions/pi-sess-1/chat", nil)
-		if code == 200 && strings.Contains(string(raw), `"status":"completed"`) {
+		// A completed tool is not a settled turn. Wait for the root state.
+		var state ChatState
+		if code == 200 && json.Unmarshal(raw, &state) == nil && !state.Busy && state.Status == "completed" {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
