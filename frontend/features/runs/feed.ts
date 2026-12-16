@@ -16,7 +16,8 @@ export function reconcile(previous: Run[], next: Run[], env: Environment) {
     const key = keyOf(row)
     const old = fresh.get(key) || prior.get(key)
     // A newer turn has a different key. Late frames cannot revive the old one.
-    if (old && ((old.revision ?? 0) > (row.revision ?? 0) && !row.historical ||
+    if (old && (old.review === "accepted" && row.review !== "accepted" ||
+      (old.revision ?? 0) > (row.revision ?? 0) && !row.historical ||
       done(old.status) && active(row.status) || JSON.stringify(old) === JSON.stringify(row))) {
       fresh.set(key, old)
     } else fresh.set(key, row)
@@ -206,9 +207,10 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
     return () => clearTimeout(timer)
   }, [notice])
   const activeSlices = environments.map(env => slices.get(env.id))
+  const selected = detail && slices.get(JSON.parse(detail)[0])
   return {
     sourceError:(row:Run) => slices.get(row.environment)?.error,
-    loading:activeSlices.some(slice => !slice?.error && slice?.query !== detail+history),
+    loading:(selected ? [selected] : activeSlices).some(slice => !slice?.error && slice?.query !== detail+history),
     rows:activeSlices.flatMap(slice => slice?.rows || []),
     loaded:activeSlices.every(slice => slice?.loaded || slice?.error) && activeSlices.some(slice => slice?.loaded),
     error:[inventoryError,...activeSlices.map(slice => slice?.error)].filter(Boolean).join(" · "),

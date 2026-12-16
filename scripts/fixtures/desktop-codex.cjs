@@ -136,6 +136,20 @@ function protocol(fixtureFile) {
               threadId, turnId: id, reason: 'Read the shared design notes',
               permissions: { fileSystem: { read: [read().requestDirectory] } },
             } });
+          } else if (!titleRequest && text.includes('[run-stream]')) {
+            const item = {id:id+'-stream',type:'commandExecution',command:'fixture-stream',status:'inProgress'};
+            send({method:'item/started',params:{threadId,turnId:id,item}});
+            let n = 0;
+            const timer = setInterval(() => {
+              if (fs.existsSync(fixtureFile+'.release') || ++n >= 200) {
+                clearInterval(timer);
+                send({method:'item/completed',params:{threadId,turnId:id,item:{...item,status:'completed',exitCode:0,aggregatedOutput:'Stream complete'}}});
+                complete();
+              } else {
+                send({method:'item/commandExecution/outputDelta',params:{threadId,turnId:id,itemId:item.id,delta:'line '+n+'\n'}});
+              }
+            }, 200);
+            timer.unref();
           } else if (!titleRequest && text.includes('[hold]')) {
             const finish = dataDirectory => {
               if (fs.existsSync(dataDirectory + '.release')) complete();

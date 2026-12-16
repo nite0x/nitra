@@ -40,9 +40,9 @@ export function parsePreferences(data: unknown): Preferences {
   if (!data || typeof data !== "object") return defaults
   const value = data as Partial<Preferences>
   return {
-    group:value.group && Object.hasOwn(groups,value.group) ? value.group : "none",
-    sort:value.sort && Object.hasOwn(sorts,value.sort) ? value.sort : "default",
-    size:value.size && Object.hasOwn(sizes,value.size) ? value.size : "auto",
+    group:validText(value.group) && Object.hasOwn(groups,value.group) ? value.group : "none",
+    sort:validText(value.sort) && Object.hasOwn(sorts,value.sort) ? value.sort : "default",
+    size:validText(value.size) && Object.hasOwn(sizes,value.size) ? value.size : "auto",
     manual:keys(value.manual), pins:keys(value.pins), folded:keys(value.folded),
     project:validText(value.project) ? value.project : "",
     agent:validText(value.agent) ? value.agent : "",
