@@ -138,7 +138,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await expect.poll(()=>toolbar.boundingBox()).toEqual({x:4,y:4,width:60,height:892});
   await expect(toolbar).toHaveCSS('border-radius','10px');
   await expect(reader).toHaveCSS('border-radius','10px');
-  await expect(toolbar).toHaveCSS('box-shadow','none');
+  await expect(toolbar).not.toHaveCSS('box-shadow','none');
   const header=reader.locator('.chat-panel-header');
   assert.equal((await header.boundingBox()).x,69);
   assert.equal((await header.boundingBox()).y,5);
@@ -273,7 +273,8 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await screenshots('06-stacked-compact');
   await page.setViewportSize({width:540,height:900});
   await expect(toolbar).toHaveCSS('width','52px');
-  await expect(toolbar).toHaveCSS('box-shadow','none');
+  await expect(toolbar).toHaveCSS('overflow-x','hidden');
+  await expect(toolbar).toHaveCSS('overflow-y','auto');
   await trigger.click();
   const handle=page.locator('.floating-toolbar-drag');
   const dragToolbar=async (x,y,cancel=false) => {

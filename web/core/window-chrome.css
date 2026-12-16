@@ -135,9 +135,10 @@ html[data-workhub-platform=macos] body[data-sidebar-mode=docked] .window-header-
   font: inherit;
 }
 .window-utility-button svg { width: var(--window-header-icon-size,14px); height: var(--window-header-icon-size,14px); flex: none; }
-.window-utility-button:hover { background: var(--nitra-hover); color: var(--nitra-foreground); }
+.window-utility-button:hover { color: var(--nitra-foreground); }
+.window-utility-button:hover:not(.window-header-row *) { background: var(--nitra-hover); }
 .window-utility-button[aria-current=page] { background: var(--nitra-selected); color: var(--nitra-primary-ink); }
-.window-destinations .window-nav-item[aria-current=page]:not(:hover) { background: transparent; }
+.window-destinations .window-nav-item[aria-current=page] { background: transparent; }
 .window-utility-button:disabled { opacity: .45; cursor: default; }
 .window-utility-button:focus-visible { outline: 2px solid var(--nitra-ring); outline-offset: -2px; }
 .window-sidebar-settings {
@@ -287,7 +288,8 @@ html[data-workspace-sidebar-chrome] .workhub-window-actions {
   width: 52px;
   height: auto;
   max-height: calc(100dvh - 16px);
-  overflow: auto;
+  overflow: hidden auto;
+  scrollbar-width: none;
   gap: 12px;
   padding: 8px 5px;
   box-sizing: border-box;
@@ -295,6 +297,7 @@ html[data-workspace-sidebar-chrome] .workhub-window-actions {
   background: var(--panel-background);
   color: light-dark(#52585a,var(--nitra-muted-ink));
   border: 1px solid var(--panel-border-color);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 5%);
   z-index: 30;
 }
 .floating-toolbar-drag { height: 10px; flex: none; cursor: grab; touch-action: none; margin: -4px -4px -8px; }
@@ -309,7 +312,6 @@ html[data-workspace-sidebar-chrome] .workhub-window-actions {
   transition: background-color 150ms ease-out;
 }
 .floating-toolbar .window-utility-button svg { stroke-width: 1.5; }
-.floating-toolbar .window-utility-button:hover { background: light-dark(#f0f1f2,var(--nitra-hover)); }
 .floating-toolbar .window-utility-button:is([aria-current=page],[aria-expanded=true],[aria-pressed=true]) { background: light-dark(#e9efed,var(--nitra-selected)); color: light-dark(#176b60,var(--nitra-primary-ink)); }
 .floating-toolbar .window-utility-button:active { background: light-dark(#dce6e4,var(--nitra-selected)); }
 .floating-toolbar .window-nav-brand-icon { width: 18px; height: 18px; }

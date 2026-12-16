@@ -40,6 +40,12 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   assert.equal((await grid.boundingBox()).y, composeBox.y);
   await expect(page.locator('.window-sidebar-toggle')).toHaveCount(0);
   assert.equal((await page.locator('[aria-label="全部收起"]').boundingBox()).x, composeBox.x);
+  const transparent = 'rgba(0, 0, 0, 0)';
+  const heading = project.locator('.session-collection-heading');
+  for (const target of [compose, heading, heading.locator('.session-collection-actions button').first(), project.locator('.session-browser-item:not([aria-pressed="true"])').first()]) {
+    await target.hover();
+    await expect(target).toHaveCSS('background-color', transparent);
+  }
   const before = await nav.boundingBox();
   await grid.focus();
   await grid.hover();
@@ -99,6 +105,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await projectRow.click();
   await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
   await expect(projectRow).toBeInViewport();
+  await expect(projectRow).not.toHaveCSS('background-color', transparent);
   const title = projectRow.locator('.session-browser-item-title');
   await expect(title).toHaveAttribute('title', sessions[0].name);
   await expect(title).toHaveCSS('text-overflow', 'ellipsis');

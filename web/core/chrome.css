@@ -243,6 +243,16 @@ html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0;
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-collection-toggle .shortcut-badge { width: 16px; height: 16px; border-radius: 0; }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-workspace-name { font-size: var(--nitra-font-size-compact); font-weight: 500; }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item { min-height: 30px; padding: var(--session-row-block-inset, 6px) var(--session-row-inset, 8px); border-radius: 7px; }
+/* Sidebar hover reveals actions without filling the row or icon. */
+.workspace-sidebar-nav :is(
+  .session-browser-item:not([aria-pressed="true"], [data-parallel-member]),
+  .session-collection-heading,
+  .session-workspace-heading > [data-conversation-group-toggle],
+  .session-workspace-preview button,
+  .session-collection-actions :is(a, button),
+  .ui-session-menu .ui-menu-trigger:not([aria-expanded="true"]),
+  .session-item-menu > summary
+):hover { background-color: transparent; }
 /* Keep the cropped mark legible inside the smaller agent column. */
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection] .session-browser-item-agent[src="/agent-codex.png"] {
   scale: 1.5;
