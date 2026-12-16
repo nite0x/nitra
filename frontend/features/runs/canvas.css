@@ -1,0 +1,264 @@
+.rc-canvas {
+  --map-surface: color-mix(in srgb, var(--muted) 60%, var(--background));
+  --map-edge: color-mix(in srgb, var(--border) 78%, var(--muted-foreground));
+  --map-green: var(--nitra-success, #11816a);
+  --map-amber: var(--nitra-warning, #ac6910);
+  container: run-map / inline-size;
+  position: relative;
+  display: flex;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.rc-canvas [data-phase] { --ink: var(--muted-foreground) }
+.rc-canvas [data-phase=running] { --ink: var(--nitra-primary, #2672d3) }
+.rc-canvas [data-phase=review] { --ink: var(--map-green) }
+.rc-canvas [data-phase=approval] { --ink: var(--map-amber) }
+.rc-canvas [data-phase=question] { --ink: light-dark(#8151bb, #cc99ff) }
+.rc-canvas [data-phase=failed] { --ink: var(--destructive) }
+.rc-map-scene {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.rc-map-space {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  scrollbar-width: thin;
+  cursor: grab;
+  background: radial-gradient(var(--border) .82px, transparent 1px) 0 0 / 18px 18px, var(--map-surface);
+}
+.rc-map-space:active { cursor: grabbing }
+.rc-map-plane { overflow: hidden }
+.rc-map-scale { position: relative; transform-origin: top left }
+.rc-map-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: var(--map-edge);
+  stroke-width: 1.35;
+}
+.rc-map-wires [stroke-dasharray], .rc-map-wires [data-selected=true] { stroke: var(--ink) }
+.rc-map-wires [data-selected=true] { stroke-width: 2 }
+.rc-map-scale button {
+  position: absolute;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  text-align: start;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+}
+.rc-canvas button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
+.rc-canvas svg:not(.rc-map-wires) { flex: none; width: 15px; height: 15px }
+.rc-map-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+.rc-map-scale .rc-map-hub {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 12px;
+  gap: 2px 7px;
+  padding: 10px 8px;
+  border-radius: 11px;
+  box-shadow: 0 2px 4px #0001;
+}
+.rc-map-hub > span {
+  grid-row: 1 / 3;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+.rc-map-hub b { grid-column: 2 / 4; font-size: var(--nitra-font-size-label); letter-spacing: -.2px }
+.rc-map-hub em { font-style: normal; color: var(--map-amber) }
+.rc-map-scale .rc-map-hub small { font-size: 10px }
+.rc-map-hub > svg { color: var(--muted-foreground) }
+.rc-map-hub[aria-expanded=true] > svg { rotate: 90deg }
+.rc-map-hub[data-active=true], .rc-map-scale .rc-map-hub:hover { border-color: var(--muted-foreground) }
+.rc-map-scale .rc-map-node {
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 12px;
+}
+.rc-map-node[data-linked=false][aria-pressed=false]:not(:hover) {
+  border-color: transparent;
+  background: var(--map-surface);
+}
+.rc-map-node[data-linked=true]::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--background);
+}
+.rc-map-port {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--background);
+  border: 1px solid color-mix(in srgb, var(--ink) 45%, var(--background));
+}
+.rc-map-label { min-width: 0 }
+.rc-map-label b {
+  display: block;
+  font-size: var(--nitra-font-size-compact);
+  font-weight: 550;
+  margin-bottom: 3px;
+}
+.rc-map-label small { display: flex; gap: 5px; align-items: center; white-space: nowrap }
+.rc-map-node .rc-map-label small, .rc-map-node .rc-map-label time { font-size: 11px }
+.rc-map-label strong { color: var(--ink); font-weight: 550 }
+.rc-map-label small i, .rc-map-tools i { border-right: 1px solid var(--border); margin: 0 3px; height: 12px }
+.rc-map-label small svg:not(.rc-map-wires) { width: 13px; height: 13px }
+.rc-map-node:hover { border-color: var(--map-edge) }
+.rc-map-node[aria-pressed=true] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 11%, transparent);
+}
+.rc-map-node[aria-pressed=true] .rc-map-port { background: var(--ink); color: var(--background) }
+.rc-map-scale .rc-map-tip {
+  height: 32px;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: var(--nitra-font-size-label);
+}
+.rc-map-tip svg:last-child { margin-left: auto }
+.rc-map-tip[data-request=true], .rc-map-action[data-pending=true] .rc-actions {
+  background: color-mix(in srgb, var(--ink) 8%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--ink) 23%, var(--background));
+}
+.rc-map-scale .rc-map-tip:hover { border-color: var(--ink) }
+.rc-map-tools, .rc-map-reopen {
+  position: absolute;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 7px #0001;
+  background: var(--background);
+  z-index: 1;
+}
+.rc-map-reopen { top: 12px; right: 12px }
+.rc-map-tools {
+  left: 14px;
+  bottom: 14px;
+  display: flex;
+  max-width: calc(100% - 28px);
+  overflow-x: auto;
+  align-items: center;
+  padding: 3px;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-map-tools button { min-height: 28px; min-width: 28px }
+.rc-map-inspector {
+  display: flex;
+  flex-direction: column;
+  width: clamp(345px, 29vw, 445px);
+  min-width: 0;
+  color: var(--foreground);
+  border-inline-start: 1px solid var(--border);
+  font-size: var(--nitra-font-size-compact);
+  overflow-wrap: anywhere;
+}
+.rc-map-heading, .rc-map-meta, .rc-map-buttons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rc-map-heading { min-height: 46px }
+.rc-map-heading b { margin-inline-end: auto }
+.rc-map-inspector > .rc-map-heading {
+  border-bottom: 1px solid var(--border);
+  padding-inline: 14px;
+}
+.rc-map-reading { padding: 23px 21px; overflow: auto; scrollbar-width: thin }
+.rc-map-meta {
+  color: var(--muted-foreground);
+  font-size: var(--nitra-font-size-label);
+  flex-wrap: wrap;
+}
+.rc-map-meta time { margin-inline-start: auto }
+.rc-map-meta strong, .rc-map-action > strong {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  gap: 5px;
+  font-weight: 550;
+  margin-inline-end: 10px;
+}
+.rc-map-reading h2 { font-size: 18px; line-height: 1.5; font-weight: 600; margin: 11px 0 8px }
+.rc-map-action { margin: 21px 0 14px }
+.rc-map-action[data-pending=false] { border-block: 1px solid var(--border); padding-block: 22px }
+.rc-map-action .rc-actions { border-radius: 12px; padding: 16px 13px; gap: 14px }
+.rc-map-action .rc-action-title { font-size: 15px }
+.rc-map-action .rc-decision > pre {
+  background: var(--nitra-terminal-background, #242e3e);
+  color: var(--nitra-terminal-foreground, #f2f5ff);
+  padding: 11px;
+  border-radius: 9px;
+}
+.rc-map-action .rc-decisions { margin-top: 8px }
+.rc-map-action .rc-decisions [data-variant=default] {
+  --primary: var(--ink);
+  --primary-foreground: var(--background);
+}
+.rc-map-action p { white-space: pre-wrap; margin-block: 8px; line-height: 1.75 }
+.rc-map-plan, .rc-map-files {
+  display: block;
+  width: 100%;
+  text-align: start;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  margin-top: 14px;
+}
+.rc-map-files { color: var(--map-green) }
+.rc-map-plan span { display: block; margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere }
+.rc-map-plan:hover, .rc-map-files:hover { color: var(--primary) }
+.rc-map-buttons { margin-top: 19px; flex-wrap: wrap }
+.rc-map-buttons:empty { display: none }
+
+@container run-map (max-width: 1060px) {
+  .rc-map-inspector { width: 320px }
+  .rc-map-reading { padding: 16px }
+}
+@container run-map (max-width: 800px) {
+  .rc-map-scene { position: absolute; inset: 0 }
+  .rc-map-scene:has(+ .rc-map-inspector) { bottom: 46% }
+  .rc-map-inspector {
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 46%;
+    border-inline-start: none;
+    border-top: 1px solid var(--border);
+  }
+  .rc-map-heading { min-height: 37px }
+  .rc-map-space:has(+ .rc-map-tools) { bottom: 46px }
+  .rc-map-tools { left: 6px; bottom: 6px; max-width: calc(100% - 12px) }
+}
+@media (pointer: coarse) {
+  @container run-map (max-width: 800px) {
+    .rc-map-space:has(+ .rc-map-tools) { bottom: 58px }
+  }
+  .rc-map-tools button, .rc-map-heading button { min-height: 40px; min-width: 40px }
+}
