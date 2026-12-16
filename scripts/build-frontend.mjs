@@ -98,6 +98,7 @@ const taskPagesOptions = {
     'run-center': 'frontend/entrypoints/run-center.tsx',
     'task-pages': 'frontend/entrypoints/task-pages.ts',
     'issue-sources': 'frontend/entrypoints/issue-sources.ts',
+    'composer-motion': 'frontend/entities/conversations/composer-motion.ts',
     'assistant-page': 'frontend/entrypoints/assistant-page.ts',
     'settings-page': 'frontend/entrypoints/settings-page.ts',
     'projects-page': 'frontend/entrypoints/projects-page.ts',

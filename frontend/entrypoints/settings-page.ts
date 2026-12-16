@@ -11,6 +11,8 @@ import {
   unmountSettingsPage,
 } from "@/features/settings/ui/direct-page"
 
+export {mountActivityFields} from "@/features/settings/ui/composer-activity"
+
 export type SettingsPageRenderContext = Omit<DirectSettingsContext, "choices">
 
 const choices: DirectSettingsContext["choices"] = {

@@ -52,3 +52,20 @@ func TestAppearanceRejectsInvalidAndUnauthenticatedChanges(t *testing.T) {
 		t.Fatal("unauthenticated request changed the saved appearance")
 	}
 }
+
+func TestComposerActivityPersistsIndependently(t *testing.T) {
+	a := testApp(t)
+	const endpoint = "/api/settings/appearance"
+	settings := map[string]any{"effect": "wave", "speed": 1.2, "brightness": .45, "enabled": false}
+	if code, body := call(t, a, "PUT", endpoint, map[string]any{"composer_activity": settings}); code != http.StatusOK {
+		t.Fatalf("save activity: %d %s", code, body)
+	}
+	saved := a.composerActivity()
+	settings["speed"] = 5
+	if code, _ := call(t, a, "PUT", endpoint, map[string]any{"composer_activity": settings}); code != http.StatusBadRequest {
+		t.Fatalf("invalid speed accepted: %d", code)
+	}
+	if code, _ := call(t, a, "PUT", endpoint, map[string]string{"color_theme": "dark"}); code != http.StatusOK || saved == "" || a.composerActivity() != saved {
+		t.Fatal("theme write or rejected activity change overwrote saved preferences")
+	}
+}

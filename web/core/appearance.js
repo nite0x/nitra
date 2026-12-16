@@ -34,12 +34,20 @@
     try { localStorage.setItem(signalKey, JSON.stringify({colorTheme:choice, changedAt:Date.now()})); } catch { /* Live application does not require storage. */ }
   }
   window.NitraTheme = {current:() => preference, palette:() => resolve(preference), update, apply};
+  window.addEventListener('nitra:save-activity', ({detail}) => {
+    try { localStorage.setItem(signalKey, JSON.stringify({composerActivity:detail, changedAt:Date.now()})); } catch { /* The database is authoritative. */ }
+  });
   const initial = document.querySelector('meta[name="ui-color-theme"]')?.content;
   update(valid(initial) ? initial : 'mint');
   // Each window listens directly, so "system" follows the OS without a broadcast.
   systemDark?.addEventListener?.('change', () => { if (preference === 'system') update('system'); });
   window.addEventListener('storage', event => {
     if (event.key !== signalKey || !event.newValue) return;
-    try { update(JSON.parse(event.newValue).colorTheme); } catch { /* Ignore unrelated or malformed storage values. */ }
+    try { const signal = JSON.parse(event.newValue);
+      if (signal.composerActivity) {
+        const meta = document.querySelector('meta[name="ui-composer-activity"]');
+        if (meta) meta.content = JSON.stringify(signal.composerActivity);
+        window.dispatchEvent(new Event('nitra:composer-activity'));
+      } else update(signal.colorTheme); } catch { /* Ignore unrelated or malformed storage values. */ }
   });
 })();

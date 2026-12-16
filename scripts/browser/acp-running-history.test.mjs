@@ -28,12 +28,14 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} keeps ACP histo
   await expect(disclosure).toBeVisible();
   await expect(disclosure).not.toHaveAttribute('open','');
   await expect(pane.getByText('正在处理，暂未输出正文…')).toBeVisible();
-  const track = pane.locator('.chat-run-track');
+  const track = pane.locator('.composer-activity');
   await expect(track).toBeVisible();
-  await expect.poll(() => track.evaluate(el => getComputedStyle(el, '::before').animationName)).toBe('chat-run-sweep');
+  await expect(track).toHaveAttribute('data-effect','flow');
+  await expect.poll(() => track.locator('canvas').evaluate(el => el.getContext('2d').getImageData(0,0,el.width,el.height).data.some(x=>x))).toBe(true);
   await expect(pane.locator('.chat-composer-status')).toHaveCSS('display','contents');
   await page.emulateMedia({reducedMotion:'reduce'});
-  await expect(track).toBeHidden();
+  await expect(track.locator('canvas')).toBeHidden();
+  await expect(track.locator('span > span').last()).not.toHaveCSS('box-shadow','none');
   await expect(pane.locator('.chat-run-indicator')).toHaveText('进行中…');
   await page.emulateMedia({reducedMotion:'no-preference'});
   await disclosure.locator('summary').click();

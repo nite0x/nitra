@@ -1,3 +1,4 @@
+import {ComposerActivityBorder} from "@/entities/conversations/composer-activity-border"
 import {uiText} from "@/shared/i18n"
 import {useSendShortcut} from "@/shared/hooks/use-send-shortcut"
 import {useVoiceInput} from "../../../voice/use-voice-input"
@@ -440,13 +441,14 @@ const ThreadSuggestionItem: FC = () => {
 };
 
 export const Composer: FC<{
+  running?: boolean;
   autoFocus: boolean;
   controls?: ReactNode;
   leadingControls?: ReactNode;
   input?: {placeholder?: string; "aria-label"?: string; maxLength?: number};
   prediction?: {source_turn_id: string; text: string};
   onDismissPrediction?: () => void;
-}> = ({ autoFocus, controls, leadingControls, input, prediction, onDismissPrediction }) => {
+}> = ({ running, autoFocus, controls, leadingControls, input, prediction, onDismissPrediction }) => {
   const aui = useAui();
   const empty = useAuiState(s => s.composer.text.length === 0 && s.composer.attachments.length === 0);
   const shortcut = useSendShortcut();
@@ -467,12 +469,12 @@ export const Composer: FC<{
         if (event.key === "Tab") { event.preventDefault(); event.stopPropagation(); acceptPrediction(); }
         if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onDismissPrediction?.(); }
       }}>
-      <span className="chat-run-track" aria-hidden="true" />
       <ComposerPrimitive.AttachmentDropzone asChild>
         <div
           data-slot="aui_composer-shell"
           className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
         >
+          <ComposerActivityBorder active={!!running} />
           <ComposerPrimitive.Quote className="nitra-composer-quote">
             <ComposerPrimitive.QuoteText/>
             <ComposerPrimitive.QuoteDismiss aria-label={uiText("取消引用")}><XIcon size={14}/></ComposerPrimitive.QuoteDismiss>

@@ -10,6 +10,7 @@ import (
 )
 
 type UISettings struct {
+	ComposerActivity         string
 	Language                 string
 	ColorTheme               string
 	SendShortcut             string
@@ -88,12 +89,14 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 		page := strings.ReplaceAll(string(b), "__CSRF_TOKEN__", token)
 		choice := "system"
 		theme := "mint"
+		var activity string
 		sendShortcut := "enter"
 		var projectOrder []string
 		var paneLayout string
 		fileActions := ""
 		if len(settings) > 0 {
 			preferences := settings[0]()
+			activity = preferences.ComposerActivity
 			if preferences.Language == "en" || preferences.Language == "zh-CN" {
 				choice = preferences.Language
 			}
@@ -114,6 +117,7 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 		page = strings.ReplaceAll(page, "__UI_SEND_SHORTCUT__", sendShortcut)
 		page = strings.ReplaceAll(page, "__HOST_FILE_ACTIONS__", fileActions)
 		page = strings.ReplaceAll(page, "__STYLE_NONCE__", styleNonce)
+		page = strings.ReplaceAll(page, "__UI_COMPOSER_ACTIVITY__", html.EscapeString(activity))
 		mode := "interactive"
 		if readOnly {
 			mode = "read-only"

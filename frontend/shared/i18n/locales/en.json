@@ -1,4 +1,13 @@
 {
+  "对话输入框": "Conversation composer",
+  "运行状态动效": "Run animation",
+  "Agent 运行时，在对话输入框边框显示动态效果。": "Animate the composer border while the agent is running.",
+  "动效样式": "Animation style",
+  "渐变流光 Flow": "Flow",
+  "呼吸边框 Breathe": "Breathe",
+  "顶部光带 Wave": "Wave",
+  "动画速度": "Animation speed",
+  "动画亮度": "Animation brightness",
   "拖动调整宽度，双击展开或收起": "Drag to resize, double-click to expand or collapse",
   "松开以悬浮": "Release to float",
   "松开以固定": "Release to pin",

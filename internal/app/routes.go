@@ -97,7 +97,7 @@ func (a *App) handler() http.Handler {
 func (a *App) assetsHandler() http.Handler {
 	return web.Handler(a.token, a.Execution.ReadOnlySessions, func() web.UISettings {
 		return web.UISettings{
-			Language: a.uiLanguage(), ColorTheme: a.uiColorTheme(), SendShortcut: a.uiSendShortcut(),
+			Language: a.uiLanguage(), ColorTheme: a.uiColorTheme(), ComposerActivity: a.composerActivity(), SendShortcut: a.uiSendShortcut(),
 			ConversationProjectOrder: a.conversationProjectOrder(),
 			PaneLayout:               a.savedPaneLayout(context.Background(), defaultPaneLayoutCtx),
 			HostFileActions:          a.canOpenWorkspaceFile,

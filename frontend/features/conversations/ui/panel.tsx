@@ -213,13 +213,17 @@ function CloudEnvironmentField({controller, selected, disabled}: {controller: Ch
 const ChatRunIndicator = memo(function ChatRunIndicator({controller, portal}: {controller: ChatController; portal: React.RefObject<HTMLElement | null>}) {
   const state = useChatState(controller, s => ({stopping:s.stopping,submitting:s.submitting,chat:{busy:s.chat.busy,status:s.chat.status,external:s.chat.external,notice:s.chat.notice}}));
   if (controller.options.readOnly || (!state.chat.busy && !state.submitting && !state.stopping)) return null;
-  const status = state.stopping || state.chat.status === "stopping" ? "stopping"
-    : state.chat.status === "waiting" ? "waiting"
-    : state.chat.status === "starting" ? "starting"
-    : state.chat.busy ? "running" : "sending";
+  const status = runStatus(state);
   const labels = {stopping: uiText("正在停止…"), waiting: uiText("等待你的确认"), starting: uiText("正在连接…"), running: state.chat.external ? uiText("Codex 正在运行…") : uiText("进行中…"), sending: uiText("正在发送…")};
   return <div className="chat-run-status" data-running={status === "running" && !state.chat.external ? true : undefined}><ConversationRunIndicator status={status} label={labels[status]} />{state.chat.notice && <ConversationNotice message={state.chat.notice} portal={portal} />}</div>;
 });
+
+function runStatus(state: {stopping:boolean; chat:{status:string;busy:boolean}}) {
+  return state.stopping || state.chat.status === "stopping" ? "stopping"
+    : state.chat.status === "waiting" ? "waiting"
+    : state.chat.status === "starting" ? "starting"
+    : state.chat.busy ? "running" : "sending";
+}
 
 function ApprovalCard({approval, controller}: {approval: Approval; controller: ChatController}) {
   const state = useSyncExternalStore(controller.subscribe, controller.getViewSnapshot);
@@ -443,6 +447,7 @@ export function ChatPanel({controller}: {controller: ChatController}) {
         composer: occupied || activeTerminalMode ? null : question ? <QuestionComposer key={questionDraftKey(question, state.chat.id)} approval={question} controller={controller} /> : undefined,
         composerControls: cloud || activeTerminalMode ? undefined : <ChatControls controller={controller} portal={panel} managedDirectories={directories.managed} />,
       }}
+      composerRunning={runStatus(state) === "running" && !state.chat.external}
       composerInput={{placeholder: uiText(state.session ? "补充说明、询问进展，或交代下一步…" : controller.isNitraAssistant() ? "询问项目、分支或工作树状态…" : "描述你要完成的任务…")}}
       composerPrediction={!readOnly && state.provider === "codex" && !state.submitting && !state.chat.busy && !state.chat.external && !state.session?.archived && !state.chat.blocked && state.chat.status === "completed" && state.chat.prediction?.source_turn_id === state.chat.turn_id && entries.at(-1)?.turn_id === state.chat.turn_id ? state.chat.prediction : undefined}
       onDismissPrediction={controller.dismissPrediction}

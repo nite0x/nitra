@@ -253,14 +253,17 @@ function Preference({host, saves, kind}: Props & {kind: "appearance" | "chat-inp
       onSubmit={(event) => event.preventDefault()}
     >
       {kind === "appearance" ? (
-        <AppearanceFields
-          value={value}
-          onChange={(choice) => {
-            void change(choice)
-          }}
-          status={status}
-          error={error}
-        />
+        <>
+          <AppearanceFields
+            value={value}
+            onChange={(choice) => {
+              void change(choice)
+            }}
+            status={status}
+            error={error}
+          />
+          <div id="composerActivityMount" />
+        </>
       ) : (
         <ShortcutFields
           value={value}
@@ -457,7 +460,31 @@ export function mountPreferences(host: SettingsHost, saves: Queue) {
     flushSync(() => root.render(content))
     return root
   })
+  // The legacy shell mounts preferences at startup. Share the on-demand settings
+  // bundle with the direct page without loading it for every conversation.
+  const activity = document.getElementById("composerActivityMount")
+  let disposed = false
+  let unmount: (() => void) | undefined
+  const observer =
+    activity &&
+    window.IntersectionObserver &&
+    new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || disposed) return
+      observer?.disconnect()
+      const path = "/ui/settings-page.js"
+      void import(/* @vite-ignore */ path)
+        .then((module: typeof import("./composer-activity")) => {
+          if (!disposed) unmount = module.mountActivityFields(activity, host, saves)
+        })
+        .catch(() => {
+          if (!disposed) activity.textContent = uiText("资源加载失败，请重试或关闭此标签页。")
+        })
+    })
+  if (activity) observer?.observe(activity)
   return () => {
+    disposed = true
+    observer?.disconnect()
+    unmount?.()
     for (const root of roots) root.unmount()
   }
 }

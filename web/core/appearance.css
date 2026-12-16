@@ -114,3 +114,42 @@
 .appearance-swatch-slate { background:#2a3038; }
 .appearance-swatch-sky { background:#58a6ff; }
 .appearance-swatches small { margin-left:4px; font-size:12px; color:var(--muted-foreground); }
+
+/* Both composer shells and appearance previews have a one-pixel static border. */
+.composer-activity {
+  --activity-blue: color-mix(in srgb, #3986fa 88%, var(--nitra-primary));
+  --activity-glow: #3887ff72;
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+[data-color-scheme="dark"] .composer-activity { --activity-glow: #3887ff42; }
+.composer-activity[data-active="true"] { opacity: 1; transition-duration: 200ms; }
+@starting-style { .composer-activity[data-active="true"] { opacity: 0; } }
+.composer-activity span, .composer-activity canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  color: var(--activity-blue);
+}
+.composer-activity canvas {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  max-width: none;
+  border-radius: 0;
+  filter: drop-shadow(0 0 2.2px var(--activity-glow));
+}
+.composer-activity > span { transition: opacity 200ms ease; }
+[data-workspace-pane]:not([data-workspace-focused]) .composer-activity > span { opacity: .5; }
+.composer-activity canvas[data-static] { visibility: hidden; }
+.composer-activity span:has(> canvas[data-static]) { box-shadow: inset 0 0 0 1.3px currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .composer-activity canvas { display: none; }
+  .composer-activity > span > span { box-shadow: inset 0 0 0 1.3px currentColor; }
+}

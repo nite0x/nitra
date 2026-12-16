@@ -510,3 +510,32 @@
   overflow-wrap: anywhere;
 }
 .help-tip-content[hidden] { display: none; }
+
+.settings-activity { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--nitra-border); }
+.settings-activity .settings-inline-status { margin-left: auto; }
+.settings-card .settings-activity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 16px 0 10px;
+  border: 0;
+  min-width: 0;
+}
+.settings-activity #activity-description { margin: 0; }
+.settings-activity-grid legend { margin-bottom: 8px; }
+.settings-activity-preview {
+  position: relative;
+  width: 100%;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--nitra-border);
+  background: var(--nitra-surface);
+}
+.settings-activity-slider {
+  display: grid;
+  grid-template-columns: minmax(6em, auto) minmax(0, 1fr) 4em;
+  align-items: center;
+  gap: 12px;
+}
+.settings-activity-slider span { text-align: right; font-variant-numeric: tabular-nums; }

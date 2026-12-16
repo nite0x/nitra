@@ -142,6 +142,7 @@ interface ConversationPanelProps {
   header: ReactElement<ComponentProps<typeof ConversationHeader>>;
   reading: Reading;
   thread: Omit<ThreadProps, "managedScroll">;
+  composerRunning?: boolean;
   composerInput?: ComponentProps<typeof Composer>["input"];
   composerPrediction?: ComponentProps<typeof Composer>["prediction"];
   onDismissPrediction?: () => void;
@@ -158,6 +159,7 @@ export function ConversationPanel({
   header,
   reading,
   thread,
+  composerRunning,
   composerInput,
   composerPrediction,
   onDismissPrediction,
@@ -190,6 +192,7 @@ export function ConversationPanel({
               thread.composer === undefined && composerInput ? (
                 <Composer
                   autoFocus={!!thread.autoFocus}
+                  running={composerRunning}
                   input={composerInput}
                   prediction={composerPrediction}
                   onDismissPrediction={onDismissPrediction}
