@@ -123,10 +123,12 @@ fn connect(app: tauri::AppHandle, stop: bool) {
                     }
                     // Only the verified local backend can control the main window.
                     #[cfg(any(target_os = "macos", windows))]
-                    if let Err(error) = app.add_capability(
-                        window_capability(format!("window-controls-{}", service.pid))
-                            .remote(format!("{}/*", url.origin().ascii_serialization())),
-                    ) {
+                    let controls = window_capability(format!("window-controls-{}", service.pid))
+                        .remote(format!("{}/*", url.origin().ascii_serialization()));
+                    #[cfg(target_os = "macos")]
+                    let controls = controls.permission("allow-paste-bitmap");
+                    #[cfg(any(target_os = "macos", windows))]
+                    if let Err(error) = app.add_capability(controls) {
                         show_error(&app, &error.to_string());
                         host.working.store(false, Ordering::SeqCst);
                         return;
@@ -178,6 +180,28 @@ fn show_app_menu(app: tauri::AppHandle, window: tauri::WebviewWindow, ready: boo
     }
     window.popup_menu_at(&menu, tauri::LogicalPosition::new(x, y))
         .map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn paste_bitmap(window: tauri::WebviewWindow) -> Result<tauri::ipc::Response, String> {
+    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSPasteboard};
+    use objc2_foundation::{ns_string, NSDictionary};
+
+    if window.label() != "main" || !window.is_focused().unwrap_or(false) {
+        return Err("Bitmap paste requires the active main window".into());
+    }
+    // Deskflow publishes BMP. WebKit advertises Files but omits the bitmap.
+    let board = NSPasteboard::generalPasteboard();
+    let Some(data) = board.dataForType(ns_string!("com.microsoft.bmp")) else {
+        return Ok(tauri::ipc::Response::new(Vec::<u8>::new()));
+    };
+    let image = NSBitmapImageRep::imageRepWithData(&data).ok_or("Invalid bitmap")?;
+    // SAFETY: An empty dictionary contains no incorrectly typed properties.
+    let png = unsafe {
+        image.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
+    }.ok_or("Cannot encode pasted bitmap")?;
+    Ok(tauri::ipc::Response::new(png.to_vec()))
 }
 
 fn menu(app: &tauri::AppHandle, chinese: bool) -> tauri::Result<Menu<tauri::Wry>> {
@@ -245,7 +269,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![set_ui_language, show_app_menu])
+        .invoke_handler(tauri::generate_handler![
+            set_ui_language, show_app_menu,
+            #[cfg(target_os = "macos")]
+            paste_bitmap
+        ])
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             // Refuse to silently switch an existing window to another profile.
             let host = app.state::<Host>();

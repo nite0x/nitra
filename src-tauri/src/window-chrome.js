@@ -14,6 +14,26 @@
     }
     if (host.location.origin !== location.origin) return;
   } catch { return; }
+  if (platform === 'macos') {
+    // WebKit exposes a BMP-only pasteboard as Files with an empty FileList.
+    // Replay the converted file through the composer's normal attachment handler.
+    document.addEventListener('paste', async event => {
+      const editor = event.target;
+      const data = event.clipboardData;
+      if (!event.isTrusted || event.defaultPrevented || !editor.matches?.('textarea.aui-composer-input') ||
+          !data?.types.includes('Files') || data.files.length || data.getData('text/plain')) return;
+      try {
+        const bytes = await host.__TAURI_INTERNALS__?.invoke('paste_bitmap');
+        const png = Array.isArray(bytes) ? Uint8Array.from(bytes) : bytes;
+        if (!png?.byteLength || !editor.isConnected || editor.disabled || document.activeElement !== editor) return;
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([png], 'screenshot.png', {type:'image/png'}));
+        editor.dispatchEvent(new ClipboardEvent('paste', {clipboardData:transfer, bubbles:true, cancelable:true}));
+      } catch (error) {
+        console.error('Bitmap paste failed:', error);
+      }
+    });
+  }
   const markDesktop = () => {
     document.documentElement?.setAttribute('data-workhub-desktop', '');
     document.documentElement?.setAttribute('data-workhub-platform', platform);

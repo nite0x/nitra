@@ -341,3 +341,52 @@ for (const platform of ['macos','windows']) test(`native chrome reuses the share
     assert.equal(dom.window.document.querySelectorAll('.workhub-window-action').length,platform === 'windows' ? 3 : 0);
   } finally {dom.window.close();}
 });
+
+test('macOS recovers only trusted empty file pastes in the conversation editor', async () => {
+  const dom = new JSDOM('<textarea class="aui-composer-input"></textarea>', {url:'http://127.0.0.1:12345/', runScripts:'outside-only'});
+  try {
+    const {window} = dom;
+    const editor = window.document.querySelector('textarea');
+    editor.focus();
+    // A dispatched DOM event cannot set isTrusted. Exercise the registered listener directly.
+    let paste;
+    const register = window.document.addEventListener.bind(window.document);
+    window.document.addEventListener = (name, listener, options) => {
+      if (name === 'paste') paste = listener;
+      register(name, listener, options);
+    };
+    const calls = [];
+    window.__TAURI_INTERNALS__ = {invoke:async command => {
+      calls.push(command);
+      return [137, 80, 78, 71];
+    }};
+    window.DataTransfer = class {
+      files = [];
+      items = {add:file => this.files.push(file)};
+    };
+    window.ClipboardEvent = class extends window.Event {
+      constructor(name, init) {super(name, init); this.clipboardData = init.clipboardData;}
+    };
+    window.eval(source('macos'));
+    const data = {types:['Files'], files:[], getData:()=>''};
+    const event = {target:editor, isTrusted:true, clipboardData:data};
+    await paste({...event, isTrusted:false});
+    await paste({...event, defaultPrevented:true});
+    await paste({...event, target:window.document.body});
+    await paste({...event, clipboardData:{...data, files:[{}]}});
+    await paste({...event, clipboardData:{...data, getData:()=>'text'}});
+    await paste({...event, clipboardData:{...data, types:['text/plain']}});
+    assert.deepEqual(calls, []);
+    const files = [];
+    editor.addEventListener('paste', e => files.push(...e.clipboardData.files));
+    await paste(event);
+    assert.deepEqual(calls, ['paste_bitmap']);
+    assert.equal(files.length, 1);
+    assert.equal(files[0].type, 'image/png');
+    assert.equal(files[0].size, 4);
+    const pending = paste(event);
+    editor.blur();
+    await pending;
+    assert.equal(files.length, 1);
+  } finally { dom.window.close(); }
+});

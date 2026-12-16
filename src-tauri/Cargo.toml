@@ -26,5 +26,5 @@ strip = "none"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSButton", "NSWindow", "NSView", "NSControl", "NSResponder"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSPasteboard", "NSBitmapImageRep", "NSImageRep", "NSButton", "NSWindow", "NSView", "NSControl", "NSResponder"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSNotification", "NSRunLoop", "NSOperation", "block2"] }

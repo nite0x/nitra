@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-paste-bitmap"
+description = "Allow the local conversation composer to paste a BMP as PNG on macOS."
+commands.allow = ["paste_bitmap"]
