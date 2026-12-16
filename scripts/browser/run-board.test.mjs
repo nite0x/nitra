@@ -86,3 +86,56 @@ test("Run center keeps concurrent approvals scoped through transport failures, r
   await expect(button("验收并归档")).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test("Run center handles Cursor ACP multi-select, plans, scoped permission choices and cancellation", {
+  timeout: 60000,
+}, async t => {
+  const app = await startBrowserApp(process.env.NITRA_TEST_BINARY)
+  t.after(() => app.close())
+  const browser = await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined})
+  t.after(() => browser.close())
+  const page = await browser.newPage({locale:"zh-CN",viewport:{width:1440,height:900}})
+  page.setDefaultTimeout(8000)
+  const button = name => page.getByRole("button",{name,exact:true})
+  const {session} = await app.request("/api/sessions/new","POST",{
+    project_id:app.project.id,cwd:app.repository,request_id:"rc-acp-flow",provider:"cursor",
+    text:"Cursor integration [question]",allow_shared:true,
+  })
+  const path = "/api/sessions/"+session.id+"/chat"
+  const send = type => app.request(path,"POST",{text:"["+type+"]",request_id:"rc-acp-"+type,allow_shared:true})
+  const current = async () => (await app.request(path)).status
+  const submitted = []
+  page.on("request", req => {
+    if (req.url().endsWith(path+"/approval")) submitted.push(req.postDataJSON())
+  })
+  await page.goto(app.url)
+  await page.locator(".rc-dock").click()
+  await button("回答").click()
+  for (const name of ["Unit tests","Browser tests"]) await page.getByRole("checkbox",{name,exact:true}).check()
+  await button("提交回答").click()
+  await expect.poll(current).toBe("completed")
+  expect(submitted[0]).toMatchObject({run_id:"rc-acp-flow",content:{choice:["unit","browser"]}})
+  await send("plan")
+  await page.locator(".rc-card[data-phase=approval]").getByText("查看详情").click()
+  await page.getByRole("tab",{name:"计划"}).click()
+  await expect(page.locator(".rc-detail-panel:visible")).toContainText("Read, edit and verify")
+  await button("执行计划").click()
+  await expect.poll(current).toBe("completed")
+  await send("approval")
+  await button("授权选项").click()
+  await button("Reject").click()
+  expect(submitted).toHaveLength(2)
+  await button("确认").click()
+  await expect.poll(current).toBe("completed")
+  expect(submitted[2]).toMatchObject({run_id:"rc-acp-approval",decision:"reject-once"})
+  await send("hold")
+  const live = page.locator(".rc-card[data-phase=running]")
+  await live.hover()
+  await live.getByLabel("更多操作").click()
+  await page.getByRole("menuitem",{name:"停止本轮"}).click()
+  await button("确认停止").click()
+  await expect.poll(current).toBe("interrupted")
+  await expect(live).toHaveCount(0)
+  await button("运行历史").click()
+  await expect(page.locator(".rc-history")).toContainText("已停止")
+})
