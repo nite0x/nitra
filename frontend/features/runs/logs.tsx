@@ -5,7 +5,7 @@ import { uiText as t } from "@/shared/i18n"
 import { SearchField } from "@/shared/ui/forms/search-field"
 import { FilterGroup } from "@/shared/ui/actions/filter-group"
 import { Button } from "@/shared/ui/primitives/button"
-import type { Run } from "./model"
+import { done, type Run } from "./model"
 
 function highlight(line: string, search: string) {
   if (!search) return line
@@ -20,7 +20,7 @@ function highlight(line: string, search: string) {
   )
 }
 
-export function RunLog({ row }: { row: Run }) {
+export function RunLog({ row, visible = true }: { row: Run; visible?: boolean }) {
   const [text, setText] = useState("")
   const [level, setLevel] = useState(0)
   const [follow, setFollow] = useState(true)
@@ -39,8 +39,8 @@ export function RunLog({ row }: { row: Run }) {
   const last = filtered.at(-1)?.index
   useLayoutEffect(() => {
     const el = area.current
-    if (el && follow && last != null) el.scrollTop = el.scrollHeight
-  }, [follow, last])
+    if (visible && el && follow && last != null) el.scrollTop = el.scrollHeight
+  }, [visible, follow, last])
   if (row.log_error) return <p role="alert">{t("日志文件已变更或不可读")}</p>
   return (
     <section className="rc-log">
@@ -93,7 +93,7 @@ export function RunLog({ row }: { row: Run }) {
             {highlight(l.line, filter)}
           </div>
         ))}
-        {!filtered.length && (lines.length ? t("没有匹配的日志") : t("等待日志输出"))}
+        {!filtered.length && (lines.length ? t("没有匹配的日志") : done(row.status) ? t("暂无日志") : t("等待日志输出"))}
       </div>
     </section>
   )

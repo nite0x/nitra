@@ -1,0 +1,138 @@
+.rc-center dialog.rc-inspector {
+  --gutter: var(--ui-page-gutter);
+  position: fixed;
+  inset: 0;
+  margin: 0 0 0 auto;
+  padding: 0;
+  width: min(490px, 100vw);
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  color: var(--foreground);
+  background: var(--background);
+  border: 0;
+  border-radius: 0;
+  box-shadow: var(--nitra-elevation-float);
+  font: var(--nitra-font-size-compact)/1.55 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+
+}
+.rc-center dialog.rc-inspector[data-panel=review] {width:min(690px,100vw)}
+.rc-center dialog.rc-inspector:is([data-panel=services],[data-panel=history]) {
+  top: calc(var(--ui-header) + 10px);
+  right: 14px;
+  width: min(415px, calc(100vw - 28px));
+  max-height: min(75dvh, calc(100dvh - var(--ui-header) - 28px));
+  height: fit-content;
+  border-radius: var(--panel-radius);
+  border: 1px solid var(--border);
+  --gutter: 14px;
+}
+.rc-center dialog.rc-inspector::backdrop {
+  background: color-mix(in srgb, var(--nitra-backdrop, #171a2b4d) 45%, transparent);
+  backdrop-filter: none;
+}
+.rc-center dialog.rc-inspector .dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--background);
+  height: var(--ui-header);
+  padding-inline: var(--gutter) calc(var(--gutter) + var(--workspace-native-controls-inset,0px));
+  margin: 0;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+dialog.rc-inspector .dialog-header h2 {font-size: var(--nitra-font-size-row)}
+dialog.rc-inspector .ui-detail-header {grid-template-columns:minmax(0, 1fr); gap:10px}
+dialog.rc-inspector .ui-detail-title h2 {font-size:var(--nitra-font-size-list-title); user-select:text}
+dialog.rc-inspector .rc-mark {display:inline-flex; flex:none}
+dialog.rc-inspector svg {width:15px; height:15px; flex:none}
+dialog.rc-inspector .ui-detail-meta {column-gap:12px; row-gap:4px; user-select:text}
+dialog.rc-inspector .ui-detail-meta span {display:flex; gap:4px; align-items:center; min-width:0}
+dialog.rc-inspector .ui-detail-meta svg {width:13px; height:13px}
+dialog.rc-inspector .ui-resource-actions {min-width:0}
+dialog.rc-inspector .ui-resource-actions button {min-height:var(--ui-control); padding-inline:10px}
+dialog.rc-inspector .ui-detail-tabs {top:var(--ui-header); flex-wrap:wrap; padding-inline:calc(var(--gutter) - 6px); gap:0}
+dialog.rc-inspector .ui-detail-tabs button {padding:8px; min-height:var(--ui-control)}
+dialog.rc-inspector .rc-detail-panel {padding:var(--gutter)}
+dialog.rc-inspector .rc-detail-actions,dialog.rc-inspector .rc-review {padding:0 var(--gutter) var(--gutter)}
+dialog.rc-inspector .rc-summary {white-space:pre-wrap; user-select:text}
+.rc-review,.rc-overview {display:grid; grid-template-columns:minmax(0,1fr); gap:14px}
+.rc-overview .rc-counts {display:flex; flex-wrap:wrap; gap:14px; color:var(--muted-foreground)}
+dialog.rc-inspector .rc-service {display:grid; gap:10px; grid-template-columns:minmax(0,1fr); padding:var(--gutter)}
+dialog.rc-inspector .rc-service+.rc-service {border-top:1px solid var(--border)}
+dialog.rc-inspector .rc-service h3 {display:flex; align-items:center; gap:8px}
+dialog.rc-inspector .rc-service h3 small {margin-left:auto; flex:none}
+dialog.rc-inspector .rc-service p {color:var(--muted-foreground); font-size:var(--nitra-font-size-label)}
+.rc-service-controls {display:grid; gap:6px; max-width:100%}
+dialog.rc-inspector .rc-history {padding:12px}
+dialog.rc-inspector .rc-history > div {display:flex; align-items:center; gap:6px}
+dialog.rc-inspector .rc-history .ui-resource-item {min-width:0; padding:8px; gap:8px; flex:1}
+dialog.rc-inspector .rc-history .ui-search-field {margin-bottom:8px}
+dialog.rc-inspector .rc-history .ui-resource-copy strong {font-size:var(--nitra-font-size-compact)}
+dialog.rc-inspector .rc-history .ui-resource-copy small {font-size:var(--nitra-font-size-label)}
+dialog.rc-inspector .rc-log {grid-template-columns:minmax(0,1fr)}
+dialog.rc-inspector .rc-log .rc-log-search {grid-column:1}
+dialog.rc-inspector .rc-log .rc-bar {display:flex; flex-wrap:wrap; align-items:center}
+dialog.rc-inspector .rc-log .rc-lines {max-height:48dvh}
+dialog.rc-inspector .rc-log .rc-lines mark {color:var(--foreground); background:var(--nitra-warning-soft,#ffe9a8)}
+.rc-topology {display:grid; grid-template-columns:minmax(70px, 1fr) minmax(0,2fr); gap:28px; align-items:center; margin-block:8px; font-size:var(--nitra-font-size-label)}
+.rc-topology > div {display:flex; align-items:center; gap:6px; color:var(--primary)}
+.rc-topology ul {display:grid; gap:12px; padding:0; margin:0; list-style:none; position:relative; grid-template-columns:minmax(0,1fr)}
+.rc-topology ul::before {content:""; position:absolute; top:50%; left:-28px; width:14px; border-top:1px solid var(--border)}
+.rc-topology li {position:relative}
+.rc-topology li::before {content:""; position:absolute; top:-6px; bottom:-6px; left:-14px; border-left:1px solid var(--border)}
+.rc-topology li:first-child::before {top:50%}
+.rc-topology li:last-child::before {bottom:50%}
+.rc-topology li::after {content:""; position:absolute; top:50%; width:14px; left:-14px; border-top:1px solid var(--border)}
+.rc-topology li :is(button,div) {
+  display:grid;
+  width:100%;
+  grid-template-columns:minmax(0,1fr);
+  text-align:left;
+  font:inherit;
+  color:inherit;
+  background:var(--background);
+  padding:9px 12px;
+  border:1px solid var(--border);
+  border-radius:var(--ui-row-radius);
+}
+.rc-topology small {display:flex; align-items:center; justify-content:space-between}
+.rc-topology li button:hover {background:var(--muted)}
+:is(dialog.rc-inspector,.rc-map-reading) :is(.rc-records,.rc-diffs) {min-width:0; overflow-wrap:anywhere}
+:is(dialog.rc-inspector,.rc-map-reading) :is(.rc-record,.rc-file) {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--foreground);
+  padding:10px 4px;
+  min-height:var(--ui-control);
+  font-size:var(--nitra-font-size-compact);
+}
+:is(dialog.rc-inspector,.rc-map-reading) :is(.rc-record,.rc-file)>span {flex:1; min-width:0}
+:is(dialog.rc-inspector,.rc-map-reading) :is(.rc-record,.rc-file)>svg {height:14px; width:14px; flex:none; color:var(--muted-foreground)}
+:is(dialog.rc-inspector,.rc-map-reading) :is(.rc-record,.rc-file)>small {flex:none}
+:is(dialog.rc-inspector,.rc-map-reading) :is(.rc-records,.rc-diffs) summary:hover {background:var(--muted)}
+:is(dialog.rc-inspector,.rc-map-reading) :is(.rc-records,.rc-diffs) details {border-bottom:1px solid var(--border); padding-block:4px}
+:is(dialog.rc-inspector,.rc-map-reading) .rc-diffs details[open] summary svg {transform:rotate(90deg)}
+:is(dialog.rc-inspector,.rc-map-reading) :is(.rc-records,.rc-diffs) pre {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  margin:6px 0;
+  padding:10px;
+  background:var(--muted);
+  font:var(--nitra-font-size-label)/1.65 var(--font-mono);
+  user-select:text;
+  border-radius:var(--ui-row-radius);
+}
+:is(dialog.rc-inspector,.rc-map-reading) .rc-diffs pre span {display:block}
+:is(dialog.rc-inspector,.rc-map-reading) .rc-add {color:var(--nitra-success,#006c25)}
+:is(dialog.rc-inspector,.rc-map-reading) .rc-del {color:var(--nitra-danger,#b52020)}
+:is(dialog.rc-inspector,.rc-map-reading) pre .rc-add {background:var(--nitra-success-soft,#eaf8ed)}
+:is(dialog.rc-inspector,.rc-map-reading) pre .rc-del {background:var(--nitra-danger-soft,#fff0f0)}
+dialog.rc-inspector .ui-detail-meta .rc-activity-window {gap:2px; align-items:center; min-height:16px}
+.rc-activity-window i {width:3px; border-radius:2px; background:var(--primary)}
