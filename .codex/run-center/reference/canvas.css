@@ -1,0 +1,72 @@
+.canvasMain{display:flex;flex-direction:column;overflow:hidden}
+.canvasMain #body{width:100%;max-width:none;flex:1;min-height:0;padding:0}
+.desktop{display:flex;height:100%;min-width:0}
+.scene{display:flex;flex-direction:column;flex:1;min-width:0;position:relative;background:#fafbfd}
+.mapbar,.deskFoot,.inspectorTop,.nextBar{flex:none;gap:4px;background:white;padding:0 14px;height:46px;border-bottom:1px solid #ebedf1;color:#697281;font-size:12px}
+.mapbar button,.deskFoot button,.inspectorTop button,.nextBar button{font-size:12px;padding:5px 8px;gap:6px;white-space:nowrap}
+.mapbar button:hover,.deskFoot button:hover,.inspectorTop button:hover,.nextBar button:hover{color:#1d2838}
+.mapbar em{font-style:normal;color:#8a94a5;font-size:11px}
+.mapbar .scopeActive,.subtleOn{color:#263346;background:#f0f3f8;font-weight:600}
+.deskFoot,.nextBar{border-top:1px solid #e9ecf1;border-bottom:0;height:40px}
+.deskFoot small{font-size:11px}.led{background:#22aa83;width:6px;height:6px;border-radius:50%}.led.off{background:#ccc}
+#space{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#d3dae4 transparent;background:radial-gradient(#d9e0eb 0.78px,transparent .97px) 0 0/19px 19px;cursor:grab;touch-action:none;position:relative}
+#space:active{cursor:grabbing}#plane{position:relative;overflow:hidden}.mapScale{position:relative;transform-origin:0 0}
+.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hub,.mapNode{position:absolute;cursor:pointer;background:none;transition:color .16s}
+.hub{transform:translate(-50%,-19px);display:flex;gap:6px;flex-direction:column;padding:0;color:#435167}
+.hub div{background:var(--brand);width:38px;height:38px;display:grid;place-items:center;border-radius:12px;box-shadow:0 3px 6px #1f304324,0 0 0 3px white}
+.hub.primary div{box-shadow:0 0 0 3px white,0 0 0 4px #bdcadf,0 4px 12px #22345622}
+.hub b{background:#fafbfd;padding:1px 4px;font-size:12px;letter-spacing:.1px}
+.hub svg{width:22px;height:22px;fill:none;stroke:white;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.hub:hover,.mapNode:hover{background:transparent}.hub:hover div{filter:brightness(1.25)}
+.mapNode{transform:translateY(-50%);gap:11px;padding:6px 0;text-align:left;min-width:0}
+.hub:active{transform:translate(-50%,-19px)}.mapNode:active{transform:translateY(-50%)}
+.west{flex-direction:row-reverse;text-align:right}
+.orb{background:white;color:var(--ink);border:1.4px solid color-mix(in srgb,var(--ink) 63%,white);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;transition:box-shadow .18s,background .18s}
+.orb svg{width:15px;height:15px;stroke-width:2}
+.chosen .orb,.mapNode:hover .orb{background:var(--ink);color:white;box-shadow:0 0 0 5px color-mix(in srgb,var(--ink) 12%,transparent),0 0 0 9px color-mix(in srgb,var(--ink) 5%,transparent)}
+.mapNode b{display:block;font-size:13px;font-weight:550;line-height:1.7;letter-spacing:.03px;color:#2b3545}.mapNode.chosen b,.mapNode:hover b{color:var(--ink);font-weight:650}.lineMeta{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--ink);line-height:1.7}.lineMeta small,.lineMeta time{font-size:11px;color:#8893a5}.west .lineMeta{justify-content:flex-end}
+.canvasTools{position:absolute;left:15px;bottom:53px;gap:1px;background:white;border:1px solid #dce2ec;border-radius:9px;box-shadow:0 2px 7px #1f365610;padding:3px;color:#495568}
+.canvasTools button{padding:6px;font-size:11px}.canvasTools i,.deskFoot i{height:15px;border-left:1px solid #dfe4ec;margin:0 3px}
+.inspector{display:flex;flex-direction:column;min-width:0;width:clamp(345px,29vw,445px);border-left:1px solid #e2e7ee;background:white}
+.inspectorTop b{color:#2e3744;font-size:13px}.inspectScroll{overflow:auto;flex:1;padding:23px 21px}
+.identity span{display:flex;align-items:center;gap:5px;font-weight:550;font-size:12px}.identity{gap:16px}.inspectScroll h1{font-size:18px;font-weight:600;line-height:1.5;margin:11px 0 8px;overflow-wrap:anywhere}
+.decision{margin:21px 0 14px;padding:22px 0 25px;border-block:1px solid #ebedf2}
+.decision p{font-size:13px;line-height:1.75;margin:7px 0 16px;color:#626e7e}.decision pre{font-size:12px;padding:11px;line-height:1.7}.decision>pre{background:#242e3e;color:#f2f5ff}.decision pre span{color:#99baf9}
+.act{margin-top:19px;flex-wrap:wrap}.act button{padding:7px 14px;font-size:12px}
+.logTitle{font-size:12px;margin-bottom:6px}.quiet{color:#748095;font-size:12px;padding-right:0}.inspector .log{font-size:12px;padding:2px 0}.inspector .log summary{gap:6px}.inspector .log span.grow{overflow-wrap:anywhere}.inspector .tag{font-size:11px}.inspector .log small{font-size:11px}.nextBar{height:40px}.taskStep{font-size:12px;margin:7px 0}.oldSwitch{margin-top:14px;font-size:12px}
+@media(min-width:1600px){.mapNode b{font-size:14px}.mapNode .lineMeta,.mapNode small,.mapNode time{font-size:12px}}
+@media(max-width:1060px){.mapbar{gap:1px;padding:0 6px}.mapbar button{padding:5px}.inspector{width:320px}.mapbar{overflow-x:auto}.inspectScroll{padding:16px}}
+@media(max-width:800px){.desktop{flex-direction:column}.inspector{width:100%;height:46%;border-top:1px solid #dde3ea}.mapbar,.deskFoot,.inspectorTop,.nextBar{height:37px}.scene{min-height:0}.canvasTools{bottom:39px;left:5px}.mapbar button{font-size:11px}.deskFoot{padding:0 5px}.canvasMain #head nav{width:auto;order:initial}}
+@media(prefers-reduced-motion:reduce){.wires circle{display:none}}
+#space{background:radial-gradient(#dce2ea .82px,transparent .94px) 0 0/18px 18px,#f8fafc}
+.treeHub,.leaf,.twig{position:absolute;translate:0 -50%;text-align:left;line-height:1.4;min-width:0}
+.treeHub{display:grid;grid-template-columns:28px 1fr 12px;gap:2px 7px;align-items:center;background:white;border:1px solid #dbe2eb;box-shadow:0 2px 4px #25375109;border-radius:11px;padding:10px 8px}
+.treeHub span{grid-row:1/3;display:grid;place-items:center;background:var(--brand);width:28px;height:28px;border-radius:8px}
+.treeHub span svg{width:18px;height:18px;stroke:white;stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.treeHub b{font-size:12px;white-space:nowrap;grid-column:2/4;letter-spacing:-.2px}
+.treeHub small,.treeHub em{white-space:nowrap;font-size:10px;font-style:normal;color:#737f91}
+.treeHub em{color:#a75b17}
+.treeHub>svg{width:12px;height:12px;color:#8290a5}
+.treeHub[aria-expanded=true]>svg{rotate:90deg}
+.treeHub.lit,.treeHub:hover{border-color:#9fadc0;background:white}
+.leaf{gap:10px;padding:6px 10px 6px 6px;border:1.5px solid transparent;border-radius:12px;justify-content:flex-start;background:#f8fafc}
+.leaf .grow{min-width:0}.leaf b{display:block;font-size:13px;font-weight:550;color:#222d40;margin-bottom:3px}
+.leaf small{display:flex;align-items:center;gap:5px;color:#738196;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.leaf strong{font-weight:550;color:var(--ink)}.leaf small svg{width:13px;height:13px}
+.leaf small i{height:10px;border-right:1px solid #dbe0e9;margin:0 3px}
+.port{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;flex:none;border:1px solid color-mix(in srgb,var(--ink) 45%,white);color:var(--ink);background:white}
+.leaf:hover,.twig:hover{background:white;border-color:#c5cfda}
+.leaf.lit{background:white;border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 11%,transparent)}
+.leaf.lit .port{background:var(--ink);color:white}
+.twig{height:32px;color:var(--ink);border:1px solid #dce3ea;padding:5px 9px;gap:7px;font-size:12px;background:white;justify-content:flex-start;border-radius:9px}
+.twig svg{width:14px;height:14px;flex:none}.twig svg:last-child{margin-left:auto;opacity:.68}
+.twig.decisionTip,.prompt20{background:color-mix(in srgb,var(--ink) 8%,white);border:1px solid color-mix(in srgb,var(--ink) 23%,white)}
+.twig:hover{border-color:var(--ink)}.prompt20{padding:16px 13px;border-radius:12px;margin-bottom:24px}
+.prompt20 h2{font-size:15px}.prompt20 .act{gap:6px}.prompt20 .act button{padding:7px 9px}
+.prompt20 .solid{background:color-mix(in srgb,var(--ink) 85%,black);color:white}
+.inspector .delegate{flex-wrap:wrap}.inspector .children{flex-wrap:wrap}
+.canvasTools{z-index:3}.canvasTools button{gap:5px}
+.leaf.linked:not(.lit):not(:hover){background:white;border-color:#dee4ed}
+.leaf.linked:after{content:'';position:absolute;right:-4px;top:calc(50% - 3px);height:6px;width:6px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px white}
+.inspector .treeLink{color:#2669bc;margin:0 0 15px;padding:5px 0;gap:7px}

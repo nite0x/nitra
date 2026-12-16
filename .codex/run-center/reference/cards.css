@@ -1,0 +1,177 @@
+#jobsArea[data-k=中] .job{height:184px}
+#jobsArea[data-k=大] .job{height:254px}
+.job .where{display:inline-flex;align-items:center;gap:4px;color:#7a8595;font-size:11px}
+.job .where svg{width:13px}
+.job .when{white-space:nowrap;color:#747f90}
+.job .agent:not(.gem){background:#f0effc;color:#5f58c3}
+.job .agent svg{stroke-width:2}
+.job .stopSquare{display:block;height:9px;width:9px;background:currentColor;border-radius:2px}
+.job .dstop{height:25px;width:25px;justify-content:center;color:#68788e;background:#f0f3f7;border-radius:50%}
+.job .dstop:hover{background:#ffe4e1;color:#c3342e}
+.job .shortcuts button{font-size:11px}
+.job .origin{white-space:nowrap}
+.job .origin .serviceTag{flex:none;text-decoration:underline;text-decoration-color:#aedbcf;text-underline-offset:3px}
+.job .origin .serviceTag:hover{background:#cff2e5}
+.job.ask .veil{background:linear-gradient(105deg,color-mix(in srgb,var(--tint) 10%,white),color-mix(in srgb,var(--tint) 5%,white));cursor:auto}
+.job.ask .decisionNote{display:none}
+#jobsArea[data-k=中] .job.ask{padding-top:10px}
+#jobsArea[data-k=中] .ask .jobName{margin:5px 0 1px}
+#jobsArea[data-k=中] .ask .veil{height:96px}
+#jobsArea[data-k=中] .ask .fullDecision{gap:13px}
+#jobsArea:not([data-k=小]) .ask .prompt b{white-space:normal;font-size:13px;line-height:19px;font-weight:550}
+#jobsArea:not([data-k=小]) .ask .prompt code{font-size:13px}
+#jobsArea:not([data-k=小]) .ask .choices button{min-height:30px}
+#jobsArea[data-k=大] .ask .extra{display:none}
+#jobsArea[data-k=大] .ask .veil{height:146px;padding:17px 16px 15px}
+#jobsArea[data-k=大] .ask .fullDecision{height:100%;grid-template-rows:auto 1fr auto;gap:8px}
+#jobsArea[data-k=大] .ask .prompt b,#jobsArea[data-k=大] .ask .prompt code{font-size:14px;line-height:22px}
+#jobsArea[data-k=大] .ask .decisionNote{display:block;color:#586270;line-height:19px;max-width:38em}
+#jobsArea[data-k=大] .ask .choices button{min-height:32px;padding:5px 11px}
+#jobsArea[data-k=小] .job.ask{padding-top:8px}
+#jobsArea[data-k=小] .job.ask .jobName{margin:4px 0 0}
+#jobsArea[data-k=小] .job.ask .origin{top:29px}
+#jobsArea[data-k=小] .job.ask .veil{height:63px}
+#jobsArea[data-k=小] .job.ask.expandedJob .veil{height:66px}
+#jobsArea[data-k=小] .job.ask .condensed b{font-size:12px;line-height:18px}
+#jobsArea[data-k=小] .job.ask .condensed button{min-height:29px}
+#jobsArea[data-k=小] .job.ask.expandedJob .choices button{min-height:26px}
+.job .veil .condensed,.job .veil .collapseChoice{display:none}
+.job .fullDecision{display:grid;gap:7px}
+.job .prompt b{color:#333d49;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job .prompt code{font:12px ui-monospace,monospace;font-weight:550}
+.job .choices{justify-content:flex-end}
+.job .choices button{font-size:12px;padding:4px 8px}
+.job .choices button:first-child{margin-right:auto;color:#56606e}
+.job .choices button:not(.intent):hover{background:#ffffffcc;color:#233956}
+.job .choices .intent:hover{color:#fff}
+.job .current,.job .result{height:60px}
+#jobsArea[data-k=大] .extra{margin-top:9px;gap:3px;overflow:hidden;max-height:68px}
+#jobsArea[data-k=大] .extra .row{font-size:11.5px;color:#74808f;gap:5px;min-height:18px}
+.extra .row:before{content:'';width:4px;height:4px;border-radius:50%;background:#c1cad5}
+.extra .row small{font-size:10px}
+.extra .contextLine{font-size:12px;line-height:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:none;color:#4c5869}
+.extra .contextLine~.row:nth-child(n+3){display:none}
+#jobsArea[data-k=小] .job .topLine{gap:4px}
+#jobsArea[data-k=小] .job .when{font-size:10.5px}
+#jobsArea[data-k=小] .job .choices button{padding:3px 5px;font-size:11px}
+#jobsArea[data-k=小] .job.ask:not(.expandedJob) .condensed{display:flex;cursor:pointer}
+#jobsArea[data-k=小] .job.ask:not(.expandedJob) .fullDecision{display:none}
+#jobsArea[data-k=小] .job.expandedJob .veil{height:65px;cursor:auto}
+#jobsArea[data-k=小] .job.expandedJob .fullDecision{gap:2px}
+#jobsArea[data-k=小] .job.expandedJob .collapseChoice{display:flex}
+#jobsArea[data-k=小] .job .condensed b{font-size:11.5px}
+#jobsArea[data-k=小] .job .result{gap:3px;font-size:11px}
+#jobsArea[data-k=小] .job .result button{padding:4px 6px}
+#jobsArea[data-k=小] .expandedJob .jobName{margin-top:3px}
+#jobsArea[data-k=小] .job .dchat{padding:4px}
+#jobsArea[data-k=小] .job .shortcuts button{font-size:10.5px}
+#jobsArea[data-k=小] .job:hover .origin{background:white}
+.job.dropTarget{outline:2px dashed #548dd6;outline-offset:2px}
+#head .withIssue{gap:0;flex:none}
+#head .withIssue .redCount{padding:2px 5px;color:#b64135;background:#fff0ed;font-size:11px;gap:2px}
+#head .withIssue .redCount svg{width:12px;height:12px}
+#head .withIssue .redCount:hover{background:#ffded9}
+#organizer .optionTitle{font-size:13px;border-bottom:1px solid #eceef1;padding-bottom:8px;margin-bottom:11px}
+#organizer .sortNote{display:block;color:#87909c;font-size:11px;margin:6px 7px 14px}
+#organizer .rangeTitle{border-top:1px solid #eceef1;padding-top:7px}
+#organizer label{padding-left:2px;margin-bottom:8px}
+#organizer select{height:29px;padding:3px 6px}
+.sessionActions{margin-top:20px;justify-content:flex-end}
+.job[data-reorder]{cursor:grab;touch-action:none;user-select:none}
+.job.dragging{opacity:.58;cursor:grabbing}
+#jobsArea:not([data-k=小]) .compactFiles{display:none}
+#jobsArea[data-k=大] .finish .extra .row{display:flex}
+#jobsArea[data-k=大] .finish .extra .row:before{display:none}
+#jobsArea[data-k=大] .finish .extra .row:nth-child(n+4){display:none}
+#jobsArea[data-k=大] .finish .extra{max-height:79px}
+#jobsArea[data-k=大] .extra .row small{color:#778291}
+.sampleMotion{padding:16px;border:1px solid #dae0ea;border-radius:12px;margin:20px 0;background:white;color:#7e8792}
+.sampleMotion .row+.row{margin-top:18px}
+.sampleMotion .bars i{animation-duration:.65s}
+.sampleMotion.still .bars i{animation:none;height:6px}
+#jobsArea[data-k=小] .job .serviceTag{font-size:11px;background:#e6f6ef}
+#jobsArea[data-k=小] .job .origin:has(.serviceTag){background:white}
+#jobsArea .pinBatch{padding:0 0 14px;border-bottom:1px solid #dce3ee}
+.pinBatch .batchTitle,.pinBatch .batchTitle span{color:#2662ac}
+.pinBatch .batchTitle>svg:nth-child(2){fill:#d8e8ff}
+.batchTitle .orderHint{color:#86909e;font-weight:400}
+#jobsArea .job.pinned{border-color:#abc9ed;box-shadow:0 1px 3px #2164b00b}
+#jobsArea .job.dragClone{position:fixed;left:0;top:0;pointer-events:none;z-index:6000;opacity:.95;box-shadow:0 12px 35px #10336230;border:1px solid #77a8e8;transition:none}
+.reordering .job{transition:transform .15s ease;pointer-events:none}
+.reordering .job.dragging{background:#e5efff;outline:1.5px dashed #4483cc;outline-offset:-2px;border-color:transparent;opacity:1;transition:none}
+.reordering .dragging>*{visibility:hidden}
+.batch.transfer{outline:2px dashed #6b9bdd;outline-offset:3px;border-radius:10px;background:#eaf3ff}
+.dragTip{position:fixed;pointer-events:none;background:#1e344d;color:white;font-size:12px;z-index:6010;box-shadow:0 3px 10px #18203618;padding:5px 10px;border-radius:7px}
+#jobsArea .justMoved{animation:land .95s ease-out}
+@keyframes land{0%,40%{box-shadow:0 0 0 3px #629de660;background:#f1f7ff}100%{box-shadow:none}}
+@media(prefers-reduced-motion:reduce){.reordering .job{transition:none}#jobsArea .justMoved{animation:none}}
+.pinDestination{display:none}
+.dragNormal .pinBatch.spareSlot .pinDestination{display:flex;align-items:center;justify-content:center;color:#8291a5;font-size:12px;border:1px dashed #d3dce8;border-radius:11px;grid-column:span var(--free,1);background:#f5f7fb;pointer-events:none}
+.pinDestination:before{content:'＋';font-size:16px;margin-right:5px}
+.dragNormal .pinBatch.spareSlot .pinDestination{border-color:#78a3df;color:#2263b0;background:#eef5ff}
+.dragNormal .pinBatch.transfer .pinDestination{font-size:0;background:#e2eeff}
+.dragNormal .pinBatch.transfer .pinDestination:before{content:'松开固定到顶部';font-size:13px}
+/* Execution stays on the task surface. Only decisions have an action panel. */
+#jobsArea .working .current{border:0;background:none;color:#566475;min-width:0}
+#jobsArea .working .current .bars{flex:none}
+#jobsArea .working .dstop{background:transparent;color:#758293}
+#jobsArea .working .dstop:hover{color:#c3342e;background:#ffe4e1}
+#jobsArea .job.ask .veil{
+ background:linear-gradient(108deg,color-mix(in srgb,var(--tint) 13%,white),color-mix(in srgb,var(--tint) 7%,white));
+ border:0;border-radius:12px 12px 0 0;
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--tint) 16%,transparent);
+}
+#jobsArea .job.ask{border-color:color-mix(in srgb,var(--tint) 32%,#e3e6eb)}
+#jobsArea .job.ask:is(:hover,:focus){border-color:var(--tint)}
+#jobsArea .job.ask.pinned{border-color:#94bbea}
+#jobsArea .ask .intent{background:color-mix(in srgb,var(--tint) 84%,#252331);color:white;border-color:transparent}
+#jobsArea .ask .intent:hover{background:color-mix(in srgb,var(--tint) 69%,#191724)}
+#jobsArea[data-k=小] .job.ask .veil{border-radius:9px 9px 0 0}
+#jobsArea[data-k=中] .job.working .current{height:46px;margin-bottom:5px}
+#jobsArea[data-k=小] .job.working .current{height:42px;margin-bottom:4px}
+#jobsArea[data-k=大] .job.working .current{height:48px;margin-bottom:6px}
+/* Reserve each action's footprint so the card never reflows on hover. */
+#jobsArea .job .agent{background:none;color:#232931;width:18px;height:20px;flex:none;border-radius:0}
+#jobsArea .job .agent svg{width:17px;height:17px;stroke:none}
+#jobsArea .job .topLine{height:21px;flex:none}
+#jobsArea .topLine>.clip{min-width:0}
+#jobsArea .topLine>.grow{flex:1 0 0}
+#jobsArea .when{color:#7a8491;font-weight:400;cursor:help}
+#jobsArea .hoverTools{display:flex;gap:1px;flex:none}
+#jobsArea .hoverTools button{padding:3px;margin:0;width:21px;height:21px;justify-content:center;opacity:1}
+#jobsArea .hoverTools svg{width:14px;height:14px}
+#jobsArea .job .shortcuts .recordBtn{display:flex;order:2}
+#jobsArea .pulseState{display:inline-flex;align-items:center;flex:none}
+#jobsArea .finish .dstate svg{stroke-width:2.4}
+#jobsArea .job :is(.hoverTools,.dstop,.recordBtn){transition:opacity .12s ease}
+@media(hover:hover){
+ #jobsArea .job:not(:hover,:focus-visible,:has(:focus-visible)) :is(.hoverTools,.dstop,.recordBtn){opacity:0;pointer-events:none}
+}
+#jobsArea[data-k=小] .job .shortcuts button:not(.dbranch,.recordBtn){display:none}
+#jobsArea[data-k=小] .job .origin .serviceTag{display:flex;font-size:0;gap:0;padding:4px}
+#jobsArea[data-k=小] .job .origin .serviceTag i{height:7px;width:7px}
+#jobsArea[data-k=小] .job .origin{gap:2px}
+#jobsArea[data-k=小] .job .shortcuts{box-shadow:none}
+#jobsArea[data-k=小] .job .jobName{padding-right:26px}
+#jobsArea[data-k=小] .job:has(.serviceTag) .jobName{padding-right:44px}
+#jobsArea[data-k=小] .job:has(.dbranch) .jobName{padding-right:61px}
+#jobsArea[data-k=小] .job .agent svg{width:16px;height:16px}
+#jobsArea[data-k=小] .job .dstate{gap:2px;font-size:11px}
+#jobsArea[data-k=小] .job .dstate svg{width:13px}
+#jobsArea[data-k=小] .job .topLine{gap:3px}
+#jobsArea[data-k=小] .job .hoverTools button{width:19px}
+#jobsArea[data-k=小] .job .shortcuts .dbranch{display:flex}
+#jobsArea[data-k=小] .job .dbranch span{display:none}
+#jobsArea .job .topLine{position:relative;padding-right:0}
+#jobsArea .job .when{transition:opacity .12s;font-variant-numeric:tabular-nums}
+#jobsArea .job.pinned .when{margin-right:50px}
+#jobsArea .job .topLine .hoverTools{position:absolute;right:-4px;top:50%;transform:translateY(-50%);gap:2px;opacity:1;pointer-events:none}
+#jobsArea .job .topLine .hoverTools button{width:24px;height:24px;display:grid;place-items:center;border:0;background:none;box-shadow:none;color:#697788;border-radius:6px;padding:0;opacity:0;pointer-events:none;transition:opacity .12s}
+#jobsArea .job.pinned .topLine .hoverTools .pinOne{color:#5678a5;opacity:1;pointer-events:auto}
+#jobsArea .job.pinned .pinOne svg{fill:currentColor}
+#jobsArea .job:is(:hover,:focus-within,:has([aria-expanded=true])) .when{opacity:0;pointer-events:none}
+#jobsArea .job:is(:hover,:focus-within,:has([aria-expanded=true])) .topLine .hoverTools button{opacity:1;pointer-events:auto}
+#jobsArea .job .topLine .hoverTools button:is(:hover,:focus-visible,[aria-expanded=true]){background:#637ba61a;color:#315e9b;transform:none}
+.jobOptions{position:fixed;inset:auto;margin:0;padding:4px;border:1px solid #dde2eb;border-radius:10px;background:white;box-shadow:0 6px 22px #1328461a}
+.jobOptions button{display:flex;align-items:center;gap:8px;padding:7px 12px;width:100%;font-size:12px;border-radius:6px}
+.jobOptions button:hover{background:#f3f5f8}.jobOptions .stop{color:#b84739}
