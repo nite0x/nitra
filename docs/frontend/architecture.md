@@ -8,21 +8,21 @@ The authoritative source map and dependency table are in [frontend/README.md](..
 | --- | --- |
 | `frontend/entrypoints` | Workspace, conversation, locale, layout, browser runtime, terminal and lazy file-display builds |
 | `frontend/app` | Shell/navigation, pane geometry, shared interactions, host assembly and bridge composition |
-| `frontend/features` | Conversations (including assistant, voice, usage), files, Git, projects (including worktrees), settings and terminal |
+| `frontend/features` | Conversations (including assistant, voice, usage), files, Git, projects (including worktrees), Run center, settings and terminal |
 | `frontend/entities` | Cross-feature project/conversation identity, transport-shaped records and shared presentation |
 | `frontend/core` | HTTP errors/environment guards, read coordination and validated pane messages |
 | `frontend/shared` | Existing primitives/composed UI, hooks, identity, preferences and generic resize mechanics |
-| `frontend/api` | Generated backend contracts, unchanged by this task |
+| `frontend/api` | Generated backend contracts |
 | `frontend/dev` | Standalone component gallery, excluded from product bundles |
 | `web/core`, `web/features` | Active Go-hosted page adapters and native controller integration, not an abandoned product implementation |
 
-There are six registered features. Workspace is shell composition, worktrees belong to projects/Git, assistant uses conversations, Issues links to the external tracker. No new workspace/task business system is introduced.
+The feature registry lives in `frontend/architecture.json`. Workspace is shell composition, worktrees belong to projects/Git, assistant uses conversations, Issues links to the external tracker. No new workspace/task business system is introduced.
 
 ## Dependencies
 
 `architecture.json` explicitly enumerates allowed layers and feature integration paths. The checker resolves type imports, re-exports, literal lazy imports and CSS imports, rejects source-tree escapes, checks feature integration cycles, and checks cycles between every resolved source file. Chat model/catalog types live with settings; message conversion re-exports the existing type contract without a reverse dependency.
 
-Keep direct imports; do not introduce all-purpose barrels, repositories, use cases or duplicate provider runtimes. The only deliberate cross-feature integration is conversations using the file browser and changed-file records.
+Keep direct imports; do not introduce all-purpose barrels, repositories, use cases or duplicate provider runtimes. Conversations uses the file browser and changed-file records. Run center reuses conversation message types, approval fields and patch parsing through the explicit integration paths in the registry.
 
 ## State, requests and resources
 
@@ -31,6 +31,7 @@ Keep direct imports; do not introduce all-purpose barrels, repositories, use cas
 | Dialog input, expanded rows, file mode/selection | Local component or feature view |
 | Navigation, active/focused panes, saved geometry | Host shell and existing preference keys |
 | Conversation draft/messages/history | Existing controller keyed by environment, conversation or creation identity; retained LRU cache protects unsaved work |
+| Run center | One snapshot reader per connected environment, invalidated by a shared event stream while open. Selection keys include environment, resource kind, session and run. Display preferences use the independent `run-center.v1` layout context. |
 | Backend catalog reads | Existing host read coordinator; environment/header/query identity; one-second retention; mutations invalidate before and after |
 | File tree/preview | Browser resource key includes environment/session/binding/path (project only for project readers); request cancellation plus stale-response guards |
 | Terminal | Page owner with connection-attempt identity, output-parser sequence, socket/addon/timer/listener teardown |

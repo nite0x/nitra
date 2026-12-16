@@ -27,7 +27,7 @@ frontend/
     files/                      File browser, diffs and lazy source viewer
     git/                        Git views, dialogs and interactive operations
     projects/                   Registration, scanning and directory cards
-    runs/                       Local run center, activity views and logs
+    runs/                       Run center feeds, cards, canvas, review, history and logs
     settings/
       model/                    Typed host context and settings records
       runtime/                  Serialized saves per setting/environment scope
