@@ -89,7 +89,7 @@ export function Toolbar({rows,range,count,prefs,update,search,find,scope,choose,
         {(awayCount > 0 || scope === "away") && status("away",t("离开期间"))}
         {scope === "away" && <button type="button" onClick={clear}>{t("标为已读")}</button>}
       </div>
-      <Button type="button" variant="ghost" className="rc-start" size="sm" onClick={start}>
+      <Button type="button" variant="ghost" className="rc-start text-[color:var(--rc-start-ink)]" size="sm" onClick={start}>
         <Plus/>{t("新任务")}
       </Button>
       <Button type="button" variant="ghost" size="sm" title={t("后台服务")} aria-label={t("后台服务")}

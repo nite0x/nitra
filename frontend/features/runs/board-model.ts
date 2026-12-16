@@ -57,7 +57,9 @@ export function layout(groups: Batch[], { size, group }: Pick<Preferences, "size
   const count = groups.reduce((sum, batch) => sum + batch.items.length, 0)
   const fit = (density: Density) => {
     const spec = sizes[density]
-    const columns = Math.max(1, Math.floor((width + spec.gap) / spec.pitch))
+    // Keep the five-column desktop arrangement with a docked or collapsed rail.
+    const pitch = density === "medium" && width >= spec.pitch * 6 - spec.gap ? 310 : spec.pitch
+    const columns = Math.max(1, Math.floor((width + spec.gap) / pitch))
     let used = 0
     let consumed = 0
     let line = 0

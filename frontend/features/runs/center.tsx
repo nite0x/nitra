@@ -36,6 +36,32 @@ export function RunCenter({navigate,target,side}: Props) {
   const [history, setHistory] = useState(false)
   const [problem, report] = useState("")
   const container = useRef<HTMLDivElement>(null)
+  // Floating navigation can snap to either edge. Only reserve its overlap
+  // in this workspace, including when the user moves it while monitoring.
+  useLayoutEffect(() => {
+    const area = container.current
+    const toolbar = document.querySelector<HTMLElement>(".floating-toolbar")
+    if (!target || !area || !toolbar) return
+    const fit = () => {
+      if (toolbar.hasAttribute("data-dragging")) return
+      const rail = toolbar.getBoundingClientRect()
+      const pane = target.getBoundingClientRect()
+      const left = rail.left < pane.left + pane.width/2
+      const inset = left ? rail.right - pane.left : pane.right - rail.left
+      area.style.paddingLeft = left && inset > 0 ? inset + 4 + "px" : ""
+      area.style.paddingRight = !left && inset > 0 ? inset + 4 + "px" : ""
+    }
+    const changes = new MutationObserver(fit)
+    changes.observe(toolbar,{attributes:true,attributeFilter:["style","data-dragging"]})
+    const size = new ResizeObserver(fit)
+    size.observe(target)
+    fit()
+    return () => {
+      size.disconnect()
+      changes.disconnect()
+      area.style.paddingLeft = area.style.paddingRight = ""
+    }
+  }, [target])
   const scroll = useRef(0)
   const restore = useRef("")
   const feed = useRuns(open, open ? tail : "", open && history)
