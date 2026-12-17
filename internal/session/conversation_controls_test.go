@@ -110,12 +110,13 @@ func TestHistoryAndLiveShareDisplayableToolRecords(t *testing.T) {
 		if err := json.Unmarshal([]byte(raw), &item); err != nil {
 			t.Fatal(err)
 		}
-		saved, ok := visibleHistoryEntry(codexHistoryEntry{TurnID: "turn", Item: item})
+		completed := int64(1700000000000)
+		saved, ok := visibleHistoryEntry(codexHistoryEntry{TurnID: "turn", Item: item, CompletedAtMs: &completed})
 		if !ok {
 			t.Fatal(item.Type)
 		}
 		run := &ChatRun{session: "s", state: ChatState{TurnID: "turn"}}
-		params, _ := json.Marshal(map[string]any{"threadId": "s", "turnId": "turn", "item": json.RawMessage(raw)})
+		params, _ := json.Marshal(map[string]any{"threadId": "s", "turnId": "turn", "completedAtMs": completed, "item": json.RawMessage(raw)})
 		run.handle(codex.Event{Method: "item/completed", Params: params})
 		entries := run.snapshot().Entries
 		if len(entries) != 1 {

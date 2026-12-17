@@ -130,6 +130,7 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
       const params = new URLSearchParams()
       if (open) {
         params.set("desk", "1")
+        params.set("cards", "1")
         if (id === "local") params.set("ports", "1")
         if (history) params.set("history", "1")
         if (detail) {
@@ -140,22 +141,44 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
           }
         }
       }
+      // Stream invalidations can arrive for every output chunk. Coalesce
+      // them per environment, and probe local listeners at the normal cadence.
+      let nextRead = 0
+      let nextPorts = 0
       let reading = false
       let dirty = false
       const poll = async () => {
         if (signal.aborted) return
         if (reading) { dirty = true; return }
         clearTimeout(timers.get(id))
+        const remaining = nextRead - Date.now()
+        if (remaining > 0) {
+          timers.set(id, window.setTimeout(poll, remaining))
+          return
+        }
+        nextRead = Date.now() + 350
         reading = true
         dirty = false
         const timeout = new AbortController()
         const deadline = window.setTimeout(() => timeout.abort(), 12000)
         try {
-          const next = await request<Run[]>(params.size ? "/api/runs?" + params : "/api/runs", {
+          const probe = params.has("ports") && Date.now() >= nextPorts
+          const query = new URLSearchParams(params)
+          if (!probe) query.delete("ports")
+          const next = await request<Run[]>(params.size ? "/api/runs?" + query : "/api/runs", {
             environment:id, signal:AbortSignal.any([signal, timeout.signal]),
           })
           if (signal.aborted) return
           const old = prev.current.get(id)
+          if (probe) nextPorts = Date.now() + 3000
+          if (params.has("ports") && !probe && old) {
+            const previous = new Map(old.filter(row => row.ports?.length).map(row => [keyOf(row), row]))
+            for (const row of next) {
+              const last = previous.get(keyOf({...row, environment:id}))
+              if (last && row.status === "running" && row.pid === last.pid && row.started === last.started)
+                row.ports = last.ports
+            }
+          }
           const rows = reconcile(old || [], next, env)
           const lookup = new Map(old?.map(row => [keyOf(row), row]))
           const visibleRows = rows.filter(row => !row.historical)

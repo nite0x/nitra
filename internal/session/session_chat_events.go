@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/nite0x/nitra/internal/codex"
 	"github.com/nite0x/nitra/internal/model"
@@ -29,14 +30,16 @@ func (a *Service) syncSessionName(run *ChatRun, event codex.Event) {
 
 func (run *ChatRun) handle(event codex.Event) bool {
 	var p struct {
-		ThreadID  string           `json:"threadId"`
-		TurnID    string           `json:"turnId"`
-		ItemID    string           `json:"itemId"`
-		Delta     string           `json:"delta"`
-		Item      codexHistoryItem `json:"item"`
-		RequestID json.RawMessage  `json:"requestId"`
-		WillRetry *bool            `json:"willRetry"`
-		Turn      struct {
+		ThreadID      string           `json:"threadId"`
+		TurnID        string           `json:"turnId"`
+		ItemID        string           `json:"itemId"`
+		StartedAtMs   *int64           `json:"startedAtMs"`
+		CompletedAtMs *int64           `json:"completedAtMs"`
+		Delta         string           `json:"delta"`
+		Item          codexHistoryItem `json:"item"`
+		RequestID     json.RawMessage  `json:"requestId"`
+		WillRetry     *bool            `json:"willRetry"`
+		Turn          struct {
 			ID     string `json:"id"`
 			Status string `json:"status"`
 			Error  *struct {
@@ -121,8 +124,25 @@ func (run *ChatRun) handle(event codex.Event) bool {
 			run.change(func(_ *ChatState) { run.observeChildren(p.Item) })
 		}
 		if e, ok := visibleHistoryEntry(codexHistoryEntry{TurnID: p.TurnID, Item: p.Item}); ok {
-			if e.Kind == "assistant" || e.Status == "" && e.Kind == "activity" {
-				if event.Method == "item/started" {
+			started := event.Method == "item/started"
+			if e.Kind == "command" || e.Kind == "activity" || e.Kind == "change" {
+				// Prefer provider timestamps. Otherwise capture the event once on
+				// receipt, never during polling, replay or streaming output updates.
+				e.StartedAtMs, e.CompletedAtMs = p.StartedAtMs, p.CompletedAtMs
+				now := time.Now().UnixMilli()
+				if started && e.StartedAtMs == nil {
+					e.StartedAtMs = &now
+				}
+				if !started && e.CompletedAtMs == nil {
+					e.CompletedAtMs = &now
+				}
+				if started {
+					e.Status = "inProgress"
+				} else if e.Status == "" {
+					e.Status = "completed"
+				}
+			} else if e.Kind == "assistant" {
+				if started {
 					e.Status = "inProgress"
 				} else {
 					e.Status = "completed"
@@ -269,6 +289,15 @@ func upsertLiveEntry(s *ChatState, entry HistoryEntry) HistoryEntry {
 	}
 	if entry.Kind == "command" && entry.Command == "" {
 		entry.Command = old.Command
+	}
+	if entry.Kind == "change" && len(entry.FileChanges) == 0 {
+		entry.FileChanges, entry.Text = old.FileChanges, old.Text
+	}
+	if entry.StartedAtMs == nil {
+		entry.StartedAtMs = old.StartedAtMs
+	}
+	if len(entry.CommandActions) == 0 {
+		entry.CommandActions = old.CommandActions
 	}
 	*old = entry
 	return entry

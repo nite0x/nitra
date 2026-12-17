@@ -111,6 +111,10 @@ func TestRunReceiptsRestartAndReview(t *testing.T) {
 	a.finishRun(r)
 	b := New(a.Execution)
 	defer b.Close()
+	card := snapshots(t, b, RunQuery{Cards: true}, 1)[0]
+	if card.Summary != "result" || len(card.Entries) != 0 || card.Plan != "" || len(card.Approvals) != 0 {
+		t.Fatal(card)
+	}
 	query := RunQuery{Agent: "s", ID: "one"}
 	row := snapshots(t, b, query, 1)[0]
 	raw, _ := json.Marshal(row)

@@ -13,7 +13,7 @@ import { type Controls, type Panel, request } from "./common"
 import { Inspector } from "./detail"
 import { useRuns } from "./feed"
 import { ListView } from "./list"
-import { envKey, failed, keyOf, pending, phase, projectKey, type Run } from "./model"
+import { boardRows, service, envKey, failed, keyOf, pending, phase, projectKey, type Run } from "./model"
 import { inScope, matches, moved, noFilters, ordered, usePreferences, type Preferences, type Scope } from "./preferences"
 import { Toolbar } from "./toolbar"
 
@@ -66,7 +66,8 @@ export function RunCenter({navigate,target,side}: Props) {
   const restore = useRef("")
   const feed = useRuns(open, open ? tail : "", open && history)
   const {refresh,notice,away} = feed
-  const rows = feed.rows.filter(row => !row.historical)
+  const allRows = feed.rows.filter(row => !row.historical)
+  const rows = boardRows(allRows)
   const order = ordered(rows,prefs,Math.floor(Date.now()/1000))
   const term = search.trim().toLowerCase()
   const range = order.filter(row => matches(row,prefs,term))
@@ -211,11 +212,11 @@ export function RunCenter({navigate,target,side}: Props) {
     </div>,document.body)}
     {target && createPortal(
       <div className="rc-center" ref={container}>
-        {view === "list" ? <ListView navigate={navigate} rows={rows} loaded={feed.loaded} error={error}
+        {view === "list" ? <ListView navigate={navigate} rows={allRows} loaded={feed.loaded} error={error}
           away={away} clear={feed.clear} select={select} selected={selected} setTail={setTail} refresh={refresh}
           cards={() => {restore.current = selected;switchView("board")}}/> :
           <>
-            <Toolbar rows={rows} range={range} count={visible.length} prefs={prefs} update={configure}
+            <Toolbar services={allRows.filter(service).length} rows={rows} range={range} count={visible.length} prefs={prefs} update={configure}
               search={search} find={find} scope={scope} choose={choose} away={away}
               clear={() => {feed.clear();choose("all")}} canvas={view==="canvas"}
               toggle={() => {

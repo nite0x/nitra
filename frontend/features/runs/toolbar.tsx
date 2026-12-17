@@ -12,6 +12,7 @@ import { agentName, envKey, envName, failed, projectKey, projectName, type Run }
 import { defaults, groups, inScope, noFilters, phases, sizes, sorts, type Preferences, type Scope } from "./preferences"
 
 type Props = {
+  services: number
   rows: Run[]
   range: Run[]
   count: number
@@ -42,7 +43,7 @@ function Select<K extends string>({label, value, items, change}:{
 }
 const rangeItems = (rows:Run[], key:(r:Run)=>string, label:(r:Run)=>string) =>
   Object.fromEntries([["",t("全部")], ...rows.map(row => [key(row),label(row)])])
-export function Toolbar({rows,range,count,prefs,update,search,find,scope,choose,away,clear,canvas,toggle,list,start,show}:Props) {
+export function Toolbar({services,rows,range,count,prefs,update,search,find,scope,choose,away,clear,canvas,toggle,list,start,show}:Props) {
   useEffect(() => {
     const key = (e:KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || document.querySelector("dialog[open]")) return
@@ -93,7 +94,7 @@ export function Toolbar({rows,range,count,prefs,update,search,find,scope,choose,
         <Plus/>{t("新任务")}
       </Button>
       <Button type="button" variant="ghost" size="sm" title={t("后台服务")} aria-label={t("后台服务")}
-        onClick={() => show("services")}><Server/><span className="rc-number">{rows.filter(r => r.ports?.length).length}</span>
+        onClick={() => show("services")}><Server/><span className="rc-number">{services}</span>
       </Button>
       <Popover.Root>
         <Popover.Trigger asChild>

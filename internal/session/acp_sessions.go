@@ -572,6 +572,7 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 		}
 		switch {
 		case run.stopRequested || result.StopReason == "cancelled":
+			run.monitor.providerCanceled = result.StopReason == "cancelled"
 			s.Status = "interrupted"
 			s.Error = ""
 		case promptErr != nil:
@@ -987,6 +988,16 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 	if u.Status != "" {
 		entry.Status = mapACPStatus(u.Status)
 	}
+	if r.live {
+		now := time.Now().UnixMilli()
+		if entry.Status == "inProgress" {
+			if entry.StartedAtMs == nil {
+				entry.StartedAtMs = &now
+			}
+		} else if entry.CompletedAtMs == nil && (entry.Status == "completed" || entry.Status == "failed" || entry.Status == "interrupted") {
+			entry.CompletedAtMs = &now
+		}
+	}
 	toolName := strings.TrimSpace(u.Title)
 	if toolName == "" {
 		toolName = strings.TrimSpace(u.Name)
@@ -1001,6 +1012,15 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 	// operation across status-only updates so this never counts as a write.
 	if kindLower == "read" || kindLower == "search" {
 		entry.ActivityType = kindLower
+	}
+	if entry.ActivityType == "read" {
+		path := acpToolString(u.RawInput, "path", "filePath", "file_path", "TargetFile")
+		if path == "" && len(u.Locations) == 1 {
+			path = u.Locations[0].Path
+		}
+		if path != "" && len(path) <= 4096 {
+			entry.CommandActions = []HistoryCommandAction{{Type: "read", Path: path}}
+		}
 	}
 	readOnly := entry.ActivityType == "read" || entry.ActivityType == "search"
 	if !readOnly && (len(diffs) > 0 || kindLower == "edit" || kindLower == "delete" || kindLower == "move" || entry.Kind == "change") {

@@ -2,7 +2,6 @@ package session
 
 import (
 	"context"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -62,15 +61,20 @@ func (run *ChatRun) observeChildren(item codexHistoryItem) {
 }
 
 type RunStep struct {
-	ID       string `json:"id"`
-	Kind     string `json:"kind"`
-	Label    string `json:"label"`
-	Status   string `json:"status"`
-	Duration *int64 `json:"duration,omitempty"`
+	Action        string `json:"action,omitempty"`
+	StartedAtMs   *int64 `json:"started_at_ms,omitempty"`
+	CompletedAtMs *int64 `json:"completed_at_ms,omitempty"`
+	ID            string `json:"id"`
+	Kind          string `json:"kind"`
+	Label         string `json:"label"`
+	Status        string `json:"status"`
+	Duration      *int64 `json:"duration,omitempty"`
 }
 
 type RunOverview struct {
+	BackgroundID     string `json:"background_id,omitempty"`
 	admitted         int64
+	cardText         string
 	HasLog           bool                `json:"has_log,omitempty"`
 	Revision         uint64              `json:"revision,omitempty"`
 	TurnID           string              `json:"turn_id,omitempty"`
@@ -141,7 +145,14 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 		Session: r.session, Cwd: r.cwd, Provider: model.NormalizeProvider(r.provider),
 		Title: state.SessionName, Status: state.Status, Started: r.admittedAt,
 		Pulse: append([]int64(nil), r.activityTimes...), Updated: r.monitor.updated,
-		Ended: r.monitor.ended, Branch: r.monitor.branch,
+		Ended: r.monitor.ended, Branch: r.monitor.branch, BackgroundID: state.BackgroundID,
+	}
+	// Providers also report user-requested stops as interruptions. Keep
+	// the provider state untouched for the conversation and retry logic.
+	if row.Status == "interrupted" && r.stopRequested {
+		row.Status = "stopped"
+	} else if row.Status == "cancelled" || row.Status == "interrupted" && r.monitor.providerCanceled {
+		row.Status = "canceled"
 	}
 	if row.Cwd == "" && state.Context != nil {
 		row.Cwd = state.Context.Cwd
@@ -185,7 +196,7 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 	}
 	row.collectSteps(state.Entries, log, detail)
 	row.HasLog = row.Commands > 0
-	if row.Status != "stopping" && row.Status != "interrupted" && row.Status != "failed" {
+	if row.Status != "stopping" && row.Status != "interrupted" && row.Status != "stopped" && row.Status != "canceled" && row.Status != "failed" {
 		if q := pendingQuestion(state.Entries); q != nil {
 			row.Attention = append(row.Attention, q.Questions[0].Header)
 			if row.RequestID == "" {
@@ -199,6 +210,9 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 	}
 	if !state.Busy && state.Status == "completed" && row.RequestID == "" && (len(row.Files) > 0 || lastResult(state.Entries) != "") {
 		row.Review = "pending"
+		row.cardText = cardExcerpt(lastResult(state.Entries))
+	} else if row.Status == "failed" || row.Status == "errored" {
+		row.cardText = cardExcerpt(state.Error)
 	}
 	return row, nil
 }
@@ -212,7 +226,7 @@ func runEntries(entries []HistoryEntry) []HistoryEntry {
 		part := HistoryEntry{ID: e.ID, TurnID: e.TurnID, Kind: e.Kind, Status: e.Status, StartedAtMs: e.StartedAtMs, CompletedAtMs: e.CompletedAtMs, DurationMs: e.DurationMs}
 		switch e.Kind {
 		case "command":
-			part.Command, part.Output, part.Cwd, part.ExitCode = e.Command, e.Output, e.Cwd, e.ExitCode
+			part.Command, part.Output, part.Cwd, part.ExitCode = displayCommand(e.Command), e.Output, e.Cwd, e.ExitCode
 		case "activity":
 			part.Tool = e.Tool
 			if e.ActivityType == "plan" || e.Tool == "计划" {
@@ -271,17 +285,18 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 	}
 	files := map[string]HistoryFileChange{}
 	for _, e := range entries {
-		step := RunStep{ID: e.TurnID + "|" + e.ID, Kind: e.Kind, Status: e.Status, Duration: e.DurationMs}
+		step := RunStep{ID: e.TurnID + "|" + e.ID, Kind: e.Kind, Status: e.Status, Duration: e.DurationMs, StartedAtMs: e.StartedAtMs, CompletedAtMs: e.CompletedAtMs}
 		switch e.Kind {
 		case "command":
 			row.Commands++
+			if step.Status == "" && (e.ExitCode != nil || e.CompletedAtMs != nil) {
+				step.Status = "completed"
+			}
 			if e.ExitCode != nil && *e.ExitCode != 0 || e.Status == "failed" {
 				row.Failures++
 				step.Status = "failed"
 			}
-			if fields := strings.Fields(e.Command); len(fields) > 0 && !strings.Contains(fields[0], "=") {
-				step.Label = filepath.Base(fields[0])
-			}
+			step.Action, step.Label = runAction(e)
 			if log && e.Output != nil {
 				text := *e.Output
 				text = text[max(0, len(text)-(32<<10)):]
@@ -289,15 +304,19 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 				row.Output = text[max(0, len(text)-(32<<10)):]
 			}
 		case "tool":
-			step.Kind, step.Label = "activity", e.Tool
+			step.Kind = "activity"
+			step.Action, step.Label = runAction(e)
 			if len(e.FileChanges) == 0 {
 				break
 			}
 			step.Kind = "change"
 			fallthrough
 		case "change":
+			step.Action, step.Label = changeAction(e)
 			for _, f := range e.FileChanges {
-				if e.Status == "failed" || f.Path == "" {
+				// Empty status is used by older completed history entries. A
+				// proposed patch can arrive before the user grants permission.
+				if (e.Status != "" && e.Status != "completed" && e.Status != "succeeded") || f.Path == "" {
 					continue
 				}
 				sum := files[f.Path]
@@ -307,7 +326,7 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 				files[f.Path] = sum
 			}
 		case "activity":
-			step.Label = e.Tool
+			step.Action, step.Label = runAction(e)
 			if detail && (e.ActivityType == "plan" || e.Tool == "计划") {
 				row.Plan = e.Text
 			}

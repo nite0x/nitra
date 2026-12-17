@@ -16,6 +16,9 @@ export interface Child {
   status: string
 }
 export interface Step {
+  action?: string
+  started_at_ms?: number
+  completed_at_ms?: number
   id: string
   kind: string
   label: string
@@ -57,6 +60,7 @@ export interface Run {
   started: number
   provider?: string
   pid?: number
+  background_id?: string
   ports?: number[]
   pulse?: number[]
   attention?: string[]
@@ -85,7 +89,9 @@ export const stateName = (status: string) => {
   if (failed(status)) return t("失败")
   if (["waiting", "uncertain", "conflict"].includes(status)) return t("待处理")
   if (["exited", "shutdown"].includes(status)) return t("已退出")
-  if (["interrupted", "canceled", "stopped"].includes(status)) return t("已停止")
+  if (status === "interrupted") return t("已中断")
+  if (status === "canceled") return t("已取消")
+  if (status === "stopped") return t("已停止")
   return done(status) ? t("已完成") : t("状态未知")
 }
 export function phase(r: Run) {
@@ -130,8 +136,56 @@ export const labels = () => ({
   change: t("修改文件"),
   activity: t("调用工具"),
 })
-export const stepName = (step: Step) =>
-  step.label || labels()[step.kind as keyof ReturnType<typeof labels>] || step.kind
+export function stepName(step: Step) {
+  const target = step.label?.trim()
+  switch (step.action) {
+    case "git-stat": return t("查看变更统计")
+    case "git-status": return t("查看工作区状态")
+    case "read": return target ? t("读取 {0}", target) : t("读取文件")
+    case "search": return target ? t("搜索 {0}", target) : t("搜索文件内容")
+    case "list": return target ? t("列出 {0}", target) : t("列出文件")
+    case "test": return target ? t("运行测试 {0}", target) : t("运行测试")
+    case "go-test": return t("运行 Go 测试")
+    case "build": return t("构建项目")
+    case "edit": return target ? t("修改 {0}", target) : t("修改文件")
+    case "command": return t("执行终端命令")
+    case "tool": return target ? t("调用 {0}", target) : t("调用工具")
+  }
+  // Older hosts only sent the executable, with no arguments or action.
+  if (step.kind === "command" && /^(?:.*[\\/])?(?:zsh|bash|sh|pwsh|powershell|cmd|fish)(?:\.exe)?$/i.test(target))
+    return t("执行终端命令")
+  return target || labels()[step.kind as keyof ReturnType<typeof labels>] || t("调用工具")
+}
+
+const finished = (step: Step) => !!step.completed_at_ms || done(step.status) || step.status === "declined"
+export function recentSteps(row: Run) {
+  const time = (step: Step) => step.completed_at_ms || step.started_at_ms || 0
+  const steps = row.steps?.filter(finished).reverse().sort((a,b) => time(b) - time(a)) || []
+  const result: Step[] = []
+  for (const step of steps) {
+    const last = result.at(-1)
+    if (last && last.status === step.status && stepName(last) === stepName(step)) continue
+    result.push(step)
+    if (result.length === 3) break
+  }
+  return result
+}
+
+export const service = (row: Run) => row.kind === "process" || row.kind === "terminal"
+
+export function boardRows(rows: Run[]) {
+  const ports = new Map<string, number[]>()
+  const key = (row: Run, id: string) => JSON.stringify([row.environment, row.session, id])
+  for (const row of rows) {
+    if (!row.historical && row.kind === "process" && row.status === "running" && row.ports?.length)
+      ports.set(key(row, row.id), row.ports)
+  }
+  return rows.filter(row => !row.historical && !service(row)).map(row => {
+    const linked = row.background_id && ports.get(key(row, row.background_id))
+    return linked ? {...row, ports:linked} : row
+  })
+}
+
 export function totals(r: Run) {
   return r.files?.reduce((a, f) => [a[0] + f.additions, a[1] + f.deletions], [0, 0]) || [0, 0]
 }
@@ -170,8 +224,14 @@ export function activity(r: Run) {
   const step = r.steps?.at(-1)
   if (failed(r.status)) return r.error || (step && failed(step.status) ? stepName(step) : phaseName(r))
   if (pending(r)) return r.attention?.find(Boolean) || phaseName(r)
-  if (r.summary) return r.summary
-  return step && !done(r.status) ? stepName(step) : phaseName(r)
+  if (active(r.status)) {
+    const current = r.steps?.slice().reverse().find(item => !finished(item) && active(item.status))
+    if (!current) return t("正在处理请求")
+    const name = stepName(current)
+    return name === t("执行终端命令") ? t("正在执行终端命令") :
+      name === t("调用工具") ? t("正在调用工具") : name
+  }
+  return r.summary || phaseName(r)
 }
 export const envKey = (r: Run) => r.cloud_environment
   ? JSON.stringify([r.environment, r.cloud_environment]) : r.environment

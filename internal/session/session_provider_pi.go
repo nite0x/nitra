@@ -238,7 +238,7 @@ func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.Laun
 	promptErr := client.Call(promptCtx, cmd, &resp)
 	promptCancel()
 
-	aborted := false
+	var aborted, providerCanceled bool
 	if promptErr == nil && resp.Disposition != "handled" {
 		observeBackground := a.backgroundObserver(ctx, run, plan)
 		observeRepo := a.repoObserver(ctx, run.session, plan)
@@ -296,6 +296,7 @@ func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.Laun
 					var settled pi.AgentSettledEvent
 					if json.Unmarshal(ev.Raw, &settled) == nil {
 						aborted = settled.Aborted
+						providerCanceled = settled.Aborted
 					}
 					break loop
 				default:
@@ -355,6 +356,7 @@ func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.Laun
 		}
 		switch {
 		case run.stopRequested || aborted:
+			run.monitor.providerCanceled = providerCanceled
 			s.Status = "interrupted"
 			s.Error = ""
 		case promptErr != nil:

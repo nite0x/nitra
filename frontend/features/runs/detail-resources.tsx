@@ -8,7 +8,7 @@ import { ResourceListItem } from "@/shared/ui/layout/workspace"
 import { Button } from "@/shared/ui/primitives/button"
 import { Mark, request, type Controls } from "./common"
 import { historyRows } from "./detail-model"
-import { keyOf, envKey, envName, phaseName, projectName, type Run } from "./model"
+import { service, keyOf, envKey, envName, phaseName, projectName, type Run } from "./model"
 
 type Resources = { rows: Run[]; controls: Controls }
 
@@ -35,8 +35,8 @@ export function History({ rows, controls }: Resources) {
 }
 
 export function Services({ rows, controls }: Resources) {
-  const services = rows.filter(row => !row.historical && row.ports?.length)
-  if (!services.length) return <p className="rc-empty">{t("未发现监听端口的后台服务")}</p>
+  const services = rows.filter(row => !row.historical && service(row))
+  if (!services.length) return <p className="rc-empty">{t("暂无后台服务")}</p>
   return services.map(row => (
     <section key={keyOf(row)} className="rc-service">
       <h3><Server aria-hidden="true" />{row.title}<small>{phaseName(row)}</small></h3>

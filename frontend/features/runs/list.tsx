@@ -247,7 +247,7 @@ function Inspector({ row, go, back, onUntrack }: {
         {failed(status) && (
           <p className="rc-alert" data-error="true">
             <CircleAlert />
-            {row.steps?.find((step) => failed(step.status))?.label || row.title} · {t("失败")}
+            {row.steps?.filter(step => failed(step.status)).map(stepName)[0] || row.title} · {t("失败")}
             {row.has_log && (
               <Button size="xs" variant="outline" onClick={() => setTab("log")}>
                 {t("查看日志")}

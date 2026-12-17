@@ -16,11 +16,12 @@ import (
 )
 
 type runMonitor struct {
-	events         *runChanges
-	admitted       int64
-	branch         string
-	waiting        map[string]int64
-	ended, updated int64
+	events           *runChanges
+	providerCanceled bool
+	admitted         int64
+	branch           string
+	waiting          map[string]int64
+	ended, updated   int64
 }
 
 func (r *ChatRun) observeTimingLocked(now int64) {
@@ -121,7 +122,18 @@ func (a *Service) recordRun(r *ChatRun, starting bool) {
 		}
 	}
 	row.Approvals, row.Entries, row.Summary, row.Plan, row.Error = nil, nil, "", "", ""
+	// The result already lives in the selected preview. Keep a bounded
+	// excerpt so card refreshes never need to fetch the full transcript.
+	if !starting && row.Review == "pending" {
+		row.Summary = row.cardText
+	}
 	row.ReadOnly, row.CanRetry, row.CanStop, row.HasLog = false, false, false, false
+	// Search terms and test selectors are transient command arguments.
+	for i, step := range row.Steps {
+		if step.Kind == "command" {
+			row.Steps[i].Label = ""
+		}
+	}
 	receipt.Snapshot, err = json.Marshal(row)
 	if err == nil {
 		err = a.Execution.Store.SaveRunReceipt(ctx, receipt)
@@ -134,6 +146,7 @@ func (a *Service) recordRun(r *ChatRun, starting bool) {
 type RunQuery struct {
 	Agent, ID string
 	History   bool
+	Cards     bool
 }
 
 // RunSnapshots merges live data with saved per-turn receipts. Never attach an
@@ -194,6 +207,14 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 			if err = json.Unmarshal(receipt.Snapshot, &row); err != nil {
 				return nil, err
 			}
+			row.cardText, row.Summary = row.Summary, ""
+			// Pre-action receipts only stored the executable. There is no
+			// underlying command to recover, so show the generic action.
+			for i, step := range row.Steps {
+				if step.Kind == "command" && step.Action == "" {
+					row.Steps[i].Action, row.Steps[i].Label = "command", ""
+				}
+			}
 			if row.ID != receipt.ID || row.Session != receipt.Session {
 				continue
 			}
@@ -237,6 +258,13 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 			row.CanStop, row.CanRetry, row.ReadOnly = false, false, true
 			row.RequestID, row.RequestKind, row.WaitingSince, row.Attention, row.Approvals = "", "", 0, nil, nil
 			row.Review = ""
+		}
+		if q.Cards && !selected && !row.Historical {
+			if row.Review == "pending" {
+				row.Summary = row.cardText
+			} else if row.Status == "failed" || row.Status == "errored" {
+				row.Error = row.cardText
+			}
 		}
 		if receipt.Reviewed {
 			row.Review = "accepted"
