@@ -20,6 +20,7 @@ interface Controls {
   "#colorThemeGroup": HTMLFieldSetElement
   "#connectEnvironment": HTMLButtonElement
   "#conversationDefaultEffortSelect": HTMLSelectElement
+  "#conversationDefaultPermission": HTMLSelectElement
   "#conversationDefaultModel": HTMLSelectElement
   "#conversationDefaultProviderGroup": HTMLFieldSetElement
   "#conversationDefaultSpeed": HTMLSelectElement

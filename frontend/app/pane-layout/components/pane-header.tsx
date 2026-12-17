@@ -6,6 +6,7 @@ import type { PaneCapabilities } from "../state/selectors"
 export interface PaneHeaderProps {
   paneId: string
   title: string
+  tool?: boolean
   capabilities: PaneCapabilities
   onSplit: (paneId: string, placement: SplitPlacement) => void
   onToggleMaximize: (paneId: string) => void
@@ -16,6 +17,7 @@ export interface PaneHeaderProps {
 export const PaneHeader = memo(function PaneHeader({
   paneId,
   title,
+  tool,
   capabilities,
   onSplit,
   onToggleMaximize,
@@ -25,11 +27,15 @@ export const PaneHeader = memo(function PaneHeader({
   const draggable = capabilities.split && !capabilities.zoomed && !!onStartHeaderDrag
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Double-click duplicates the keyboard-accessible maximize button.
     <header
       className="pane-layout-header"
       data-focused={capabilities.focused || undefined}
       data-draggable={draggable || undefined}
       data-no-window-drag=""
+      onDoubleClick={event => {
+        if (tool && capabilities.canZoom && !(event.target as Element).closest("button")) onToggleMaximize(paneId)
+      }}
       onPointerDown={event => {
         if (!draggable || event.button !== 0) return
         const target = event.target as HTMLElement
@@ -51,7 +57,7 @@ export const PaneHeader = memo(function PaneHeader({
           canSplitLeft={capabilities.canSplitLeft}
           canSplitUp={capabilities.canSplitUp}
           canClose={capabilities.canClose}
-          showSplitControls
+          showSplitControls={!tool}
           command={command => {
             if (command === "zoom") onToggleMaximize(paneId)
             else if (command === "close") onClose(paneId)

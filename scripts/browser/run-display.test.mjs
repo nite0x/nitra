@@ -1,4 +1,5 @@
 import {test} from "node:test"
+import {trackRunResources} from "./run-board-resources.mjs"
 import {chromium, expect} from "@playwright/test"
 import {startBrowserApp} from "../fixtures/browser-app.mjs"
 
@@ -45,6 +46,7 @@ async function workspace(t, data) {
 test("Run cards keep controls stationary, respect the floating toolbar and persist filtered moves", {timeout:60000}, async t => {
   const data = Array.from({length:10},run)
   const {page,cards,rows,order,click,drag,open,url} = await workspace(t,data)
+  await page.addInitScript(() => localStorage.setItem("run-center.v1", JSON.stringify({layout:{size:"auto"}})))
   await page.goto(url)
   await open()
   const original = await order()
@@ -103,43 +105,26 @@ test("Run cards keep controls stationary, respect the floating toolbar and persi
   await expect.poll(order).toEqual(result)
   await expect(page.locator(".rc-batch h3")).toHaveCount(0)
   await expect(page.locator(".rc-inspector")).toHaveCount(0)
-  await page.setViewportSize({width:420,height:900})
   const toolbar = page.locator(".floating-toolbar")
-  await expect(toolbar).toBeVisible()
-  await expect.poll(async () => {
-    const rail = await toolbar.boundingBox()
-    return (await cards.first().boundingBox()).x >= rail.x+rail.width
-  }).toBe(true)
+  for (const width of [420,1440,320]) {
+    await page.setViewportSize({width,height:900})
+    if (width === 1440) {
+      await expect(toolbar).toHaveCount(0)
+      continue
+    }
+    await expect(toolbar).toBeVisible()
+    await expect.poll(async () => {
+      const rail = await toolbar.boundingBox()
+      return (await cards.first().boundingBox()).x >= rail.x+rail.width
+    }).toBe(true)
+    await expect.poll(() => page.locator(".rc-statuses").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
 })
 
 test("Run center shares one live feed and clock and retains selection during updates at scale", {timeout:90000}, async t => {
   const data = []
   const {page,rows,cards,open,click,order,drag,url} = await workspace(t,data)
-  await page.addInitScript(() => {
-    const fetch = window.fetch
-    const interval = window.setInterval
-    const clear = window.clearInterval
-    const clocks = new Set()
-    const streams = new Set()
-    window.fetch = function(path,opts) {
-      if (path === "/api/runs/events") {
-        streams.add(opts.signal)
-        opts.signal.addEventListener("abort", () => streams.delete(opts.signal), {once:true})
-      }
-      return fetch.call(this,path,opts)
-    }
-    window.setInterval = function(fn,ms,...args) {
-      const id = interval.call(this,fn,ms,...args)
-      if (ms === 1000) clocks.add(id)
-      return id
-    }
-    window.clearInterval = function(id) {
-      clocks.delete(id)
-      clear.call(this,id)
-    }
-    window.resources = () => ({clocks:clocks.size,streams:streams.size})
-  })
-  const resources = () => page.evaluate(() => window.resources())
+  const resources = await trackRunResources(page)
   const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("online")))
   await page.goto(url)
   await open()
@@ -167,7 +152,7 @@ test("Run center shares one live feed and clock and retains selection during upd
   const top = await scroll()
   expect(top).toBeGreaterThan(0)
   for (let revision=2; revision<=5; revision++) {
-    Object.assign(data[5],{summary:"Stream "+revision,revision})
+    Object.assign(data[5],{steps:[{id:"active",kind:"tool",status:"running",label:"Stream "+revision}],revision})
     await refresh()
     await expect(cards.nth(5)).toContainText("Stream "+revision)
     expect(await element.evaluate(el => el.isConnected && document.activeElement===el)).toBe(true)
@@ -188,8 +173,13 @@ test("Run center shares one live feed and clock and retains selection during upd
   await click("卡片")
   await expect(page.locator('.rc-row[aria-pressed="true"]')).toHaveAttribute("data-key",key)
   await page.locator('.rc-row[aria-pressed="true"]').click()
-  await expect(page.locator(".rc-inspector")).toContainText(title)
-  await click("返回列表")
+  await expect(page.locator(".rc-inspector")).toHaveCount(0)
+  // This load test provides only a list response. There is no backing
+  // conversation, so the reader must not silently open the newest message.
+  await expect(page.locator(".workspace-page:visible")).toHaveCount(1)
+  await expect(page.locator(".rc-center")).toBeVisible()
+  await page.locator(".rc-dock").click()
+  await expect(page.locator("#runsPage .rc-center")).toBeVisible()
   await page.evaluate(() => {
     Object.defineProperty(document,"hidden",{value:true,configurable:true})
     document.dispatchEvent(new Event("visibilitychange"))
@@ -207,4 +197,93 @@ test("Run center shares one live feed and clock and retains selection during upd
   await open()
   await expect.poll(resources).toEqual({clocks:base+1,streams:1})
   await expect(page.locator('.rc-row[aria-pressed="true"]')).toHaveAttribute("data-key",key)
+})
+
+test("large cards show only timed history and isolate an exited process without ports", async t => {
+  const steps = ["git-status","read","git-stat","search"].map((action,i) => ({
+    action, kind:"command", id:String(i), label:["","App.tsx","","animationType"][i],
+    status:i===3 ? "inProgress" : "completed", started_at_ms:(started+i)*1000,
+  }))
+  const data = [{...run(null,0),steps,branch:"long/".repeat(60)}]
+  const {page,cards,open,url,click} = await workspace(t,data)
+  await page.goto(url)
+  await open()
+  const card = cards.first()
+  const notes = card.locator(".rc-card-notes")
+  await expect(notes.locator("time")).toHaveCount(3)
+  await expect(notes.locator("time").first()).toHaveText(new Date((started+2)*1000).toTimeString().slice(0,8))
+  await expect(notes).not.toContainText("animationType")
+  await expect(card.locator(".rc-card-activity")).toContainText("animationType")
+  for (const theme of ["light","dark"]) {
+    await page.evaluate(value => window.NitraTheme.apply(value), theme)
+    for (const width of [1200,1440,1920,460]) {
+      const board = page.locator(".rc-board")
+      await page.setViewportSize({width:width+300,height:900})
+      await expect.poll(async () => {
+        const delta = width - Math.round((await board.boundingBox()).width)
+        if (delta) await page.setViewportSize({width:page.viewportSize().width+delta,height:900})
+        return delta
+      }).toBe(0)
+      await expect(card).toHaveCSS("height","254px")
+      await expect(card.locator(".rc-card-title")).toHaveCSS("line-height","21px")
+      const top = (await card.boundingBox()).y
+      for (const [selector,y] of [[".rc-card-context",70],[".rc-card-notes",104],[".rc-card-activity",199]])
+        expect(Math.abs((await card.locator(selector).boundingBox()).y-top-y)).toBeLessThanOrEqual(2)
+    }
+  }
+  await page.setViewportSize({width:1440,height:900})
+  for (const [size,height,titleY,activityY] of [["中",184,46,132],["小",123,38,76]]) {
+    await click("显示选项")
+    await page.locator(".rc-options .ui-filter-group button").filter({hasText:size}).click()
+    await click("完成")
+    await expect(card).toHaveCSS("height",height+"px")
+    const top = (await card.boundingBox()).y
+    expect(Math.abs((await card.locator(".rc-card-title").boundingBox()).y-top-titleY)).toBeLessThanOrEqual(2)
+    expect(Math.abs((await card.locator(".rc-card-activity").boundingBox()).y-top-activityY)).toBeLessThanOrEqual(2)
+  }
+  data.push({...run(null,1),kind:"process",status:"exited",title:"desktop.log",has_log:true})
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  await expect(page.locator(".rc-center button[aria-label='后台服务']")).toContainText("0")
+  await expect(cards).toHaveCount(1)
+  await click("后台服务")
+  await expect(page.locator(".rc-service")).toContainText("desktop.log")
+  await expect(page.locator(".rc-service")).toContainText("已退出")
+})
+
+test("port previews do not activate cards, and a service without listeners remains reachable", async t => {
+  const agent = {...run(null,0),background_id:"listener"}
+  const quiet = {...agent,kind:"process",id:"worker",title:"Worker without ports"}
+  const listener = {...quiet,id:"listener",pid:41,title:"Verified listener",ports:[49321]}
+  const data = [agent,quiet]
+  const {page,cards,url,click} = await workspace(t,data)
+  const previews = []
+  await page.route("**/api/sessions/s0/open-link",route => {
+    previews.push(route.request().postDataJSON())
+    return route.fulfill({json:{ok:true}})
+  })
+  await page.goto(url)
+  await page.locator(".rc-dock").click()
+  await expect(cards).toHaveCount(1)
+  const badge = page.locator(".rc-center button[aria-label='后台服务']")
+  await expect(badge).toContainText("1")
+  await badge.click()
+  await expect(page.locator(".rc-service")).toContainText("Worker without ports")
+  await expect(page.locator(".rc-service")).not.toContainText("localhost:")
+  await page.keyboard.press("Escape")
+  data.push(listener)
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  await expect(badge).toContainText("2")
+  await click("预览服务端口 49321")
+  await expect.poll(() => previews).toEqual([{url:"http://localhost:49321"}])
+  await expect(page.locator('[data-slot="conversation-panel"]:visible,.rc-inspector')).toHaveCount(0)
+  await click("画布")
+  await click("预览端口 49321")
+  await expect.poll(() => previews).toHaveLength(2)
+  await expect(page.locator('[data-slot="conversation-panel"]:visible,.rc-inspector')).toHaveCount(0)
+  Object.assign(listener,{status:"exited",revision:2})
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  await expect(badge).toContainText("1")
+  await expect(page.locator(".rc-map-tip")).toHaveCount(0)
+  await click("卡片")
+  await expect(cards.locator(".rc-card-preview")).toHaveCount(0)
 })

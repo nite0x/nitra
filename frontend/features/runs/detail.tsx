@@ -1,10 +1,10 @@
 import { ArrowUpRight, Folder, GitBranch } from "lucide-react"
-import { useId, useLayoutEffect, useRef, useState } from "react"
+import { redactExecution } from "@/entities/conversations/execution"
+import { useId, useLayoutEffect, useRef } from "react"
 import { sessionTime } from "@/entities/conversations/presentation"
 import { uiText as t } from "@/shared/i18n"
 import { StatusBadge, type StatusTone } from "@/shared/ui/data-display/status-badge"
 import { LoadingState } from "@/shared/ui/feedback/loading-state"
-import { DetailTabs } from "@/shared/ui/layout/detail-tabs"
 import { ModalHeader } from "@/shared/ui/layout/dialog"
 import { DetailHeader } from "@/shared/ui/layout/workspace"
 import { Button } from "@/shared/ui/primitives/button"
@@ -53,7 +53,7 @@ function Overview({ row, controls, onStep }: Pick<DetailProps, "row" | "controls
           <span>{t("文件变更")} <strong>{row.files?.length || 0}</strong></span>
         </div>
       )}
-      {row.summary && <p className="rc-summary">{row.summary}</p>}
+      {row.summary && <p className="rc-summary">{redactExecution(row.summary)}</p>}
       {!!row.children?.length && <Topology row={row} onStep={onStep} />}
       {!!row.steps?.length && <>
         <h3>{t("最近活动")}</h3>
@@ -66,35 +66,19 @@ function Overview({ row, controls, onStep }: Pick<DetailProps, "row" | "controls
 }
 
 function Details({ row, panel, controls, close, onDetachedSuccess }: DetailProps & {onDetachedSuccess: () => void}) {
-  const [tab, setTab] = useState<string>(row.has_log && row.kind !== "agent" && panel === "overview" ? "log" : panel)
-  const [step, setStep] = useState<string>()
-  const showStep = (id: string) => {
-    setStep(id)
-    setTab("steps")
-  }
-  const tabs = [
-    { id: "overview", label: t("概览") },
-    ...(row.has_log ? [{ id: "log", label: t("日志") }] : []),
-    ...(row.kind === "agent" || row.steps?.length ? [{ id: "steps", label: t("执行记录") }] : []),
-    ...(row.children?.length ? [{ id: "topology", label: t("执行拓扑") }] : []),
-    ...(row.plan ? [{ id: "plan", label: t("计划") }] : []),
-    ...(row.files?.length ? [{ id: "files", label: `${t("文件变更")} ${row.files.length}` }] : []),
-  ]
-  const selected = tabs.some(item => item.id === tab) ? tab : "overview"
-  const confirming = panel === "stop" || panel === "retry"
-  const review = panel === "review"
-  const decision = panel === "handle" || row.request_id || phase(row) === "failed"
+  const snapshot = !row.session || row.kind !== "agent"
+  const decision = panel === "handle" || panel === "stop" || panel === "retry"
   return (
     <>
       <DetailHeader
-        title={row.title}
+        title={redactExecution(row.title)}
         icon={<Mark row={row} />}
         status={<StatusBadge tone={tone(row)}>{phaseName(row)}</StatusBadge>}
         metadata={<>
           <span>{[agentName(row), projectName(row), envName(row)].join(" · ")}</span>
-          {row.branch && <span><GitBranch />{row.branch}</span>}
-          {row.cwd && <span><Folder />{row.cwd}</span>}
-          {row.session_name && row.session_name !== row.title && <span>{row.session_name}</span>}
+          {row.branch && <span><GitBranch />{redactExecution(row.branch)}</span>}
+          {row.cwd && <span><Folder />{redactExecution(row.cwd)}</span>}
+          {row.session_name && row.session_name !== row.title && <span>{redactExecution(row.session_name)}</span>}
           {row.started > 0 && <time>{sessionTime(row.started)}</time>}
           <RunTime row={row} />
           <Pulse row={row} />
@@ -103,49 +87,29 @@ function Details({ row, panel, controls, close, onDetachedSuccess }: DetailProps
         </>}
         actions={<>
           {row.session && <Button type="button" size="xs" onClick={() => controls.conversation(row)}>
-            {review ? t("追加修改") : waiting(row) ? t("前往处理") : t("打开对话")} <ArrowUpRight />
+            {waiting(row) ? t("前往处理") : t("打开对话")} <ArrowUpRight />
           </Button>}
           {row.task && <Button size="xs" variant="outline" onClick={() => controls.go(row, { route: `/tasks/${row.task}` })}>
             {t("任务")}
           </Button>}
-          {row.can_stop && !confirming && <Button size="xs" variant="outline" onClick={() => controls.select(row, "stop")}>
+          {row.can_stop && !decision && !row.historical && !row.read_only && <Button size="xs" variant="outline" onClick={() => controls.select(row, "stop")}>
             {t("停止本轮")}
-          </Button>}
-          {row.review === "pending" && !review && <Button size="xs" variant="outline" onClick={() => controls.select(row, "review")}>
-            {t("验收")}
           </Button>}
           <Ports row={row} controls={controls} />
           <ServiceControls row={row} controls={controls} close={close} />
         </>}
       />
-      {review ? (
-        <div className="rc-review">
-          {row.summary && <p className="rc-summary">{row.summary}</p>}
-          {row.files?.length ? <RunFiles row={row} controls={controls} review /> : <Records row={row} limit={4} />}
-          <RunActions row={row} panel={panel} onDetachedSuccess={onDetachedSuccess} controls={controls} close={close} />
-        </div>
-      ) : (
-        <>
-          {(confirming || decision) && <div className="rc-detail-actions">
-            <RunActions row={row} panel={panel} onDetachedSuccess={onDetachedSuccess} controls={controls} close={close} />
-          </div>}
-          {!confirming && <DetailTabs prefix="run" label={t("运行详情")} items={tabs} value={selected}
-            onChange={id => { setTab(id); setStep(undefined) }}
-            panelClassName="rc-detail-panel">
-            {id => {
-              if (id === "log") return <RunLog row={row} visible={id === selected} />
-              if (id !== selected) return null
-              switch (id) {
-                case "steps": return <Records row={row} focus={step} />
-                case "files": return <RunFiles row={row} controls={controls} />
-                case "topology": return <Topology row={row} onStep={showStep} />
-                case "plan": return <p className="rc-summary">{row.plan}</p>
-                default: return <Overview row={row} controls={controls} onStep={showStep} />
-              }
-            }}
-          </DetailTabs>}
-        </>
-      )}
+      {decision && <div className="rc-detail-actions">
+        <RunActions row={row} panel={panel} onDetachedSuccess={onDetachedSuccess} controls={controls} close={close} />
+      </div>}
+      {!decision && <div className="rc-detail-panel">
+        {panel === "files" ? <RunFiles row={row} controls={controls} />
+          : panel === "topology" ? <Topology row={row} onStep={() => controls.conversation(row)} />
+          : panel === "plan" ? <p className="rc-summary">{redactExecution(row.plan || "")}</p>
+          : panel === "log" || row.has_log ? <RunLog row={row} />
+          : snapshot && panel === "steps" ? <Records row={row} />
+          : snapshot && <Overview row={row} controls={controls} onStep={() => controls.select(row,"steps")} />}
+      </div>}
     </>
   )
 }
@@ -186,7 +150,9 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
     if (dialog) dialog.scrollTop = 0
   }, [scope, panel, ready])
   const title = panel === "history" ? t("运行历史") : panel === "services" ? t("后台服务")
-    : panel === "review" ? t("验收结果") : panel === "stop" ? t("停止本轮运行") : t("运行详情")
+    : panel === "files" ? t("文件变更") : panel === "topology" ? t("执行拓扑")
+    : panel === "log" ? t("日志") : panel === "handle" ? t("待处理")
+    : panel === "retry" ? t("重试本轮") : panel === "stop" ? t("停止本轮运行") : t("运行快照")
   return (
     <dialog ref={ref} className="rc-inspector shadcn-scope" data-panel={panel}
       aria-labelledby={id} onCancel={close}
@@ -195,7 +161,7 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
         const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect()
         if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) close()
       }}>
-      <ModalHeader id={id} className="mb-0" title={title} closeLabel={t("返回列表")} closeButton={{ size: "icon-sm", onClick: close }} />
+      <ModalHeader id={id} className="mb-0" title={title} closeLabel={t("关闭")} closeButton={{ size: "icon-sm", onClick: close }} />
       {error && <div role="alert" className="ui-query-error">
         <span>{error}</span>
         <Button type="button" size="xs" variant="outline" onClick={controls.refresh}>{t("重试")}</Button>

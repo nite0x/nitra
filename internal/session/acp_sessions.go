@@ -572,6 +572,7 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 		}
 		switch {
 		case run.stopRequested || result.StopReason == "cancelled":
+			run.monitor.providerCanceled = result.StopReason == "cancelled"
 			s.Status = "interrupted"
 			s.Error = ""
 		case promptErr != nil:
@@ -984,8 +985,23 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 			Status: "inProgress",
 		}
 	}
+	// ACP has no call revision. A replay cannot reopen a finished
+	// operation or replace a denied/failed edit with a later success.
+	if terminalStep(entry.Status) {
+		return
+	}
 	if u.Status != "" {
 		entry.Status = mapACPStatus(u.Status)
+	}
+	if r.live {
+		now := time.Now().UnixMilli()
+		if entry.Status == "inProgress" {
+			if entry.StartedAtMs == nil {
+				entry.StartedAtMs = &now
+			}
+		} else if entry.CompletedAtMs == nil && (entry.Status == "completed" || entry.Status == "failed" || entry.Status == "interrupted") {
+			entry.CompletedAtMs = &now
+		}
 	}
 	toolName := strings.TrimSpace(u.Title)
 	if toolName == "" {
@@ -1001,6 +1017,15 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 	// operation across status-only updates so this never counts as a write.
 	if kindLower == "read" || kindLower == "search" {
 		entry.ActivityType = kindLower
+	}
+	if entry.ActivityType == "read" {
+		path := acpToolString(u.RawInput, "path", "filePath", "file_path", "TargetFile")
+		if path == "" && len(u.Locations) == 1 {
+			path = u.Locations[0].Path
+		}
+		if path != "" && len(path) <= 4096 {
+			entry.CommandActions = []HistoryCommandAction{{Type: "read", Path: path}}
+		}
 	}
 	readOnly := entry.ActivityType == "read" || entry.ActivityType == "search"
 	if !readOnly && (len(diffs) > 0 || kindLower == "edit" || kindLower == "delete" || kindLower == "move" || entry.Kind == "change") {
@@ -1040,6 +1065,12 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 		entry.Kind = "command"
 		if cwd := acpToolString(u.RawInput, "cwd", "workdir", "working_directory", "Cwd"); cwd != "" {
 			entry.Cwd = cwd
+		}
+		var args struct {
+			Argv []string `json:"argv"`
+		}
+		if json.Unmarshal(u.RawInput, &args) == nil && len(args.Argv) > 0 {
+			entry.argv = args.Argv
 		}
 		if cmd := extractACPCommand(u.RawInput); cmd != "" {
 			entry.Command = cmd

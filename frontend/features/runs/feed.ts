@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { redactExecution } from "@/entities/conversations/execution"
 import { uiText as t } from "@/shared/i18n"
 import { request, token } from "./common"
 import { active, done, keyOf, pending, phaseName, summarize, type Run } from "./model"
@@ -12,13 +13,14 @@ export function reconcile(previous: Run[], next: Run[], env: Environment) {
   const fresh = new Map<string, Run>()
   for (const value of next) {
     if (!value.id || !value.kind || typeof value.status !== "string") continue
-    const row = { ...value, environment: env.id, environment_name: env.name }
+    const row = { ...value, environment: env.id, environment_name: env.name, title:redactExecution(value.title) }
     const key = keyOf(row)
     const old = fresh.get(key) || prior.get(key)
-    // A newer turn has a different key. Late frames cannot revive the old one.
-    if (old && (old.review === "accepted" && row.review !== "accepted" ||
-      (old.revision ?? 0) > (row.revision ?? 0) && !row.historical ||
-      done(old.status) && active(row.status) || JSON.stringify(old) === JSON.stringify(row))) {
+    // Process-local revisions may restart at zero. A fresh server snapshot
+    // withdrawing access must still revoke controls from the previous process.
+    if (old && (old.historical && !row.historical || old.superseded && !row.superseded || old.review === "accepted" && row.review !== "accepted" ||
+      (old.revision ?? 0) > (row.revision ?? 0) && !row.historical && !row.read_only && row.status !== "unknown" && old.status !== "unknown" ||
+      done(old.status) && (active(row.status) || row.status === "waiting") || JSON.stringify(old) === JSON.stringify(row))) {
       fresh.set(key, old)
     } else fresh.set(key, row)
   }
@@ -67,9 +69,11 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
     }
     document.addEventListener("visibilitychange", change)
     window.addEventListener("online", refresh)
+    window.addEventListener("workhub:runs-changed", refresh)
     return () => {
       document.removeEventListener("visibilitychange", change)
       window.removeEventListener("online", refresh)
+      window.removeEventListener("workhub:runs-changed", refresh)
     }
   }, [refresh, visible])
 
@@ -86,10 +90,10 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
         const remote = data.environments.filter(env => env.id && env.id !== "local")
         const connected = [local, ...remote.filter(env => env.connected)]
         setEnvironments(old => JSON.stringify(connected) === JSON.stringify(old) ? old : connected)
-        setInventoryError(remote.filter(e => !e.connected).map(e => t("{0} 未连接", e.name)).join(" · "))
+        setInventoryError(remote.filter(e => !e.connected).map(e => e.name+" · "+t("连接中断，状态待确认")).join(" · "))
         for (const id of prev.current.keys()) if (!connected.some(e => e.id === id)) prev.current.delete(id)
-      } catch (error) {
-        if (!signal.aborted) setInventoryError(String(error))
+      } catch {
+        if (!signal.aborted) setInventoryError(t("连接中断，状态待确认"))
       }
       if (!signal.aborted) timer = window.setTimeout(inventory, open ? 15000 : 60000)
     }
@@ -130,6 +134,7 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
       const params = new URLSearchParams()
       if (open) {
         params.set("desk", "1")
+        params.set("cards", "1")
         if (id === "local") params.set("ports", "1")
         if (history) params.set("history", "1")
         if (detail) {
@@ -140,28 +145,55 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
           }
         }
       }
+      // Stream invalidations can arrive for every output chunk. Coalesce
+      // them per environment, and probe local listeners at the normal cadence.
+      let nextRead = 0
+      let nextPorts = 0
       let reading = false
       let dirty = false
       const poll = async () => {
         if (signal.aborted) return
         if (reading) { dirty = true; return }
         clearTimeout(timers.get(id))
+        const remaining = nextRead - Date.now()
+        if (remaining > 0) {
+          timers.set(id, window.setTimeout(poll, remaining))
+          return
+        }
+        nextRead = Date.now() + 350
         reading = true
         dirty = false
         const timeout = new AbortController()
         const deadline = window.setTimeout(() => timeout.abort(), 12000)
         try {
-          const next = await request<Run[]>(params.size ? "/api/runs?" + params : "/api/runs", {
+          const probe = params.has("ports") && Date.now() >= nextPorts
+          const query = new URLSearchParams(params)
+          if (!probe) query.delete("ports")
+          const next = await request<Run[]>(params.size ? "/api/runs?" + query : "/api/runs", {
             environment:id, signal:AbortSignal.any([signal, timeout.signal]),
           })
           if (signal.aborted) return
           const old = prev.current.get(id)
+          if (probe) nextPorts = Date.now() + 3000
+          if (params.has("ports") && !probe && old) {
+            const previous = new Map(old.filter(row => row.ports?.length).map(row => [keyOf(row), row]))
+            for (const row of next) {
+              const last = previous.get(keyOf({...row, environment:id}))
+              if (last && row.status === "running" && row.pid === last.pid && row.started === last.started)
+                row.ports = last.ports
+            }
+          }
           const rows = reconcile(old || [], next, env)
           const lookup = new Map(old?.map(row => [keyOf(row), row]))
+          const pendingReviews = new Set(rows.filter(r => r.review === "pending" && !r.historical).map(keyOf))
+          if (old && (old.some(row => row.review === "pending" && !row.historical && !pendingReviews.has(keyOf(row))) ||
+              [...pendingReviews].some(key => lookup.get(key)?.review !== "pending"))) {
+            window.dispatchEvent(new Event("workhub:review-changed"))
+          }
           const visibleRows = rows.filter(row => !row.historical)
           const changes = visibleRows.filter(row => {
             const prior = lookup.get(keyOf(row))
-            if (!prior) return !!old && pending(row)
+            if (!prior) return !!old && (pending(row) || row.review === "pending")
             return (!pending(prior) && pending(row)) || (!done(prior.status) && done(row.status)) ||
               (!!row.request_id && prior.request_id !== row.request_id)
           })
@@ -182,7 +214,7 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
           })
         } catch (error) {
           if (!signal.aborted) setSlices(current => new Map(current).set(id, {
-            rows:prev.current.get(id) || [], loaded:prev.current.has(id), error:env.name+" · "+String(error),
+            rows:(prev.current.get(id) || []).map(row => ({...row,read_only:true})), loaded:prev.current.has(id), error:env.name+" · "+t("连接中断，状态待确认")+" · "+redactExecution(String(error)),
           }))
         } finally {
           reading = false
@@ -215,6 +247,6 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
     rows:activeSlices.flatMap(slice => slice?.rows || []),
     loaded:activeSlices.every(slice => slice?.loaded || slice?.error) && activeSlices.some(slice => slice?.loaded),
     error:[inventoryError,...activeSlices.map(slice => slice?.error)].filter(Boolean).join(" · "),
-    away, clear:() => setAway([]), notice, refresh,
+    away, clear:() => setAway([]), notice, dismiss:() => setNotice(null), refresh,
   }
 }

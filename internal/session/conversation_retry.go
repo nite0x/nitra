@@ -86,7 +86,7 @@ func (a *Service) retryTurn(ctx context.Context, session, id string) (ChatState,
 	// Once admitted, a second click names the replaced run and is rejected.
 	release := a.lockSessionControl(session)
 	defer release()
-	previous, err := a.currentRun(ctx, session, id)
+	previous, err := a.controllableRun(ctx, session, id)
 	if err != nil {
 		return ChatState{}, 0, err
 	}

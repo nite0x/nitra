@@ -67,7 +67,7 @@ function SettingPicker({summary, display, danger, portal, label, options, value,
         <strong>{summary}</strong><span data-danger={danger || undefined}>{display}</span><ChevronDownIcon aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal container={portal.current}>
-        <DropdownMenu.Content className="shadcn-scope chat-control-overlay chat-setting-options" align="start" sideOffset={4} collisionPadding={12} aria-label={label}>
+        <DropdownMenu.Content className="shadcn-scope chat-control-overlay chat-setting-options" align="start" sideOffset={6} collisionPadding={12} aria-label={label}>
           <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
             {options.map((option, index) => <DropdownMenu.RadioItem key={option.value} value={option.value} textValue={option.label} data-value={option.value} data-danger={option.danger || undefined}
               aria-labelledby={`${id}-${index}-label`} aria-describedby={option.description ? `${id}-${index}-description` : undefined}>

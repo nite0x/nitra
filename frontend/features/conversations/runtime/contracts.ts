@@ -35,7 +35,7 @@ export interface ChatOptions {
 
 export interface Snapshot {
   session: Session | null; provider: AgentProvider; capabilities: ProviderCapabilities; entries: Entry[]; chat: ChatState; project: string; draft: string;
-  error: string; historyError: string; loading: boolean; submitting: boolean; stopping: boolean;
+  error: string; connectionFailure?: string; historyError: string; loading: boolean; submitting: boolean; stopping: boolean;
   historyErrorCode?: string; historyErrorOlder?: boolean;
   answering: string | null; cursor: string | null;
   composer?: {commands?: ChatState["commands"]; native?: ChatState["commands"]; modes?: string[]; skills?: boolean; plugins?:boolean; mcp?:boolean}; draftRestore: number; settings: TurnSettings; defaults: ConversationDefaults; context?: ChatContext; models: ChatModel[]; modes: string[]; optionsLoading: boolean; draftNotice: string; nativeResumeNotice?: string; search: string; searching: boolean; searchError: string; managing: boolean;

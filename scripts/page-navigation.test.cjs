@@ -572,11 +572,11 @@ test('macOS reserves its native buttons when the sidebar narrows or collapses', 
   open(h,{...conversation('remote-reader'),environment:'remote'});
   list.resize(240);
   list.commit();
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '72px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '144px');
   open(h,{...conversation('local-reader'),environment:'local'});
   list.resize(240);
   list.commit();
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '72px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-toolbar-height'), '144px');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-sidebar-footer-height'), '40px');
   h.chrome.at(-1).props.setSidebarMode('floating');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '0px');
@@ -1425,4 +1425,76 @@ test('resizing a nested split only prepares the readers whose width changes', t 
   props.onResizeStart(nested.id,nested.direction);
   props.onResizeCommit('');
   assert.deepEqual([...phases.values()],[[],['start','end'],['start','end']]);
+});
+
+test('deleted conversations are skipped in menus and traversal without reviving their readers',async t => {
+  const h = harness(t);
+  open(h,conversation('kept'));
+  open(h,conversation('deleted'));
+  openMain(h,{route:'/settings',environment:'local'});
+  h.sidebar.historyTarget = (_,route,id) => ({available:id !== 'deleted'});
+  const chrome = h.chrome.at(-1).props;
+  assert.equal(chrome.historyItems(-1).length,2);
+  await traverse(h,chrome.back);
+  assert.equal(h.w.location.hash,'#/sessions?session=kept');
+  await traverse(h,h.chrome.at(-1).props.forward);
+  assert.equal(h.w.location.hash,'#/settings');
+});
+
+test('rapid navigation resolves to the last requested visit',async t => {
+  const h = harness(t);
+  open(h,conversation('first'));
+  open(h,conversation('second'));
+  openMain(h,{route:'/settings',environment:'local'});
+  const back = h.chrome.at(-1).props.back;
+  await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(new Error(h.w.location.hash)),1500);
+    h.w.addEventListener('popstate',()=>{
+      if (h.w.location.hash === '#/sessions?session=first') {clearTimeout(timeout);resolve();}
+    });
+    back();back();
+  });
+  assert.equal(h.last(visible(h)[0]).snapshot.conversation.selected,'first');
+});
+
+test('editing, terminal and code surfaces retain their navigation shortcuts',t=>{
+  const h=harness(t);
+  open(h,conversation('first'));
+  for(const selector of ['textarea','input','.xterm','.monaco-editor','.cm-editor','[contenteditable]']) {
+    const el=h.w.document.createElement(selector.startsWith('.')||selector.startsWith('[')?'div':selector);
+    if(selector.startsWith('.')) el.className=selector.slice(1);
+    if(selector.startsWith('[')) el.setAttribute('contenteditable','true');
+    h.w.document.body.append(el);
+    const key=new h.w.KeyboardEvent('keydown',{key:'ArrowLeft',altKey:true,bubbles:true,cancelable:true});
+    el.dispatchEvent(key);
+    assert.equal(key.defaultPrevented,false,selector);
+  }
+});
+
+test('pane focus and route filters replace the current destination without pushing',t=>{
+  const h=harness(t);
+  open(h,conversation('first'));
+  open(h,conversation('second'),'split');
+  const length=h.w.history.length;
+  h.callbacks.get(visible(h)[0]).onFocus();
+  assert.equal(h.w.history.length,length);
+  openMain(h,{route:'/projects/app?directory=first',environment:'local'});
+  openMain(h,{route:'/projects/app?directory=second',environment:'local'});
+  assert.equal(h.w.history.length,length+1);
+});
+
+test('history jumps across projects and issues and limits each menu to ten',async t=>{
+  const h=harness(t);
+  for(let i=0;i<12;i++) openMain(h,{route:'/projects/p'+i,environment:'local',title:'Project '+i});
+  openMain(h,{route:'/issues/issue-2',environment:'local'});
+  const chrome=h.chrome.at(-1).props;
+  const items=chrome.historyItems(-1);
+  assert.equal(items.length,10);
+  assert.equal(items[0].title,'Project 11');
+  await traverse(h,()=>chrome.goTo(items[3].index));
+  assert.equal(h.w.location.hash,'#/projects/p8');
+  const forward=h.chrome.at(-1).props.historyItems(1);
+  assert.equal(forward.at(-1).kind,'issues');
+  await traverse(h,()=>h.chrome.at(-1).props.goTo(forward.at(-1).index));
+  assert.equal(h.w.location.hash,'#/issues/issue-2');
 });

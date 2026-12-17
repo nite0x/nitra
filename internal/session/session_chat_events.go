@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/nite0x/nitra/internal/codex"
 	"github.com/nite0x/nitra/internal/model"
@@ -29,15 +30,26 @@ func (a *Service) syncSessionName(run *ChatRun, event codex.Event) {
 
 func (run *ChatRun) handle(event codex.Event) bool {
 	var p struct {
-		ThreadID  string           `json:"threadId"`
-		TurnID    string           `json:"turnId"`
-		ItemID    string           `json:"itemId"`
-		Delta     string           `json:"delta"`
-		Item      codexHistoryItem `json:"item"`
-		RequestID json.RawMessage  `json:"requestId"`
-		WillRetry *bool            `json:"willRetry"`
-		Turn      struct {
-			ID     string `json:"id"`
+		Revision      uint64           `json:"revision"`
+		Rev           uint64           `json:"rev"`
+		ThreadID      string           `json:"threadId"`
+		TurnID        string           `json:"turnId"`
+		ItemID        string           `json:"itemId"`
+		StartedAtMs   *int64           `json:"startedAtMs"`
+		CompletedAtMs *int64           `json:"completedAtMs"`
+		Delta         string           `json:"delta"`
+		Item          codexHistoryItem `json:"item"`
+		RequestID     json.RawMessage  `json:"requestId"`
+		WillRetry     *bool            `json:"willRetry"`
+		Turn          struct {
+			ID         string `json:"id"`
+			DurationMs int64  `json:"durationMs"`
+			Usage      struct {
+				Total int64 `json:"totalTokens"`
+			} `json:"usage"`
+			TokenUsage struct {
+				Total int64 `json:"totalTokens"`
+			} `json:"tokenUsage"`
 			Status string `json:"status"`
 			Error  *struct {
 				Message string `json:"message"`
@@ -59,6 +71,45 @@ func (run *ChatRun) handle(event codex.Event) bool {
 		run.mu.Unlock()
 		return false
 	}
+	if p.TurnID == "" {
+		p.TurnID = turn
+	}
+	itemEvent := event.Method == "item/started" || event.Method == "item/completed"
+	delta := strings.HasSuffix(event.Method, "/delta") || event.Method == "item/commandExecution/outputDelta"
+	if delta && p.Delta == "" {
+		run.mu.Unlock()
+		return false
+	}
+	if itemEvent && p.Item.ID == "" {
+		p.Item.ID = p.ItemID
+		if p.Item.ID == "" {
+			run.sourceOrdinal++
+			p.Item.ID = fmt.Sprintf("~source:%d", run.sourceOrdinal)
+		}
+	}
+	if delta && p.ItemID == "" {
+		// Anonymous deltas cannot be attributed to concurrent calls.
+		run.mu.Unlock()
+		return false
+	}
+	revision := max(p.Revision, p.Rev)
+	if revision == 0 {
+		revision = event.Sequence
+	}
+	if (delta || itemEvent) && revision > 0 {
+		key := [2]string{turn, p.ItemID}
+		if itemEvent {
+			key[1] = p.Item.ID
+		}
+		if run.itemRevisions == nil {
+			run.itemRevisions = map[[2]string]uint64{}
+		}
+		if run.itemRevisions[key] >= revision {
+			run.mu.Unlock()
+			return false
+		}
+		run.itemRevisions[key] = revision
+	}
 	// A replayed request must not get a second approval identity, even if it
 	// arrives after serverRequest/resolved. A completed item owns its final
 	// text and cannot be reopened by a late start or output delta.
@@ -72,10 +123,11 @@ func (run *ChatRun) handle(event codex.Event) bool {
 		if run.completedItems == nil {
 			run.completedItems = map[[2]string]bool{}
 		}
+		stale = run.completedItems[[2]string{turn, p.Item.ID}] && p.Revision == 0 && p.Rev == 0
 		run.completedItems[[2]string{turn, p.Item.ID}] = true
 	case event.Method == "item/started":
 		stale = run.completedItems[[2]string{turn, p.Item.ID}]
-	case strings.HasSuffix(event.Method, "/delta") || event.Method == "item/commandExecution/outputDelta":
+	case delta:
 		stale = run.completedItems[[2]string{turn, p.ItemID}]
 	}
 	run.mu.Unlock()
@@ -120,23 +172,14 @@ func (run *ChatRun) handle(event codex.Event) bool {
 		if p.Item.Type == "subAgentActivity" || p.Item.Type == "collabAgentToolCall" {
 			run.change(func(_ *ChatState) { run.observeChildren(p.Item) })
 		}
-		if e, ok := visibleHistoryEntry(codexHistoryEntry{TurnID: p.TurnID, Item: p.Item}); ok {
-			if e.Kind == "assistant" || e.Status == "" && e.Kind == "activity" {
-				if event.Method == "item/started" {
-					e.Status = "inProgress"
-				} else {
-					e.Status = "completed"
-				}
-			}
+		raw := codexHistoryEntry{TurnID: p.TurnID, Item: p.Item, StartedAtMs: p.StartedAtMs, CompletedAtMs: p.CompletedAtMs}
+		if e, ok := liveHistoryEntry(raw, event.Method, revision); ok {
 			run.change(func(s *ChatState) {
 				if p.Item.Type == "agentMessage" || p.Item.Type == "plan" {
 					s.Retrying = ""
 				}
 				e = upsertLiveEntry(s, e)
 			})
-			if event.Method == "item/started" {
-				e.Status = "inProgress"
-			}
 			if run.observeRepo != nil {
 				run.observeRepo(e)
 			}
@@ -150,6 +193,7 @@ func (run *ChatRun) handle(event codex.Event) bool {
 				s.Retrying = ""
 			}
 			entry := liveEntry(s, p.ItemID, p.TurnID, "assistant")
+			entry.Revision = revision
 			entry.Text = boundedChatText(entry.Text + p.Delta)
 		})
 	case "item/plan/delta":
@@ -159,6 +203,7 @@ func (run *ChatRun) handle(event codex.Event) bool {
 			}
 			entry := liveEntry(s, p.ItemID, p.TurnID, "activity")
 			entry.Tool = "计划"
+			entry.Revision = revision
 			entry.Text = boundedChatText(entry.Text + p.Delta)
 		})
 	case "item/reasoning/summaryTextDelta", "item/reasoning/textDelta":
@@ -174,6 +219,7 @@ func (run *ChatRun) handle(event codex.Event) bool {
 				out = *entry.Output
 			}
 			out = boundedChatText(out + p.Delta)
+			entry.Revision = revision
 			entry.Output = &out
 		})
 	case "item/fileChange/outputDelta": // No terminal text from legacy file-change events.
@@ -195,6 +241,10 @@ func (run *ChatRun) handle(event codex.Event) bool {
 			return false
 		}
 		run.change(func(s *ChatState) {
+			// Only accept a provider-declared turn total. The thread total
+			// and the last model response are not the usage of this turn.
+			run.monitor.tokens = max(0, p.Turn.Usage.Total, p.Turn.TokenUsage.Total)
+			run.monitor.durationMs = max(0, p.Turn.DurationMs)
 			s.Status = p.Turn.Status
 			s.Busy = false
 			s.Prediction = nil
@@ -246,6 +296,36 @@ func boundedChatText(text string) string {
 	}
 	return text
 }
+
+// Owned turns and native terminal observers receive the same wire events.
+// Capture missing timestamps once on receipt, never on polling or replay.
+func liveHistoryEntry(raw codexHistoryEntry, method string, revision uint64) (HistoryEntry, bool) {
+	e, ok := visibleHistoryEntry(raw)
+	if !ok {
+		return HistoryEntry{}, false
+	}
+	e.Revision = revision
+	started := method == "item/started"
+	switch e.Kind {
+	case "command", "activity", "change":
+		now := time.Now().UnixMilli()
+		if started && e.StartedAtMs == nil {
+			e.StartedAtMs = &now
+		}
+		if !started && e.CompletedAtMs == nil {
+			e.CompletedAtMs = &now
+		}
+		fallthrough
+	case "assistant":
+		if started {
+			e.Status = "inProgress"
+		} else if e.Status == "" || e.Kind == "assistant" {
+			e.Status = "completed"
+		}
+	}
+	return e, true
+}
+
 func liveEntry(s *ChatState, id, turn, kind string) *HistoryEntry {
 	for i := range s.Entries {
 		if s.Entries[i].ID == id && s.Entries[i].TurnID == turn {
@@ -264,12 +344,7 @@ func upsertLiveEntry(s *ChatState, entry HistoryEntry) HistoryEntry {
 	old := liveEntry(s, entry.ID, entry.TurnID, entry.Kind)
 	// Completion payloads are authoritative; a missing output must not erase
 	// output deltas that were already received from this running command.
-	if entry.Output == nil && old.Output != nil {
-		entry.Output = old.Output
-	}
-	if entry.Kind == "command" && entry.Command == "" {
-		entry.Command = old.Command
-	}
+	entry = mergeExecutionEntry(*old, entry)
 	*old = entry
 	return entry
 }

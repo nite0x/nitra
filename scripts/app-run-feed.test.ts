@@ -21,6 +21,20 @@ test("run projections deduplicate, retain object identity and guard terminal sta
   assert.deepEqual(reconcile([done],[],local),[])
   assert.equal(reconcile([done],[{...sample,id:"next"}],local)[0].status,"running")
 })
+test("restarting the service or losing write access revokes older higher-revision controls", () => {
+  const privileged = {...sample, status:"waiting",revision:12,can_stop:true,request_kind:"approval" as const,request_id:"old"}
+  const offline = reconcile([privileged],[{...sample,status:"unknown",revision:0}],local)[0]
+  assert.equal(phase(offline),"unknown")
+  assert.equal(offline.request_id,undefined)
+  assert(!offline.can_stop)
+  const restricted = reconcile([privileged],[{...sample,read_only:true,revision:1}],local)[0]
+  assert(restricted.read_only)
+  assert(!restricted.can_stop)
+  assert.equal(reconcile([restricted],[sample],local)[0].read_only,undefined)
+  const completed = {...sample,status:"completed",review:"accepted" as const,historical:true}
+  assert.equal(reconcile([completed],[offline],local)[0],completed)
+  assert.equal(reconcile([completed],[privileged],local)[0],completed)
+})
 test("card times use reliable lifecycle boundaries and never infer a finish from activity", () => {
   const requested = {...sample,request_kind:"question" as const,waiting_since:120}
   assert.equal(elapsed(requested,138),"00:18")

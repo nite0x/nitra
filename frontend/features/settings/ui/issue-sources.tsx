@@ -176,7 +176,7 @@ function ConnectionForm({
     })
   }
   return (
-    <details className="rounded-md border border-border p-3">
+    <details className="source-form">
       <summary className="cursor-pointer text-sm font-medium">{uiText("添加来源连接")}</summary>
       <form
         ref={form}
@@ -753,7 +753,7 @@ function PluginSettings({
   const [trusted, setTrusted] = useState(false)
   const [removal, setRemoval] = useState("")
   return (
-    <details className="rounded-md border border-border p-3">
+    <details className="source-form">
       <summary className="cursor-pointer text-sm font-medium">{uiText("第三方来源插件")}</summary>
       <div className="mt-3 space-y-3">
         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -938,7 +938,7 @@ export function IssueSourceSettings({
     <div className="space-y-4" aria-busy={loading || busy}>
       <SectionHeading
         id="issueSourcesHeading"
-        title={uiText("Issue 来源")}
+        title={uiText("内置来源")}
         className="settings-card-heading"
         actions={
           <Button
@@ -960,21 +960,39 @@ export function IssueSourceSettings({
       {error && <Feedback tone="error">{error}</Feedback>}
       {notice && <Feedback>{notice}</Feedback>}
       {loading && <LoadingState>{uiText("正在加载来源配置…")}</LoadingState>}
-      <div className="flex flex-wrap gap-2">
-        {inventory.providers.map((provider) => (
-          <span key={provider.id} className="rounded-md bg-muted px-2 py-1 text-xs">
-            {provider.name}{" "}
-            <span className="text-muted-foreground">
-              {provider.external ? uiText("已安装") : uiText("内置")}
-            </span>
-          </span>
-        ))}
-      </div>
-      {!loading && inventory.connections.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {uiText("尚未连接 Issue 来源。添加 GitHub、Linear 或已安装的来源插件。")}
-        </p>
-      )}
+      {inventory.providers.map((provider) => (
+        <div className="source-row" key={provider.id}>
+          <div>
+            {provider.name}
+            <small>
+              {provider.external ? uiText("已安装") : uiText("内置")} ·{" "}
+              {uiText(
+                "{0} 个连接",
+                inventory.connections.filter((c) => c.provider_id === provider.id).length,
+              )}
+            </small>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled || loading}
+            onClick={() => {
+              const input = document.querySelector<HTMLSelectElement>("#issueSourceProvider")
+              const details = input?.closest("details")
+              if (!details || !input) return
+              details.open = true
+              if (input.value !== provider.id) {
+                input.value = provider.id
+                input.dispatchEvent(new Event("change", {bubbles: true}))
+              }
+              document.getElementById("issueSourceName")?.focus()
+            }}
+          >
+            {uiText("添加")}
+          </Button>
+        </div>
+      ))}
       {inventory.connections.map((connection) => (
         <ConnectionCard
           key={connection.id}

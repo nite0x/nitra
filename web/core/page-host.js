@@ -8,6 +8,36 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   const layoutEngine = window.WorkHubLayout.paneLayout;
   const rightPanelEngine = window.WorkHubLayout.rightPanel;
   const constraints = layoutEngine.constraints;
+  // The monitor wraps the active group. It never becomes a conversation
+  // member, a replacement target, or a second instance of the runs feed.
+  const runsPane = {type:'pane', id:'tool:runs', content:{type:'runs'}};
+  const runsSplit = 'split:runs';
+  const runsKey = 'nitra.run-pane.v1';
+  let monitor = null, monitorZoom = null, narrowRuns = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(runsKey));
+    if (['left','right','top','bottom'].includes(saved?.side) && saved.ratio >= 0.1 && saved.ratio <= 0.9 && Number.isFinite(saved.ratio)) monitor = saved;
+  } catch {}
+  function saveMonitor(next) {
+    monitor = next && {side:next.side, ratio:next.ratio};
+    try { localStorage.setItem(runsKey, JSON.stringify(monitor)); } catch {}
+  }
+  function withMonitor(layout, dock = monitor) {
+    if (!dock) return layout;
+    const before = dock.side === 'left' || dock.side === 'top';
+    const horizontal = dock.side === 'left' || dock.side === 'right';
+    const children = before ? [runsPane, layout.root] : [layout.root, runsPane];
+    const axis = horizontal ? 'width' : 'height';
+    const size = layoutViewport()[axis];
+    const min = children.map(node => layoutEngine.computeMinSubtreeSize(node, constraints)[axis] / size);
+    const ratio = min[0] + min[1] <= 1 ? Math.max(min[0], Math.min(dock.ratio, 1 - min[1])) : dock.ratio;
+    return {...layout, activePaneId:narrowRuns ? runsPane.id : layout.activePaneId,
+      root:{type:'split', id:runsSplit, direction:horizontal ? 'horizontal' : 'vertical', ratio, children}};
+  }
+  function visibleInteraction() {
+    const state = store.getInteraction();
+    return monitorZoom ? {...state, maximizedPaneId:monitorZoom} : state;
+  }
   const SIDEBAR_PARALLEL_LIMIT = constraints.maxPanes;
   const MAX_BACKGROUND_PAGES = 8;
   const BUSY_STATUSES = new Set(['running', 'starting', 'waiting', 'stopping', 'handoff']);
@@ -20,8 +50,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   const panePages = new Map(); // Map<paneId, HostPage>
   const paneLastUsed = new Map(); // Map<paneId, number>
   const conversationMeta = new Map(); // Map<conversationId, PersistedConversationMeta>
-  const historyID = crypto.randomUUID(), visits = [];
-  let visitIndex = -1, restoringVisit = false, historyPending = false;
+  const historyID = crypto.randomUUID(), visits = new window.WorkHubLayout.NavigationHistory();
+  let restoringVisit = false, historyPending = false, queuedIndex;
   let usageTick = 0;
   const protocol = window.WorkHubBrowser;
   window.WorkHubApp = protocol.createRequestCache((path, options) => fetch(path, options));
@@ -32,6 +62,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   let sidebarState;
   try { sidebarState = window.WorkHubLayout.readSidebarLayout(localStorage); }
   catch { sidebarState = {mode:'docked',dockedWidth:260,toolbarPosition:null}; }
+  let projectRail;
   let preferredMode = sidebarState.mode, liveListWidth, conversationPopoverOpen = false;
   sharedListWidth?.resize(sidebarState.dockedWidth);
   function saveSidebarState() {
@@ -292,7 +323,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (readerMinimum?.root !== root || readerMinimum.minPaneWidth !== minPaneWidth) {
       readerMinimum = {root, minPaneWidth, width:layoutEngine.computeMinSubtreeSize(root, constraints).width};
     }
-    return readerMinimum.width;
+    return readerMinimum.width + (monitor?.side === 'left' || monitor?.side === 'right' ? minPaneWidth : 0);
   }
   function sidebarMaximum() {
     const st = rightPanelStore.getState();
@@ -414,17 +445,17 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     return layout.activePaneId || layoutEngine.listPanes(layout.root)[0]?.id || '';
   }
   function visibleLayout() {
-    const saved = store.getLayout();
+    const saved = withMonitor(store.getLayout());
     return resizingPane?.ratio === undefined ? saved : layoutEngine.resizeSplit(saved, resizingPane.id, resizingPane.ratio);
   }
   function currentView() {
-    return layoutEngine.computeLayoutView(visibleLayout(), store.getInteraction(), layoutViewport(), constraints);
+    return layoutEngine.computeLayoutView(visibleLayout(), visibleInteraction(), layoutViewport(), constraints);
   }
   function canSplitActive() {
     const layout = store.getLayout();
     const id = activePaneId();
     if (!id) return false;
-    const caps = layoutEngine.getPaneCapabilities(layout, store.getInteraction(), id, layoutViewport(), constraints);
+    const caps = layoutEngine.getPaneCapabilities(withMonitor(layout), visibleInteraction(), id, layoutViewport(), constraints);
     if (!caps.canSplitRight && !caps.canSplitDown) return false;
     const panes = layoutEngine.listPanes(layout.root);
     return panes.every(pane => {
@@ -523,13 +554,46 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     });
   }
 
-  const visitKey = (snapshot, pageID) => JSON.stringify([snapshot.environment, snapshot.route, identity(snapshot) || (isPaneView(snapshot) ? pageID : '')]);
-  function travel(offset) {
-    if (historyPending || !visits[visitIndex + offset]) return;
-    historyPending = true;
-    history.go(offset);
+  const visitKey = (snapshot, pageID) => JSON.stringify([snapshot.environment, snapshot.route.split('?')[0], identity(snapshot) || (isPaneView(snapshot) ? pageID : '')]);
+  function historyTarget(snapshot) {
+    return navigation?.handle?.historyTarget?.(snapshot.environment,snapshot.route,snapshot.conversation?.selected);
   }
-  function syncURL() {
+  function availableVisit(visit) {
+    if (!visit || visit.missing) return false;
+    const {snapshot,pageID,key} = visit;
+    if (isTerminal(snapshot) || snapshot.conversation?.creating) {
+      const pane = panePages.get(pageID);
+      return pane && visitKey(pane.snapshot,pageID) === key;
+    }
+    return historyTarget(snapshot)?.available !== false;
+  }
+  function nextIndex(from, direction) {
+    let index = from + direction;
+    while (visits.at(index) && !availableVisit(visits.at(index))) index += direction;
+    return visits.at(index) ? index : undefined;
+  }
+  function historyItems(direction) {
+    const items = [];
+    let index = visits.index;
+    while (items.length < 10 && (index = nextIndex(index,direction)) !== undefined) {
+      const {snapshot} = visits.at(index);
+      const project = historyTarget(snapshot)?.project;
+      items.push({index,kind:snapshot.kind,title:snapshot.title,project:project !== snapshot.title ? project : undefined});
+    }
+    return items;
+  }
+  function goTo(index) {
+    if (index === undefined || !visits.at(index)) return;
+    if (historyPending) { queuedIndex = index; return; }
+    if (index === visits.index) return;
+    historyPending = true;
+    queuedIndex = index;
+    history.go(index-visits.index);
+  }
+  function travel(offset) {
+    goTo(nextIndex(queuedIndex ?? visits.index,offset));
+  }
+  function syncURL(replace = false) {
     const activeId = activePaneId();
     const activePage = panePages.get(activeId);
     const page = conversationsVisible ? activePage : directMain;
@@ -538,7 +602,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         const url = new URL(location.href);
         url.searchParams.delete('environment');
         url.hash = '/sessions';
-        if (!restoringVisit) history.replaceState({...history.state, nitraNavigation:{id:historyID, index:Math.max(0, visitIndex)}}, '', url);
+        if (!restoringVisit) history.replaceState({...history.state, nitraNavigation:{id:historyID, index:Math.max(0, visits.index)}}, '', url);
         appliedURL = location.href;
         document.title = uiText("对话") + ' · Nitra';
       }
@@ -550,17 +614,20 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       ? '/sessions?' + new URLSearchParams({session:snapshot.conversation.selected})
       : conversationsVisible ? '/sessions' : snapshot.route;
     if (!restoringVisit) {
-      const snapshotCopy = JSON.parse(JSON.stringify(snapshot));
-      const key = visitKey(snapshot, page.id), previous = visits[visitIndex];
-      const resolving = (previous?.initialLanding || previous?.snapshot.route === '/sessions' && !isPaneView(previous.snapshot)) && snapshot.route === '/sessions' && previous.snapshot.environment === snapshot.environment;
-      const changed = previous?.key !== key && !resolving;
-      if (changed) {
-        visits.splice(visitIndex + 1);
-        visitIndex = visits.length;
+      const {route,environment,title,kind} = snapshot;
+      const snapshotCopy = {route,environment,title,kind};
+      if (isConversationView(snapshot)) {
+        snapshotCopy.conversation = {scope:{kind:'all'},pane:'detail',selected:snapshot.conversation.selected,creating:!!snapshot.conversation.creating};
       }
-      visits[visitIndex] = {key, snapshot:snapshotCopy, pageID:page.id, initialLanding:!!page.initialLanding};
-      const state = {...history.state, nitraNavigation:{id:historyID, index:visitIndex}};
-      history[changed && visitIndex > 0 ? 'pushState' : 'replaceState'](state, '', url);
+      if (isTerminal(snapshot)) snapshotCopy.terminal = {id:snapshot.terminal?.id};
+      const key = visitKey(snapshot, page.id), previous = visits.at(visits.index);
+      const resolving = (previous?.initialLanding || previous?.snapshot.route === '/sessions' && !isPaneView(previous.snapshot)) && snapshot.route === '/sessions' && previous.snapshot.environment === snapshot.environment;
+      const changed = !replace && previous?.key !== key && !resolving;
+      const visit = {key,snapshot:snapshotCopy,pageID:page.id,initialLanding:!!page.initialLanding};
+      if (changed) visits.push(visit); else visits.replace(visit);
+      const state = {...history.state,nitraNavigation:{id:historyID,index:visits.index}};
+      if (changed || url.href !== location.href || !history.state?.nitraNavigation)
+        history[changed && visits.index > 0 ? 'pushState' : 'replaceState'](state, '', url);
     }
     appliedURL = location.href;
     document.title = snapshot.title + ' · Nitra';
@@ -741,20 +808,32 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       setSidebarMode,
       canCompactSidebar: sidebarMaximum() >= compactWidth,
       canDockSidebar: sidebarMaximum() >= sidebar.expandedMinWidth,
+      projectRail,
+      avoid:sidebarState.avoid !== false,
+      setAvoid:avoid => {
+        sidebarState = {...sidebarState,avoid};
+        saveSidebarState();
+        renderLayout();
+      },
       conversationList: navigation?.wrapper,
       navigationScrollTop,
       conversationPopoverOpen,
       changeConversationPopover,
       toolbarPosition: sidebarState.toolbarPosition,
-      saveToolbarPosition: position => { sidebarState = {...sidebarState, toolbarPosition:position}; saveSidebarState(); },
+      saveToolbarPosition: position => {
+        sidebarState = {...sidebarState, toolbarPosition:position};
+        saveSidebarState();
+        syncNativeWindowInsets();
+      },
       activeView,
-      canGoBack: visitIndex > 0,
-      canGoForward: visitIndex < visits.length - 1,
+      canGoBack: nextIndex(visits.index,-1) !== undefined,
+      canGoForward: nextIndex(visits.index,1) !== undefined,
+      historyItems, goTo,
       back: () => travel(-1),
       forward: () => travel(1),
       navigate: view => openPage({route:'/' + view, environment:view === 'assistant' ? 'local' : page?.snapshot.environment || 'local'}, true),
-      runTarget: activeView === 'runs' ? mainView.querySelector('#runsPage') : null,
-      openRunResource: snapshot => openPage(snapshot, snapshot.route === '/runs'),
+      runTarget: activeView === 'runs' ? mainView.querySelector('#runsPage') : conversationsPresented ? paneChrome.querySelector('[data-run-target]') : null,
+      openRunResource,
       activeTaskCount,
       assistantUnreadCount,
       canCreateConversation: ready && !!navigator?.canCreateConversation,
@@ -851,8 +930,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   }
 
   function narrowPaneOptions() {
-    const panes = layoutEngine.listPanes(store.getLayout().root);
+    const panes = layoutEngine.listPanes(visibleLayout().root);
     return panes.map((pane, index) => {
+      if (pane.content.type === 'runs') return {paneId:pane.id, label:uiText("运行中心")};
       if (pane.content.type === 'empty') {
         return {paneId: pane.id, label: uiText("打开内容")};
       }
@@ -917,15 +997,33 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     }
   }
 
+  // A density change may alter which stacked readers intersect the toolbar.
+  let observedToolbar;
+  const toolbarObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+    if (!observedToolbar?.hasAttribute('data-dragging')) syncNativeWindowInsets();
+  });
   function syncNativeWindowInsets() {
     const platform = document.documentElement.getAttribute('data-workhub-platform');
     const nativeActions = platform === 'windows';
     const lights = platform === 'macos' && navigationWidth() === 0;
     const leftEdge = pages.getBoundingClientRect().left + 76;
     const resourcesOpen = rightPanelVisible();
+    const avoid = sidebarMode() === 'floating' && sidebarState.avoid !== false;
+    const toolbar = avoid ? header.querySelector('.floating-toolbar') : null;
+    if (toolbar !== observedToolbar) {
+      toolbarObserver?.disconnect();
+      observedToolbar = toolbar;
+      if (toolbar) toolbarObserver?.observe(toolbar);
+    }
+    const rail = toolbar?.getBoundingClientRect();
+    const right = sidebarState.toolbarPosition?.anchor?.endsWith('right');
+    document.body.toggleAttribute('data-avoid-toolbar',avoid);
     document.body.toggleAttribute('data-workspace-native-actions', nativeActions);
     for (const surface of [rightPanelContainer, ...paneChrome.querySelectorAll('.pane-layout-pane')]) {
       const box = surface.getBoundingClientRect();
+      if (surface.dataset.paneType === 'runs') {
+        surface.toggleAttribute('data-window-actions', nativeActions && !resourcesOpen && box.top < 32 && box.right > innerWidth - 138);
+      }
       surface.toggleAttribute('data-traffic-lights', lights && !surface.hidden && box.width > 0 && box.left < leftEdge && box.top < 36);
     }
     const mainBox = mainView.getBoundingClientRect();
@@ -940,6 +1038,17 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       const inset = nativeActions && !resourcesOpen && !page.element.hidden && box.top < 32
         ? Math.max(0, Math.min(138, box.right - (innerWidth - 138))) : 0;
       const root = page.element;
+      // The edge toolbar is outside the split tree. Only inset the reader
+      // that it actually overlaps, leaving adjacent panes at full width.
+      if (avoid && !root.hidden && (!rail || (box.top < rail.bottom && box.bottom > rail.top))) {
+        const edge = sidebar.toolbarWidth + 12 + 8;
+        const overlap = right ? box.right - (innerWidth - edge) : edge - box.left;
+        root.style.setProperty('--reader-inset', Math.max(0,overlap) + 'px');
+        root.dataset.readerToolbar = right ? 'right' : 'left';
+      } else if (root.dataset.readerToolbar) {
+        delete root.dataset.readerToolbar;
+        root.style.removeProperty('--reader-inset');
+      }
       root?.toggleAttribute('data-workspace-native-controls', inset > 0);
       root?.style.setProperty('--workspace-native-controls-inset', inset + 'px');
     }
@@ -970,26 +1079,36 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     onFocus: paneId => focusPane(paneId),
     onSelectNarrowPane: paneId => {
       store.setMaximized(null);
-      focusPane(paneId);
+      monitorZoom = null;
+      narrowRuns = paneId === runsPane.id;
+      if (!narrowRuns) store.focus(paneId);
+      update();
     },
     onResizeStart: (splitId, direction) => {
       resizingPane = {id: splitId, direction, viewport: layoutViewport()};
       // Only a change in inline size rewraps message history. Sibling
       // branches and height-only splits keep their readers entirely live.
-      if (direction === 'horizontal') startReaderResize(layoutEngine.findNode(store.getLayout().root, splitId));
+      if (direction === 'horizontal') startReaderResize(layoutEngine.findNode(visibleLayout().root, splitId));
       store.setResizingSplit(splitId);
       renderPaneChrome();
     },
     onResize: (splitId, ratio) => {
-      if (resizingPane?.id !== splitId) { store.resize(splitId, ratio); return; }
+      if (resizingPane?.id !== splitId) {
+        if (splitId === runsSplit) saveMonitor({...monitor, ratio});
+        else store.resize(splitId, ratio);
+        return;
+      }
       resizingPane.ratio = ratio;
       // Update retained pane rectangles without rendering the React shell or
       // notifying the persistent layout store on every animation frame.
-      const layout = layoutEngine.resizeSplit(store.getLayout(), splitId, ratio);
+      const layout = visibleLayout();
       applyPaneFrameGeometry(layoutEngine.computeLayoutView(layout, store.getInteraction(), resizingPane.viewport, constraints), resizingPane.direction);
     },
     onResizeCommit: splitId => {
-      if (splitId && resizingPane?.id === splitId && resizingPane.ratio !== undefined) store.resize(splitId, resizingPane.ratio);
+      if (splitId && resizingPane?.id === splitId && resizingPane.ratio !== undefined) {
+        if (splitId === runsSplit) saveMonitor({...monitor, ratio:resizingPane.ratio});
+        else store.resize(splitId, resizingPane.ratio);
+      }
       resizingPane = undefined;
       endReaderResize();
       store.setResizingSplit(null);
@@ -997,7 +1116,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       renderLayout();
     },
     onResetRatio: splitId => {
-      store.resetSplit(splitId);
+      if (splitId === runsSplit) saveMonitor({...monitor, ratio:0.5});
+      else store.resetSplit(splitId);
       schedulePersist();
       renderLayout();
     },
@@ -1015,7 +1135,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const navigator = navigation?.restored && navigation.handle;
     layoutEngine.render(paneChrome, {
       layout: visibleLayout(),
-      interaction: store.getInteraction(),
+      interaction: visibleInteraction(),
       viewport: layoutViewport(),
       container: pages,
       constraints,
@@ -1059,7 +1179,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     document.body.dataset.sidebarMode = sidebarMode();
     document.body.style.setProperty('--workspace-navigation-width', navigationSize);
     document.body.style.setProperty('--workspace-sidebar-toolbar-width', expanded ? width : '0px');
-    document.body.style.setProperty('--workspace-sidebar-toolbar-height', expanded ? '72px' : '0px');
+    document.body.style.setProperty('--workspace-sidebar-toolbar-height', expanded ? '144px' : '0px');
     document.body.style.setProperty('--workspace-sidebar-footer-height', expanded ? '40px' : '0px');
     document.body.style.setProperty('--workspace-conversation-list-width', width);
     document.documentElement.style.setProperty('--workspace-shared-list-width', width);
@@ -1070,6 +1190,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function startPaneDrag(paneId) {
     const view = currentView();
     if (!view.isSplit || view.isCompactFocusMode || store.getInteraction().maximizedPaneId) return;
+    if (paneId === runsPane.id) { startMonitorDrag(); return; }
     store.startDrag(paneId);
     dragContainerBox = pages.getBoundingClientRect();
     pages.setAttribute('data-pane-dragging', '');
@@ -1078,6 +1199,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     renderPaneChrome();
   }
   function updatePaneDrag(clientX, clientY) {
+    if (externalDrag?.runs) return updateExternalConversationDrag(clientX, clientY);
     const interaction = store.getInteraction();
     const sourcePaneId = interaction.draggingPaneId;
     if (!sourcePaneId) return;
@@ -1093,6 +1215,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     }
   }
   function commitPaneDrag() {
+    if (externalDrag?.runs) return endExternalConversationDrag();
     dragContainerBox = null;
     pages.removeAttribute('data-pane-dragging');
     document.body.removeAttribute('data-pane-dragging');
@@ -1135,19 +1258,70 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (currentView().isCompactFocusMode) return false;
     if (sourcePaneId) {
       const candidate = layoutEngine.movePane(layout, sourcePaneId, targetPaneId, zone, {splitId: 'drop-preview'});
-      return candidate !== layout && layoutEngine.layoutFitsViewport(candidate.root, viewport, constraints);
+      return candidate !== layout && layoutEngine.layoutFitsViewport(withMonitor(candidate).root, viewport, constraints);
     }
-    return layoutEngine.canSplitPaneInDirection(layout.root, targetPaneId, placementForZone(zone), viewport, constraints);
+    return layoutEngine.canSplitPaneInDirection(withMonitor(layout).root, targetPaneId, placementForZone(zone), viewport, constraints);
   }
   function resolvePaneDrop(clientX, clientY, sourcePaneId) {
     const layout = store.getLayout();
     const view = currentView();
-    const root = view.visiblePanes.length === 1 ? view.visiblePanes[0] : layout.root;
+    const root = view.visiblePanes.length === 1 ? view.visiblePanes[0] : visibleLayout().root;
     const box = pages.getBoundingClientRect();
-    return layoutEngine.resolveDropTarget(root, box, {clientX, clientY}, sourcePaneId, {
+    if (externalDrag?.runs) {
+      const drop = layoutEngine.resolveDropTarget(runsPane, box, {clientX, clientY});
+      if (!drop) return null;
+      if (drop.zone === 'center') drop.zone = 'right';
+      const next = withMonitor(layout, {side:drop.zone, ratio:0.5});
+      const preview = layoutEngine.computeLayoutView(next, {}, layoutViewport(), constraints);
+      return {...drop, allowed:!preview.isCompactFocusMode, previewRect:preview.paneRects.get(runsPane.id) || drop.previewRect};
+    }
+    const drop = layoutEngine.resolveDropTarget(root, box, {clientX, clientY}, sourcePaneId, {
       canSplitZone: (paneId, zone) => canDropAt(paneId, zone, sourcePaneId),
     });
+    return drop?.targetPaneId === runsPane.id ? null : drop;
   }
+  function startMonitorDrag() {
+    cancelPaneDrag();
+    externalDrag = {runs:true, previousVisible:conversationsVisible};
+    store.startExternalDrag({label:uiText("运行中心")});
+    pages.setAttribute('data-pane-dragging', '');
+    document.body.setAttribute('data-pane-dragging', '');
+    renderPaneChrome();
+  }
+  // Capture outside the lazy-loaded dock so dragging from a full page can
+  // switch back to the workspace without losing the gesture.
+  document.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.target.closest?.('.rc-dock')) return;
+    const events = new AbortController();
+    const options = {capture:true, signal:events.signal};
+    let started = false;
+    const cancel = () => {
+      events.abort();
+      if (started) cancelPaneDrag();
+    };
+    window.addEventListener('blur', cancel, {signal:events.signal});
+    document.addEventListener('pointercancel', cancel, options);
+    document.addEventListener('pointermove', move => {
+      if (move.pointerId !== event.pointerId) return;
+      if (!started) {
+        if (Math.hypot(move.clientX-event.clientX, move.clientY-event.clientY) < 6) return;
+        started = true;
+        startMonitorDrag();
+        dragGhost.textContent = uiText("运行中心");
+        dragGhost.hidden = false;
+      }
+      updateExternalConversationDrag(move.clientX, move.clientY);
+    }, options);
+    document.addEventListener('pointerup', up => {
+      if (up.pointerId !== event.pointerId) return;
+      events.abort();
+      if (!started) return;
+      const suppress = click => { click.preventDefault(); click.stopImmediatePropagation(); };
+      document.addEventListener('click', suppress, {capture:true, once:true});
+      setTimeout(() => document.removeEventListener('click', suppress, true), 0);
+      endExternalConversationDrag(up.clientX, up.clientY);
+    }, options);
+  }, true);
   function startExternalConversationDrag(snapshot, clientX, clientY, project) {
     const clean = normalize(snapshot);
     if (!isPaneView(clean)) return;
@@ -1217,6 +1391,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       if (!panePages.has(createdId)) panePages.set(createdId, createPage(clean, createdId));
     }
     allowInitialAutoSelect = false;
+    conversationPopoverOpen = false;
     conversationsVisible = true;
     store.setMaximized(null);
     schedulePersist();
@@ -1236,7 +1411,15 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     pages.removeAttribute('data-pane-dragging');
     document.body.removeAttribute('data-pane-dragging');
     store.cancelDrag();
-    if (!dropTarget || !commitExternalConversationDrop(dragData.snapshot, dropTarget, dragData.project)) {
+    if (dragData.runs && dropTarget?.allowed) {
+      saveMonitor({side:dropTarget.zone, ratio:0.5});
+      monitorZoom = null;
+      narrowRuns = false;
+      store.setMaximized(null);
+      update();
+      return;
+    }
+    if (!dropTarget || dragData.runs || !commitExternalConversationDrop(dragData.snapshot, dropTarget, dragData.project)) {
       conversationsVisible = dragData.previousVisible;
       renderLayout();
     }
@@ -1244,7 +1427,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   function splitPaneInDirection(targetPaneId, placement) {
     const layout = store.getLayout();
-    const caps = layoutEngine.getPaneCapabilities(layout, store.getInteraction(), targetPaneId, layoutViewport(), constraints);
+    const caps = layoutEngine.getPaneCapabilities(withMonitor(layout), visibleInteraction(), targetPaneId, layoutViewport(), constraints);
     const allowed = placement === 'right' ? caps.canSplitRight
       : placement === 'down' ? caps.canSplitDown
         : placement === 'left' ? caps.canSplitLeft
@@ -1271,7 +1454,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function toggleMaximizePane(paneId) {
     const view = currentView();
     if (!view.isSplit || view.isCompactFocusMode) return;
-    store.toggleMaximize(paneId);
+    if (monitor) {
+      if (paneId !== runsPane.id) store.focus(paneId);
+      monitorZoom = monitorZoom === paneId ? null : paneId;
+      store.setMaximized(null);
+    } else store.toggleMaximize(paneId);
     update();
   }
 
@@ -1279,7 +1466,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const nextId = store.focusDirection(direction);
     if (!nextId) return;
     schedulePersist();
-    update();
+    update(true);
     const targetPage = panePages.get(nextId);
     if (targetPage) {
       targetPage.element.focus({preventScroll: true});
@@ -1306,6 +1493,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       ? event.key === '[' ? -1 : 1
       : !mac && event.altKey && !event.ctrlKey && !event.metaKey && ['ArrowLeft', 'ArrowRight'].includes(event.key) ? event.key === 'ArrowLeft' ? -1 : 1 : 0);
     if (direction) {
+      if (event.target?.closest?.('input,textarea,select,[contenteditable],.xterm,.cm-editor,.monaco-editor,[role=textbox],dialog,[role=menu]') ||
+          document.querySelector('dialog[open],[role=menu][data-state=open]')) return;
       event.preventDefault();
       travel(direction);
       return;
@@ -1339,7 +1528,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       const command = layoutEngine.matchPaneShortcut(event, mac);
       if (command) {
         event.preventDefault();
-        const activeId = activePaneId();
+        const activeId = monitorZoom === runsPane.id || event.target?.closest?.('[data-resource-type="runs"]')
+          ? runsPane.id : activePaneId();
         switch (command) {
           case 'pane.splitRight': splitPaneInDirection(activeId, 'right'); break;
           case 'pane.splitDown': splitPaneInDirection(activeId, 'down'); break;
@@ -1371,7 +1561,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function ensurePagesForVisiblePanes(view, shared) {
     if (!conversationsVisible) return;
     for (const pane of view.visiblePanes) {
-      if (pane.content.type === 'empty') continue;
+      if (pane.content.type === 'empty' || pane.content.type === 'runs') continue;
       let page = panePages.get(pane.id);
       if (!page) {
         const key = pane.content.type === 'conversation' ? pane.content.conversationId : '';
@@ -1418,7 +1608,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function renderLayout(includeChrome = true) {
     hydrateEmptyPanes(allowInitialAutoSelect);
     renderRightPanel();
-    const view = currentView();
+    let view = currentView();
+    if (narrowRuns && !view.isCompactFocusMode) {
+      narrowRuns = false;
+      view = currentView();
+    }
     const split = view.isSplit;
     const shared = sharedLayout();
     const viewport = layoutViewport();
@@ -1431,7 +1625,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const visibleFramePages = view.visiblePanes
       .map(pane => pane.content.type === 'empty' ? null : panePages.get(pane.id))
       .filter(Boolean);
-    const hasEmptyVisible = view.visiblePanes.some(pane => pane.content.type === 'empty');
+    const hasEmptyVisible = view.visiblePanes.some(pane => pane.content.type === 'empty' || pane.content.type === 'runs');
     const destinationReady =
       (visibleFramePages.length > 0 || hasEmptyVisible) &&
       visibleFramePages.every(page => page.restored) &&
@@ -1472,6 +1666,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         onTitleChange: title => {
           if (!title || directMain.snapshot.title === title) return;
           directMain.snapshot = {...directMain.snapshot, title};
+          const visit = visits.at(visits.index);
+          if (visit?.key === visitKey(directMain.snapshot,directMain.id)) visits.replace({...visit,snapshot:{...visit.snapshot,title}});
           if (directMain.visible) {
             document.title = title + ' · Nitra';
             search.remember(directMain.snapshot);
@@ -1487,10 +1683,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       });
     }
     applyPaneFrameGeometry(view);
-    syncNativeWindowInsets();
 
-    const layout = store.getLayout();
-    const interaction = store.getInteraction();
+    const layout = visibleLayout();
+    const interaction = visibleInteraction();
     for (const [paneId, page] of panePages) {
       const active = conversationsPresented && view.paneRects.has(paneId);
       const inCurrentLayout = !!layoutEngine.findPane(layout.root, paneId);
@@ -1503,7 +1698,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
     pruneInactivePages();
 
-    const focusedPage = panePages.get(view.activePaneId);
+    const focusedPage = panePages.get(activePaneId());
     const selected = conversationsVisible && focusedPage ? listIdentity(focusedPage.snapshot) : '';
     const createdConversation = !!selected && focusedPage.createdConversation === selected;
     const allOpenSessions = view.allPanes
@@ -1512,7 +1707,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         return p ? listIdentity(p.snapshot) : pane.content.type === 'conversation' && !pane.content.conversationId.startsWith('landing:') ? pane.content.conversationId : null;
       })
       .filter(Boolean);
-    const full = view.allPanes.length >= SIDEBAR_PARALLEL_LIMIT;
+    const full = layoutEngine.countPanes(store.getLayout().root) >= SIDEBAR_PARALLEL_LIMIT;
     const canSplit = canSplitActive();
 
     navigation?.handle?.setRoute(conversationsVisible ? focusedPage?.snapshot.route || '/sessions' : directMain.snapshot.route);
@@ -1531,14 +1726,15 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
     renderPaneChrome();
     if (includeChrome) renderChrome();
+    syncNativeWindowInsets();
     const current = currentPage();
     if (current?.visible && current.restored) search.remember(current.snapshot);
     if (!performance.getEntriesByName?.('workhub:layout-ready').length) performance.mark?.('workhub:layout-ready');
   }
 
-  function update() {
+  function update(replace = false) {
     renderLayout(false);
-    syncURL();
+    syncURL(replace === true);
     renderChrome();
   }
 
@@ -1549,7 +1745,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (layout.activePaneId === paneId && (!maximized || maximized === paneId)) return;
     store.focus(paneId);
     schedulePersist();
-    update();
+    update(true);
   }
 
   function renderPane(page, active, split, view, caps) {
@@ -1563,6 +1759,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       onMissing: detail => {
         if (identity(page.snapshot) !== normalizeSessionIdentity(detail.sessionId,detail.environment)) return;
         if (panePages.get(page.id) !== page) return;
+        for (const visit of visits.getHistory()) {
+          if (visit.key === visitKey(page.snapshot,page.id)) visit.missing = true;
+        }
+        // Keep a missing run's error and retry affordance in its own pane.
+        if (page.runFocus?.session === detail.sessionId && page.runFocus.environment === detail.environment) return;
         allowInitialAutoSelect = false;
         panePages.delete(page.id);
         paneLastUsed.delete(page.id);
@@ -1576,6 +1777,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       read: window.WorkHubApp.read,
       paneId: page.id,
       snapshot: page.snapshot,
+      runFocus: page.runFocus,
       active,
       layout: {
         split,
@@ -1602,7 +1804,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         if (panePages.get(page.id) === page && layoutEngine.findPane(store.getLayout().root, page.id)) {
           store.bindContent(page.id, contentForSnapshot(clean, page.id));
           schedulePersist();
-          update();
+          update(true);
         }
         if (isTerminal(clean)) void navigation?.handle?.refreshTerminals(true);
       },
@@ -1617,6 +1819,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       onPaneCommand: command => {
         if (!conversationsVisible) return;
         switch (command) {
+          case 'runs': openPage({route:'/runs', environment:'local'}, true); break;
           case 'close': closePaneById(page.id); break;
           case 'zoom': toggleMaximizePane(page.id); break;
           case 'split-right': splitPaneInDirection(page.id, 'right'); break;
@@ -1696,6 +1899,10 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         navigation.wrapper.setAttribute('data-ready', '');
         renderLayout();
       },
+      onProjects: rail => {
+        projectRail = rail;
+        if (!sidebarExpanded()) renderChrome();
+      },
       onCollapsibleStateChange: renderChrome,
       onSelectConversation: (snapshot, initial) => {
         const hasRealPane = [...panePages.values()].some(p => isPaneView(p.snapshot)) ||
@@ -1720,6 +1927,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       },
       onConversationDrag: detail => {
         if (detail.phase === 'start' && detail.snapshot) {
+          changeConversationPopover(false);
           startExternalConversationDrag(detail.snapshot, detail.clientX, detail.clientY);
         } else if (detail.phase === 'move' && typeof detail.clientX === 'number' && typeof detail.clientY === 'number') {
           updateExternalConversationDrag(detail.clientX, detail.clientY);
@@ -1745,7 +1953,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       },
     });
     navigation.handle = handle || null;
-    const rememberScroll = event => { if (event.target.id === 'sessionBrowserList' && !wrapper.hidden && (sidebarExpanded() || wrapper.closest('.sidebar-conversation-popover'))) navigation.scrollTop = event.target.scrollTop; };
+    const rememberScroll = event => { if (event.target.id === 'sessionBrowserList' && !wrapper.hidden && !wrapper.closest('.rail-popover') && (sidebarExpanded() || wrapper.closest('.sidebar-conversation-popover'))) navigation.scrollTop = event.target.scrollTop; };
     wrapper.addEventListener('scroll',rememberScroll,true);
     let startedCompact, initialWidth;
     const saveWidth = width => {
@@ -1840,6 +2048,14 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   }
 
   function closePaneById(paneId) {
+    if (paneId === runsPane.id) {
+      saveMonitor(null);
+      monitorZoom = null;
+      narrowRuns = false;
+      update();
+      return;
+    }
+    if (monitorZoom === paneId) monitorZoom = null;
     const layout = store.getLayout();
     const target = layoutEngine.findPane(layout.root, paneId);
     if (!target) return;
@@ -1943,6 +2159,60 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     update();
   }
 
+  function focusRun(snapshot, focus) {
+    const page = panePages.get(findExistingPaneInActiveLayout(identity(snapshot)));
+    if (!page || identity(page.snapshot) !== normalizeSessionIdentity(focus.session, focus.environment)) return;
+    page.runFocus = focus;
+    renderLayout();
+  }
+
+  function openRunResource(snapshot, focus) {
+    if (!focus || !isConversation(snapshot) || identity(snapshot) !== normalizeSessionIdentity(focus.session, focus.environment)) {
+      openPage(snapshot, snapshot.route === '/runs');
+      return;
+    }
+    // Opening a card uses the same group and retained pane lookup as the
+    // navigator. Keep manual docking preferences separate from a temporary
+    // side-by-side view opened by a card click.
+    const layout = store.getLayout();
+    if (!focus.preview && !monitor && layoutEngine.countPanes(layout.root) < SIDEBAR_PARALLEL_LIMIT) {
+      const opposite = {left:'right', right:'left', top:'bottom', bottom:'top'};
+      const candidate = {side:opposite[focus.edge] || 'left', ratio:0.5, temporary:true};
+      const viewport = layoutViewport();
+      if (viewport.width > 760 && layoutEngine.layoutFitsViewport(withMonitor(layout, candidate).root, viewport, constraints)) {
+        monitor = candidate;
+      }
+    }
+    const haveReader = conversationsPresented && isConversation(currentPage()?.snapshot || {});
+    const known = findExistingPaneInActiveLayout(identity(snapshot)) || store.findGroupForConversation(identity(snapshot));
+    const split = !focus.preview && haveReader && !known && canSplitActive() && !monitor?.temporary;
+    openPaneContent(snapshot, split ? 'split' : 'current');
+    focusRun(snapshot, focus);
+  }
+
+  document.addEventListener('nitra:run-drag', event => {
+    const {type,row,clientX,clientY} = event.detail || {};
+    if (type === 'cancel') {
+      if (externalDrag?.runFocus) cancelPaneDrag();
+      return;
+    }
+    if ((!monitor && !event.detail?.preview) || !conversationsPresented || row?.kind !== 'agent' || !row.session ||
+        !Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
+    const snapshot = {route:'/sessions', environment:row.environment, title:row.session_name || row.title,
+      conversation:{selected:row.session, pane:'detail', scope:{kind:'all'}}};
+    if (type === 'move') {
+      if (!externalDrag) {
+        startExternalConversationDrag(snapshot, clientX, clientY);
+        if (externalDrag) externalDrag.runFocus = {session:row.session, environment:row.environment, run:row.id,
+          turn:row.turn_id, request:row.request_id, intent:row.ended && !row.request_id ? 'result' : 'active'};
+      } else if (externalDrag.runFocus) updateExternalConversationDrag(clientX, clientY);
+    } else if (type === 'drop' && externalDrag?.runFocus) {
+      const focus = externalDrag.runFocus;
+      endExternalConversationDrag(clientX, clientY);
+      focusRun(snapshot, focus);
+    }
+  });
+
   function openPage(snapshot, fullPage = false) {
     const clean = normalize(snapshot);
     if (!fullPage && rightPanelEngine.fromSnapshot(clean)) {
@@ -1976,6 +2246,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       }
     } else if (isDirectMainRoute(clean.route)) {
       cancelPaneDrag();
+      if (monitor?.temporary) {
+        monitor = null;
+        monitorZoom = null;
+        narrowRuns = false;
+      }
       conversationsVisible = false;
       directMain.active = true;
       directMain.snapshot = {...clean, title: typeof snapshot?.title === 'string' && snapshot.title ? clean.title : defaultDirectTitle(clean.route)};
@@ -2018,6 +2293,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         panePages.set(paneId, page);
         dispose(old);
       } else {
+        if (identity(old.snapshot) !== identity(clean)) delete old.runFocus;
         old.snapshot = clean;
         old.element.title = clean.title;
       }
@@ -2080,6 +2356,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       return;
     }
     if (!isPaneView(clean)) { openPage(clean); return; }
+    monitorZoom = null;
+    narrowRuns = false;
     allowInitialAutoSelect = false;
     conversationsVisible = true;
 
@@ -2106,7 +2384,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const basePaneId = layoutEngine.findPane(layout.root, targetPaneId) ? targetPaneId : activePaneId();
 
     if (placement === 'split') {
-      const caps = layoutEngine.getPaneCapabilities(layout, store.getInteraction(), basePaneId, layoutViewport(), constraints);
+      const caps = layoutEngine.getPaneCapabilities(withMonitor(layout), visibleInteraction(), basePaneId, layoutViewport(), constraints);
       const splitDirection = caps.canSplitRight ? 'right' : caps.canSplitDown ? 'down' : null;
       if (!splitDirection) return;
       // Rule 4: Adding a conversation into another split removes it from any previous group.
@@ -2178,9 +2456,20 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   function followURL() {
     const destination = history.state?.nitraNavigation;
-    if (destination?.id === historyID && destination.index !== visitIndex && visits[destination.index]) {
-      const previous = visitIndex, visit = visits[destination.index];
+    if (destination?.id === historyID && destination.index !== visits.index) {
+      const previous = visits.index, visit = visits.at(destination.index);
+      if (queuedIndex !== undefined && queuedIndex !== destination.index) {
+        history.go(queuedIndex - destination.index);
+        return;
+      }
+      queuedIndex = undefined;
       historyPending = false;
+      if (!availableVisit(visit)) {
+        const next = nextIndex(destination.index,Math.sign(destination.index-previous)) ?? previous;
+        historyPending = true;
+        history.go(next-destination.index);
+        return;
+      }
       restoringVisit = true;
       const retained = panePages.get(visit.pageID);
       const inActiveLayout = retained && !!layoutEngine.findPane(store.getLayout().root, retained.id);
@@ -2190,10 +2479,12 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         conversationsVisible = true;
         store.focus(retained.id);
         update();
-      } else if (canLeaveWorkspace && !retainedMatches) {
-        dispatchOpen({snapshot: visit.snapshot});
-      } else if (canLeaveWorkspace && !inActiveLayout) {
-        dispatchOpen({snapshot: visit.snapshot});
+      } else if (canLeaveWorkspace) {
+        if (retainedMatches && visit.snapshot.conversation?.creating) {
+          conversationsVisible = true;
+          store.activateStandalone(contentForSnapshot(retained.snapshot,retained.id),retained.id);
+          update();
+        } else dispatchOpen({snapshot: retainedMatches ? retained.snapshot : visit.snapshot});
       }
       restoringVisit = false;
       const active = conversationsVisible ? panePages.get(activePaneId()) : directMain;
@@ -2202,14 +2493,15 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         history.go(previous - destination.index);
         return;
       }
-      visits[destination.index] = {...visit, pageID: active.id, key: visitKey(active.snapshot, active.id)};
-      visitIndex = destination.index;
+      visits.goTo(destination.index);
+      visits.replace({...visit,pageID:active.id,key:visitKey(active.snapshot,active.id)});
       appliedURL = location.href;
       renderChrome();
       currentPage()?.element.focus({preventScroll: true});
       return;
     }
     historyPending = false;
+    queuedIndex = undefined;
     if (appliedURL === location.href) return;
     appliedURL = location.href;
     openPage(locationSnapshot(), true);

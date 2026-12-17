@@ -21,12 +21,12 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} composer activi
   await open();
   const settings = page.locator('.settings-activity');
   const previews = settings.locator('canvas');
-  await expect(previews).toHaveCount(3);
+  await expect(previews).toHaveCount(1);
   await expect.poll(()=>previews.evaluateAll(nodes=>nodes.every(el=>el.getContext('2d').getImageData(0,0,el.width,el.height).data.some(x=>x)))).toBe(true);
   await page.locator('#colorThemeGroup label:has([value=dark])').click();
   await expect(page.locator('html')).toHaveAttribute('data-color-scheme','dark');
   await expect(page.locator('#appearanceStatus')).toHaveText('已保存');
-  await settings.locator('.settings-theme-option').last().click();
+  await settings.locator('.activity-options label').last().click();
   await settings.locator('#activity-speed').press('ArrowRight');
   await settings.locator('#activity-brightness').press('ArrowLeft');
   const toggle = settings.getByRole('switch');
@@ -67,7 +67,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} composer activi
   await other.locator('.window-sidebar-footer [data-view="settings"]').click();
   await other.locator('[data-settings-section="settings-general"]').click();
   const live = other.locator('.settings-activity');
-  await live.locator('.settings-theme-option').nth(1).click();
+  await live.locator('.activity-options label').nth(1).click();
   await expect(page.locator('.workspace-conversation-pane .composer-activity[data-effect=breathe]')).toHaveCount(3);
   await live.getByRole('switch').click();
   await expect(page.locator('.composer-activity')).toHaveCount(0);

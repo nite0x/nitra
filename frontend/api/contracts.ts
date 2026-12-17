@@ -43,6 +43,8 @@ export interface RunCommandRequest {
 }
 
 export interface RunReviewRequest {
+  kind?: string
+  turn_id?: string
   session: string
   id: string
 }

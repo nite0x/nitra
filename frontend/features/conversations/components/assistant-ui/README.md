@@ -7,7 +7,7 @@ custom recreation of its UI. Imported on 2026-10-23, compatible with the locked
 Entry: https://r.assistant-ui.com/thread.json
 
 Registry dependencies: `attachment`, `file`, `follow-up-suggestions`, `image`,
-`markdown-text`, `reasoning`, `tooltip-icon-button`, `tool-fallback`, `tool-group`,
+`markdown-text`, `tooltip-icon-button`, `tool-fallback`, `tool-group`,
 and `elements-collapsible-root` (all at `https://r.assistant-ui.com/{name}.json`).
 Supporting hooks and utilities are also copied from those registry entries.
 Missing shadcn UI dependencies use the official `new-york` registry; existing
@@ -33,6 +33,11 @@ modes mount through the same chat bridge.
 pagination, workspace/project information, and application-specific approvals. Tool
 entries are converted to the official args/result format in `frontend/features/conversations/model/messages.ts`;
 messages, composer, tool disclosures and Markdown use the registry components.
+Exclude private reasoning parts from the thread.
+Keep the status-only fallback for unrecognized tools. It cannot render arbitrary
+arguments, outputs or approval forms. `ui/tool-activity.tsx` provides execution
+step disclosures and reads scoped details after expansion. The independent
+question and approval controls remain outside collapsed tool groups.
 
 The shared workspace build supplies the Tailwind utilities and animation styles for all readers. The chat build adds the conversation stylesheet. Run `npm run build` to rebuild both. `frontend/features/conversations/ui/chat.css` contains the stylesheet imports, legacy mount bridge, a scoped
 Preflight reset, and compact application toolbar/overlay styles. Do not add a global reset to the old pages.

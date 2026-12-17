@@ -1,10 +1,13 @@
+import {useNavigationOverlay} from "@/shared/lib/navigation-overlay"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
-import {useLayoutEffect, useRef} from "react"
+import {useCallback, useLayoutEffect, useRef} from "react"
 import {Popover} from "radix-ui"
-import {MessagesSquare} from "lucide-react"
+import {Input} from "@/shared/ui/primitives/input"
+import {MessagesSquare, PanelLeftOpen, SquarePen} from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/shared/ui/primitives/tooltip"
 
+const nested = () => document.querySelector('body[data-pane-dragging],dialog[open],[role=menu][data-state=open],[role=listbox][data-state=open],.sidebar-conversation-popover details[open]')
 const noScroll = () => 0
 function RetainedList({list, getScrollTop}: {list: HTMLElement; getScrollTop: () => number}) {
   const slot = useRef<HTMLDivElement>(null)
@@ -12,6 +15,7 @@ function RetainedList({list, getScrollTop}: {list: HTMLElement; getScrollTop: ()
     const scroll = list.querySelector<HTMLElement>("#sessionBrowserList")
     const top = getScrollTop()
     slot.current?.append(list)
+    list.hidden = false
     if (scroll) scroll.scrollTop = top
     return () => {
       const top = getScrollTop()
@@ -24,61 +28,82 @@ function RetainedList({list, getScrollTop}: {list: HTMLElement; getScrollTop: ()
   return <div ref={slot} className="conversation-popover-list" />
 }
 
-export interface ConversationPopoverProps {list?: HTMLElement; getScrollTop?: () => number; open: boolean; change: (open:boolean) => void}
-function ConversationPopover({list, open, change, getScrollTop = noScroll}: ConversationPopoverProps) {
+export interface ConversationPopoverProps {filter?: (key?:string, query?:string)=>void; dock?:()=>void; create?:()=>void; status?:string; waiting?:number; list?: HTMLElement; getScrollTop?: () => number; open: boolean; change: (open:boolean) => void}
+function ConversationPopover({filter,dock,create,status,waiting,list, open, change, getScrollTop = noScroll}: ConversationPopoverProps) {
   const trigger = useRef<HTMLButtonElement>(null)
-  const keyboardDismiss = useRef(false)
   const content = useRef<HTMLDivElement>(null)
-  const ownedDialog = useRef<HTMLDialogElement | null>(null)
-  const focusFrame = useRef<number | undefined>(undefined)
-  useLayoutEffect(() => () => { if (focusFrame.current !== undefined) cancelAnimationFrame(focusFrame.current) },[])
+  const timer = useRef<number>(undefined)
+  const temporary = useRef(false)
+  const restore = useRef(false)
+  const dialog = useRef<HTMLDialogElement | null>(null)
+  const cancel = useCallback(() => {clearTimeout(timer.current); timer.current = undefined},[])
+
+  const close = useCallback(() => { cancel(); temporary.current = false; change(false) },[cancel,change])
+  useNavigationOverlay("conversations",open,close)
+  useLayoutEffect(() => cancel,[cancel])
   useLayoutEffect(() => {
-    if (!open) {
-      if (focusFrame.current !== undefined) cancelAnimationFrame(focusFrame.current)
-      ownedDialog.current = null
-      return
-    }
-    const blur = () => { if (!document.hasFocus()) change(false) }
+    if (!open) return
+    const blur = () => {if (!document.hasFocus() && !nested()) close()}
     window.addEventListener("blur",blur)
-    return () => window.removeEventListener("blur",blur)
-  },[open,change])
-  const protectDialog = (event: {preventDefault: () => void; detail?: {originalEvent?: Event}}) => {
-    // Native dialogs are outside the React tree. Their focus is still part of
-    // the list operation; toolbar actions explicitly dismiss before opening one.
-    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")
-    const target = event.detail?.originalEvent?.target
-    if (dialog) { ownedDialog.current = dialog; event.preventDefault() }
-    else if (target instanceof Node && ownedDialog.current?.contains(target)) event.preventDefault()
+    const handleEscape = (event:KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || nested()) return
+      event.preventDefault()
+      event.stopPropagation()
+      restore.current = true
+      close()
+    }
+    window.addEventListener("keydown",handleEscape,true)
+    return () => {
+      window.removeEventListener("keydown",handleEscape,true)
+      window.removeEventListener("blur",blur)
+      dialog.current = null
+      cancel()
+      filter?.()
+    }
+  },[open,filter,close,cancel])
+  const leave = () => {
+    cancel()
+    if (temporary.current) timer.current = window.setTimeout(() => {
+      if (!nested() && !content.current?.matches(":hover") && !trigger.current?.matches(":hover")) close()
+    },250)
   }
-  return <Popover.Root modal={false} open={open} onOpenChange={change}>
-    <Tooltip><TooltipTrigger asChild><Popover.Trigger ref={trigger} className="window-utility-button window-conversations-trigger" aria-label={uiText("对话列表")}>
+  return <Popover.Root modal={false} open={open} onOpenChange={next => {
+    cancel()
+    temporary.current = false
+    change(next)
+  }}>
+    <Tooltip><TooltipTrigger asChild><Popover.Trigger ref={trigger}
+      onPointerEnter={cancel}
+      onPointerMove={event => {
+        if (!open && timer.current === undefined && event.pointerType === "mouse" && !event.buttons)
+          timer.current = window.setTimeout(() => { temporary.current = true; change(true) },200)
+      }} onPointerLeave={leave}
+      onClick={event => {
+        cancel()
+        if (open && temporary.current) {event.preventDefault(); temporary.current = false}
+      }} className="window-utility-button window-conversations-trigger" aria-label={uiText("对话列表")}>
       <MessagesSquare aria-hidden="true" />
+      {status && <span className="rail-status" data-status={status}>{waiting || null}</span>}
     </Popover.Trigger></TooltipTrigger>
     {!open && <TooltipContent side="right" className="window-header-tooltip">{uiText("对话列表")}</TooltipContent>}</Tooltip>
     <Popover.Portal><Popover.Content ref={content} className="sidebar-conversation-popover shadcn-scope" data-overlay-owner="sidebar" side="right" align="start" sideOffset={8} collisionPadding={{top:document.documentElement.dataset.workhubPlatform === "macos" ? 44 : 8,right:8,bottom:8,left:8}} aria-label={uiText("对话列表")}
-      onOpenAutoFocus={event => { event.preventDefault(); content.current?.focus({preventScroll:true}) }}
-      onInteractOutside={protectDialog} onFocusOutside={event => {
-        event.preventDefault()
-        protectDialog(event)
-        if (focusFrame.current !== undefined) cancelAnimationFrame(focusFrame.current)
-        focusFrame.current = requestAnimationFrame(() => {
-          const focused = document.activeElement
-          if (document.querySelector("dialog[open]") || content.current?.contains(focused) || trigger.current?.contains(focused)) return
-          if (ownedDialog.current && !ownedDialog.current.open && focused === document.body) {
-            ownedDialog.current = null
-            content.current?.focus({preventScroll:true})
-            return
-          }
-          ownedDialog.current = null
-          change(false)
-        })
+      onPointerEnter={cancel} onPointerLeave={leave} onPointerDownCapture={() => {cancel(); temporary.current = false}}
+      onOpenAutoFocus={event => { event.preventDefault(); if (!temporary.current) content.current?.focus({preventScroll:true}) }}
+      onFocusOutside={event => event.preventDefault()}
+      onInteractOutside={event => {
+        const target = event.detail.originalEvent.target
+        // Radix may deliver the outside event after a native dialog removes itself.
+        dialog.current = document.querySelector<HTMLDialogElement>("dialog[open]") || dialog.current
+        if (nested() || (target instanceof Node && dialog.current?.contains(target)) ||
+            (target instanceof Element && target.closest("dialog,[role=menu],[role=listbox]"))) event.preventDefault()
       }}
-      onEscapeKeyDown={event => {
-        const nested = content.current?.querySelector('[role="menu"][data-state="open"], [role="dialog"][data-state="open"], details[open], :popover-open')
-        if (nested || document.querySelector("dialog[open]")) event.preventDefault()
-        else keyboardDismiss.current = true
-      }}
-      onCloseAutoFocus={event => { event.preventDefault(); if (keyboardDismiss.current) trigger.current?.focus({preventScroll:true}); keyboardDismiss.current = false }}>
+      onEscapeKeyDown={event => {if (nested()) event.preventDefault()}}
+      onCloseAutoFocus={event => { event.preventDefault(); if (restore.current) trigger.current?.focus({preventScroll:true}); restore.current = false }}>
+      <div className="rail-heading">
+        <Input type="search" aria-label={uiText("搜索对话")} placeholder={uiText("搜索对话…")} onChange={event => filter?.(event.target.value.trim() ? "*" : undefined,event.target.value)}/>
+        <button type="button" disabled={!create} aria-label={uiText("新建对话")} onClick={() => {close(); create?.()}}><SquarePen/></button>
+        <button type="button" disabled={!dock} aria-label={uiText("展开侧栏")} onClick={dock}><PanelLeftOpen/></button>
+      </div>
       {list && <RetainedList list={list} getScrollTop={getScrollTop} />}
     </Popover.Content></Popover.Portal>
   </Popover.Root>

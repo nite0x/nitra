@@ -117,9 +117,12 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 }
 
 func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Profile, workDir, grantToken string, fresh bool, text string) (string, string, []ToolActivity, error) {
-	openCtx, openCancel := context.WithTimeout(ctx, 20*time.Second)
+	// The transport inherits this context. Limit startup without cancelling the live connection.
+	openCtx, openCancel := context.WithCancel(ctx)
+	defer openCancel()
+	openTimer := time.AfterFunc(20*time.Second, openCancel)
 	client, err := s.openCodex(openCtx)
-	openCancel()
+	openTimer.Stop()
 	if err != nil {
 		return "", "", nil, fmt.Errorf("无法连接 Codex：%w", err)
 	}
@@ -395,7 +398,10 @@ func (s *Service) codexThreadParams(ctx context.Context, client codex.LiveClient
 }
 
 func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profile, workDir, grantToken string, fresh bool, text string) (string, string, []ToolActivity, error) {
-	openCtx, openCancel := context.WithTimeout(ctx, 30*time.Second)
+	// The transport inherits this context. Limit startup without cancelling the live connection.
+	openCtx, openCancel := context.WithCancel(ctx)
+	defer openCancel()
+	openTimer := time.AfterFunc(30*time.Second, openCancel)
 	var (
 		client acp.Client
 		err    error
@@ -411,7 +417,7 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 		flags := agy.ACPFlagsForPermission("ask", nil)
 		client, _, err = s.openAgy(openCtx, flags...)
 	}
-	openCancel()
+	openTimer.Stop()
 	if err != nil {
 		return "", "", nil, fmt.Errorf("无法连接 %s：%w", model.ProviderName(profile.Provider), err)
 	}
@@ -554,7 +560,10 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 }
 
 func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile, workDir string, fresh bool, text string) (string, string, []ToolActivity, error) {
-	openCtx, openCancel := context.WithTimeout(ctx, 30*time.Second)
+	// The transport inherits this context. Limit startup without cancelling the live connection.
+	openCtx, openCancel := context.WithCancel(ctx)
+	defer openCancel()
+	openTimer := time.AfterFunc(30*time.Second, openCancel)
 	args := []string{"--no-approve"}
 	nativeID := run.segment.NativeSessionID
 	if nativeID != "" {
@@ -565,7 +574,7 @@ func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile
 		}
 	}
 	client, err := s.openPi(openCtx, workDir, args...)
-	openCancel()
+	openTimer.Stop()
 	if err != nil {
 		return "", "", nil, fmt.Errorf("无法连接 Pi：%w", err)
 	}

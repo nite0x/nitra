@@ -1,7 +1,7 @@
 import {uiText, uiLocale} from "@/shared/i18n"
 import {ConversationCreationIntro} from "@/shared/ui/conversation-surface"
-import {ShortcutBadge} from "@/shared/ui/resource-icons"
-import {Search, ArrowLeft, LayoutDashboard, X, ChevronUp, Pin, GitBranch, RotateCw, Folder, FolderOpen, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, SquarePen, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
+import {ProjectIcon} from "@/shared/ui/resource-icons"
+import {Search, ArrowLeft, LayoutDashboard, X, ChevronUp, Pin, GitBranch, RotateCw, Folder, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, SquarePen, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {ListCreateButton, ListFilter, ListSearch} from "@/shared/ui/list-controls"
 import {Button} from "@/shared/ui/primitives/button"
@@ -178,6 +178,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
       </span> : (showProject || showPath || showBranch || showEnvironment) && <span className="session-browser-item-meta">
         {showBranch && <span className="session-browser-item-branch" title={branch}><GitBranch aria-hidden="true" /><MiddleTruncate text={branch} /></span>}
         {showProject && <span className="session-browser-item-project" title={`${s.cwd}${s.context?.branch ? `\n${s.context.branch}` : ""}`}>
+          {s.context?.projectID && <ProjectIcon size={16} environment={s.environment_id} identity={"project:"+s.context.projectID} name={s.context.project}/>}
           <span>{s.context?.project}</span>{differentBranch && <span className="session-browser-item-branch"><GitBranch aria-hidden="true" /><MiddleTruncate text={branch} /></span>}
         </span>}
         {showPath && (collection && !general
@@ -217,7 +218,6 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
         collection && countLabel,
         reorderHint,
       ].filter(Boolean).join(" · ")
-      const usesDefaultFolder = group.collection === "project" && (!group.icon?.icon || group.icon.icon === "folder" || group.icon.icon === "auto")
       const sectionElement = <section className="session-browser-group" key={group.key} data-conversation-group={group.key} data-collection={group.collection} aria-label={[group.name, environmentName].filter(Boolean).join(" · ") || undefined}>
       {rows.filter(row => row.kind === "group").map(row => <h3 className={collection ? "session-workspace-heading session-collection-heading" : "session-workspace-heading"} key={row.key}>
         <button type="button" data-conversation-group-toggle={group.key} data-conversation-list-row={row.key} aria-expanded={!group.collapsed}
@@ -230,8 +230,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
           title={[group.name, reorderHint].filter(Boolean).join("\n")}>
           {collection && (group.collection === "cloud"
             ? <AgentIcon agent="codex-cloud" className="session-collection-fallback-icon" decorative />
-            : usesDefaultFolder ? <span className="shortcut-badge" data-icon="folder" data-tone="neutral" aria-hidden="true">{group.collapsed ? <Folder /> : <FolderOpen />}</span>
-            : group.identity ? <ShortcutBadge name={group.iconName || group.name} identity={group.identity} appearance={group.icon} /> : <Folder className="session-collection-fallback-icon" aria-hidden="true" />)}
+            : group.collection==="project" && group.identity ? <ProjectIcon name={group.iconName || group.name} identity={group.identity} environment={group.environment} appearance={group.icon} size={20}/> : <Folder className="session-collection-fallback-icon" aria-hidden="true" />)}
           <span className="session-workspace-name">{group.name}</span>
           {environmentName && <small>{environmentName}</small>}
           <span className="session-collection-trailing">

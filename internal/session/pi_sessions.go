@@ -238,6 +238,9 @@ func (r *piLiveReducer) currentTurn() string {
 
 func (r *piLiveReducer) startTurn(text string, images []string) {
 	r.turnSeq++
+	// Tool call IDs are scoped to a turn and can be reused on replay.
+	clear(r.byID)
+	r.toolSeq = 0
 	r.blockIDs = map[int]string{}
 	id := fmt.Sprintf("pi-user-%d", r.turnSeq)
 	entry := HistoryEntry{
@@ -309,6 +312,9 @@ func (r *piLiveReducer) upsertTool(toolCallID, toolName string, args json.RawMes
 	}
 	if idx, ok := r.byID[key]; ok {
 		entry := &r.list[idx]
+		if terminalStep(entry.Status) {
+			return entry
+		}
 		if toolName != "" && entry.Tool == "" {
 			r.decorateTool(entry, toolName, args)
 		} else if len(args) > 0 {
@@ -353,6 +359,12 @@ func (r *piLiveReducer) decorateTool(entry *HistoryEntry, toolName string, args 
 		}
 		entry.Kind = "command"
 		entry.ActivityType = "command"
+		var command struct {
+			Argv []string `json:"argv"`
+		}
+		if json.Unmarshal(args, &command) == nil && len(command.Argv) > 0 {
+			entry.argv = command.Argv
+		}
 		if cmd := strArg("command", "cmd"); cmd != "" {
 			entry.Command = cmd
 		}
@@ -414,14 +426,18 @@ func (r *piLiveReducer) applyPersistedMessage(msg pi.AgentMessage, entryID strin
 						e.Status = "completed"
 					}
 				case "toolCall":
-					e := r.upsertTool(b.ID, b.Name, b.Arguments)
-					e.Status = "completed"
+					// A requested edit is not evidence it ran. The result
+					// message below owns the terminal state.
+					r.upsertTool(b.ID, b.Name, b.Arguments)
 				}
 			}
 			r.blockIDs = map[int]string{}
 		}
 	case "toolResult":
 		e := r.upsertTool(msg.ToolCallID, msg.ToolName, nil)
+		if terminalStep(e.Status) {
+			return
+		}
 		text, _ := pi.ExtractContentText(msg.Content)
 		if text != "" {
 			out := r.boundOutput(text)
@@ -548,15 +564,23 @@ func (r *piLiveReducer) applyLiveEvent(ev pi.Event) (changedTitle string, toolEn
 		var te pi.ToolExecutionEvent
 		if json.Unmarshal(ev.Raw, &te) == nil {
 			e := r.upsertTool(te.ToolCallID, te.ToolName, te.Args)
+			if terminalStep(e.Status) {
+				return "", nil, ""
+			}
 			e.Status = "inProgress"
-			now := time.Now().UnixMilli()
-			e.StartedAtMs = &now
+			if e.StartedAtMs == nil {
+				now := time.Now().UnixMilli()
+				e.StartedAtMs = &now
+			}
 			return "", e, ""
 		}
 	case "tool_execution_update":
 		var te pi.ToolExecutionEvent
 		if json.Unmarshal(ev.Raw, &te) == nil {
 			e := r.upsertTool(te.ToolCallID, te.ToolName, te.Args)
+			if terminalStep(e.Status) {
+				return "", nil, ""
+			}
 			if text := pi.ExtractToolResultText(te.PartialResult); text != "" {
 				out := r.boundOutput(text)
 				e.Output = &out
@@ -567,6 +591,9 @@ func (r *piLiveReducer) applyLiveEvent(ev pi.Event) (changedTitle string, toolEn
 		var te pi.ToolExecutionEvent
 		if json.Unmarshal(ev.Raw, &te) == nil {
 			e := r.upsertTool(te.ToolCallID, te.ToolName, te.Args)
+			if terminalStep(e.Status) {
+				return "", nil, ""
+			}
 			if text := pi.ExtractToolResultText(te.Result); text != "" {
 				out := r.boundOutput(text)
 				e.Output = &out

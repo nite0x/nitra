@@ -3,7 +3,6 @@ import type {DefaultValues, Model, ModelOptions, SettingsHost} from "../model/co
 import type {createSettingsSaveQueue} from "../runtime/save-queue"
 import {control as $} from "./controls"
 
-type Segment = {value: string; label: string; danger?: boolean; unavailable?: boolean}
 const esc = (value: unknown) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -133,6 +132,11 @@ export function createAgentSettingsController(
 
   let defaultAgentEnvironment: string | null = null
   let defaultAgentRevision = 0
+  function markDefault(provider: string) {
+    document.querySelectorAll<HTMLElement>("[data-default]").forEach((el) => {
+      el.hidden = el.dataset.default !== provider
+    })
+  }
   let defaultAgentSaved = "codex"
   async function loadDefaultAgent() {
     const environment = host.context().environment
@@ -154,6 +158,7 @@ export function createAgentSettingsController(
           ? result.provider
           : "codex"
       $("#defaultAgentSelect").value = defaultAgentSaved
+      markDefault(defaultAgentSaved)
       $("#defaultAgentSelect").disabled = false
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause))
@@ -184,6 +189,7 @@ export function createAgentSettingsController(
       )
       if (environment !== host.context().environment || revision !== defaultAgentRevision) return
       defaultAgentSaved = provider
+      markDefault(provider)
       host.broadcastDefaults(environment)
       $("#defaultAgentStatus").textContent = uiText("已保存")
     } catch (cause) {
@@ -214,53 +220,7 @@ export function createAgentSettingsController(
     )
   }
 
-  function selectedSegmentValue(containerId: string, inputName: string) {
-    return (
-      document.querySelector<HTMLInputElement>(`#${containerId} input[name="${inputName}"]:checked`)?.value ??
-      ""
-    )
-  }
-
-  function selectedEffort() {
-    return $("#conversationDefaultEffortDropdown").hidden
-      ? selectedSegmentValue("conversationDefaultEffort", "conversation_default_effort")
-      : $("#conversationDefaultEffortSelect").value
-  }
-
-  function renderSegmentOptions(
-    container: HTMLElement,
-    inputName: string,
-    items: Segment[],
-    value: string,
-    unavailableLabel?: string,
-  ) {
-    const list = [...items]
-    const matched = list.some((item) => item.value === value)
-    if (value && !matched && unavailableLabel) {
-      list.splice(1, 0, {value, label: uiText(unavailableLabel, value), unavailable: true})
-    }
-    const activeValue = matched || (value && unavailableLabel) ? value : ""
-    const onlyDefault = list.length <= 1
-    container.dataset.disabled = onlyDefault ? "true" : "false"
-    const nodes = list.map((item) => {
-      const label = document.createElement("label")
-      if (item.danger) label.dataset.danger = "true"
-      if (item.unavailable) label.dataset.unavailable = "true"
-      const input = document.createElement("input")
-      input.type = "radio"
-      input.className = "sr-only"
-      input.name = inputName
-      input.value = item.value
-      input.checked = item.value === activeValue
-      if (onlyDefault) input.disabled = true
-      const text = document.createElement("span")
-      text.textContent = item.label
-      label.append(input, text)
-      return label
-    })
-    container.replaceChildren(...nodes)
-  }
-
+  let lastPermission = ""
   function updatePermissionHelp(provider: string, permission: string) {
     const help = $("#conversationDefaultPermissionHelp")
     if (!help) return
@@ -284,34 +244,16 @@ export function createAgentSettingsController(
     const tiers = new Map(
       (model?.serviceTiers || []).filter((tier) => tier.id).map((tier) => [tier.id, tier]),
     )
-    const effortContainer = $("#conversationDefaultEffort")
+    const effortSelect = $("#conversationDefaultEffortSelect")
     const speedSelect = $("#conversationDefaultSpeed")
-    const effortItems = effortOptions.length
-      ? [
-          {value: "", label: uiText("默认")},
-          ...effortOptions.map((value) => ({value, label: effortLabel(value)})),
-        ]
-      : [{value: "", label: uiText("使用模型默认强度")}]
-    renderSegmentOptions(
-      effortContainer,
-      "conversation_default_effort",
-      effortItems,
+    setConversationDefaultOptions(
+      effortSelect,
+      uiText(effortOptions.length ? "默认" : "使用模型默认强度"),
+      effortOptions.map((value) => new Option(effortLabel(value), value)),
       effort,
       unavailableLabel,
     )
-    const effortSelect = $("#conversationDefaultEffortSelect")
-    const dropdown = effortContainer.querySelectorAll("input").length > 5
-    effortContainer.hidden = dropdown
-    $("#conversationDefaultEffortDropdown").hidden = !dropdown
-    effortSelect.disabled = !dropdown
-    if (dropdown) {
-      effortSelect.replaceChildren(
-        ...[...effortContainer.querySelectorAll("input")].map(
-          (input) => new Option(input.parentElement?.textContent || "", input.value),
-        ),
-      )
-      effortSelect.value = selectedSegmentValue("conversationDefaultEffort", "conversation_default_effort")
-    }
+    effortSelect.disabled = effortSelect.options.length === 1
     if (provider !== "codex") {
       speedSelect.replaceChildren(
         new Option(
@@ -347,9 +289,9 @@ export function createAgentSettingsController(
   function conversationDefaultValues() {
     return {
       model: $("#conversationDefaultModel").value,
-      effort: selectedEffort(),
+      effort: $("#conversationDefaultEffortSelect").value,
       serviceTier: $("#conversationDefaultSpeed").value,
-      permission: selectedSegmentValue("conversationDefaultPermission", "conversation_default_permission"),
+      permission: $("#conversationDefaultPermission").value,
     }
   }
 
@@ -360,6 +302,35 @@ export function createAgentSettingsController(
     status.dataset.state = muted ? "muted" : ""
   }
 
+  function summary(provider: string, settings: DefaultValues) {
+    const label = document.querySelector<HTMLElement>(`[data-summary="${provider}"]`)
+    if (label)
+      label.textContent = [settings.model || uiText("默认模型"), settings.effort, settings.serviceTier]
+        .filter(Boolean)
+        .join(" · ")
+  }
+  function summaries() {
+    const environment = host.context().environment
+    for (const row of document.querySelectorAll<HTMLElement>("[data-summary]")) {
+      const provider = row.dataset.summary || ""
+      if (provider === selectedProvider()) continue
+      row.textContent = uiText("正在读取…")
+      void host
+        .request<ModelOptions>(conversationDefaultsPath(provider), {environment})
+        .then((result) => {
+          if (environment === host.context().environment && provider !== selectedProvider())
+            summary(
+              provider,
+              conversationDefaultsDrafts.get(JSON.stringify([environment, provider]))?.settings ||
+                result.settings ||
+                {},
+            )
+        })
+        .catch(() => {
+          if (environment === host.context().environment) row.textContent = uiText("读取失败")
+        })
+    }
+  }
   async function loadConversationDefaults(reload = false) {
     const environment = host.context().environment
     const provider = selectedProvider()
@@ -384,6 +355,7 @@ export function createAgentSettingsController(
       const unavailableLabel = result.models_error ? "{0}（未核对）" : "{0}（当前不可用）"
       const draft = conversationDefaultsDrafts.get(key)
       const settings = draft?.settings || result.settings || {}
+      summary(provider, settings)
       const models = conversationDefaultModels.map(
         (model) => new Option(model.displayName || model.model, model.model),
       )
@@ -408,23 +380,17 @@ export function createAgentSettingsController(
         settings.serviceTier || "",
         unavailableLabel,
       )
-      const permissions = [
-        {value: "", label: uiText("沿用默认")},
-        ...host.choices
-          .permissionChoices(provider)
-          .map((choice) => ({value: choice.value, label: choice.label, danger: !!choice.danger})),
-      ]
-      renderSegmentOptions(
-        $("#conversationDefaultPermission"),
-        "conversation_default_permission",
-        permissions,
+      const permission = $("#conversationDefaultPermission")
+      setConversationDefaultOptions(
+        permission,
+        uiText("沿用默认"),
+        host.choices.permissionChoices(provider).map((choice) => new Option(choice.label, choice.value)),
         settings.permission || "",
         unavailableLabel,
       )
-      updatePermissionHelp(
-        provider,
-        selectedSegmentValue("conversationDefaultPermission", "conversation_default_permission"),
-      )
+      permission.disabled = permission.options.length === 1
+      lastPermission = permission.value
+      updatePermissionHelp(provider, lastPermission)
       setConversationDefaultsStatus(result.models_error ? uiText(result.models_error) : "", true)
       if (draft?.error) {
         $("#conversationDefaultsError").textContent = draft.error
@@ -455,6 +421,7 @@ export function createAgentSettingsController(
     conversationDefaultsSaveRevisions.set(key, saveRev)
     const loadRev = conversationDefaultsRevision
     const settings = conversationDefaultValues()
+    summary(provider, settings)
     const draft: {settings: DefaultValues; error?: string} = {settings}
     conversationDefaultsDrafts.set(key, draft)
     $("#conversationDefaultsError").hidden = true
@@ -495,12 +462,48 @@ export function createAgentSettingsController(
     }
   }
 
-  $("#conversationDefaultProviderGroup").addEventListener("change", () => {
+  const back = $("#agentBack")
+  const form = $("#conversationDefaultsForm")
+  back.onclick = () => {
+    form.removeAttribute("data-detail")
+    back.hidden = true
+    form.querySelector<HTMLInputElement>(".settings-agent-field input:checked")?.focus()
+  }
+  $("#conversationDefaultPermission").addEventListener("change", (event) => {
+    const select = $("#conversationDefaultPermission")
+    const choice = host.choices
+      .permissionChoices(selectedProvider())
+      .find((item) => item.value === select.value)
+    if (
+      choice?.danger &&
+      select.value !== lastPermission &&
+      !window.confirm(uiText("{0}。确认将此权限用于新对话？", choice.description))
+    ) {
+      select.value = lastPermission
+      event.stopPropagation()
+      return
+    }
+    lastPermission = select.value
+  })
+  $("#conversationDefaultProviderGroup").addEventListener("click", (event) => {
+    if (!(event.target instanceof HTMLInputElement)) return
+    form.dataset.detail = selectedProvider()
+    back.hidden = false
+    back.textContent =
+      "‹ " +
+      uiText("所有 Agent") +
+      "　/　" +
+      event.target.parentElement?.querySelector(".agent-symbol + span")?.firstChild?.textContent
+    back.focus()
     if (host.context().loaded) void loadConversationDefaults()
   })
   $("#conversationDefaultModel").addEventListener("change", () => {
     const provider = selectedProvider()
-    renderConversationModelOptions(provider, selectedEffort(), $("#conversationDefaultSpeed").value)
+    renderConversationModelOptions(
+      provider,
+      $("#conversationDefaultEffortSelect").value,
+      $("#conversationDefaultSpeed").value,
+    )
   })
   $("#conversationDefaultsRetry").addEventListener("click", () => {
     void saveConversationDefaults()
@@ -508,15 +511,15 @@ export function createAgentSettingsController(
   $("#conversationDefaultsFields").addEventListener("change", () => {
     if ($("#conversationDefaultsFields").disabled) return
     const provider = selectedProvider()
-    updatePermissionHelp(
-      provider,
-      selectedSegmentValue("conversationDefaultPermission", "conversation_default_permission"),
-    )
+    updatePermissionHelp(provider, $("#conversationDefaultPermission").value)
     void saveConversationDefaults()
   })
   $("#conversationDefaultsReload").addEventListener("click", () => {
     if (!host.context().loaded) return
-    if (!conversationDefaultsLoading) void loadConversationDefaults(true)
+    if (!conversationDefaultsLoading) {
+      summaries()
+      void loadConversationDefaults(true)
+    }
     if (!titleSettingsLoading) void loadSessionTitleSettings()
   })
   $("#conversationDefaultsForm").addEventListener("submit", (event) => {
@@ -542,7 +545,10 @@ export function createAgentSettingsController(
       } else if (host.context().view === "settings") {
         if (defaultAgentEnvironment !== host.context().environment) void loadDefaultAgent()
         if (titleSettingsEnvironment !== host.context().environment) void loadSessionTitleSettings()
-        if (conversationDefaultsEnvironment !== host.context().environment) void loadConversationDefaults()
+        if (conversationDefaultsEnvironment !== host.context().environment) {
+          summaries()
+          void loadConversationDefaults()
+        }
       }
       syncModelsReloadButton()
     },

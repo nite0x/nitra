@@ -51,11 +51,11 @@ export function updateAssistantProfile(
   })
 }
 
-export function sendAssistantMessage(csrfToken: string, text: string) {
+export function sendAssistantMessage(csrfToken: string, text: string,newTopic=false) {
   return requestJSON<{user_item: TimelineItem; reply_item: TimelineItem; live: AssistantLiveState}>(
     csrfToken,
     "/api/assistant/messages",
-    {method: "POST", body: JSON.stringify({text})},
+    {method: "POST", body: JSON.stringify({text,new_topic:newTopic})},
   )
 }
 

@@ -144,15 +144,19 @@ function resourceAppearance(environment, id, path) {
   const icons = resourceIcons.icons(environment);
   return icons[id] || (path ? icons['directory:' + conversationPathKey(path)] : undefined);
 }
+window.addEventListener('nitra:project-icons', () => {
+  renderResourceIcons();
+  if (conversationVisible()) renderConversationList();
+});
 function renderResourceIcons() {
   for (const node of document.querySelectorAll('[data-resource-icon]')) {
     const environment = node.dataset.environment || activeEnvironment;
     node.dataset.environment = environment;
     const project = node.dataset.resourceIcon.startsWith('project:') && state.projects.find(project => 'project:' + project.id === node.dataset.resourceIcon);
     const appearance = resourceAppearance(environment, node.dataset.resourceIcon, project?.path);
-    const markup = window.WorkHubUI.resourceIconBadge({name:node.dataset.resourceName, identity:node.dataset.resourceIcon, appearance});
+    const markup = window.WorkHubUI.resourceIconBadge({name:node.dataset.resourceName, identity:node.dataset.resourceIcon, environment, size:Number(node.dataset.iconSize)||24, appearance});
     if (node.innerHTML !== markup) node.innerHTML = markup;
-    node.dataset.resourceAppearance = JSON.stringify(appearance || {});
+    window.WorkHubUI.syncProjectIcons(node);
   }
 }
 window.addEventListener('storage', event => {

@@ -91,8 +91,9 @@ func TestRunReceiptsLiveSelectionAndLateEvents(t *testing.T) {
 	send("turn/completed", `"turn":{"id":"turn-a","status":"completed"}`)
 	send("turn/completed", `"turn":{"id":"turn-a","status":"failed"}`)
 	r.handle(ask)
+	q.History = true
 	row = selected(q)
-	if row.Status != "completed" || row.Ended == 0 || row.CanStop || row.RequestID != "" || row.Review != "" {
+	if row.Status != "completed" || !row.Historical || !row.ReadOnly || row.Ended == 0 || row.CanStop || row.RequestID != "" || row.Review != "" {
 		t.Fatal(row)
 	}
 }
@@ -103,7 +104,7 @@ func TestRunReceiptsRestartAndReview(t *testing.T) {
 	complete := func(s *ChatState) {
 		s.Status = "completed"
 		s.Busy = false
-		s.Entries = []HistoryEntry{{Kind: "user", Text: "PRIVATE"}, {Kind: "command", Command: "sh PRIVATE"}, {Kind: "activity", Tool: "计划", Text: "the plan"}, {Kind: "assistant", Text: "result"}}
+		s.Entries = []HistoryEntry{{Kind: "user", Text: "PRIVATE"}, {Kind: "command", Command: "sh PRIVATE"}, {Kind: "activity", Tool: "计划", Text: "the plan"}, {ID: "patch", TurnID: s.TurnID, Kind: "change", Status: "completed", FileChanges: []HistoryFileChange{{Path: "edited.go", Additions: 1}}}, {Kind: "assistant", Text: "result"}}
 	}
 	r.change(complete)
 	end := r.monitor.ended
@@ -111,6 +112,10 @@ func TestRunReceiptsRestartAndReview(t *testing.T) {
 	a.finishRun(r)
 	b := New(a.Execution)
 	defer b.Close()
+	card := snapshots(t, b, RunQuery{Cards: true}, 1)[0]
+	if card.Summary != "result" || len(card.Entries) != 0 || card.Plan != "" || len(card.Approvals) != 0 {
+		t.Fatal(card)
+	}
 	query := RunQuery{Agent: "s", ID: "one"}
 	row := snapshots(t, b, query, 1)[0]
 	raw, _ := json.Marshal(row)
@@ -235,9 +240,9 @@ func TestRunCenterSelectedEntriesAndInterruptedHistory(t *testing.T) {
 		s.Entries = []HistoryEntry{
 			{Kind: "user", Text: private},
 			{Kind: "reasoning", Text: private},
-			{ID: "write", Kind: "tool", Tool: "write", Command: private, Output: &private, FileChanges: []HistoryFileChange{{Path: "a.txt"}}},
+			{ID: "write", Kind: "tool", Tool: "write", Status: "completed", Command: private, Output: &private, FileChanges: []HistoryFileChange{{Path: "a.txt"}}},
 			{ID: "tool", Kind: "tool", Tool: "api", Command: private, Output: &private},
-			{ID: "edit", Kind: "change", Text: "patch", FileChanges: []HistoryFileChange{{Path: "b.txt", Additions: 2}}},
+			{ID: "edit", Kind: "change", Status: "completed", Text: "patch", FileChanges: []HistoryFileChange{{Path: "b.txt", Additions: 2}}},
 			{ID: "activity", Kind: "activity", Tool: "mcp", Text: private},
 		}
 	})
@@ -260,4 +265,180 @@ func TestRunCenterSelectedEntriesAndInterruptedHistory(t *testing.T) {
 		t.Fatal(row)
 	}
 	check(row)
+}
+
+func TestRunReceiptsPlainAnswerGoesToHistory(t *testing.T) {
+	a := testApp(t).Service
+	r := monitoredTurn(t, a, "s", "ordinary")
+	r.change(func(s *ChatState) {
+		s.Status, s.Busy = "completed", false
+		s.Entries = []HistoryEntry{{Kind: "assistant", ID: "answer", TurnID: s.TurnID, Text: "A plain answer"}}
+	})
+	a.finishRun(r)
+	check := func(service *Service) {
+		snapshots(t, service, RunQuery{Cards: true}, 0)
+		q := RunQuery{History: true, Agent: "s", ID: "ordinary"}
+		row := snapshots(t, service, q, 1)[0]
+		if !row.Historical || !row.ReadOnly || row.Review != "" || row.Summary != "A plain answer" || reviewStatus(service, "ordinary") != 409 {
+			t.Fatal(row)
+		}
+	}
+	check(a)
+	restarted := New(a.Execution)
+	defer restarted.Close()
+	check(restarted)
+}
+
+func TestRunReceiptsResolveOnlyCurrentQuestion(t *testing.T) {
+	a := testApp(t).Service
+	r := monitoredTurn(t, a, "s", "questions")
+	r.change(func(s *ChatState) {
+		s.Status, s.Busy = "completed", false
+		s.Entries = []HistoryEntry{{Kind: "change", ID: "edit", TurnID: s.TurnID, Status: "completed", FileChanges: []HistoryFileChange{{Path: "file.go", Additions: 2}}}, {Kind: "assistant", ID: "ask", TurnID: s.TurnID, Delivery: "async", Questions: []ChatQuestion{{ID: "1", Header: "check"}}}}
+	})
+	a.finishRun(r)
+	b := New(a.Execution)
+	defer b.Close()
+	for _, service := range []*Service{a, b} {
+		row := snapshots(t, service, RunQuery{}, 1)[0]
+		if row.RequestKind != "question" || row.Review != "" || reviewStatus(service, "questions") != 409 {
+			t.Fatal(row)
+		}
+	}
+	key := store.AsyncQuestionKey{Turn: "turn-questions", Item: "ask"}
+	if err := a.Execution.Store.SaveAsyncAnswer(t.Context(), "s", key, "id", "digest", "skipped"); err != nil {
+		t.Fatal(err)
+	}
+	for _, service := range []*Service{a, b} {
+		q := RunQuery{Agent: "s", ID: "questions", Summary: true}
+		row := snapshots(t, service, q, 1)[0]
+		if row.RequestKind != "" || row.Review != "pending" || len(row.Files) != 1 || len(row.Entries) > 0 {
+			t.Fatal(row)
+		}
+	}
+	if reviewStatus(b, "questions") != 200 || reviewStatus(a, "questions") != 409 {
+		t.Fatal("cross-window duplicate acceptance")
+	}
+}
+
+func TestRunReceiptsLegacyDisconnectAndPrivateData(t *testing.T) {
+	a := testApp(t).Service
+	cwd := t.TempDir()
+	if err := a.Execution.Store.SaveSession(model.Session{ID: "s", Cwd: cwd}); err != nil {
+		t.Fatal(err)
+	}
+	saved := RunOverview{ID: "saved", Session: "s", TurnID: "native", Provider: "codex", Status: "waiting", RequestID: "stale", RequestKind: "approval", CanStop: true, CanRetry: true, HasLog: true, ApprovalNote: "PASSWORD=plain-value", Files: []HistoryFileChange{{Path: "/Users/private-account/project/file.go"}}, Children: []RunChild{{ID: "real", Path: "/Users/private-account/private"}}}
+	payload, _ := json.Marshal(saved)
+	if err := a.Execution.Store.SaveRunReceipt(t.Context(), store.RunReceipt{Session: "s", ID: "saved", Admitted: 1, Snapshot: payload}); err != nil {
+		t.Fatal(err)
+	}
+	row := snapshots(t, a, RunQuery{Agent: "s", ID: "saved"}, 1)[0]
+	raw, _ := json.Marshal(row)
+	if row.Status != "unknown" || row.RequestKind != "" || row.CanStop || row.CanRetry || row.HasLog || len(row.Files) != 0 || strings.Contains(string(raw), "private-account") || strings.Contains(string(raw), "plain-value") || !row.ChangeScopeUnknown {
+		t.Fatalf("restored stale grants or untrusted fields, status=%s, request=%s, stop=%t, retry=%t, log=%t", row.Status, row.RequestKind, row.CanStop, row.CanRetry, row.HasLog)
+	}
+	if reviewStatus(a, "saved") != 409 {
+		t.Fatal("orphaned approval granted review")
+	}
+}
+
+func TestRunReceiptsRestorePendingAnswersInOrder(t *testing.T) {
+	a := testApp(t).Service
+	r := monitoredTurn(t, a, "s", "many")
+	r.change(func(s *ChatState) {
+		s.Status, s.Busy = "completed", false
+		s.Entries = []HistoryEntry{{ID: "edit", TurnID: s.TurnID, Kind: "change", Status: "completed", FileChanges: []HistoryFileChange{{Path: "work.go", Additions: 1}}}}
+		for _, id := range []string{"earlier", "later"} {
+			s.Entries = append(s.Entries, HistoryEntry{Kind: "assistant", ID: id, TurnID: s.TurnID, Delivery: "async", Questions: []ChatQuestion{{ID: "0", Header: id}}})
+		}
+	})
+	a.finishRun(r)
+	b := New(a.Execution)
+	defer b.Close()
+	for idx, id := range []string{"later", "earlier", ""} {
+		for _, service := range []*Service{a, b} {
+			row := snapshots(t, service, RunQuery{Summary: true, Agent: "s", ID: "many"}, 1)[0]
+			if row.RequestID != id || (row.Review == "pending") != (id == "") {
+				t.Fatalf("after %d answers got %q review=%q expected %q", idx, row.RequestID, row.Review, id)
+			}
+		}
+		if id != "" {
+			if reviewStatus(b, "many") != 409 {
+				t.Fatal("accepted with a question still open")
+			}
+			err := a.Execution.Store.SaveAsyncAnswer(t.Context(), "s", store.AsyncQuestionKey{Turn: "turn-many", Item: id}, "req-"+id, id, "skipped")
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func TestRunReceiptsRestoreTruncatedQuestion(t *testing.T) {
+	a := testApp(t).Service
+	r := monitoredTurn(t, a, "session", "many")
+	r.change(func(s *ChatState) {
+		s.TurnID, s.Status, s.Busy = "turn", "completed", false
+		s.Entries = []HistoryEntry{{Kind: "assistant", ID: "async-question", TurnID: s.TurnID, Delivery: "async", Questions: []ChatQuestion{{ID: "0", Header: "early"}}}}
+		for i := range 105 {
+			s.Entries = append(s.Entries, HistoryEntry{ID: fmt.Sprint(i), TurnID: s.TurnID, Kind: "change", Status: "completed", FileChanges: []HistoryFileChange{{Path: "demo.go", Additions: 1}}})
+		}
+		s.Entries = append(s.Entries, HistoryEntry{Kind: "assistant", ID: "later", TurnID: s.TurnID, Delivery: "async", Questions: []ChatQuestion{{ID: "0", Header: "later"}}})
+	})
+	a.finishRun(r)
+	b := New(a.Execution)
+	defer b.Close()
+	reads := 0
+	b.openSessions = func(context.Context) (codex.SessionClient, error) {
+		reads++
+		return &fakeSessionClient{request: func(method string, params map[string]any) (any, error) {
+			switch method {
+			case "thread/read":
+				return map[string]any{"thread": map[string]any{"id": "session", "cwd": t.TempDir(), "historyMode": "paginated"}}, nil
+			case "thread/items/list":
+				item := asyncQuestionItem()
+				item["text"] = "PRIVATE_UNRELATED"
+				item["questions"] = []any{map[string]any{"title": "Authorization: Bearer hiddenvalue"}}
+				return map[string]any{"data": []any{map[string]any{"turnId": "turn", "item": item}}}, nil
+			}
+			return nil, fmt.Errorf("unexpected call %q", method)
+		}}, nil
+	}
+	query := RunQuery{Agent: "session", ID: "many"}
+	snapshots(t, b, query, 1) // Later question is already in the preview.
+	if err := a.Execution.Store.SaveAsyncAnswer(t.Context(), "session", store.AsyncQuestionKey{Turn: "turn", Item: "later"}, "req-later", "digest", "skipped"); err != nil {
+		t.Fatal(err)
+	}
+	snapshots(t, b, RunQuery{Cards: true}, 1)
+	if !b.currentAsyncRun(t.Context(), "session", "many", "turn", "async-question") {
+		t.Fatal("earlier question was not selected")
+	}
+	b.Execution.ReadOnlySessions = true
+	snapshots(t, b, query, 1)
+	b.Execution.ReadOnlySessions = false
+	if reads != 0 {
+		t.Fatalf("unexpected provider history reads: %d", reads)
+	}
+	row := snapshots(t, b, query, 1)[0]
+	raw, _ := json.Marshal(row.Entries)
+	if reads != 1 || row.RequestID != "async-question" || len(row.Steps) != 100 || row.StepCount != 105 || len(row.Entries) > 100 || len(raw) > 128<<10 ||
+		!strings.Contains(string(raw), "[redacted]") || strings.Contains(string(raw), "hiddenvalue") || strings.Contains(string(raw), "PRIVATE_UNRELATED") {
+		t.Fatalf("reads=%d request=%s steps=%d total=%d entries=%d bytes=%d", reads, row.RequestID, len(row.Steps), row.StepCount, len(row.Entries), len(raw))
+	}
+}
+
+func TestRunReceiptsRejectUnconfirmedChangeEvidence(t *testing.T) {
+	a := testApp(t).Service
+	r := monitoredTurn(t, a, "s", "incomplete")
+	r.change(func(s *ChatState) {
+		s.Status, s.Busy = "completed", false
+		for i, status := range []string{"", "failed", "interrupted", "inProgress", "declined"} {
+			s.Entries = append(s.Entries, HistoryEntry{ID: fmt.Sprint(i), TurnID: s.TurnID, Kind: "change", Status: status, FileChanges: []HistoryFileChange{{Path: "unconfirmed.go", Additions: 1}}})
+		}
+	})
+	a.finishRun(r)
+	snapshots(t, a, RunQuery{}, 0)
+	if reviewStatus(a, "incomplete") != 409 {
+		t.Fatal("unconfirmed edits reached acceptance")
+	}
 }

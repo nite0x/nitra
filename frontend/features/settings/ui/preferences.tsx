@@ -11,18 +11,18 @@ import {Button} from "@/shared/ui/primitives/button"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import type {SettingsHost} from "../model/contracts"
 import type {createSettingsSaveQueue} from "../runtime/save-queue"
-import {AgentPromptSettings} from "./agent-prompts"
+
 import {control} from "./controls"
 
 type Queue = ReturnType<typeof createSettingsSaveQueue>
 type Props = {host: SettingsHost; saves: Queue}
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const themes = [
-  {value: "mint", label: "Nitra 薄荷", desc: "暖白 · 深青 · 薄荷绿", swatches: ["paper", "teal", "mint"]},
-  {value: "classic", label: "经典蓝紫", desc: "冷白 · 蓝紫 · 淡紫", swatches: ["cool", "indigo", "lavender"]},
-  {value: "light", label: "浅色", desc: "纯白 · 中性灰 · 蓝色", swatches: ["white", "gray", "blue"]},
-  {value: "dark", label: "深色", desc: "深灰 · 石板 · 天蓝", swatches: ["night", "slate", "sky"]},
-  {value: "system", label: "跟随系统", desc: "自动切换浅色/深色", swatches: ["white", "night", "blue"]},
+  {value: "mint", label: "Nitra 薄荷", desc: "暖白 · 深青 · 薄荷绿"},
+  {value: "classic", label: "经典蓝紫", desc: "冷白 · 蓝紫 · 淡紫"},
+  {value: "light", label: "浅色", desc: "纯白 · 中性灰 · 蓝色"},
+  {value: "dark", label: "深色", desc: "深灰 · 石板 · 天蓝"},
+  {value: "system", label: "跟随系统", desc: "自动切换浅色/深色"},
 ]
 
 export function AppearanceFields({
@@ -60,10 +60,11 @@ export function AppearanceFields({
               readOnly={!onChange}
               onChange={() => onChange?.(theme.value)}
             />
-            <span className="settings-theme-swatches" aria-hidden="true">
-              {theme.swatches.map((swatch) => (
-                <span key={swatch} className={`appearance-swatch-${swatch}`} />
-              ))}
+            <span className="theme-mini" data-preview={theme.value} aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
             </span>
             <span className="settings-theme-name">{uiText(theme.label)}</span>
           </label>
@@ -253,17 +254,14 @@ function Preference({host, saves, kind}: Props & {kind: "appearance" | "chat-inp
       onSubmit={(event) => event.preventDefault()}
     >
       {kind === "appearance" ? (
-        <>
-          <AppearanceFields
-            value={value}
-            onChange={(choice) => {
-              void change(choice)
-            }}
-            status={status}
-            error={error}
-          />
-          <div id="composerActivityMount" />
-        </>
+        <AppearanceFields
+          value={value}
+          onChange={(choice) => {
+            void change(choice)
+          }}
+          status={status}
+          error={error}
+        />
       ) : (
         <ShortcutFields
           value={value}
@@ -285,35 +283,38 @@ function ResourcePanelPreference({
 }) {
   const docked = useSyncExternalStore(adapter.subscribe, adapter.current)
   return (
-    <div className="settings-row">
-      <div className="settings-row-info">
-        <div className="settings-label">
-          <h3 id="resourcePanelTitle">{uiText("右侧资源栏")}</h3>
-          <HelpTip id="resourcePanelHelp" label={uiText("右侧资源栏")}>
-            {uiText("抽屉覆盖在对话上方。固定后，资源栏与对话并排显示，窗口较窄时仍以抽屉打开。")}
-          </HelpTip>
+    <>
+      <h3>{uiText("布局与导航")}</h3>
+      <div className="settings-row">
+        <div className="settings-row-info">
+          <div className="settings-label">
+            <h3 id="resourcePanelTitle">{uiText("右侧资源栏")}</h3>
+            <HelpTip id="resourcePanelHelp" label={uiText("右侧资源栏")}>
+              {uiText("抽屉覆盖在对话上方。固定后，资源栏与对话并排显示，窗口较窄时仍以抽屉打开。")}
+            </HelpTip>
+          </div>
+        </div>
+        <div className="settings-row-control">
+          <fieldset
+            className="settings-segments settings-compact-segments"
+            aria-labelledby="resourcePanelTitle"
+          >
+            {[false, true].map((choice) => (
+              <label key={String(choice)}>
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name="resource_panel_docked"
+                  checked={docked === choice}
+                  onChange={() => adapter.apply(choice)}
+                />
+                <span>{choice ? uiText("固定在右侧") : uiText("抽屉")}</span>
+              </label>
+            ))}
+          </fieldset>
         </div>
       </div>
-      <div className="settings-row-control">
-        <fieldset
-          className="settings-segments settings-compact-segments"
-          aria-labelledby="resourcePanelTitle"
-        >
-          {[false, true].map((choice) => (
-            <label key={String(choice)}>
-              <input
-                type="radio"
-                className="sr-only"
-                name="resource_panel_docked"
-                checked={docked === choice}
-                onChange={() => adapter.apply(choice)}
-              />
-              <span>{choice ? uiText("固定在右侧") : uiText("抽屉")}</span>
-            </label>
-          ))}
-        </fieldset>
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -436,7 +437,6 @@ function LanguagePreference({host}: Props) {
 
 export function mountPreferences(host: SettingsHost, saves: Queue) {
   const entries = [
-    ["#agentInstructionsMount", <AgentPromptSettings key="agent-prompts" host={host} />],
     [
       "#resourcePanelPreferenceMount",
       host.preferences.resourcePanel && (
@@ -463,28 +463,37 @@ export function mountPreferences(host: SettingsHost, saves: Queue) {
   // The legacy shell mounts preferences at startup. Share the on-demand settings
   // bundle with the direct page without loading it for every conversation.
   const activity = document.getElementById("composerActivityMount")
+  const prompts = document.getElementById("agentInstructionsMount")
   let disposed = false
-  let unmount: (() => void) | undefined
+  const cleanup: Array<() => void> = []
   const observer =
-    activity &&
     window.IntersectionObserver &&
-    new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting || disposed) return
-      observer?.disconnect()
-      const path = "/ui/settings-page.js"
-      void import(/* @vite-ignore */ path)
-        .then((module: typeof import("./composer-activity")) => {
-          if (!disposed) unmount = module.mountActivityFields(activity, host, saves)
-        })
-        .catch(() => {
-          if (!disposed) activity.textContent = uiText("资源加载失败，请重试或关闭此标签页。")
-        })
+    new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || disposed) continue
+        const container = entry.target as HTMLElement
+        observer.unobserve(container)
+        const path = "/ui/settings-page.js"
+        void import(/* @vite-ignore */ path)
+          .then((module: typeof import("./composer-activity") & typeof import("./agent-prompts")) => {
+            if (disposed) return
+            cleanup.push(
+              container === activity
+                ? module.mountActivityFields(container, host, saves)
+                : module.mountPromptSettings(container, host),
+            )
+          })
+          .catch(() => {
+            if (!disposed) container.textContent = uiText("资源加载失败，请重试或关闭此标签页。")
+          })
+      }
     })
   if (activity) observer?.observe(activity)
+  if (prompts) observer?.observe(prompts)
   return () => {
     disposed = true
     observer?.disconnect()
-    unmount?.()
+    for (const unmount of cleanup) unmount()
     for (const root of roots) root.unmount()
   }
 }

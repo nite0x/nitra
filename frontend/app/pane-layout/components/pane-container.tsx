@@ -44,6 +44,7 @@ export const PaneContainer = memo(function PaneContainer({
   onFocus,
   onStartHeaderDrag,
 }: PaneContainerProps) {
+  const runs = pane.content.type === "runs"
   const isEmpty = pane.content.type === "empty"
   const resource = pane.content.type === "file" || pane.content.type === "project" ? pane.content : null
   const customContent = !isEmpty && renderPaneContent ? renderPaneContent(pane, capabilities) : null
@@ -55,9 +56,15 @@ export const PaneContainer = memo(function PaneContainer({
       data-pane-type={pane.content.type}
       data-focused={capabilities.focused || undefined}
       data-dragging={isDraggingSource || undefined}
-      data-passthrough={pane.content.type === "project" || !isEmpty && !resource && !customContent ? "" : undefined}
+      data-passthrough={pane.content.type === "project" || !isEmpty && !resource && !runs && !customContent ? "" : undefined}
     >
-      {isEmpty ? (
+      {runs ? (
+        <section className="pane-layout-resource shadcn-scope" data-resource-type="runs" aria-label={uiText("运行中心")}>
+          <PaneHeader tool paneId={pane.id} title={uiText("运行中心")} capabilities={capabilities}
+            onSplit={onSplit} onToggleMaximize={onToggleMaximize} onClose={onClose} onStartHeaderDrag={onStartHeaderDrag} />
+          <div className="pane-layout-resource-body" data-run-target="" />
+        </section>
+      ) : isEmpty ? (
         <EmptyPane
           paneId={pane.id}
           context={pane.content.type === "empty" ? pane.content.context : undefined}

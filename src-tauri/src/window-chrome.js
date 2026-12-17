@@ -129,6 +129,7 @@
   }
   function windowDragTarget(target, x, y) {
     if (!(target instanceof Element) || target.closest(interactive)) return false;
+    if (target.matches(".window-header-leading > .sidebar-drag-space")) return true;
     const band = globalWindowBand();
     if (!band || !contains(band, x, y)) return false;
     const header = target.closest(headerSelector), blocked = target.closest('[data-no-window-drag]');

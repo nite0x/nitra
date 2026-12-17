@@ -124,9 +124,11 @@ The critical sum covers workspace, conversation and host-layout scripts across
 their independent entry points, rather than claiming they all transfer on the
 first page. Adjust a budget deliberately with measured output and a reason.
 The conversation entry includes assistant-ui completion adapters, input history,
-quote selection, queued prompts and speech controls. It measures about 1,317 kB
-raw and 401 kB gzip, with limits of 1,325 kB and 404 kB respectively. The
-three critical scripts together measure about 826 kB gzip against 830 kB.
+quote selection, queued prompts and speech controls. It measures about 1,326 kB
+raw and 407 kB gzip, with limits of 1,335 kB and 408 kB respectively.
+The workspace and host layout both render project identities and include the
+shared registry of selected Lucide icons. Their compressed sizes are about
+294 kB and 154 kB. The three critical scripts total 854 kB gzip against 855 kB.
 The host layout reuses the file browser for
 generic resource panes. Syntax highlighting and diff rendering remain lazy.
 Mermaid keeps `/chat/mermaid.js` as its stable lazy entry and loads graph modules

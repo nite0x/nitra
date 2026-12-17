@@ -33,12 +33,17 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	list := []liveRun{}
 	agents := map[[2]string]int{}
 	history := q.Get("history") == "1"
+	summary := q.Get("summary") == "1"
+	if summary && (q.Get("agent") == "" || q.Get("run") == "") {
+		httpx.WriteError(w, 400, "缺少运行标识")
+		return
+	}
 	var agentRows []session.RunOverview
 	// The sidebar and workspace must agree after acceptance, eviction or a
 	// restart. Retain the original session-only log query for older clients.
 	if q.Get("agent") == "" || history || q.Get("desk") == "1" || q.Get("run") != "" {
 		var err error
-		agentRows, err = a.Sessions.RunSnapshots(ctx, session.RunQuery{Agent: q.Get("agent"), ID: q.Get("run"), History: history})
+		agentRows, err = a.Sessions.RunSnapshots(ctx, session.RunQuery{Agent: q.Get("agent"), ID: q.Get("run"), History: history, Cards: q.Get("cards") == "1", Summary: summary})
 		if err != nil {
 			httpx.DbError(w, err)
 			return
@@ -54,7 +59,7 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if record.Name != "" {
-				row.Title = record.Name
+				row.Title = session.SafeExecutionLog(record.Name)
 			}
 			if row.Title == "" {
 				row.Title = row.Session
@@ -65,6 +70,10 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	for _, row := range agentRows {
 		agents[[2]string{row.Session, row.ID}] = len(list)
 		list = append(list, liveRun{RunOverview: row, Kind: "agent"})
+	}
+	if summary {
+		httpx.WriteJSON(w, 200, list)
+		return
 	}
 	if a.Tasks != nil {
 		tasks, err := db.QueryContext(ctx, `SELECT r.id,r.task_id,t.title,COALESCE(NULLIF(r.conversation_id,''),c.session_id,''),r.cwd,r.provider,r.status,r.started_at,r.ended_at FROM task_runs r JOIN tasks t ON t.id=r.task_id
@@ -100,6 +109,7 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 					x.Ended = t.Unix()
 				}
 			}
+			x.Title = session.SafeExecutionLog(x.Title)
 			x.ReadOnly = x.Historical || a.Execution.ReadOnlySessions
 			if t, err := time.Parse(time.RFC3339Nano, stamp); err == nil {
 				x.Started = t.Unix()
@@ -118,7 +128,7 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	for _, t := range a.Terminals.List() {
 		x := liveRun{Kind: "terminal", PID: t.PID, Attached: t.Attached, ExitCode: t.ExitCode}
 		x.ID = t.ID
-		x.Title = t.Name
+		x.Title = session.SafeExecutionLog(t.Name)
 		x.Session = t.SessionID
 		x.HasLog = true
 		x.Started = t.CreatedAt
@@ -132,7 +142,7 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		if q.Get("terminal") == t.ID {
 			if term, ok := a.Terminals.Get(t.ID); ok {
-				x.Output = term.Tail()
+				x.Output = session.SafeExecutionLog(term.Tail())
 			}
 		}
 		list = append(list, x)
@@ -158,7 +168,9 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		x.ID = t.ID
 		x.ReadOnly = a.Execution.ReadOnlySessions
-		x.Title = t.Title
+		x.Title = session.SafeExecutionLog(t.Title)
+		x.SessionName = session.SafeExecutionLog(x.SessionName)
+		x.Project = session.SafeExecutionLog(x.Project)
 		x.PID = t.PID
 		x.Started = t.Started
 		x.HasLog = t.Log != ""
@@ -175,7 +187,7 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 		x.Status = t.State
 		if t.Log != "" && q.Get("process") == t.ID {
 			text, err := t.tail()
-			x.Output = text
+			x.Output = session.SafeExecutionLog(text)
 			x.LogError = err != nil
 		}
 	}

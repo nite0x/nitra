@@ -59,18 +59,18 @@ type Service struct {
 
 func New(st *store.Store, dataDir string, mcpCommand []string, deps ToolDeps) *Service {
 	s := &Service{
-		Store:      st,
-		DataDir:    dataDir,
-		MCPCommand: append([]string{}, mcpCommand...),
-		Deps:       deps,
+		Store:        st,
+		DataDir:      dataDir,
+		MCPCommand:   append([]string{}, mcpCommand...),
+		Deps:         deps,
 		openCodex:    codex.OpenLive,
 		openAgy:      agy.OpenACP,
 		openCursor:   cursor.OpenACP,
 		openOpenCode: opencode.OpenACP,
 		openPi:       pi.OpenRPC,
-		state:      LiveState{Status: "idle", Provider: model.ProviderCodex},
-		grants:     map[string]*grantEntry{},
-		shutdown:   make(chan struct{}),
+		state:        LiveState{Status: "idle", Provider: model.ProviderCodex},
+		grants:       map[string]*grantEntry{},
+		shutdown:     make(chan struct{}),
 	}
 	if p, err := s.GetProfile(context.Background()); err == nil {
 		s.state.Provider = p.Provider
@@ -228,6 +228,10 @@ func (s *Service) Stop(ctx context.Context) error {
 }
 
 func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, TimelineItem, error) {
+	return s.SendTurn(ctx, text, false)
+}
+
+func (s *Service) SendTurn(ctx context.Context, text string, newTopic bool) (TimelineItem, TimelineItem, error) {
 	text = strings.TrimSpace(text)
 	if text == "" || len(text) > 64000 {
 		return TimelineItem{}, TimelineItem{}, errors.New("请输入消息内容（最多 64000 字节）")
@@ -252,12 +256,27 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 		return TimelineItem{}, TimelineItem{}, errors.New("当前执行环境无法启动 Bot 内置工具")
 	}
 
-	seg, fresh, err := s.resolveSegment(ctx, profile)
+	tx, err := s.Store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return TimelineItem{}, TimelineItem{}, err
+	}
+	defer tx.Rollback()
+	db := turnStore{tx}
+	if newTopic {
+		if err = db.rollSegment(ctx, profile.ActiveSegmentID); err != nil {
+			return TimelineItem{}, TimelineItem{}, err
+		}
+		profile.ActiveSegmentID = ""
+		if _, err = db.AppendTimeline(ctx, "", KindTopicDivider, "新话题", TimelinePayload{}); err != nil {
+			return TimelineItem{}, TimelineItem{}, err
+		}
+	}
+	seg, fresh, err := db.resolveSegment(ctx, profile)
 	if err != nil {
 		return TimelineItem{}, TimelineItem{}, err
 	}
 
-	userItem, err := s.AppendTimeline(ctx, seg.ID, KindUserMessage, text, TimelinePayload{
+	userItem, err := db.AppendTimeline(ctx, seg.ID, KindUserMessage, text, TimelinePayload{
 		Provider: profile.Provider,
 		Model:    profile.Model,
 	})
@@ -269,11 +288,10 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 		Model:    profile.Model,
 		Status:   "streaming",
 	}
-	replyItem, err := s.AppendTimeline(ctx, seg.ID, KindAssistantReply, "", replyPayload)
+	replyItem, err := db.AppendTimeline(ctx, seg.ID, KindAssistantReply, "", replyPayload)
 	if err != nil {
 		return TimelineItem{}, TimelineItem{}, err
 	}
-	_, _ = s.MarkRead(ctx, replyItem.ID)
 
 	runCtx, cancel := context.WithCancel(context.Background())
 	run := &activeRun{
@@ -290,6 +308,11 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 		s.mu.Unlock()
 		cancel()
 		return TimelineItem{}, TimelineItem{}, errors.New("Bot 当前忙碌，请稍候")
+	}
+	if err := tx.Commit(); err != nil {
+		s.mu.Unlock()
+		cancel()
+		return TimelineItem{}, TimelineItem{}, err
 	}
 	s.run = run
 	s.state.Busy = true
@@ -309,11 +332,16 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 	}
 	s.mu.Unlock()
 
+	_, _ = s.MarkRead(ctx, replyItem.ID)
 	go s.executeTurn(runCtx, run, profile, fresh, text)
 	return userItem, replyItem, nil
 }
 
 func (s *Service) resolveSegment(ctx context.Context, profile Profile) (Segment, bool, error) {
+	return turnStore{s.Store.DB}.resolveSegment(ctx, profile)
+}
+
+func (s turnStore) resolveSegment(ctx context.Context, profile Profile) (Segment, bool, error) {
 	if profile.ActiveSegmentID != "" {
 		if seg, err := s.getSegment(ctx, profile.ActiveSegmentID); err == nil &&
 			seg.Status == "active" &&

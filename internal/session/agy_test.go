@@ -446,8 +446,15 @@ func testACPProviderLifecycle(t *testing.T, provider string) {
 	if code != 200 || json.Unmarshal(raw, &history) != nil || len(history.Entries) != len(fakeACP.replayOnLoad) || len(doneState.Entries) != len(history.Entries) || history.Session.Provider != provider {
 		t.Fatalf("agy history failed: %d %s", code, raw)
 	}
+	// Both public paths must expose the same safe projection. The
+	// in-memory provider state intentionally retains the original paths.
+	code, raw = call(t, a, "GET", "/api/sessions/agy-session-1/chat", nil)
+	var liveState ChatState
+	if code != 200 || json.Unmarshal(raw, &liveState) != nil || len(liveState.Entries) != len(doneState.Entries) {
+		t.Fatalf("failed to read completed chat: %d", code)
+	}
 	for i, saved := range history.Entries {
-		live := doneState.Entries[i]
+		live := liveState.Entries[i]
 		if saved.ID != live.ID || saved.TurnID != live.TurnID || saved.Text != live.Text || saved.Status != "completed" {
 			t.Fatalf("replayed entry differs from the completed live entry: %+v versus %+v", saved, live)
 		}

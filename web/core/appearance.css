@@ -6,19 +6,19 @@
 
 :root[data-color-theme="mint"] {
   --nitra-canvas: #eef2ef;
-  --nitra-surface: #ffffff;
-  --nitra-sidebar: #eef2ef;
+  --nitra-surface: #f9fcfb;
+  --nitra-sidebar: #e8f4ef;
   --nitra-subtle: #f4f7f5;
   --nitra-hover: #e3eae5;
-  --nitra-selected: #dcebe4;
-  --nitra-primary: #1f5f5a;
+  --nitra-selected: color-mix(in srgb,#15836c 9%,#f9fcfb);
+  --nitra-primary: #15836c;
   --nitra-primary-ink: #173f3d;
   --nitra-primary-border: #a9cbbf;
-  --nitra-foreground: #182a2b;
+  --nitra-foreground: #223e37;
   --nitra-secondary-ink: #435856;
-  --nitra-muted-ink: #667a76;
+  --nitra-muted-ink: #707782;
   --nitra-faint-ink: #879793;
-  --nitra-border: #e2e8e4;
+  --nitra-border: #e5e7eb;
   --nitra-border-strong: #d0dad4;
   --nitra-ring: #3f8a7a;
   --nitra-ring-soft: #3f8a7a40;
@@ -30,23 +30,25 @@
   --nitra-terminal-bright-black: #819d8d;
   --nitra-terminal-blue: #8fc8c7;
   --nitra-terminal-bright-blue: #b5e0dc;
+  --nitra-success: #14795a;
+  --nitra-warning: #ae6511;
 }
 
 :root[data-color-theme="light"] {
   --nitra-canvas: #f6f7f9;
-  --nitra-surface: #ffffff;
-  --nitra-sidebar: #f3f4f6;
+  --nitra-surface: #fff;
+  --nitra-sidebar: #f1f3f7;
   --nitra-subtle: #f6f8fa;
   --nitra-hover: #eceff2;
-  --nitra-selected: #e3edfb;
-  --nitra-primary: #0969da;
+  --nitra-selected: color-mix(in srgb,#2668d5 9%,#fff);
+  --nitra-primary: #2668d5;
   --nitra-primary-ink: #0550ae;
   --nitra-primary-border: #b6d3f5;
-  --nitra-foreground: #1f2328;
+  --nitra-foreground: #20242b;
   --nitra-secondary-ink: #424a53;
-  --nitra-muted-ink: #59636e;
+  --nitra-muted-ink: #707782;
   --nitra-faint-ink: #6e7781;
-  --nitra-border: #e1e4e8;
+  --nitra-border: #e5e7eb;
   --nitra-border-strong: #d0d7de;
   --nitra-ring: #0969da;
   --nitra-ring-soft: #0969da40;
@@ -58,30 +60,32 @@
   --nitra-terminal-bright-black: #8c959f;
   --nitra-terminal-blue: #79c0ff;
   --nitra-terminal-bright-blue: #a5d6ff;
+  --nitra-success: #14795a;
+  --nitra-warning: #ae6511;
 }
 
 :root[data-color-theme="dark"] {
   --nitra-canvas: #0f1216;
-  --nitra-surface: #161a1f;
-  --nitra-sidebar: #12161b;
+  --nitra-surface: #1e2026;
+  --nitra-sidebar: #15171d;
   --nitra-subtle: #1c2128;
   --nitra-hover: #262c34;
-  --nitra-selected: #1d3149;
-  --nitra-primary: #58a6ff;
+  --nitra-selected: color-mix(in srgb,#80adff 9%,#1e2026);
+  --nitra-primary: #80adff;
   --nitra-primary-ink: #9ecbff;
   --nitra-primary-border: #2f5a8a;
-  --nitra-foreground: #e6edf3;
+  --nitra-foreground: #edeff3;
   --nitra-secondary-ink: #c2cad3;
-  --nitra-muted-ink: #9198a1;
+  --nitra-muted-ink: #a8b0c0;
   --nitra-faint-ink: #7d8590;
-  --nitra-border: #2a3038;
+  --nitra-border: #363942;
   --nitra-border-strong: #3a424c;
   --nitra-ring: #58a6ff;
   --nitra-ring-soft: #58a6ff40;
-  --nitra-success: #6fcf8a;
+  --nitra-success: #6dd0a4;
   --nitra-success-soft: #16301f;
   --nitra-success-border: #24502f;
-  --nitra-warning: #e3b45c;
+  --nitra-warning: #ffc274;
   --nitra-warning-soft: #31270f;
   --nitra-warning-border: #5a4517;
   --nitra-danger: #f08a7a;
@@ -152,4 +156,28 @@
 @media (prefers-reduced-motion: reduce) {
   .composer-activity canvas { display: none; }
   .composer-activity > span > span { box-shadow: inset 0 0 0 1.3px currentColor; }
+}
+
+.nitra-choice-menu:popover-open {
+  position:fixed; inset:auto; margin:0; padding:5px; box-sizing:border-box;
+  width:max-content; max-height:344px; overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--nitra-border); border-radius:12px; background:var(--nitra-surface);
+  color:var(--nitra-foreground); box-shadow:0 6px 22px #0002;
+  font:400 13px/1.4 var(--font-sans,sans-serif);
+}
+.nitra-choice-menu [role=option] {display:flex; align-items:center; gap:8px; height:34px; padding:0 9px; border-radius:7px; cursor:pointer}
+.nitra-choice-menu [role=option] span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.nitra-choice-menu [aria-disabled=true] {opacity:.5;cursor:default}
+.nitra-choice-menu [aria-selected=true]::after {content:'✓';margin-left:auto}
+.nitra-choice-menu .active {background:color-mix(in srgb,currentColor 6%,transparent)}
+:root[data-color-theme="classic"] {
+  --nitra-surface: #fcfbff;
+  --nitra-sidebar: #efedfc;
+  --nitra-foreground: #312f48;
+  --nitra-primary: #6457cd;
+  --nitra-muted-ink: #707782;
+  --nitra-border: #e5e7eb;
+  --nitra-success: #14795a;
+  --nitra-warning: #ae6511;
+  --nitra-selected: color-mix(in srgb,#6457cd 9%,#fcfbff);
 }

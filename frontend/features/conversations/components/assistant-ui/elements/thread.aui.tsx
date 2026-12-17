@@ -10,14 +10,13 @@ import {ThreadFollowupSuggestions} from "./follow-up-suggestions.aui"
 import {Image} from "./image"
 import {RetainedMessageRoot} from "./message-body"
 import {MarkdownText} from "./markdown-text"
-import {Reasoning, ReasoningContent, ReasoningRoot, ReasoningText, ReasoningTrigger} from "./reasoning.aui"
 import {ToolFallback} from "./tool-fallback.aui"
 import {ToolGroupContent, ToolGroupRoot, ToolGroupTrigger} from "./tool-group.aui"
 import {TooltipIconButton} from "./tooltip-icon-button"
 import {Button} from "@/shared/ui/primitives/button"
 import {Skeleton} from "@/shared/ui/primitives/skeleton"
 import {cn} from "@/shared/lib/utils"
-import {SelectionToolbarPrimitive, ChainOfThoughtPrimitive, unstable_useComposerInputHistory as useInputHistory, ActionBarMorePrimitive, ActionBarPrimitive, AuiIf, type AssistantState, BranchPickerPrimitive, ComposerPrimitive, ErrorPrimitive, groupPartByType, MessagePrimitive, SuggestionPrimitive, ThreadPrimitive, type FileMessagePartComponent, type ImageMessagePartComponent, type TextMessagePartComponent, type ToolCallMessagePartComponent, useAuiState, useAui} from "@assistant-ui/react"
+import {SelectionToolbarPrimitive, unstable_useComposerInputHistory as useInputHistory, ActionBarMorePrimitive, ActionBarPrimitive, AuiIf, type AssistantState, BranchPickerPrimitive, ComposerPrimitive, ErrorPrimitive, groupPartByType, MessagePrimitive, SuggestionPrimitive, ThreadPrimitive, type FileMessagePartComponent, type ImageMessagePartComponent, type TextMessagePartComponent, type ToolCallMessagePartComponent, useAuiState, useAui} from "@assistant-ui/react"
 import {Volume2Icon, XIcon, ArrowDownIcon, ArrowRightIcon, AudioLinesIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, MicIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PhoneIcon, RefreshCwIcon, SquareIcon, PlayIcon, ThumbsDownIcon, ThumbsUpIcon} from "lucide-react"
 import {useId, createContext, useContext, useRef, type ComponentType, type FC, type PropsWithChildren, type ReactNode} from "react"
 
@@ -26,19 +25,12 @@ export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 const shouldShowComposerResume = (s: AssistantState) =>
   !!s.thread.canResume && s.composer.type === "thread" && s.composer.isEmpty;
 
-const reasoningDuration = (timing: ThreadGroupPart["timing"]) =>
-  timing?.completedAt === undefined
-    ? undefined
-    : Math.round((timing.completedAt - timing.startedAt) / 1000);
-
 /**
  * Optional component overrides for the thread. `AssistantMessage` and
  * `Welcome` replace whole sections; the remaining slots override how the
  * assistant message renders tool calls and part groups. Tool UIs registered
  * by name (toolkit `render`, `useAssistantDataUI`) take precedence over
- * `ToolFallback`. When `TaskGroup` is set, tool calls that carry a nested
- * conversation and have no registered UI render through it instead of the
- * tool group; without it they render like any other tool call.
+ * `ToolFallback`. Subagents use the same execution details as other calls.
  */
 export type ThreadComponents = {
   Text?: ComponentType;
@@ -51,41 +43,12 @@ export type ThreadComponents = {
   ToolGroup?:
     | ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>>
     | undefined;
-  ReasoningGroup?:
-    | ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>>
-    | undefined;
-  TaskGroup?: ComponentType<{ group: ThreadGroupPart }> | undefined;
 };
 
 const messageGroupBy = groupPartByType({
-  reasoning: ["group-chainOfThought", "group-reasoning"],
-  "tool-call": ["group-chainOfThought", "group-tool"],
+  "tool-call": ["group-tool"],
   "standalone-tool-call": [],
 });
-
-type ThreadGroupKey =
-  | "group-chainOfThought"
-  | "group-reasoning"
-  | "group-tool"
-  | "group-task";
-
-const TASK_GROUP_PATH: readonly ThreadGroupKey[] = [
-  "group-chainOfThought",
-  "group-task",
-];
-
-const taskAwareGroupBy = (
-  part: Parameters<typeof messageGroupBy>[0],
-  context?: Parameters<typeof messageGroupBy>[1],
-): readonly ThreadGroupKey[] => {
-  const path = messageGroupBy(part, context);
-  return part.type === "tool-call" &&
-    part.messages !== undefined &&
-    path.length > 0 &&
-    !context?.toolUIs?.[part.toolName]?.length
-    ? TASK_GROUP_PATH
-    : path;
-};
 
 export type ThreadProps = {
   /** Use null to hide the composer while keeping its status visible. */
@@ -194,7 +157,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
         </SelectionToolbarPrimitive.Quote>
       </SelectionToolbarPrimitive.Root>}
       <ThreadPrimitive.Viewport
-        turnAnchor={managedScroll ? "bottom" : "top"}
+        turnAnchor="bottom"
         {...(managedScroll ? {autoScroll: false, scrollToBottomOnInitialize: false, scrollToBottomOnRunStart: false, scrollToBottomOnThreadSwitch: false} : {})}
         data-slot="aui_thread-viewport"
         className={cn("relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll", !managedScroll && "scroll-smooth")}
@@ -392,6 +355,7 @@ const ThreadScrollToBottom: FC<{behavior?: ScrollBehavior}> = ({ behavior }) => 
         variant="outline"
         className="aui-thread-scroll-to-bottom dark:border-border dark:bg-background dark:hover:bg-accent absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
       >
+        <span className="chat-unread-hint absolute end-full me-1 whitespace-nowrap rounded-md bg-background px-2 py-1 text-xs text-primary shadow-sm">{uiText("有新内容")}</span>
         <ArrowDownIcon />
       </TooltipIconButton>
     </ThreadPrimitive.ScrollToBottom>
@@ -620,19 +584,18 @@ const MessageError: FC = () => {
   );
 };
 
-const AssistantMessage: FC = () => {
+export const AssistantMessage: FC = () => {
+  const turnID = useAuiState(s => s.message.metadata.custom?.turnID)
+  const runID = useAuiState(s => s.message.metadata.custom?.runID)
   const messageID = useAuiState(s => s.message.id);
   const toolsOnly = useAuiState(s => s.thread.isRunning && s.message.isLast && s.message.content.some(p => p.type === "tool-call") &&
     !s.message.content.some(p => (p.type === "text" && p.text.trim()) || p.type === "image" || p.type === "file"));
   const {
     ToolFallback: ToolFallbackComponent = ToolFallback,
     ToolGroup,
-    ReasoningGroup,
-    TaskGroup: TaskGroupComponent,
     Text = MarkdownText,
     AssistantMessageEnd,
   } = useContext(ThreadComponentsContext);
-  const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
 
   const ACTION_BAR_PT = "pt-1.5";
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
@@ -641,6 +604,8 @@ const AssistantMessage: FC = () => {
   return (
     <RetainedMessageRoot
       data-slot="aui_assistant-message-root"
+      data-turn-id={typeof turnID === "string" ? turnID : undefined}
+      data-run-id={typeof runID === "string" ? runID : undefined}
       data-chat-message-id={messageID}
       data-role="assistant"
       className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
@@ -649,21 +614,15 @@ const AssistantMessage: FC = () => {
         data-slot="aui_assistant-message-content"
         className="text-foreground px-2 leading-relaxed wrap-break-word"
       >
-        <MessagePrimitive.GroupedParts groupBy={groupBy}>
+        <MessagePrimitive.GroupedParts groupBy={messageGroupBy}>
           {({ part, children }) => {
             switch (part.type) {
-              case "group-chainOfThought":
-                return <ChainOfThoughtPrimitive.Root data-slot="aui_chain-of-thought">{children}</ChainOfThoughtPrimitive.Root>;
-              case "group-task":
-                return TaskGroupComponent ? (
-                  <TaskGroupComponent group={part} />
-                ) : null;
               case "group-tool":
                 if (ToolGroup) {
                   return <ToolGroup group={part}>{children}</ToolGroup>;
                 }
                 return (
-                  <ToolGroupRoot variant="ghost">
+                  <ToolGroupRoot>
                     <ToolGroupTrigger
                       count={part.indices.length}
                       active={part.status.type === "running"}
@@ -671,29 +630,11 @@ const AssistantMessage: FC = () => {
                     <ToolGroupContent>{children}</ToolGroupContent>
                   </ToolGroupRoot>
                 );
-              case "group-reasoning": {
-                if (ReasoningGroup) {
-                  return (
-                    <ReasoningGroup group={part}>{children}</ReasoningGroup>
-                  );
-                }
-                const running = part.status.type === "running";
-                return (
-                  <ReasoningRoot streaming={running}>
-                    <ReasoningTrigger
-                      active={running}
-                      duration={reasoningDuration(part.timing)}
-                    />
-                    <ReasoningContent aria-busy={running}>
-                      <ReasoningText>{children}</ReasoningText>
-                    </ReasoningContent>
-                  </ReasoningRoot>
-                );
-              }
+              // Private reasoning is never part of the public execution log.
+              case "reasoning":
+                return null;
               case "text":
                 return <Text />;
-              case "reasoning":
-                return <Reasoning {...part} />;
               case "tool-call":
                 return part.toolUI ?? <ToolFallbackComponent {...part} />;
               case "data":

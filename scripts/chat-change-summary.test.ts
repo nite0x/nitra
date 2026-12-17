@@ -12,6 +12,14 @@ test("change summaries count content prefixes correctly and ignore patch metadat
   ]);
 });
 
+test("same-named patches in one event retain their ordered repository bindings", () => {
+  const files = parseFileChanges("app.go\n@@ -2 +2 @@\n+primary\napp.go\n@@ -9 +9 @@\n+extra",
+    ["primary","extra","truncated"].map(binding_id=>({path:"app.go",binding_id,additions:1,deletions:0})));
+  assert.deepEqual(files.map(file=>[file.binding_id,file.line,file.patches.length]),[["primary",2,1],["extra",9,1],["truncated",1,0]]);
+  assert.match(files[0].patches[0],/primary/);
+  assert.match(files[1].patches[0],/extra/);
+});
+
 test("metadata keeps unusual names and accurate counts when preview text is truncated", () => {
   const files = parseFileChanges('no-extension\n@@ -1 +1 @@\n-old\n+new\n', [
     {path:'no-extension',additions:12,deletions:3},

@@ -124,8 +124,12 @@ WHERE id = 1`, upToID, nowUnixMilli())
 }
 
 func (s *Service) getSegment(ctx context.Context, id string) (Segment, error) {
+	return turnStore{s.Store.DB}.getSegment(ctx, id)
+}
+
+func (db turnStore) getSegment(ctx context.Context, id string) (Segment, error) {
 	var seg Segment
-	err := s.Store.DB.QueryRowContext(ctx, `
+	err := db.QueryRowContext(ctx, `
 SELECT id, provider, native_session_id, model, status, turn_count, summary, created_at, updated_at
 FROM yolu_assistant_segments WHERE id = ?`, id).Scan(
 		&seg.ID, &seg.Provider, &seg.NativeSessionID, &seg.Model, &seg.Status,
@@ -135,7 +139,11 @@ FROM yolu_assistant_segments WHERE id = ?`, id).Scan(
 }
 
 func (s *Service) saveSegment(ctx context.Context, seg Segment) error {
-	_, err := s.Store.DB.ExecContext(ctx, `
+	return turnStore{s.Store.DB}.saveSegment(ctx, seg)
+}
+
+func (db turnStore) saveSegment(ctx context.Context, seg Segment) error {
+	_, err := db.ExecContext(ctx, `
 INSERT INTO yolu_assistant_segments(id, provider, native_session_id, model, status, turn_count, summary, created_at, updated_at)
 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
@@ -152,26 +160,38 @@ ON CONFLICT(id) DO UPDATE SET
 }
 
 func (s *Service) setActiveSegment(ctx context.Context, segmentID string) error {
-	_, err := s.Store.DB.ExecContext(ctx, `
+	return turnStore{s.Store.DB}.setActiveSegment(ctx, segmentID)
+}
+
+func (db turnStore) setActiveSegment(ctx context.Context, segmentID string) error {
+	_, err := db.ExecContext(ctx, `
 UPDATE yolu_assistant_profile SET active_segment_id = ?, updated_at = ? WHERE id = 1`,
 		segmentID, nowUnixMilli())
 	return err
 }
 
 func (s *Service) rollSegment(ctx context.Context, segmentID string) error {
+	return turnStore{s.Store.DB}.rollSegment(ctx, segmentID)
+}
+
+func (db turnStore) rollSegment(ctx context.Context, segmentID string) error {
 	if segmentID == "" {
 		return nil
 	}
-	_, err := s.Store.DB.ExecContext(ctx, `
+	_, err := db.ExecContext(ctx, `
 UPDATE yolu_assistant_segments SET status = 'rolled', updated_at = ? WHERE id = ?`,
 		nowUnixMilli(), segmentID)
 	return err
 }
 
 func (s *Service) AppendTimeline(ctx context.Context, segmentID, kind, content string, payload TimelinePayload) (TimelineItem, error) {
+	return turnStore{s.Store.DB}.AppendTimeline(ctx, segmentID, kind, content, payload)
+}
+
+func (db turnStore) AppendTimeline(ctx context.Context, segmentID, kind, content string, payload TimelinePayload) (TimelineItem, error) {
 	raw, _ := json.Marshal(payload)
 	now := nowUnixMilli()
-	res, err := s.Store.DB.ExecContext(ctx, `
+	res, err := db.ExecContext(ctx, `
 INSERT INTO yolu_assistant_timeline(segment_id, kind, content, payload, created_at, updated_at)
 VALUES(?, ?, ?, ?, ?, ?)`, segmentID, kind, content, string(raw), now, now)
 	if err != nil {
@@ -454,4 +474,11 @@ FROM yolu_assistant_watches WHERE status <> 'canceled' ORDER BY created_at DESC 
 		list = append(list, w)
 	}
 	return list, rows.Err()
+}
+
+// turnStore runs segment and timeline writes on the same transaction when accepting a message.
+type turnStore struct{ turnDB }
+type turnDB interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }

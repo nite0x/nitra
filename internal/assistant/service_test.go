@@ -98,11 +98,11 @@ func (f *fakeACPClient) Call(_ context.Context, method string, params any, out a
 		return nil
 	}
 }
-func (f *fakeACPClient) Notify(string, any) error                { return nil }
-func (f *fakeACPClient) Reply(json.RawMessage, any) error        { return nil }
+func (f *fakeACPClient) Notify(string, any) error                      { return nil }
+func (f *fakeACPClient) Reply(json.RawMessage, any) error              { return nil }
 func (f *fakeACPClient) ReplyError(json.RawMessage, int, string) error { return nil }
-func (f *fakeACPClient) Events() <-chan acp.Message              { return f.events }
-func (f *fakeACPClient) Close()                                  {}
+func (f *fakeACPClient) Events() <-chan acp.Message                    { return f.events }
+func (f *fakeACPClient) Close()                                        {}
 
 func newTestService(t *testing.T) *Service {
 	t.Helper()
@@ -280,5 +280,45 @@ func TestEngineSwitchRollsSegmentAndRunsACP(t *testing.T) {
 	}
 	if servers, ok := fa.newParams["mcpServers"].([]map[string]any); !ok || len(servers) != 1 || servers[0]["name"] != assistantMCPServerName {
 		t.Fatalf("expected nitra_assistant MCP server injected into ACP session/new, got %#v", fa.newParams["mcpServers"])
+	}
+}
+
+func TestNewTopicCommitsOnlyWithAcceptedMessage(t *testing.T) {
+	ctx := context.Background()
+	svc := newTestService(t)
+	profile, err := svc.GetProfile(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous, _, err := svc.resolveSegment(ctx, profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = svc.Store.DB.ExecContext(ctx, "CREATE TRIGGER reject_reply BEFORE INSERT ON yolu_assistant_timeline WHEN NEW.kind = 'assistant_reply' BEGIN SELECT RAISE(ABORT,'test rejection'); END"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = svc.SendTurn(ctx, "message", true); err == nil {
+		t.Fatal("expected rejected send")
+	}
+	items, _, err := svc.ListTimeline(ctx, 0, 10)
+	if err != nil || len(items) != 0 {
+		t.Fatalf("partial timeline: %v %v", items, err)
+	}
+	profile, err = svc.GetProfile(ctx)
+	if err != nil || profile.ActiveSegmentID != previous.ID {
+		t.Fatalf("segment changed after rejection: %v %v", profile, err)
+	}
+	if _, err = svc.Store.DB.ExecContext(ctx, "DROP TRIGGER reject_reply"); err != nil {
+		t.Fatal(err)
+	}
+	fc := &fakeCodexClient{events: make(chan codex.Event, 16)}
+	svc.openCodex = func(context.Context) (codex.LiveClient, error) { return fc, nil }
+	user, _, err := svc.SendTurn(ctx, "message", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, _, err = svc.ListTimeline(ctx, 0, 10)
+	if err != nil || len(items) != 3 || items[0].Kind != KindTopicDivider || items[1].ID != user.ID || user.SegmentID == previous.ID {
+		t.Fatalf("unexpected timeline after retry: %v %v", items, err)
 	}
 }

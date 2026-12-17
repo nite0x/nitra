@@ -69,7 +69,7 @@ func (a *Service) ChatApprovalOpenHandler(w http.ResponseWriter, r *http.Request
 	if !httpx.Decode(w, r, &input) {
 		return
 	}
-	run, err := a.currentRun(r.Context(), r.PathValue("session"), input.RunID)
+	run, err := a.controllableRun(r.Context(), r.PathValue("session"), input.RunID)
 	if err != nil {
 		writeConversationError(w, err)
 		return
@@ -84,12 +84,12 @@ func (a *Service) ChatApprovalOpenHandler(w http.ResponseWriter, r *http.Request
 		if approval.ID != input.ApprovalID {
 			continue
 		}
-		if !approval.CanAccept || approval.Elicitation == nil || approval.Elicitation.Mode != "url" || approval.Elicitation.URL == "" {
+		if publicApproval(approval).Redacted || !approval.CanAccept || approval.Elicitation == nil || approval.Elicitation.Mode != "url" || approval.Elicitation.URL == "" {
 			httpx.WriteError(w, 400, "此交互没有可打开的链接")
 			return
 		}
 		if err := a.openExternal(approval.Elicitation.URL); err != nil {
-			httpx.WriteError(w, 503, "无法打开浏览器："+err.Error())
+			httpx.WriteError(w, 503, "无法打开浏览器："+redactExecutionText(err.Error()))
 			return
 		}
 		httpx.WriteJSON(w, 200, map[string]string{"message": "已请求打开浏览器，请完成操作后回到侧栏确认"})

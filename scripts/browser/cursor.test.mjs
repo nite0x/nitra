@@ -22,7 +22,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
  await page.goto(app.url+'#/projects');
  await page.getByRole('button',{name:'设置',exact:true}).click();
  const settings=page.locator('#workspaceMainView');
- await settings.getByRole('button',{name:'对话',exact:true}).click();
+ await settings.getByRole('button',{name:'模型与权限',exact:true}).click();
  await settings.locator('#defaultAgentSelect').selectOption('cursor');
  await expect.poll(async()=>(await app.request('/api/settings/default-agent')).provider).toBe('cursor');
  await settings.locator('#conversationDefaultProviderGroup label:has(input[value="cursor"])').click();
@@ -30,6 +30,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
  await settings.locator('#conversationDefaultModel').selectOption('fixture-model');
  await expect.poll(async()=>(await app.request('/api/settings/conversation-defaults?provider=cursor')).settings.model).toBe('fixture-model');
  await settings.getByRole('button',{name:'诊断',exact:true}).click();
+ await settings.locator('details:has(#cursorDiagnosticsTitle) > summary').click();
  await expect(settings.locator('#cursorDiagnosticsResults')).toContainText('Cursor ACP 已连接');
  await expect(settings.locator('#cursorDiagnosticsResults')).toContainText('已完成认证并成功读取对话列表');
  for(const width of [1440,760]){

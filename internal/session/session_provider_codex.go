@@ -477,9 +477,14 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 	} else {
 		defer run.change(func(s *ChatState) { s.PredictionPending = false })
 	}
+	run.mu.Lock()
+	if len(run.baseline) > 0 {
+		done := make(chan struct{})
+		run.monitor.finalizing = done
+		defer close(done)
+	}
 	defer a.freezeRunDirectories(run)
 	defer memoryGrant.Close()
-	run.mu.Lock()
 	run.configured = map[string]configuredDirectory{}
 	for _, b := range plan.Bindings {
 		run.configured[b.Directory] = configuredDirectory{id: b.ID, access: b.Access, updatedAt: b.UpdatedAt}
@@ -529,7 +534,12 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 		select {
 		case event, ok := <-c.Events():
 			if !ok {
-				run.fail("Codex 实时连接断开，请刷新历史检查已保存的进展")
+				// Losing the observer is not an authoritative failure of the
+				// provider turn. Never enable an automatic retry on disconnect.
+				run.change(func(s *ChatState) {
+					s.Busy, s.Status, s.Error = false, "unknown", "连接中断，状态待确认"
+					s.Approvals = nil
+				})
 				return
 			}
 			if event.Method == "thread/name/updated" {

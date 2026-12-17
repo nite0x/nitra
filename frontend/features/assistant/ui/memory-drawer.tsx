@@ -125,6 +125,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
   }
 
   const handleDelete = async (mem: PersonalMemory) => {
+    if(!window.confirm(uiText("确认删除这条个人记忆？")))return
     try {
       await deletePersonalMemory(csrfToken, mem.id)
       await load()

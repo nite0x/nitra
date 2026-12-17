@@ -1,16 +1,16 @@
-import {useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent} from "react"
-import Markdown from "react-markdown"
-import remarkGfm from "remark-gfm"
+import {AgentIcon} from "@/entities/conversations/agent-icon"
+import {useCallback, useEffect, useMemo, useRef, useState, createContext, useContext, useId} from "react"
+import {ExportedMessageRepository, MessageNotSentError, useAuiState, useExternalStoreRuntime, type ThreadMessage} from "@assistant-ui/react"
+import {ConversationHeader} from "@/shared/ui/conversation-surface"
+import {AssistantMessage, ConversationPanel, MarkdownText, VoiceContext, useCodexDictation} from "@/features/conversations/ui/conversation-panel"
 import {
   AlertCircle,
-  ArrowUp,
   Bell,
   Brain,
   CheckCircle2,
   LoaderCircle,
   MessageSquarePlus,
-  Sparkles,
-  Square,
+  Search, Activity,
   Wrench,
 } from "lucide-react"
 import {uiText} from "@/shared/i18n"
@@ -22,7 +22,7 @@ import {
   fetchProviderModels,
   markAssistantRead,
   sendAssistantMessage,
-  startAssistantNewTopic,
+
   stopAssistantRun,
   subscribeAssistantStream,
   updateAssistantProfile,
@@ -46,10 +46,10 @@ const PROVIDERS: {value: AssistantProvider; label: string}[] = [
 ]
 
 const STARTERS = [
-  "盘点一下所有已注册项目，看看哪些 worktree 有未提交改动",
-  "看看现在有哪些运行中、待审批或失败的对话和任务",
-  "记住我的日常开发偏好：功能分支用 feat/ 前缀，提交前先跑单测",
-]
+  ["项目进度","帮我汇总最近的项目进度",Activity],
+  ["检索历史对话","帮我检索历史对话：",Search],
+  ["记录偏好","请记住我的偏好：",Brain],
+] as const
 
 function parseNitraLink(href: string) {
   if (!href.startsWith("#/")) return null
@@ -123,31 +123,25 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   const [items, setItems] = useState<TimelineItem[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState("")
-  const [draft, setDraft] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [models, setModels] = useState<ProviderModelOption[]>([])
   const [memoryOpen, setMemoryOpen] = useState(false)
   const [memoryRefreshTick, setMemoryRefreshTick] = useState(0)
 
-  const scrollRef = useRef<HTMLDivElement | null>(null)
-  const inputRef = useRef<HTMLTextAreaElement | null>(null)
-  const stickBottomRef = useRef(true)
+  const panel = useRef<HTMLElement>(null)
+  const voice = useCodexDictation(panel)
+  const titleID = useId()
   const prevBusyRef = useRef(false)
-
-  const scrollToBottom = useCallback(() => {
-    const el = scrollRef.current
-    if (!el) return
-    el.scrollTop = el.scrollHeight
-  }, [])
 
   const loadState = useCallback(async () => {
     try {
       const data = await fetchAssistantState(csrfToken)
       setProfile(data.profile)
+      prevBusyRef.current = !!data.live?.busy
       setLive(data.live)
-      setItems(data.items || [])
+      const recent = data.items || []
+      setItems(previous => recent.length ? [...previous.filter(item => item.id < recent[0].id), ...recent] : [])
       setHasMore(!!data.has_more)
       setError("")
       context.onUnreadChange?.(data.profile.unread_count || 0)
@@ -201,13 +195,14 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
         })
         .catch(() => {})
     }
-    inputRef.current?.focus({preventScroll: true})
+    panel.current?.querySelector("textarea")?.focus({preventScroll: true})
   }, [active, csrfToken, unreadCount, context])
 
   // Load model choices for the currently configured provider.
   const currentProvider = profile?.provider || "codex"
   useEffect(() => {
     let cancelled = false
+    setModels([])
     void fetchProviderModels(csrfToken, currentProvider).then(list => {
       if (!cancelled) setModels(list)
     })
@@ -216,32 +211,16 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     }
   }, [csrfToken, currentProvider])
 
-  const scrollSignal = `${items.length}:${live?.stream_text?.length || 0}:${live?.tools?.length || 0}`
-  // Keep viewport pinned to bottom when streaming or receiving new items if user hasn't scrolled up.
-  useEffect(() => {
-    if (scrollSignal && stickBottomRef.current) {
-      scrollToBottom()
-    }
-  }, [scrollSignal, scrollToBottom])
-
-  const handleScroll = () => {
-    const el = scrollRef.current
-    if (!el) return
-    stickBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 96
-  }
-
   const handleLoadEarlier = async () => {
     const first = items[0]
-    if (!first || loadingMore) return
-    setLoadingMore(true)
+    if (!first) return
     try {
       const data = await fetchAssistantTimeline(csrfToken, first.id, 60)
       setItems(prev => [...(data.items || []), ...prev])
       setHasMore(!!data.has_more)
     } catch (err) {
       setError((err as Error).message)
-    } finally {
-      setLoadingMore(false)
+
     }
   }
 
@@ -265,32 +244,50 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     }
   }
 
-  const handleNewTopic = async () => {
-    setError("")
-    try {
-      const res = await startAssistantNewTopic(csrfToken)
-      setItems(prev => [...prev, res.item])
-      stickBottomRef.current = true
-    } catch (err) {
-      setError((err as Error).message)
+  const [pendingTopic,setPendingTopic]=useState(false)
+  const visibleItems=useMemo(()=>{
+    const list:TimelineItem[]=[]
+    let divider:TimelineItem|undefined
+    for(const item of items){
+      if(item.kind==="topic_divider"){divider=item;continue}
+      if(divider && list.length)list.push(divider)
+      divider=undefined
+      list.push(item)
     }
+    return list
+  },[items])
+  const focusEditor=()=>panel.current?.querySelector("textarea")?.focus({preventScroll:true})
+  const handleNewTopic=()=>{
+    if(visibleItems.length)setPendingTopic(true)
+    focusEditor()
   }
+  const updateMemoryCount = useCallback((count:number)=>{
+    setProfile(prev=>prev && prev.memory_count!==count ? {...prev,memory_count:count}:prev)
+  },[])
+  const memoryButton=useRef<HTMLButtonElement>(null)
+  const closeMemory=useCallback(()=>{setMemoryOpen(false);memoryButton.current?.focus({preventScroll:true})},[])
+  useEffect(()=>{
+    if(!memoryOpen || !active)return
+    const handleEscape=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!event.defaultPrevented)closeMemory()}
+    window.addEventListener("keydown",handleEscape)
+    return ()=>window.removeEventListener("keydown",handleEscape)
+  },[memoryOpen,closeMemory,active])
 
-  const handleSend = async (explicitText?: string) => {
-    const text = (explicitText ?? draft).trim()
-    if (!text || submitting || live?.busy) return
+  const handleSend = async (text: string) => {
+    if (!text.trim() || submitting || live?.busy) throw new MessageNotSentError()
     setSubmitting(true)
     setError("")
-    stickBottomRef.current = true
-    if (explicitText === undefined) setDraft("")
     try {
-      const res = await sendAssistantMessage(csrfToken, text)
+      const res = await sendAssistantMessage(csrfToken, text,pendingTopic)
+      setPendingTopic(false)
       setItems(prev => [...prev, res.user_item, res.reply_item])
       setLive(res.live)
-      prevBusyRef.current = true
+      prevBusyRef.current = res.live.busy
+      if (pendingTopic || !res.live.busy) void loadState()
     } catch (err) {
-      if (explicitText === undefined) setDraft(text)
-      setError((err as Error).message || uiText("发送失败"))
+      const reason = (err as Error).message || uiText("发送失败")
+      setError(reason)
+      throw new MessageNotSentError(reason)
     } finally {
       setSubmitting(false)
     }
@@ -301,14 +298,6 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       await stopAssistantRun(csrfToken)
     } catch (err) {
       setError((err as Error).message)
-    }
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault()
-      void handleSend()
     }
   }
 
@@ -333,325 +322,272 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     [context],
   )
 
-  const markdownComponents = useMemo(
-    () => ({
-      a: ({href, children}: {href?: string; children?: React.ReactNode}) => {
-        if (href && parseNitraLink(href)) {
-          return (
-            <button
-              type="button"
-              className="nitra-assistant-deep-link"
-              onClick={() => {
-                openDeepLink(href)
-              }}
-            >
-              {children}
-            </button>
-          )
-        }
-        return (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="nitra-assistant-ext-link">
-            {children}
-          </a>
-        )
-      },
-    }),
-    [openDeepLink],
-  )
-
   const busy = !!live?.busy
-
+  const messageRepository = useMemo(() => ExportedMessageRepository.fromArray(visibleItems.map(item => {
+    const streaming = live?.busy && live.active_item_id === item.id
+    return {
+      id: String(item.id),
+      role: item.kind === "user_message" ? "user" as const : "assistant" as const,
+      content: streaming ? live.stream_text || "" : item.content,
+      createdAt: new Date(item.created_at),
+      metadata: {custom: {item}},
+      ...(streaming ? {status: {type: "running" as const}} : {}),
+    }
+  })), [visibleItems, live])
+  const runtime = useExternalStoreRuntime<ThreadMessage>({
+    adapters: {dictation: voice.adapter},
+    messageRepository,
+    isRunning: busy,
+    isLoading: loading,
+    isSendDisabled: busy || submitting || loading,
+    hasEarlier: hasMore,
+    onLoadEarlier: handleLoadEarlier,
+    onCancel: handleStop,
+    onNew: async message => {
+      const body = message.content.filter(part => part.type === "text").map(part => part.text).join("\n")
+      const quote = message.metadata?.custom?.quote as {text: string} | undefined
+      await handleSend(quote ? `${quote.text.replace(/^/gm, "> ")}\n\n${body}` : body)
+    },
+  })
   return (
     <div className="nitra-assistant-shell" data-memory-open={memoryOpen ? "true" : undefined}>
-      <div className="nitra-assistant-main">
-        <header className="nitra-assistant-header">
-          <div className="nitra-assistant-identity">
-            <img src="/nitra.svg" alt="" width={18} height={18} className="nitra-assistant-logo" />
-            <h1 className="nitra-assistant-title">{uiText("Bot")}</h1>
-            <span className="nitra-assistant-status" data-state={busy ? "running" : live?.status === "failed" ? "failed" : "idle"}>
-              {busy ? (
-                <>
-                  <LoaderCircle size={12} className="nitra-spin" aria-hidden="true" />
-                  <span>{uiText("处理中…")}</span>
-                </>
-              ) : (
-                <span>{uiText("常驻个人助理")}</span>
-              )}
-            </span>
-          </div>
-
-          <div className="nitra-assistant-controls">
-            <div className="nitra-assistant-select-wrap">
-              <NativeSelect
-                value={currentProvider}
-                disabled={busy}
-                onChange={event => void handleProviderChange(event.target.value as AssistantProvider)}
-                aria-label={uiText("Bot 引擎")}
-              >
-                {PROVIDERS.map(p => (
-                  <Option key={p.value} value={p.value}>
-                    {p.label}
-                  </Option>
-                ))}
-              </NativeSelect>
-            </div>
-
-            <div className="nitra-assistant-select-wrap">
-              <NativeSelect
-                value={profile?.model || ""}
-                disabled={busy}
-                onChange={event => void handleModelChange(event.target.value)}
-                aria-label={uiText("模型")}
-              >
-                <Option value="">{uiText("默认模型")}</Option>
-                {models.map(m => (
-                  <Option key={m.model} value={m.model}>
-                    {m.displayName || m.model}
-                  </Option>
-                ))}
-              </NativeSelect>
-            </div>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => void handleNewTopic()}
-              title={uiText("开启新话题分段（保留个人记忆）")}
-            >
-              <MessageSquarePlus size={14} aria-hidden="true" />
-              <span>{uiText("新话题")}</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant={memoryOpen ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setMemoryOpen(v => !v)}
-              aria-pressed={memoryOpen}
-            >
-              <Brain size={14} aria-hidden="true" />
-              <span>{uiText("记忆")}</span>
-              {(profile?.memory_count || 0) > 0 && (
-                <span className="nitra-assistant-count-pill">{profile?.memory_count}</span>
-              )}
-            </Button>
-          </div>
-        </header>
-
-        {error && (
-          <div className="nitra-assistant-banner-error" role="alert">
-            <AlertCircle size={14} aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <div className="nitra-assistant-timeline" ref={scrollRef} onScroll={handleScroll}>
-          <div className="nitra-assistant-timeline-inner">
-            {hasMore && (
-              <div className="nitra-assistant-load-more">
-                <Button type="button" variant="ghost" size="sm" disabled={loadingMore} onClick={() => void handleLoadEarlier()}>
-                  {loadingMore ? uiText("加载中…") : uiText("加载更早记录")}
-                </Button>
-              </div>
-            )}
-
-            {loading ? (
-              <div className="nitra-assistant-empty-muted">{uiText("正在连接 Bot…")}</div>
-            ) : items.length === 0 ? (
-              <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Bot")}>
-                <div className="nitra-assistant-welcome-mark">
-                  <img src="/nitra.svg" alt="" width={36} height={36} />
-                </div>
-                <h2>{uiText("你的常驻个人开发助理")}</h2>
-                <p>
-                  {uiText(
-                    "跨越所有项目、Worktree、对话与任务。你可以随时切换底层引擎，聊到的偏好和目标会自动沉淀到个人记忆中。",
-                  )}
-                </p>
-                <div className="nitra-assistant-starters">
-                  {STARTERS.map(prompt => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      className="nitra-assistant-starter-chip"
-                      onClick={() => void handleSend(prompt)}
-                    >
-                      <Sparkles size={13} aria-hidden="true" />
-                      <span>{uiText(prompt)}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ) : (
-              items.map(item => {
-                if (item.kind === "topic_divider") {
-                  return (
-                    <div key={item.id} className="nitra-assistant-divider">
-                      <span>
-                        {uiText("新话题")} · {formatTime(item.created_at)}
-                      </span>
-                    </div>
-                  )
-                }
-
-                if (item.kind === "user_message") {
-                  return (
-                    <div key={item.id} className="nitra-assistant-row is-user">
-                      <div className="nitra-assistant-user-bubble">
-                        <p>{item.content}</p>
-                        <time className="nitra-assistant-time">{formatTime(item.created_at)}</time>
-                      </div>
-                    </div>
-                  )
-                }
-
-                if (item.kind === "proactive_alert" || item.kind === "briefing") {
-                  return (
-                    <article key={item.id} className="nitra-assistant-event-card">
-                      <div className="nitra-assistant-event-card-head">
-                        <Bell size={14} aria-hidden="true" />
-                        <strong>{item.payload.alert?.title || uiText("工作台简报")}</strong>
-                        <time className="nitra-assistant-time">{formatTime(item.created_at)}</time>
-                      </div>
-                      <div className="nitra-assistant-markdown">
-                        <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                          {item.content}
-                        </Markdown>
-                      </div>
-                    </article>
-                  )
-                }
-
-                // Assistant reply (live streaming or completed)
-                const isStreaming = busy && live?.active_item_id === item.id
-                const displayText = isStreaming ? live?.stream_text || "" : item.content
-                const tools = isStreaming ? live?.tools || [] : item.payload.tools || []
-                const memoryUpdates = isStreaming
-                  ? live?.memory_updates || []
-                  : item.payload.memory_updates || []
-                const itemError = isStreaming ? live?.error : item.payload.error
-
-                return (
-                  <article key={item.id} className="nitra-assistant-row is-assistant">
-                    <div className="nitra-assistant-avatar" aria-hidden="true">
-                      <img src="/nitra.svg" alt="" width={18} height={18} />
-                    </div>
-                    <div className="nitra-assistant-reply-body">
-                      {tools.length > 0 && (
-                        <div className="nitra-assistant-tools">
-                          {tools.map((tool, index) => (
-                            <span
-                              key={tool.id || `${tool.name}-${index}`}
-                              className="nitra-assistant-tool-pill"
-                              data-status={tool.status}
-                            >
-                              {tool.status === "running" ? (
-                                <LoaderCircle size={11} className="nitra-spin" aria-hidden="true" />
-                              ) : tool.status === "failed" ? (
-                                <AlertCircle size={11} aria-hidden="true" />
-                              ) : (
-                                <Wrench size={11} aria-hidden="true" />
-                              )}
-                              <span>{toolDisplayName(tool.name)}</span>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {displayText ? (
-                        <div className="nitra-assistant-markdown">
-                          <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                            {displayText}
-                          </Markdown>
-                        </div>
-                      ) : isStreaming ? (
-                        <div className="nitra-assistant-thinking">
-                          <LoaderCircle size={14} className="nitra-spin" aria-hidden="true" />
-                          <span>{uiText("正在思考并检查工作台状态…")}</span>
-                        </div>
-                      ) : null}
-
-                      {itemError && (
-                        <div className="nitra-assistant-inline-error" role="alert">
-                          <AlertCircle size={13} aria-hidden="true" />
-                          <span>{itemError}</span>
-                        </div>
-                      )}
-
-                      <div className="nitra-assistant-reply-foot">
-                        {memoryUpdates.length > 0 && (
-                          <button
-                            type="button"
-                            className="nitra-assistant-memory-pill"
-                            onClick={() => setMemoryOpen(true)}
-                          >
-                            <CheckCircle2 size={12} aria-hidden="true" />
-                            <span>
-                              {uiText("已自动更新 {0} 条个人记忆", memoryUpdates.length)}：
-                              {memoryUpdates.map(u => u.title).join("、")}
-                            </span>
-                          </button>
-                        )}
-                        <span className="nitra-assistant-meta-stamp">
-                          {item.payload.provider || currentProvider}
-                          {item.payload.model ? ` · ${item.payload.model}` : ""}
-                          {" · "}
-                          {formatTime(item.created_at)}
-                        </span>
-                      </div>
-                    </div>
-                  </article>
-                )
-              })
-            )}
-          </div>
-        </div>
-
-        <footer className="nitra-assistant-composer-wrap">
-          <div className="nitra-assistant-composer">
-            <textarea
-              ref={inputRef}
-              value={draft}
-              onChange={event => setDraft(event.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={2}
-              placeholder={uiText("向 Bot 询问项目进度、检索历史对话，或交代你的偏好与目标…")}
-              aria-label={uiText("发送给 Bot 的消息")}
-            />
-            <div className="nitra-assistant-composer-bar">
-              <span className="nitra-assistant-composer-hint">
-                {uiText("Enter 发送 · Shift+Enter 换行 · 跨项目记忆自动维护")}
-              </span>
-              {busy ? (
-                <Button type="button" variant="destructive" size="sm" onClick={() => void handleStop()}>
-                  <Square size={12} aria-hidden="true" />
-                  <span>{uiText("停止")}</span>
-                </Button>
-              ) : (
+      <BotContext.Provider value={{live, currentProvider, openDeepLink, openMemory: () => setMemoryOpen(true)}}>
+        <VoiceContext.Provider value={voice}>
+          <ConversationPanel
+            panelRef={panel}
+            runtime={runtime}
+            header={<ConversationHeader titleID={titleID} title={<span className="nitra-assistant-identity">
+              <img src="/nitra.svg" alt="" width={16} height={16} />
+              {uiText("Bot")}
+            </span>} actions={
+              <div className="nitra-assistant-controls">
                 <Button
                   type="button"
+                  variant="ghost"
                   size="sm"
-                  disabled={submitting || !draft.trim()}
-                  onClick={() => void handleSend()}
+                  disabled={loading || busy || submitting}
+                  onClick={handleNewTopic}
+                  title={uiText("开启新话题分段（保留个人记忆）")}
                 >
-                  <ArrowUp size={14} aria-hidden="true" />
-                  <span>{uiText("发送")}</span>
+                  <MessageSquarePlus size={14} aria-hidden="true" />
+                  <span>{uiText("新话题")}</span>
                 </Button>
-              )}
-            </div>
-          </div>
-        </footer>
-      </div>
+
+                <Button
+                  type="button"
+                  ref={memoryButton}
+                  variant={memoryOpen ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => setMemoryOpen(v => !v)}
+                  aria-pressed={memoryOpen}
+                >
+                  <Brain size={14} aria-hidden="true" />
+                  <span>{uiText("记忆")}</span>
+                  {(profile?.memory_count || 0) > 0 && (
+                    <span className="nitra-assistant-count-pill">{profile?.memory_count}</span>
+                  )}
+                </Button>
+              </div>
+            } />}
+            beforeThread={error && (
+              <div className="nitra-assistant-banner-error" role="alert">
+                <AlertCircle size={14} aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+            composerRunning={busy || submitting}
+            composerInput={{
+              placeholder: uiText("向 Bot 询问项目进度、检索历史对话，或交代你的偏好与目标…"),
+              "aria-label": uiText("发送给 Bot 的消息"),
+            }}
+            thread={{
+              autoFocus: active,
+              dockComposer: loading || !!visibleItems.length,
+              composerStatus:pendingTopic && <div className="topic-pending">{uiText("下一条消息将开启新话题")} <Button size="sm" variant="ghost" disabled={submitting} onClick={()=>{setPendingTopic(false);focusEditor()}}>{uiText("取消")}</Button></div>,
+              components: {AssistantMessage: BotMessage, Text: BotText},
+              composerLeadingControls: <>
+                <div className="nitra-assistant-select-wrap">
+                  <span hidden>{PROVIDERS.map(p=><span key={p.value} data-icon-for={p.value}><AgentIcon agent={p.value} decorative/></span>)}</span><AgentIcon agent={currentProvider} decorative/><NativeSelect
+                    data-agent-picker="" value={currentProvider}
+                    disabled={busy || submitting || loading}
+                    onChange={event => void handleProviderChange(event.target.value as AssistantProvider)}
+                    aria-label={uiText("Bot 引擎")}
+                  >
+                    {PROVIDERS.map(p => (
+                      <Option key={p.value} value={p.value}>
+                        {p.label}
+                      </Option>
+                    ))}
+                  </NativeSelect>
+                </div>
+
+                <div className="nitra-assistant-select-wrap">
+                  <NativeSelect
+                    value={profile?.model || ""}
+                    disabled={busy || submitting || loading}
+                    onChange={event => void handleModelChange(event.target.value)}
+                    aria-label={uiText("模型")}
+                  >
+                    <Option value="">{uiText("默认模型")}</Option>
+                    {models.map(m => (
+                      <Option key={m.model} value={m.model}>
+                        {m.displayName || m.model}
+                      </Option>
+                    ))}
+                  </NativeSelect>
+                </div>
+              </>,
+              emptyState: (
+                loading ? <span aria-busy="true" /> : <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Bot")}>
+                  <div className="nitra-assistant-starters">
+                    {STARTERS.map(([label,prompt,Icon])=><button key={label} type="button" disabled={busy||submitting}
+                      onClick={()=>{
+                        const composer=runtime.thread.composer
+                        if(!composer.getState().text)composer.setText(uiText(prompt))
+                        focusEditor()
+                      }}><Icon size={14}/>{uiText(label)}</button>)}
+                  </div>
+                  <div className="nitra-assistant-welcome-mark"><img src="/nitra.svg" alt="" width={24} height={24}/>Nitra Bot</div>
+                  <h2>{uiText("今天想了解什么？")}</h2>
+                </section>
+              ),
+            }}
+          />
+        </VoiceContext.Provider>
+      </BotContext.Provider>
 
       <MemoryDrawer
         open={memoryOpen}
         csrfToken={csrfToken}
         refreshTick={memoryRefreshTick}
-        onClose={() => setMemoryOpen(false)}
-        onChanged={count => setProfile(prev => (prev ? {...prev, memory_count: count} : prev))}
+        onClose={closeMemory}
+        onChanged={updateMemoryCount}
       />
     </div>
+  )
+}
+
+const BotContext = createContext<{
+  live: AssistantLiveState | null
+  currentProvider: AssistantProvider
+  openDeepLink: (href: string) => boolean
+  openMemory: () => void
+} | null>(null)
+
+function BotLink({href, children}: {href?: string; children?: React.ReactNode}) {
+  const bot = useContext(BotContext)
+  if (href && parseNitraLink(href)) {
+    return <button type="button" className="nitra-assistant-deep-link" onClick={() => bot?.openDeepLink(href)}>
+      {children}
+    </button>
+  }
+  return <a href={href} target="_blank" rel="noopener noreferrer" className="nitra-assistant-ext-link">{children}</a>
+}
+
+function BotText() {
+  return <MarkdownText components={{a: BotLink}} />
+}
+
+function BotMessage() {
+  const bot = useContext(BotContext)
+  const item = useAuiState(state => state.message.metadata.custom.item as TimelineItem)
+  if (!bot) return null
+  if (!item) return <AssistantMessage />
+  const {live, currentProvider, openMemory} = bot
+  const busy = !!live?.busy
+  if (item.kind === "topic_divider") {
+    return (
+      <div className="nitra-assistant-divider">
+        <span>
+          {uiText("新话题")} · {formatTime(item.created_at)}
+        </span>
+      </div>
+    )
+  }
+
+  if (item.kind === "proactive_alert" || item.kind === "briefing") {
+    return (
+      <article className="nitra-assistant-event-card">
+        <div className="nitra-assistant-event-card-head">
+          <Bell size={14} aria-hidden="true" />
+          <strong>{item.payload.alert?.title || uiText("工作台简报")}</strong>
+          <time className="nitra-assistant-time">{formatTime(item.created_at)}</time>
+        </div>
+        <AssistantMessage />
+      </article>
+    )
+  }
+
+  // Assistant reply (live streaming or completed)
+  const isStreaming = busy && live?.active_item_id === item.id
+  const displayText = isStreaming ? live?.stream_text : item.content
+  const tools = isStreaming ? live?.tools || [] : item.payload.tools || []
+  const memoryUpdates = isStreaming
+    ? live?.memory_updates || []
+    : item.payload.memory_updates || []
+  const itemError = isStreaming ? live?.error : item.payload.error
+
+  return (
+    <article>
+      <div className="nitra-assistant-reply-body">
+        {tools.length > 0 && (
+          <div className="nitra-assistant-tools">
+            {tools.map((tool, index) => (
+              <span
+                key={tool.id || `${tool.name}-${index}`}
+                className="nitra-assistant-tool-pill"
+                data-status={tool.status}
+              >
+                {tool.status === "running" ? (
+                  <LoaderCircle size={11} className="nitra-spin" aria-hidden="true" />
+                ) : tool.status === "failed" ? (
+                  <AlertCircle size={11} aria-hidden="true" />
+                ) : (
+                  <Wrench size={11} aria-hidden="true" />
+                )}
+                <span>{toolDisplayName(tool.name)}</span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <AssistantMessage />
+        {!displayText && isStreaming ? (
+          <div className="nitra-assistant-thinking">
+            <LoaderCircle size={14} className="nitra-spin" aria-hidden="true" />
+            <span>{uiText("正在思考并检查工作台状态…")}</span>
+          </div>
+        ) : null}
+
+        {itemError && (
+          <div className="nitra-assistant-inline-error" role="alert">
+            <AlertCircle size={13} aria-hidden="true" />
+            <span>{itemError}</span>
+          </div>
+        )}
+
+        <div className="nitra-assistant-reply-foot">
+          {memoryUpdates.length > 0 && (
+            <button
+              type="button"
+              className="nitra-assistant-memory-pill"
+              onClick={() => openMemory()}
+            >
+              <CheckCircle2 size={12} aria-hidden="true" />
+              <span>
+                {uiText("已自动更新 {0} 条个人记忆", memoryUpdates.length)}：
+                {memoryUpdates.map(u => u.title).join("、")}
+              </span>
+            </button>
+          )}
+          <span className="nitra-assistant-meta-stamp">
+            {item.payload.provider || currentProvider}
+            {item.payload.model ? ` · ${item.payload.model}` : ""}
+            {" · "}
+            {formatTime(item.created_at)}
+          </span>
+        </div>
+      </div>
+    </article>
   )
 }

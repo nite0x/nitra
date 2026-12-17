@@ -20,7 +20,7 @@ export type ProjectDetailView = {
   conversations: ProjectConversations; directory?: string; readOnly?: boolean; selectedDirectory?: string; missingExpanded?: boolean
 }
 
-export function ProjectDetail({project, tool, view}: {project: Project; tool: ProjectOpenTool; view: ProjectDetailView}) {
+export function ProjectDetail({project, tool, view,environment}: {environment?:string;project: Project; tool: ProjectOpenTool; view: ProjectDetailView}) {
   const {filter, sort, cards, conversations, directory, readOnly = false} = view
   const sessions = conversations.sessions.filter(session => !session.archived).sort((a, b) => sessionTimestamp(b) - sessionTimestamp(a))
   const sessionsByPath = new Map<string, Session[]>()
@@ -78,7 +78,7 @@ export function ProjectDetail({project, tool, view}: {project: Project; tool: Pr
       <div className="project-detail-identity">
         <a href="#/projects" className="resource-breadcrumb-link" data-action="project-list" data-detail-focus="project-list" aria-label={uiText("返回项目列表")}>{uiText("项目")}</a>
         <ChevronRight className="project-breadcrumb-sep" aria-hidden="true" />
-        <ResourceIcon kind="project" id={project.id} name={project.name} environment="" editable />
+        <ResourceIcon kind="project" id={project.id} name={project.name} environment={environment} size={40} editable />
         <h2 tabIndex={-1} data-detail-focus="project-title" title={project.name}>{project.name}</h2>
         <ResourceSwitcherTrigger kind="project" />
       </div>

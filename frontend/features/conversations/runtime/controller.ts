@@ -1,3 +1,4 @@
+import {redactExecution} from "@/entities/conversations/execution"
 import type {CreateSessionInput} from "@/api/contracts"
 import type {ChatOptions, SessionTarget, Snapshot} from "./contracts"
 import {uiText} from "@/shared/i18n"
@@ -22,6 +23,8 @@ export const conversationKey = (options: ChatOptions, session: string | null = o
     : [options.environment, "draft", options.target?.yolu_assistant ? "yolu-assistant" : "", draftTarget?.project_id || "", draftTarget?.cwd || "", ...(options.draftId ? [options.draftId] : [])]);
 };
 export class ChatController {
+  readonly pendingReviews = new Set<string>()
+  readonly executionExpansion = new Map<string, boolean>()
   reading: DraftRecord['reading'] = {top: 0, bottom: true, anchor: "", offset: 0};
   opening = true;
   latestMessage = () => latestEntryFingerprint(mergeEntries(this.snapshot.entries, this.snapshot.chat.entries));
@@ -31,8 +34,14 @@ export class ChatController {
   // Pending answers stay separate from the message draft, including on reopen.
   questionDrafts = new Map<string, Record<string, QuestionDraft>>();
   private resolvedQuestions = new Set<string>();
-  question = () => this.snapshot.chat.approvals.find(a => a.kind === "questions" && a.questions?.length)
-    || pendingAsyncQuestion(mergeEntries(this.snapshot.entries, this.snapshot.chat.entries), this.resolvedQuestions);
+  question = () => {
+    const {chat,entries,session} = this.snapshot;
+    if (session?.archived || !["idle","running","waiting","completed"].includes(chat.status)) return;
+    const blocking = chat.busy && chat.approvals.find(a => a.kind === "questions" && a.questions?.length);
+    if (blocking) return blocking;
+    const pending = pendingAsyncQuestion(mergeEntries(entries, chat.entries), this.resolvedQuestions);
+    if (!chat.id && !chat.busy || chat.turn_id === pending?.turn_id) return pending;
+  };
   setQuestionDraft = (key: string, draft: Record<string, QuestionDraft>) => {
     this.questionDrafts.set(key, draft); this.update({}); this.draftChanged();
   };
@@ -47,7 +56,6 @@ export class ChatController {
   private streamAbort?: AbortController;
   private streamRun?: string;
   private polling = false;
-  private connectionFailure?: string;
   private historyLoader: ReturnType<typeof createHistoryLoader>;
   private generation = 0;
   private handoffID?: string;
@@ -82,12 +90,14 @@ export class ChatController {
   private sessionRevision = 0;
   private echoes = new Map<string, {entry: Entry; known: Set<string>; turn?: string; steering: boolean}>();
   private visible = () => typeof document === 'undefined' || !document.hidden && !this.options.pane?.host.hidden && !document.documentElement?.hasAttribute('data-workspace-inactive');
+  private retryOptions = false;
+  private offline = () => this.connectionFailed(uiText("连接中断，状态待确认"));
   private visibilityChanged = () => {
     if (!this.connected) return;
     this.streamAbort?.abort(); this.streamAbort = undefined; this.streamRun = undefined; this.historyRetryAt = 0; this.historyPollAt = 0;
     if (this.snapshot.terminal) this.update({terminal: {...this.snapshot.terminal, connected: false}});
     if (this.visible()) {
-      if (!this.options.readOnly && !this.snapshot.session) void this.loadOptions();
+      if (!this.options.readOnly && (!this.snapshot.session || this.retryOptions)) void this.loadOptions();
       if (this.options.readOnly) void this.history(false, true).then(() => this.watchHistory());
       else void Promise.all([this.history(false, true), this.poll()]);
     }
@@ -262,6 +272,8 @@ export class ChatController {
     };
     if (this.options.persistDraft && !this.options.readOnly && typeof window !== "undefined") window.addEventListener("pagehide", this.pageHide);
     if (typeof document !== 'undefined') document.addEventListener?.("visibilitychange", this.visibilityChanged);
+    if (typeof window !== "undefined") window.addEventListener("online",this.visibilityChanged);
+    if (typeof window !== "undefined") window.addEventListener("offline",this.offline);
     if (typeof window !== 'undefined') (this.options.pane?.host || window).addEventListener('workhub:page-visibility', this.visibilityChanged);
     if (typeof window !== 'undefined') window.addEventListener('workhub:conversation-defaults', this.defaultsChanged);
     if (this.options.readOnly) {
@@ -286,6 +298,8 @@ export class ChatController {
     if (typeof window !== 'undefined') (this.options.pane?.host || window).removeEventListener('workhub:page-visibility', this.visibilityChanged);
     if (typeof window !== 'undefined') window.removeEventListener('workhub:conversation-defaults', this.defaultsChanged);
     if (typeof document !== "undefined") document.removeEventListener?.("visibilitychange", this.visibilityChanged);
+    if (typeof window !== "undefined") window.removeEventListener("online",this.visibilityChanged);
+    if (typeof window !== "undefined") window.removeEventListener("offline",this.offline);
     this.connected = false; this.generation++; clearInterval(this.timer);
     this.readAbort?.abort(); this.streamAbort?.abort(); this.streamAbort = undefined; this.streamRun = undefined;
     this.polling = false; this.historyLoader.reset(); this.update({loading: false});
@@ -351,7 +365,7 @@ export class ChatController {
     // Trust that transition only if the poll still describes the state it observed.
     if (previous.busy && !chat.id && !previous.external && !chat.external &&
       !(chat.status === "idle" && !chat.busy && polledFrom === previous)) return;
-    if (chat.id === previous.id && (chat.revision || 0) < (previous.revision || 0)) return;
+    if (chat.id === previous.id && chat.status !== "unknown" && (chat.revision || 0) < (previous.revision || 0)) return;
     const supplement = this.supplement;
     if (supplement && chat.accepted_inputs?.includes(supplement.id)) {
       this.settleAttachments(supplement.attachments);
@@ -383,7 +397,9 @@ export class ChatController {
       this.submitted = undefined;
     }
     if (!chat.busy) {
-      chat = {...chat, entries: chat.entries.map(e => e.status === "inProgress" ? {...e, status: chat.status === "completed" ? "completed" : "interrupted"} : e)};
+      const status = chat.status === "unknown" || chat.status === "completed" ? chat.status : "interrupted";
+      chat = {...chat, entries: chat.entries.map(e => e.status === "inProgress" || e.status === "running"
+        ? {...e, status, ...(e.step && {step: {...e.step, status}})} : e)};
       this.update({entries: mergeEntries(this.snapshot.entries, chat.entries), chat});
     } else this.update({chat});
     if (this.snapshot.session && this.activitySnapshot !== this.snapshot.chat) {
@@ -404,20 +420,18 @@ export class ChatController {
         this.connectionRecovered();
         this.apply(chat, observed);
       }
-    } catch (error) { if (generation === this.generation && !this.readAbort?.signal.aborted) this.connectionFailed(uiText("状态读取失败：") + (error as Error).message); }
+    } catch (error) { if (generation === this.generation && !this.readAbort?.signal.aborted) this.connectionFailed(uiText("连接中断，状态待确认") + " · " + redactExecution((error as Error).message)); }
     finally { if (generation === this.generation) this.polling = false; }
   }
   private connectionFailed(message: string) {
-    const previous = this.connectionFailure;
-    this.connectionFailure = message;
-    if (!this.snapshot.error || this.snapshot.error === previous) this.update({error: message});
+    const {error,connectionFailure} = this.snapshot;
+    this.update({connectionFailure:message, error:!error || error === connectionFailure ? message : error});
   }
   private connectionRecovered() {
-    const previous = this.connectionFailure;
-    this.connectionFailure = undefined;
+    const {error,connectionFailure} = this.snapshot;
     // A successful metadata read owns only transport errors. Failed sends,
     // approvals and other operation errors keep their separate recovery path.
-    if (previous && this.snapshot.error === previous) this.update({error: ""});
+    if (connectionFailure) this.update({connectionFailure:undefined, error:error === connectionFailure ? "" : error});
   }
   private async watch(id: string) {
     if (this.streamRun === id || !this.visible()) return;
@@ -427,7 +441,10 @@ export class ChatController {
     try {
       const response = await this.options.stream(`${this.base()}/chat/events?run=${encodeURIComponent(id)}`, abort.signal);
       await readSnapshots(response, chat => { if (generation === this.generation && !abort.signal.aborted) { this.connectionRecovered(); this.apply(chat); } });
-    } catch { if (!abort.signal.aborted && generation === this.generation) this.connectionFailed(uiText("实时连接暂时断开，将自动重连，不会重复发送消息。")); }
+    } catch {
+      // Proxies can reject SSE while authenticated polling is healthy.
+      // Offline events and failed polls own the connection state.
+    }
     finally { if (this.streamAbort === abort) this.streamRun = undefined; }
   }
   nativeCommand(text:string) {
@@ -564,9 +581,16 @@ export class ChatController {
     this.agyDetailsRequested = true;
     return this.loadOptions();
   };
+  private optionsFailed(error: unknown) {
+    if (error instanceof TypeError) {
+      this.retryOptions = true;
+      this.connectionFailed(uiText("连接中断，状态待确认"));
+    } else this.update({error:redactExecution((error as Error).message)});
+  }
   loadOptions = async () => {
     if(this.snapshot.optionsLoading) return;
     this.defaultsRefreshPending = false;
+    this.retryOptions = false;
     this.update({optionsLoading:true});
     if (!this.snapshot.session && !this.defaultAgentLoaded && !this.providerChosen && !this.options.readOnly && !this.isNitraAssistant()) {
       this.defaultAgentLoaded = true;
@@ -581,7 +605,7 @@ export class ChatController {
     const provider = normalizeProvider(this.snapshot.session?.provider || this.snapshot.provider);
     if (isCloudSession(this.snapshot.session)) {
       try { this.update({context:await this.options.request<ChatContext>(this.base()+"/context")}); }
-      catch (error) { this.update({error:(error as Error).message}); }
+      catch (error) { this.optionsFailed(error); }
       finally { this.update({optionsLoading:false}); }
       return;
     }
@@ -591,9 +615,10 @@ export class ChatController {
       if (normalizeProvider(this.snapshot.session?.provider || this.snapshot.provider) !== provider) return;
       // A retained draft can keep using its acknowledged provider options while
       // they refresh. A different provider still waits for its first catalog.
+      if (!this.snapshot.session) this.connectionRecovered();
       this.optionsReadyFor = provider;
       this.update({composer:"composer" in catalog ? catalog.composer : undefined,models:catalog.models||[],modes:catalog.modes||[],defaults:("defaults" in catalog ? catalog.defaults : undefined)||{},capabilities:("capabilities" in catalog && catalog.capabilities) ? catalog.capabilities : defaultCapabilities(provider),context});
-    } catch(error){if (normalizeProvider(this.snapshot.session?.provider || this.snapshot.provider) === provider) this.update({error:(error as Error).message});}
+    } catch(error){if (normalizeProvider(this.snapshot.session?.provider || this.snapshot.provider) === provider) this.optionsFailed(error);}
     finally{
       const refresh = this.defaultsRefreshPending;
       this.defaultsRefreshPending = false;
@@ -630,42 +655,56 @@ export class ChatController {
     catch (error) { this.update({error: (error as Error).message}); }
     finally { this.update({submitting: false}); }
   };
+  private async reconcileAction(error: unknown, runID?: string) {
+    if (this.snapshot.chat.id !== runID) return
+    const status = (error as {status?: number}).status
+    if (status === 409 || !status || status >= 500) await this.poll()
+    if (this.snapshot.chat.id !== runID) return
+    this.update({error: status === 409 ? uiText("该请求已处理或已过期，已刷新状态。") : redactExecution((error as Error).message)})
+  }
   stop = async () => {
-    if (this.snapshot.chat.external) return;
+    if (this.snapshot.chat.external || this.snapshot.connectionFailure) return;
     if (this.options.readOnly) return;
     const {chat, stopping} = this.snapshot;
-    if (!chat.busy || !chat.id || stopping) return;
+    if (!chat.busy || !chat.id || stopping || chat.status === "stopping") return;
     this.update({stopping: true, error: ""});
     try { this.apply(await this.options.request<ChatState>(`${this.base()}/chat/stop`, {method: "POST", body: JSON.stringify({run_id: chat.id})})); }
-    catch (error) { this.update({error: (error as Error).message}); }
+    catch (error) { await this.reconcileAction(error, chat.id); }
     finally { this.update({stopping: false}); }
   };
   openApprovalURL = async (approval: Approval) => {
     if (this.options.readOnly) return;
     const {chat, stopping} = this.snapshot;
-    if (this.openingApproval || stopping || !chat.busy || chat.status === "stopping") return;
+    if (this.snapshot.connectionFailure || approval.redacted || this.openingApproval || stopping || !chat.busy || chat.status === "stopping") return;
     this.openingApproval = true;
     this.update({error: ""});
     try { await this.options.request(`${this.base()}/chat/approval/open`, {method: "POST", body: JSON.stringify({run_id: chat.id, approval_id: approval.id})}); }
-    catch (error) { this.update({error: (error as Error).message}); }
+    catch (error) { await this.reconcileAction(error, chat.id); }
     finally { this.openingApproval = false; }
   };
   answer = async (approval: Approval, decision: string, answers: Record<string, string[]>, content?: Record<string, unknown>) => {
-    if (this.options.readOnly) return;
+    if (this.options.readOnly || this.snapshot.stopping || this.snapshot.chat.status === "stopping" || approval.redacted && (decision.startsWith("amendment-") || approval.choices?.some(c => c.id === decision && c.accepts) || decision === "accept")) return;
     const asyncQuestion = approval.delivery === "async";
+    if (this.snapshot.connectionFailure || this.snapshot.session?.archived) return;
+    if (asyncQuestion) {
+      const current = this.question();
+      if (current?.delivery !== "async" || current.id !== approval.id || current.turn_id !== approval.turn_id ||
+          current.question_status === "pending" || this.snapshot.chat.blocked || this.snapshot.chat.external && this.snapshot.chat.busy) return;
+    }
     if (this.snapshot.answering || this.snapshot.submitting || !asyncQuestion && !this.snapshot.chat.busy) return;
     this.update({answering: approval.id, error: ""});
+    const runID = this.snapshot.chat.id;
     try {
-      const runID = this.snapshot.chat.id;
       const chat = await this.options.request<ChatState>(this.base() + (asyncQuestion ? "/chat/question" : "/chat/approval"), {method: "POST", body: JSON.stringify(asyncQuestion
-        ? {item_id: approval.id, turn_id: approval.turn_id, decision, answers}
+        ? {run_id: this.snapshot.chat.turn_id === approval.turn_id ? runID : undefined, item_id: approval.id, turn_id: approval.turn_id, decision, answers}
         : {run_id: runID, approval_id: approval.id, decision, answers, ...(content === undefined ? {} : {content})})});
       if (asyncQuestion) this.resolvedQuestions.add(JSON.stringify([approval.turn_id, approval.id]));
       this.questionDrafts.delete(questionDraftKey(approval, runID));
-      this.apply(chat); this.draftChanged();
+      if (this.snapshot.chat.id === runID || this.snapshot.chat.id === chat.id) this.apply(chat);
+      this.draftChanged();
       if (asyncQuestion) { this.persist(); void this.history(); }
     }
-    catch (error) { this.update({error: (error as Error).message}); }
+    catch (error) { await this.reconcileAction(error, runID); }
     finally { this.update({answering: null}); }
   };
 }

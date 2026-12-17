@@ -47,6 +47,12 @@ func TestOpenWorkspaceFileUsesSelectedScopeAndAction(t *testing.T) {
 	}
 
 	outside := filepath.Join(root, "README.md")
+	for _, action := range []string{"open", "reveal"} {
+		input := map[string]string{"session": "files", "path": tree.Path, "file": outside, "action": action}
+		if code, body := call(t, a, "POST", "/api/files/open", input); code != http.StatusOK || launches[len(launches)-1] != (launch{outside, action == "reveal"}) {
+			t.Fatalf("external file: %d %s %+v", code, body, launches)
+		}
+	}
 	if err := os.Symlink(outside, filepath.Join(tree.Path, "outside")); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +60,7 @@ func TestOpenWorkspaceFileUsesSelectedScopeAndAction(t *testing.T) {
 		{"project": id, "path": root, "file": file, "action": "open"},
 		{"project": id, "path": tree.Path, "file": ".git", "action": "reveal"},
 		{"project": id, "path": tree.Path, "file": "outside", "action": "open"},
-		{"session": "files", "path": tree.Path, "file": outside, "action": "open"},
+		{"project": id, "path": tree.Path, "file": outside, "action": "open"},
 		{"session": "files", "path": root, "file": "README.md", "action": "reveal"},
 		{"session": "files", "path": tree.Path, "file": file, "action": "other"},
 	} {
@@ -62,7 +68,7 @@ func TestOpenWorkspaceFileUsesSelectedScopeAndAction(t *testing.T) {
 			t.Fatalf("invalid scope/action accepted: %v: %d %s", input, code, body)
 		}
 	}
-	if len(launches) != 2 {
+	if len(launches) != 4 {
 		t.Fatalf("unexpected launches: %+v", launches)
 	}
 }

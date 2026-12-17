@@ -220,3 +220,55 @@ func TestAsyncQuestionsRestoreFromOlderHistoryPage(t *testing.T) {
 		t.Fatal("accepted an unknown question")
 	}
 }
+
+func TestRunQuestionRejectsInactiveSourceAfterRestart(t *testing.T) {
+	for _, status := range []string{"unknown", "interrupted", "canceled", "stopped", "failed", "errored", "completed"} {
+		t.Run(status, func(t *testing.T) {
+			a, _, c, endpoint := chatFixture(t)
+			startFakeChat(t, a, endpoint)
+			s := emitAsyncQuestion(t, a, c)
+			r := a.ChatFor("session")
+			c.event("turn/completed", map[string]any{"turn": map[string]any{"id": "turn", "status": status}})
+			awaitChat(t, a, func(s ChatState) bool { return !s.Busy })
+			<-r.finished
+			asyncHistory(a, c.cwd, false)
+			fresh := &App{Service: New(a.Execution), Projects: a.Projects, token: a.token}
+			defer fresh.Service.Close()
+			fresh.openLive = a.openLive
+			asyncHistory(fresh, c.cwd, false)
+			submit := func(service *App, run string, want int) {
+				t.Helper()
+				body := asyncAnswer()
+				body["decision"] = "decline"
+				if run != "" {
+					body["run_id"] = run
+				}
+				if code, _ := call(t, service, "POST", endpoint+"/question", body); code != want {
+					t.Errorf("restarted=%t run precondition=%t status %d, want %d", service == fresh, run != "", code, want)
+				}
+			}
+			if status == "completed" {
+				submit(fresh, "", 200)
+				return
+			}
+			for _, service := range []*App{a, fresh} {
+				submit(service, s.ID, 409)
+				submit(service, "", 409)
+			}
+			var n int
+			if err := a.Execution.Store.DB.QueryRow("SELECT count(*) FROM conversation_async_answers").Scan(&n); err != nil || n != 0 {
+				t.Fatal("inactive turn had a durable answer", n, err)
+			}
+		})
+	}
+}
+
+func TestRunQuestionAllowsNativeHistoryWithoutLocalReceipt(t *testing.T) {
+	a, _, c, endpoint := chatFixture(t)
+	asyncHistory(a, c.cwd, false)
+	body := asyncAnswer()
+	body["decision"] = "decline"
+	if code, raw := call(t, a, "POST", endpoint+"/question", body); code != 200 {
+		t.Fatalf("native question: %d %s", code, raw)
+	}
+}

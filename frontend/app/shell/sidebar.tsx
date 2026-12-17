@@ -1,6 +1,6 @@
 import {ListTodo, FolderGit2, MessagesSquare} from "lucide-react"
 import {renderToStaticMarkup} from "react-dom/server"
-import {setupResourceIcons} from "@/shared/ui/resource-icons"
+import {setupResourceIcons} from "@/shared/ui/project-icon-picker"
 import {mountCodexUsage} from "@/features/conversations/usage/codex-usage"
 
 export function mountWorkspaceSidebar() {

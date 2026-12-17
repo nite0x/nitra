@@ -277,9 +277,7 @@ html[data-workspace-conversation] .ui-narrow-list{display:none!important}
 .session-collection-heading > .session-collection-toggle { width: auto; padding-inline-end: 6px; }
 .session-collection-heading > :is([data-project-reorder], [data-project-drag]) { cursor: grab; touch-action: none; user-select: none; }
 .session-collection-heading > :is([data-project-reorder], [data-project-drag]):active { cursor: grabbing; }
-.session-collection-toggle .shortcut-badge, .session-collection-toggle .session-collection-fallback-icon { width: 16px; height: 16px; flex: none; }
-.session-collection-toggle .shortcut-badge[data-icon="folder"][data-tone="neutral"] { color: var(--muted-foreground); }
-.session-collection-toggle .shortcut-badge svg { width: 15px; height: 15px; color: inherit; }
+.session-collection-toggle .session-collection-fallback-icon { width: 16px; height: 16px; flex: none; }
 .session-collection-actions {
   display: flex; align-items: center; justify-content: flex-end;
   margin-inline-end: var(--session-row-action-inset);
@@ -295,7 +293,7 @@ html[data-workspace-conversation] .ui-narrow-list{display:none!important}
 .session-browser-group[data-project-drop="before"]::after { inset-block-start: -2px; }
 .session-browser-group[data-project-drop="after"]::after { inset-block-end: -2px; }
 [data-hide-project-counts] .session-collection-count,
-[data-hide-project-icons] .session-collection-toggle > :is(.shortcut-badge, .session-collection-fallback-icon) { display: none; }
+[data-hide-project-icons] .session-collection-toggle > :is(.project-icon, .session-collection-fallback-icon) { display: none; }
 @media (hover: hover) {
   .session-collection-heading { position: relative; }
   .session-collection-heading > .session-collection-toggle {

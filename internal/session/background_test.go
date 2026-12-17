@@ -55,6 +55,10 @@ func TestBackgroundLiveCodexOnly(t *testing.T) {
 	if len(launches) != 1 || launches[0].PID != 123 || launches[0].Session != "one" || run.snapshot().BackgroundID != "track" {
 		t.Fatal(launches)
 	}
+	row, err := a.overview(t.Context(), run, false, false)
+	if err != nil || row.BackgroundID != "track" {
+		t.Fatalf("missing verified service in overview: %+v %v", row, err)
+	}
 }
 
 func TestBackgroundACPPartialCompletion(t *testing.T) {

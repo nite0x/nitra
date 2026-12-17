@@ -71,6 +71,8 @@ type RunCommandRequest struct {
 }
 
 type RunReviewRequest struct {
+	Kind    string `json:"kind,omitempty"`
+	TurnID  string `json:"turn_id,omitempty"`
 	Session string `json:"session" ts:"required"`
 	ID      string `json:"id" ts:"required"`
 }

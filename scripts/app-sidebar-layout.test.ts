@@ -25,10 +25,10 @@ test("invalid geometry is discarded and stored layouts contain no transient popo
   assert.deepEqual(readSidebarLayout(storage({[SIDEBAR_STORAGE_KEY]:JSON.stringify({mode:"floating",dockedWidth:900,toolbarPosition:{x:-100,y:500},conversationPopoverOpen:true})})),{mode:"floating",dockedWidth:360,toolbarPosition:{x:-100,y:500}})
   assert.equal(readSidebarLayout(storage({[SIDEBAR_STORAGE_KEY]:'invalid'})).mode,"docked")
 })
-test("toolbar stays in resized windows and clears macOS window controls", () => {
-  assert.deepEqual(fitToolbar({x:900,y:-20},{width:520,height:700},440,false),{x:460,y:8})
-  assert.deepEqual(fitToolbar({x:-50,y:-20},{width:520,height:700},440,true),{x:8,y:44})
-  assert.deepEqual(fitToolbar({x:400,y:900},{width:520,height:700},440,true),{x:400,y:252})
+test("toolbar stays in resized windows and clears pane headers on both edges", () => {
+  assert.deepEqual(fitToolbar({x:900,y:-20},{width:520,height:700},440),{x:460,y:48})
+  assert.deepEqual(fitToolbar({x:-50,y:-20},{width:520,height:700},440),{x:8,y:48})
+  assert.deepEqual(fitToolbar({x:400,y:900},{width:520,height:700},440),{x:400,y:252})
 })
 
 test("narrow windows step down through compact to floating", () => {
@@ -40,8 +40,8 @@ test("narrow windows step down through compact to floating", () => {
 })
 
 test("Windows toolbar clears native minimize, maximize and close controls", () => {
-  assert.deepEqual(fitToolbar({x:950,y:0},{width:1000,height:700},440,false,true),{x:940,y:40})
-  assert.deepEqual(fitToolbar({x:100,y:0},{width:1000,height:700},440,false,true),{x:100,y:8})
+  assert.deepEqual(fitToolbar({x:950,y:0},{width:1000,height:700},440),{x:940,y:48})
+  assert.deepEqual(fitToolbar({x:100,y:0},{width:1000,height:700},440),{x:100,y:48})
 })
 
 test("six pointer zones persist independently of window and toolbar size", () => {

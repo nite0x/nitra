@@ -45,7 +45,7 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
     const heading = settings.locator(`#${id}-title`);
     await expect(heading).toBeInViewport();
     await expect(settings.getByRole('heading',{name:'设置',exact:true})).toBeInViewport();
-    await expect(settings.locator(`[data-settings-section="${id}"]`)).toBeInViewport();
+    if (await settings.locator('#categoryToggle').isHidden()) await expect(settings.locator(`[data-settings-section="${id}"]`)).toBeInViewport();
     const geometry = await page.evaluate(() => ({
       rootScroll:[scrollX,scrollY],
       clippedScroll:['body','#workspaceMainView','#settingsPage','.settings-shell','.settings-layout'].map(selector => {
@@ -130,13 +130,14 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
     assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height);
     await usage.press('Escape');
     await expect(popup).toBeHidden();
-    for (const id of ['settings-general','settings-conversation','settings-defaults','settings-instructions','settings-environment','settings-access','settings-issue-sources','settings-diagnostics','settings-general']) {
+    for (const id of ['settings-general','settings-conversation','settings-defaults','settings-instructions','settings-keys','settings-environment','settings-access','settings-issue-sources','settings-diagnostics','settings-general']) {
+      if (await settings.locator('#categoryToggle').isVisible()) await settings.locator('#categoryToggle').click();
       await settings.locator(`[data-settings-section="${id}"]`).click();
       await checkSection(id);
       await expect(settings.locator(`[data-settings-section="${id}"]`)).toHaveAttribute('aria-current','location');
     }
-    const padding = await settings.locator('#settings-general .settings-card').first().evaluate(card => parseFloat(getComputedStyle(card).paddingTop));
-    assert(padding > 0, 'Settings controls should have space inside their group');
+    await expect(settings.locator('.settings-section:visible')).toHaveCount(1);
+    await expect(settings.locator('#languageSelect')).toHaveCSS('height','32px');
     const directory = process.env.NITRA_TEST_ARTIFACT_DIR;
     if (directory) {
       await mkdir(directory,{recursive:true});

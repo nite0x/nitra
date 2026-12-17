@@ -16,6 +16,7 @@ import (
 // Only displayable, bounded snapshots cross the execution peer and HTTP boundaries.
 // Snapshots can be coalesced when a reader is slow without losing text deltas.
 type HistoryPush struct {
+	sourceOrdinal uint64
 	Connected     bool                  `json:"connected"`
 	Entries       []HistoryEntry        `json:"entries"`
 	Sync          uint64                `json:"sync"`
@@ -192,6 +193,10 @@ func observeHistory(ctx context.Context, c orderedLiveClient, session string, em
 }
 
 func (s *HistoryPush) upsert(entry HistoryEntry) {
+	if entry.ID == "" {
+		s.sourceOrdinal++
+		entry.ID = fmt.Sprintf("~source:%d", s.sourceOrdinal)
+	}
 	entry.Text = boundedChatText(entry.Text)
 	if entry.Output != nil {
 		out := boundedChatText(*entry.Output)
@@ -200,13 +205,10 @@ func (s *HistoryPush) upsert(entry HistoryEntry) {
 	index := slices.IndexFunc(s.Entries, func(old HistoryEntry) bool { return old.ID == entry.ID && old.TurnID == entry.TurnID })
 	if index >= 0 {
 		old := s.Entries[index]
-		if entry.Output == nil {
-			entry.Output = old.Output
+		if old.Revision > entry.Revision || terminalStep(old.Status) && (!terminalStep(entry.Status) || entry.Revision <= old.Revision) {
+			return
 		}
-		if entry.StartedAtMs == nil {
-			entry.StartedAtMs = old.StartedAtMs
-		}
-		s.Entries[index] = entry
+		s.Entries[index] = mergeExecutionEntry(old, entry)
 	} else {
 		s.Entries = append(s.Entries, entry)
 	}
@@ -233,13 +235,17 @@ func (s *HistoryPush) upsert(entry HistoryEntry) {
 
 func (s *HistoryPush) apply(session string, event codex.Event) bool {
 	var p struct {
-		ThreadID  string              `json:"threadId"`
-		TurnID    string              `json:"turnId"`
-		ItemID    string              `json:"itemId"`
-		Delta     string              `json:"delta"`
-		Item      codexHistoryItem    `json:"item"`
-		RequestID json.RawMessage     `json:"requestId"`
-		Status    historyThreadStatus `json:"status"`
+		Revision      uint64              `json:"revision"`
+		Rev           uint64              `json:"rev"`
+		ThreadID      string              `json:"threadId"`
+		StartedAtMs   *int64              `json:"startedAtMs"`
+		CompletedAtMs *int64              `json:"completedAtMs"`
+		TurnID        string              `json:"turnId"`
+		ItemID        string              `json:"itemId"`
+		Delta         string              `json:"delta"`
+		Item          codexHistoryItem    `json:"item"`
+		RequestID     json.RawMessage     `json:"requestId"`
+		Status        historyThreadStatus `json:"status"`
 	}
 	if json.Unmarshal(event.Params, &p) != nil || p.ThreadID != session {
 		return false
@@ -282,23 +288,29 @@ func (s *HistoryPush) apply(session string, event codex.Event) bool {
 	case "turn/started":
 		s.Confirmations, s.Waiting = nil, false
 	case "item/started", "item/completed":
-		entry, ok := visibleHistoryEntry(codexHistoryEntry{TurnID: p.TurnID, Item: p.Item})
+		if p.Item.ID == "" {
+			p.Item.ID = p.ItemID
+		}
+		raw := codexHistoryEntry{TurnID: p.TurnID, Item: p.Item, StartedAtMs: p.StartedAtMs, CompletedAtMs: p.CompletedAtMs}
+		entry, ok := liveHistoryEntry(raw, event.Method, max(p.Revision, p.Rev))
 		if !ok {
 			return false
 		}
-		if entry.Kind == "assistant" || entry.Kind == "activity" && entry.Status == "" {
-			entry.Status = "completed"
-			if event.Method == "item/started" {
-				entry.Status = "inProgress"
-			}
-		}
 		s.upsert(entry)
 	case "item/agentMessage/delta", "item/commandExecution/outputDelta", "item/plan/delta":
+		if p.Delta == "" || p.ItemID == "" {
+			return false
+		}
 		index := slices.IndexFunc(s.Entries, func(e HistoryEntry) bool { return e.ID == p.ItemID && e.TurnID == p.TurnID })
+		revision := max(p.Revision, p.Rev)
+		if index >= 0 && (terminalStep(s.Entries[index].Status) || revision > 0 && revision <= s.Entries[index].Revision) {
+			return false
+		}
 		entry := HistoryEntry{ID: p.ItemID, TurnID: p.TurnID, Status: "inProgress"}
 		if index >= 0 {
 			entry = s.Entries[index]
 		}
+		entry.Revision = max(entry.Revision, revision)
 		if event.Method == "item/plan/delta" {
 			entry.Kind, entry.Tool, entry.Text = "activity", "计划", entry.Text+p.Delta
 		} else if event.Method == "item/agentMessage/delta" {
@@ -339,7 +351,7 @@ func (a *Service) SessionHistoryEventsHandler(w http.ResponseWriter, r *http.Req
 	emit := func(state HistoryPush) error {
 		_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
 		a.prepareHistoryMedia(r.PathValue("session"), state.Entries)
-		raw, err := json.Marshal(state)
+		raw, err := json.Marshal(displayHistoryPush(state))
 		if err != nil {
 			return err
 		}

@@ -59,7 +59,7 @@ async function harness(t, readOnly = true, {origin = 'http://localhost:4317', pi
     if (url.startsWith('/api/resource-icons?')) {
       const environment = new URL(url, origin).searchParams.get('environment') || 'local';
       const saved = pins[environment] ||= {icons:{}};
-      if (options.method === 'PUT') saved.icons = {...saved.icons, [body.id]:body.appearance};
+      if (options.method === 'PUT') saved.icons = body.defaults ? {...body.defaults,...saved.icons} : {...saved.icons, [body.id]:body.appearance};
       result = {icons:saved.icons || {}};
     }
     else if (url === '/api/environments') result = options.method === 'POST' ? { id: 'wsl-test' } : environments;
@@ -480,7 +480,7 @@ test('failed browser access saves preserve editable settings and the active pair
 test('settings preserve unsaved edits during polling and keep the terminal request format', async t => {
   const h = await harness(t);
   await h.navigate('/settings');
-  assert(h.$('#settingsPage [data-slot="card"]'));
+  assert.equal(h.window.document.querySelectorAll('#settingsPage .settings-section:not([hidden])').length,1);
   assert.equal(h.$('#terminalCustomFields').hidden, true);
   h.change('#terminalKind', 'custom');
   assert.equal(h.$('#terminalPath').required, true);
@@ -736,11 +736,11 @@ test('title settings save immediately on selection and report failures accessibl
   assert.match(h.$('#sessionTitleError').textContent, /模型已不可用/);
 });
 
-test('conversation defaults save automatically per agent and environment with segmented controls', async t => {
+test('conversation defaults save automatically per agent and environment with shared selectors', async t => {
   const h = await harness(t);
   await h.navigate('/settings');
-  const effortValue = () => h.$('#conversationDefaultEffort input[name="conversation_default_effort"]:checked')?.value ?? '';
-  const permissionValue = () => h.$('#conversationDefaultPermission input[name="conversation_default_permission"]:checked')?.value ?? '';
+  const effortValue = () => h.$('#conversationDefaultEffortSelect')?.value ?? '';
+  const permissionValue = () => h.$('#conversationDefaultPermission')?.value ?? '';
   assert.equal(h.$('#conversationDefaultsFields').disabled, false);
   assert.equal(h.$('#conversationDefaultModel').value, '');
   assert.equal(permissionValue(), '');
@@ -748,8 +748,8 @@ test('conversation defaults save automatically per agent and environment with se
   assert.match(h.$('#settingsTitleEnv').textContent, /本机.*仅用于新对话/);
   h.change('#conversationDefaultModel', 'body-model'); await settle();
   h.change('#conversationDefaultSpeed', 'fast'); await settle();
-  h.click('#conversationDefaultEffort input[value="high"]'); await settle();
-  h.click('#conversationDefaultPermission input[value="ask"]'); await settle();
+  h.change('#conversationDefaultEffortSelect', 'high'); await settle();
+  h.change('#conversationDefaultPermission', 'ask'); await settle();
   await h.window.refresh(true); await settle();
   assert.equal(h.$('#conversationDefaultModel').value, 'body-model');
   assert.equal(permissionValue(), 'ask');
@@ -757,17 +757,17 @@ test('conversation defaults save automatically per agent and environment with se
   assert.deepEqual(saved.body, {model:'body-model',effort:'high',serviceTier:'fast',permission:'ask'});
   assert.equal(saved.options.headers['X-Environment-ID'], 'local');
   assert.match(h.$('#conversationDefaultsStatus').textContent, /已保存/);
-  h.click('#conversationDefaultPermission input[value="full"]'); await settle();
+  h.change('#conversationDefaultPermission', 'full'); await settle();
   assert.equal(h.$('#conversationDefaultPermissionHelp').dataset.danger, 'true');
-  h.click('#conversationDefaultPermission input[value="ask"]'); await settle();
+  h.change('#conversationDefaultPermission', 'ask'); await settle();
   assert.equal(h.$('#conversationDefaultPermissionHelp').dataset.danger, 'false');
   h.click('#conversationDefaultProviderGroup input[value="agy"]'); await settle();
   assert.equal(h.$('#conversationDefaultModel').value, '');
   assert.match(h.$('#conversationDefaultPermission').textContent, /启用沙箱/);
   assert.equal(h.$('#conversationDefaultSpeed').disabled, true);
   h.change('#conversationDefaultModel', 'claude'); await settle();
-  h.click('#conversationDefaultEffort input[value="low"]'); await settle();
-  h.click('#conversationDefaultPermission input[value="ask"]'); await settle();
+  h.change('#conversationDefaultEffortSelect', 'low'); await settle();
+  h.change('#conversationDefaultPermission', 'ask'); await settle();
   assert.deepEqual(h.data.agy_conversation_defaults, {model:'claude',effort:'low',serviceTier:'',permission:'ask'});
   h.click('#conversationDefaultProviderGroup input[value="codex"]'); await settle();
   assert.equal(h.$('#conversationDefaultModel').value, 'body-model');
@@ -787,7 +787,7 @@ test('conversation defaults save automatically per agent and environment with se
   assert.equal(h.$('#conversationDefaultSpeed').value, '');
   assert.equal(h.$('#conversationDefaultSpeed').disabled, true);
   h.change('#conversationDefaultModel', ''); await settle();
-  h.click('#conversationDefaultPermission input[value=""]'); await settle();
+  h.change('#conversationDefaultPermission', ''); await settle();
   assert.deepEqual(h.data.conversation_defaults, {model:'',effort:'',serviceTier:'',permission:''});
   h.setIntercept((url, options) => url === '/api/settings/conversation-defaults' && options.method === 'PUT' ? {ok:false,json:async()=>({error:'模型已不可用'})} : undefined);
   h.change('#conversationDefaultModel', 'body-model'); await settle();
@@ -808,11 +808,11 @@ test('late conversation defaults cannot overwrite another environment and offlin
   });
   await h.window.loadEnvironments(); await h.navigate('/settings');
   await h.window.selectEnvironment('wsl-test','/settings'); await settle();
-  assert.equal(h.$('#conversationDefaultPermission input[name="conversation_default_permission"]:checked')?.value, 'ask');
+  assert.equal(h.$('#conversationDefaultPermission')?.value, 'ask');
   assert.equal(h.$('#conversationDefaultsFields').disabled, false);
   assert.match(h.$('#conversationDefaultsStatus').textContent, /CLI offline/);
   resolveLocal(); await settle();
-  assert.equal(h.$('#conversationDefaultPermission input[name="conversation_default_permission"]:checked')?.value, 'ask');
+  assert.equal(h.$('#conversationDefaultPermission')?.value, 'ask');
 });
 
 test('large reasoning catalogs retain every choice and save the visible dropdown value', async t => {
@@ -820,8 +820,7 @@ test('large reasoning catalogs retain every choice and save the visible dropdown
   const h = await harness(t, true, {route:'/settings', intercept:(url, options) => {
     if (url === '/api/settings/conversation-defaults' && options.method !== 'PUT') return {ok:true,json:async()=>({settings:{effort:'ultra'},models:[{model:'large',isDefault:true,supportedReasoningEfforts:efforts.map(reasoningEffort=>({reasoningEffort}))}]})};
   }});
-  assert.equal(h.$('#conversationDefaultEffort').hidden, true);
-  assert.equal(h.$('#conversationDefaultEffortDropdown').hidden, false);
+  assert.equal(h.$('#conversationDefaultEffortSelect').disabled, false);
   assert.equal(h.$('#conversationDefaultEffortSelect').value, 'ultra');
   assert.deepEqual([...h.$('#conversationDefaultEffortSelect').options].map(o=>o.value), ['',...efforts]);
   h.change('#conversationDefaultEffortSelect', 'max'); await settle();
@@ -837,14 +836,14 @@ test('rapid default changes serialize writes and retain the final persisted sele
     writes++;
     if (writes === 1) return new Promise(resolve => {completeFirst = () => {h.data.conversation_defaults = body; resolve({ok:true,json:async()=>({})});};});
   });
-  h.click('#conversationDefaultPermission input[value="ask"]'); await settle();
-  h.click('#conversationDefaultPermission input[value="auto"]'); await settle();
+  h.change('#conversationDefaultPermission', 'ask'); await settle();
+  h.change('#conversationDefaultPermission', 'auto'); await settle();
   assert.equal(writes, 1, 'the second request waits for the first write');
   assert.match(h.$('#conversationDefaultsStatus').textContent, /保存中/);
   completeFirst(); await settle();
   assert.equal(writes, 2);
   assert.equal(h.data.conversation_defaults.permission, 'auto');
-  assert.equal(h.$('#conversationDefaultPermission input:checked').value, 'auto');
+  assert.equal(h.$('#conversationDefaultPermission').value, 'auto');
   assert.match(h.$('#conversationDefaultsStatus').textContent, /已保存/);
 });
 
@@ -853,17 +852,17 @@ test('failed default drafts survive refresh and scope changes and can be retried
   h.environments.environments.push({id:'wsl-test',name:'WSL test'});
   await h.window.loadEnvironments();
   h.setIntercept((url, options) => url === '/api/settings/conversation-defaults' && options.method === 'PUT' ? {ok:false,json:async()=>({error:'Write failed'})} : undefined);
-  h.click('#conversationDefaultPermission input[value="auto"]'); await settle();
+  h.change('#conversationDefaultPermission', 'auto'); await settle();
   assert.equal(h.$('#conversationDefaultsRetry').hidden, false);
   h.click('#conversationDefaultProviderGroup input[value="agy"]'); await settle();
   h.click('#conversationDefaultProviderGroup input[value="codex"]'); await settle();
-  assert.equal(h.$('#conversationDefaultPermission input:checked').value, 'auto');
+  assert.equal(h.$('#conversationDefaultPermission').value, 'auto');
   h.click('#conversationDefaultsReload'); await settle();
-  assert.equal(h.$('#conversationDefaultPermission input:checked').value, 'auto');
+  assert.equal(h.$('#conversationDefaultPermission').value, 'auto');
   await h.window.selectEnvironment('wsl-test','/settings'); await settle();
-  assert.equal(h.$('#conversationDefaultPermission input:checked').value, '');
+  assert.equal(h.$('#conversationDefaultPermission').value, '');
   await h.window.selectEnvironment('local','/settings'); await settle();
-  assert.equal(h.$('#conversationDefaultPermission input:checked').value, 'auto');
+  assert.equal(h.$('#conversationDefaultPermission').value, 'auto');
   assert.match(h.$('#conversationDefaultsError').textContent, /Write failed/);
   assert.equal(h.$('#conversationDefaultsRetry').hidden, false);
   h.setIntercept(undefined);
@@ -1218,10 +1217,14 @@ test('environment switching isolates identical conversation IDs and rejects late
   h.environments.environments.push({ id: 'remote', name: 'Remote' });
   await h.window.loadEnvironments();
   let release;
+  const remote = { id: 'session-1', name: 'Remote conversation', cwd: '/remote' };
   h.setIntercept((url, options) => {
+    // The automatically selected remote reader must not hydrate from the local fixture.
+    if (options.headers?.['X-Environment-ID'] === 'remote' && url.startsWith('/api/sessions/session-1/history') && !url.includes('/events'))
+      return {ok:true,json:async()=>({session:remote,entries:[]})};
     if (!url.startsWith('/api/sessions?')) return;
     if (options.headers['X-Environment-ID'] === 'local') return new Promise(resolve => { release = resolve; });
-    return { ok: true, json: async () => ({ sessions: [{ id: 'session-1', name: 'Remote conversation', cwd: '/remote' }] }) };
+    return { ok: true, json: async () => ({ sessions: [remote] }) };
   });
   await h.navigate('/sessions');
   const old = release;
@@ -3475,36 +3478,31 @@ test('directory scan invalidates results on input changes and retains failed sca
   assert.equal(h.$('#projectRescan').hidden,true);
 });
 
-test('resource icons edit only the active detail, persist without browser storage and retain failed drafts', async t => {
-  const saved = {local:{icons:{'project:app':{icon:'code',color:'theme'}}}};
+test('resource icons preview, persist without browser storage and roll back failed edits', async t => {
+  const saved = {local:{icons:{'project:app':{icon:'code',color:'blue'}}}};
   const h = await harness(t, false, {pins:saved, storageUnavailable:true});
-  assert.equal(h.$('#conversationShortcuts, #shortcutIconSettings, #openNitraAssistant'), null);
-  const trigger = h.$('.project-detail-title [data-resource-icon-edit]') || h.$('.project-detail-heading [data-resource-icon-edit]');
+  const trigger = h.$('#projectDetail [data-resource-icon-edit]');
   trigger.focus();trigger.click();await settle();
-  assert(h.$('.shortcut-icon-dialog').open);
-  assert.equal(h.$('#shortcutIconEntry'),null);
-  assert.equal(h.$('.shortcut-icon-dialog .shortcut-color-swatch'),null);
-  assert.equal(h.$('.shortcut-icon-dialog [aria-label="名称缩写"]'),null);
-  h.click('.shortcut-icon-dialog .shortcut-icon-random');await settle();
-  h.click('.shortcut-icon-dialog [aria-label="火箭"]');await settle();
-  await h.submit('.shortcut-icon-dialog form');
-  assert.deepEqual(saved.local.icons['project:app'],{icon:'rocket',color:'theme'});
-  assert.equal(h.$('.shortcut-icon-dialog').open,false);
-  assert.equal(h.document.activeElement,trigger);
+  assert(h.$('.project-icon-picker'));
+  assert.equal(h.document.querySelectorAll('.pi-colors button').length,16);
+  assert(h.document.querySelectorAll('.pi-grid button').length>=64);
+  h.click('.pi-grid [aria-label="火箭"]');await settle();
+  assert.equal(saved.local.icons['project:app'].icon,'code');
+  h.click('.pi-footer button:last-child');await settle();
+  assert.deepEqual(saved.local.icons['project:app'],{icon:'rocket',color:'blue'});
+  assert.equal(h.$('.project-icon-picker'),null);
   await h.navigate('/projects/backend');
-  assert(h.$('#projectDetail [data-resource-icon-edit]'));
   h.click('#projectDetail [data-resource-icon-edit]');await settle();
-  h.click('.shortcut-icon-dialog [aria-label="问题修复"]');await settle();
-  await h.window.refresh(true);await settle();
+  const original=h.$('.pi-row .project-icon').dataset.icon;
+  h.click('.pi-grid [aria-label="问题修复"]');await settle();
   h.setIntercept((url,options)=>url.startsWith('/api/resource-icons') && options.method === 'PUT' ? {ok:false,json:async()=>({error:'Save failed'})}:null);
-  await h.submit('.shortcut-icon-dialog form');
-  assert.equal(h.$('.shortcut-icon-dialog').open,true);
-  assert.match(h.$('.shortcut-icon-dialog [role="alert"]').textContent,/Save failed/);
-  assert.equal(h.$('.shortcut-icon-dialog [aria-label="问题修复"]').getAttribute('aria-pressed'),'true');
-  h.setIntercept(null);await h.submit('.shortcut-icon-dialog form');
+  h.click('.pi-footer button:last-child');await settle();
+  assert.match(h.$('.project-icon-picker [role="alert"]').textContent,/Save failed/);
+  assert.equal(h.$('.pi-row .project-icon').dataset.icon,original);
+  h.setIntercept(null);
+  h.click('.pi-grid [aria-label="问题修复"]');await settle();
+  h.click('.pi-footer button:last-child');await settle();
   assert.equal(saved.local.icons['project:backend'].icon,'bug');
-  assert.equal(saved.local.icons['project:backend'].color,'theme');
-  assert.equal(h.document.activeElement,h.$('#projectDetail [data-resource-icon-edit]'));
   assert.equal(saved.local.icons['project:app'].icon,'rocket');
 });
 
@@ -3604,7 +3602,7 @@ test('settings descriptions appear in help tips with focus and Escape support', 
   assert.equal(tip.hidden,false);
   h.window.document.dispatchEvent(new h.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
   assert.equal(tip.hidden,true);
-  h.click('#conversationDefaultPermission input[value="full"]'); await settle();
+  h.change('#conversationDefaultPermission', 'full'); await settle();
   assert.equal(h.$('#conversationDefaultPermissionHelp').hidden,true);
   assert.equal(h.$('#conversationDefaultPermissionHelp').dataset.danger,'true');
   assert.match(h.$('#conversationDefaultPermissionHelp').textContent,/沙箱/);

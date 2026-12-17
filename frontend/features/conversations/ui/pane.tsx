@@ -2,7 +2,7 @@ import {Activity} from "react"
 import {createRoot} from "react-dom/client"
 import {createAPIClient} from "@/core/api-client"
 import type {ReadRequest} from "@/core/request-cache"
-import type {PageSnapshot} from "@/core/page-protocol"
+import type {PageSnapshot, RunFocus} from "@/core/page-protocol"
 import {uiText} from "@/shared/i18n"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 import {recordCreationDirectory} from "@/shared/lib/creation-directories"
@@ -14,6 +14,7 @@ import {ChatPanel} from "./panel"
 
 export interface ConversationPaneProps {
   snapshot: PageSnapshot
+  runFocus?: RunFocus
   read: ReadRequest
   active: boolean
   layout: Record<string, boolean>
@@ -35,8 +36,12 @@ function unpack(value?: string | null) {
   } catch {}
   return value
 }
+
 function mount(host: HTMLElement, initial: ConversationPaneProps) {
   let props = initial
+  const openPage: ConversationPaneProps["onOpenPage"] = message =>
+    props.onOpenPage(message)
+
   const root = createRoot(host)
   const lifetime = new AbortController()
   const {signal} = lifetime
@@ -61,7 +66,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
   })
   listen("workhub:open-terminal", (e) => {
     const terminal = (e as CustomEvent).detail
-    props.onOpenPage({
+    openPage({
       snapshot: {route: "/terminals", environment: "local", title: terminal.name, terminal},
       placement: "current",
     })
@@ -79,16 +84,18 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
         .find((base) =>
           conversationPathKey(path).startsWith(conversationPathKey(base).replace(/\/$/, "") + "/"),
         )
-      if (!match) return false
-      directory = match
-      path = path.slice(match.replace(/[\\/]$/, "").length + 1)
+      // External references use the session's single-file preview.
+      if (match) {
+        directory = match
+        path = path.slice(match.replace(/[\\/]$/, "").length + 1)
+      } else if (!session) return false
     }
     if (path.split("/").some((part) => part === ".." || part.toLowerCase() === ".git")) return false
     const binding = bindings.find((b) => b.path === directory)
     const projectId =
       binding?.project || (directory === session?.cwd ? session?.primary_project_id : target?.project_id)
     if (!session && !projectId) return false
-    props.onOpenPage({
+    openPage({
       snapshot: {
         route: "/files",
         environment: controller.options.environment,
@@ -108,23 +115,32 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
     return true
   }
   listen("workhub:open-file", (e) => {
-    const {path, line} = (e as CustomEvent).detail
-    if (files(path, line)) e.preventDefault()
+    const {path, line, binding_id} = (e as CustomEvent).detail
+    const directory = binding_id && bindings.find(binding => binding.id === binding_id)?.path
+    if (binding_id && !directory) return
+    if (files(path, line, directory)) e.preventDefault()
   })
   listen("workhub:binding-files", (e) => {
     const {path, file, mode} = (e as CustomEvent).detail
     files(file, undefined, path, mode)
   })
-  const draw = () =>
+  const openChild = (id: string) => {
+    const {environment} = controller.options
+    if (id && id !== controller.getSnapshot().session?.id)
+      openPage({snapshot: {route:"/sessions", environment, conversation:{selected:conversationEnvironmentKey(environment,id)}}})
+  }
+  const draw = () => {
+    const content = <div className="chat-retained-view">
+      <ChatPanel controller={controller} runFocus={props.runFocus} openChild={openChild} />
+    </div>
     root.render(
       <RenderBoundary key={version}>
         <Activity mode={props.active ? "visible" : "hidden"}>
-          <div className="chat-retained-view">
-            <ChatPanel controller={controller} />
-          </div>
+          {content}
         </Activity>
       </RenderBoundary>,
     )
+  }
   function open() {
     version++
     const current = version
@@ -214,7 +230,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       managed: (session, action) => {
         if (valid()) {
           if (action === "fork")
-            props.onOpenPage({
+            openPage({
               snapshot: {
                 route: "/sessions",
                 environment,
@@ -236,7 +252,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
         if (valid()) props.onPaneCommand("close")
       },
       openTask: (id) =>
-        props.onOpenPage({
+        openPage({
           snapshot: {
             route: id
               ? "/tasks/" + id
@@ -246,15 +262,15 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
           },
         }),
       openProject: (id, path, env) =>
-        props.onOpenPage({
+        openPage({
           snapshot: {
             route: "/projects/" + id + (path ? "?" + new URLSearchParams({directory: path}) : ""),
             environment: env || environment,
           },
         }),
-      attachTerminal: (id) => props.onOpenPage({placement: props.layout.canSplitRight ? "split" : "current", snapshot: {route: "/terminals", environment, terminal: {id}}}),
+      attachTerminal: (id) => openPage({placement: props.layout.canSplitRight ? "split" : "current", snapshot: {route: "/terminals", environment, terminal: {id}}}),
       openTerminal: (b) =>
-        props.onOpenPage({
+        openPage({
           placement: props.layout.canSplitRight ? "split" : "current",
           snapshot: {
             route: "/terminals",
@@ -307,7 +323,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
   }
   let previousLayout = ""
   function update(next: ConversationPaneProps) {
-    const changed = props.active !== next.active
+    const changed = props.active !== next.active || next.runFocus !== props.runFocus
     props = next
     const layout = JSON.stringify(props.layout)
     if (previousLayout !== layout) {
@@ -354,7 +370,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
     },
   }
 }
-const panes = new WeakMap<HTMLElement, ReturnType<typeof mount>>()
+const panes = new Map<HTMLElement, ReturnType<typeof mount>>()
 export function renderConversationPane(host: HTMLElement, props: ConversationPaneProps) {
   const pane = panes.get(host)
   if (pane) pane.update(props)

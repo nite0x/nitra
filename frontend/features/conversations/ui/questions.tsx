@@ -26,7 +26,7 @@ export function QuestionComposer({approval, controller}: {approval: Approval; co
   const form = useRef<HTMLFormElement>(null);
   const question = questions[index];
   const draft = drafts[question.id] || {text: ""};
-  const disabled = !!state.answering || state.submitting || state.stopping || (approval.delivery === "async"
+  const disabled = !!state.connectionFailure || !!state.answering || state.submitting || state.stopping || (approval.delivery === "async"
     ? approval.question_status === "pending" || !!state.session?.archived || !!state.chat.blocked || !!state.chat.external && (state.chat.busy || state.chat.status === "unknown") || state.chat.busy && (!state.chat.turn_id || !["running", "waiting"].includes(state.chat.status))
     : !state.chat.busy || state.chat.status === "stopping");
   const completed = questions.filter(q => answerText(q, drafts[q.id])).length;
@@ -39,7 +39,7 @@ export function QuestionComposer({approval, controller}: {approval: Approval; co
     form.current?.querySelector<HTMLElement>('input:checked, input, textarea')?.focus();
   }, [question.id]);
   const submit = () => {
-    if (disabled) return;
+    if (disabled || approval.redacted) return;
     const missing = questions.findIndex(q => !answerText(q, drafts[q.id]));
     if (missing >= 0) { setIndex(missing); setError(uiText("请回答这个问题，或跳过此次问询")); return; }
     const answers = Object.fromEntries(questions.map(q => [q.id, [answerText(q, drafts[q.id])]]));
@@ -48,7 +48,7 @@ export function QuestionComposer({approval, controller}: {approval: Approval; co
     }
     void controller.answer(approval, "accept", answers);
   };
-  return <form ref={form} className="chat-question-composer" aria-label={uiText("回答 Codex 问询")} onSubmit={event => {
+  return <form ref={form} data-request-id={approval.id} data-request-turn={approval.turn_id} className="chat-question-composer" aria-label={uiText("回答 Codex 问询")} onSubmit={event => {
     event.preventDefault(); submit();
   }} onKeyDown={event => {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
@@ -72,13 +72,14 @@ export function QuestionComposer({approval, controller}: {approval: Approval; co
         ? <Input name={`text:${question.id}`} type="password" autoComplete="off" aria-label={uiText("{0}（回答）", question.question)} value={draft.text} onChange={event => update({text: event.target.value})} placeholder={uiText("输入回答")} />
         : <Textarea name={`text:${question.id}`} aria-label={uiText("{0}（回答或补充）", question.question)} value={draft.text} onChange={event => update({text: event.target.value})} placeholder={draft.choice ? uiText("补充说明（可选）…") : uiText("输入你的回答…")} rows={2} maxLength={8000} />}
     </fieldset>
+    {approval.redacted && <p role="alert">{uiText("授权范围无法安全显示，不能批准此请求。")}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="chat-question-actions">
       <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => void controller.answer(approval, "decline", {})}>{uiText("跳过问询")}</Button>
       <div className="chat-question-navigation">
         {questions.length > 1 && <><IconButton size="icon-sm" label={uiText("上一个问题")} disabled={disabled || index === 0} onClick={() => {setIndex(index - 1); setError("");}}><ChevronLeftIcon /></IconButton><IconButton size="icon-sm" label={uiText("下一个问题")} disabled={disabled || index === questions.length - 1} onClick={() => {setIndex(index + 1); setError("");}}><ChevronRightIcon /></IconButton></>}
-        <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => void controller.stop()}>{uiText("停止本轮")}</Button>
-        {index < questions.length - 1 ? <Button key="next" type="button" size="sm" disabled={disabled || !answerText(question, draft)} onClick={event => {event.preventDefault(); setIndex(index + 1); setError("");}}>{uiText("下一题")}<ChevronRightIcon /></Button> : <PendingButton key="submit" type="submit" size="sm" pending={state.answering === approval.id} pendingLabel={uiText("提交中…")} disabled={disabled}>{uiText("提交回答{0}", questions.length > 1 ? `（${completed}/${questions.length}）` : "")}<ArrowUpIcon /></PendingButton>}
+        {state.chat.busy && !state.chat.external && <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => void controller.stop()}>{uiText("停止本轮")}</Button>}
+        {index < questions.length - 1 ? <Button key="next" type="button" size="sm" disabled={disabled || !answerText(question, draft)} onClick={event => {event.preventDefault(); setIndex(index + 1); setError("");}}>{uiText("下一题")}<ChevronRightIcon /></Button> : <PendingButton key="submit" type="submit" size="sm" pending={state.answering === approval.id} pendingLabel={uiText("提交中…")} disabled={disabled || approval.redacted}>{uiText("提交回答{0}", questions.length > 1 ? `（${completed}/${questions.length}）` : "")}<ArrowUpIcon /></PendingButton>}
       </div>
     </div>
   </form>;

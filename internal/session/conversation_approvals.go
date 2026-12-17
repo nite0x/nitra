@@ -4,9 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/nite0x/nitra/internal/httpx"
 )
+
+// A reader may keep a dialog open while its host switches to read-only.
+func (a *Service) controllableRun(ctx context.Context, session, id string) (*ChatRun, error) {
+	if a.Execution.ReadOnlySessions {
+		return nil, conversationFailure(http.StatusMethodNotAllowed, "read_only", "当前环境为只读模式。")
+	}
+	return a.currentRun(ctx, session, id)
+}
 
 func (a *Service) ChatApprovalHandler(w http.ResponseWriter, r *http.Request) {
 	var input TurnApprovalInput
@@ -24,7 +33,7 @@ func (a *Service) ChatApprovalHandler(w http.ResponseWriter, r *http.Request) {
 func (a *Service) ApproveTurn(ctx context.Context, session string, input TurnApprovalInput) (ChatState, error) {
 	releaseControl := a.lockSessionControl(session)
 	defer releaseControl()
-	run, err := a.currentRun(ctx, session, input.RunID)
+	run, err := a.controllableRun(ctx, session, input.RunID)
 	if err != nil {
 		return ChatState{}, err
 	}
@@ -37,6 +46,11 @@ func (a *Service) ApproveTurn(ctx context.Context, session string, input TurnApp
 	choice, err := approvalChoice(&pending, input.Decision)
 	if err != nil {
 		return ChatState{}, conversationFailure(400, "", err.Error())
+	}
+	// Neither hidden command arguments nor a hidden policy amendment can
+	// be authorized through a crafted decision. A denial remains available.
+	if (choice.Accepts || strings.HasPrefix(choice.ID, "amendment-")) && publicApproval(pending).Redacted {
+		return ChatState{}, conversationFailure(409, "opaque_approval", "授权范围无法安全显示，不能批准此请求。")
 	}
 	var grant directoryApproval
 	var reply any
@@ -60,8 +74,12 @@ func (a *Service) ApproveTurn(ctx context.Context, session string, input TurnApp
 	// Revalidate before the persistence and reply that commit the approval.
 	run.mu.Lock()
 	defer run.mu.Unlock()
-	if _, err := run.pendingApprovalLocked(input.ApprovalID); err != nil {
+	current, err := run.pendingApprovalLocked(input.ApprovalID)
+	if err != nil {
 		return ChatState{}, err
+	}
+	if current.method != pending.method || string(current.rpcID) != string(pending.rpcID) || string(current.params) != string(pending.params) {
+		return ChatState{}, conversationFailure(409, "stale_approval", "此审批已被处理或失效")
 	}
 	switch {
 	case pending.Kind == "project_access":
@@ -72,7 +90,7 @@ func (a *Service) ApproveTurn(ctx context.Context, session string, input TurnApp
 		err = run.connection.Reply(pending.rpcID, reply)
 	}
 	if err != nil {
-		return ChatState{}, conversationFailure(503, "approval_unconfirmed", "审批未送达："+err.Error())
+		return ChatState{}, conversationFailure(503, "approval_unconfirmed", "审批未送达："+redactExecutionText(err.Error()))
 	}
 	left := []ChatApproval{}
 	for _, approval := range run.state.Approvals {

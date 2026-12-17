@@ -112,12 +112,14 @@ func collectDirectorySnapshot(ctx context.Context, dir string) fileSnapshot {
 				if info.ModTime().After(snapshot.latestWrite) {
 					snapshot.latestWrite = info.ModTime()
 				}
-				signature += fmt.Sprintf(":%d:%d", info.Size(), info.ModTime().UnixNano())
+				fingerprint := fmt.Sprintf(":%d:%d", info.Size(), info.ModTime().UnixNano())
 				if info.Mode().IsRegular() && info.Size() < 64<<10 {
 					if preview, err := execution.BrowseWorkspace(ctx, dir, f.Path, true); err == nil {
-						signature += fmt.Sprintf(":%x", sha256.Sum256([]byte(fmt.Sprint(preview))))
+						// A reverted edit changes mtime without changing content.
+						fingerprint = fmt.Sprintf(":%o:%d:%x", info.Mode().Perm(), info.Size(), sha256.Sum256([]byte(fmt.Sprint(preview))))
 					}
 				}
+				signature += fingerprint
 			}
 			snapshot.files[f.Path] = signature
 		}
@@ -165,7 +167,7 @@ func collectDirectorySnapshot(ctx context.Context, dir string) fileSnapshot {
 				_, err = io.Copy(digest, io.LimitReader(file, 64<<10))
 				_ = file.Close()
 				if err == nil {
-					value += fmt.Sprintf(":%x", digest.Sum(nil))
+					value = fmt.Sprintf(":%o:%x", info.Mode().Perm(), digest.Sum(nil))
 				}
 			}
 		}
@@ -276,7 +278,7 @@ func (a *Service) decorateBindingRuntime(ctx context.Context, record model.Sessi
 	attributed := map[string]bool{}
 	for _, e := range entries {
 		if e.Cwd != "" && (platform.SameWorkspacePath(v.Directory, e.Cwd) || platform.Within(v.Directory, e.Cwd)) {
-			v.Activities = append(v.Activities, e)
+			v.Activities = append(v.Activities, safeExecutionEntry(e))
 		}
 		if e.Kind != "change" || e.Status != "completed" {
 			continue

@@ -5,7 +5,7 @@
 // for other same-origin windows; it never overrides the saved bootstrap value.
 (() => {
   const signalKey = 'nitra:appearance-signal:v1';
-  const palettes = {mint:'#203f42', classic:'#e4eaff', light:'#ffffff', dark:'#161a1f'};
+  const palettes = {mint:'#f9fcfb', classic:'#fcfbff', light:'#ffffff', dark:'#1e2026'};
   const valid = value => value === 'system' || Object.hasOwn(palettes, value);
   const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)');
   let preference = 'mint';

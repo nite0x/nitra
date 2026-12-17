@@ -24,7 +24,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(app.url);
   const nav=page.locator('#workspaceSharedList');
-  await expect(page.locator('.window-destinations [data-view=assistant] .window-nav-label')).toHaveText('Bot');
+  await expect(page.locator('.window-destinations [data-view=assistant] .window-nav-label')).toHaveText('Nitra Bot');
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy','false');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const reader=page.locator('[data-panel=conversation]:visible');
@@ -83,7 +83,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await screenshots('01-docked');
   // Sample the actual transition without depending on host frame timing.
   await page.locator('#workspacePages').evaluate(async stage=>{
-    const toggle=()=>document.querySelector('.sidebar-mode-button').click();
+    const toggle=()=>document.querySelector('.workspace-shared-list-resize').dispatchEvent(new MouseEvent('dblclick'));
     const edge=document.querySelector('.workspace-shared-list-resize');
     const sample=ms=>{
       const [animation]=edge.getAnimations();
@@ -149,22 +149,32 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   }
   const checkToolbar=async () => {
     const buttons=toolbar.locator('.window-utility-button');
-    await expect(buttons).toHaveCount(10);
-    await expect(buttons.nth(4)).toHaveClass(/rc-dock/);
-    await expect(buttons.nth(5)).toHaveAttribute('data-view','assistant');
-    await expect(buttons.nth(8)).toHaveClass(/sidebar-float-button/);
-    await expect(buttons.last()).toHaveAttribute('aria-label','展开侧栏');
+    const compact=await toolbar.getAttribute('data-density')==='compact';
+    await expect(buttons).toHaveCount(compact?11:8);
+    await expect(toolbar.locator('.rail-project')).toHaveCount(0);
+    await expect(toolbar.locator('.rail-destinations button')).toHaveCount(compact?3:0);
+    await expect(toolbar.locator('.window-functions')).toHaveCount(compact?0:1);
+    await expect(toolbar.locator('.rc-dock')).toBeVisible();
+    await expect(toolbar.locator('[data-view=assistant]')).toBeVisible();
+    await expect(buttons.nth(compact?10:7)).toHaveClass(/sidebar-float-button/);
+    await expect(page.locator('.sidebar-mode-button')).toHaveCount(0);
+    if (compact) {
+      await expect(toolbar.locator('.window-conversations-trigger')).toHaveCount(1);
+      await expect(buttons.nth(0)).toHaveAttribute('data-view','assistant');
+      await expect(buttons.nth(1)).toHaveClass(/rc-dock/);
+      for(const [i,view] of ['projects','issues','tasks'].entries()) await expect(buttons.nth(i+2)).toHaveAttribute('data-view',view);
+    }
     await expect(buttons.last()).toHaveCSS('border-radius','8px');
     await toolbar.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
-    const boxes=await buttons.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()));
+    const boxes=await buttons.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()).sort((a,b)=>a.y-b.y));
     boxes.forEach(({width,height,y},i)=>{
       assert.deepEqual([width,height],[36,36]);
-      if(i && i!==6) assert.equal(y-boxes[i-1].y,[4,8].includes(i)?48:40);
+      if(i && i!==(compact?8:6)) assert.equal(y-boxes[i-1].y,(compact?[2,5,10]:[2,7]).includes(i)?48:40);
     });
   };
   await checkToolbar();
   await screenshots('02-compact');
-  const trigger=page.getByRole('button',{name:'对话列表',exact:true});
+  const trigger=page.locator('.window-conversations-trigger');
   await trigger.click();
   const popover=page.locator('.sidebar-conversation-popover');
   await expect(popover).toBeVisible();
@@ -215,7 +225,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await page.reload();
   await expect(toolbar).toBeVisible(); await expect(nav).toBeHidden();
   await expect(toolbar).toHaveCSS('width','60px');
-  const modeButton=page.locator('.sidebar-mode-button');
+  const modeButton=page.locator('.sidebar-float-button');
   const mode=expected=>expect(page.locator('body')).toHaveAttribute('data-sidebar-mode',expected);
   const mod=await page.evaluate(()=>navigator.platform.startsWith('Mac')?'Meta':'Control');
   await dragWidth(185,false);
@@ -233,7 +243,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await floatButton.click(); await mode('floating');
   await expect(floatButton).toHaveCount(0);
   await checkToolbar();
-  await modeButton.click(); await mode('docked');
+  await modeButton.press(mod+'+b'); await mode('docked');
   const pin=page.getByRole('button',{name:'固定到左侧',exact:true});
   await floatButton.click(); await mode('floating');
   await pin.click(); await mode('compact');
@@ -243,7 +253,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await page.getByRole('menuitemradio',{name:/悬浮工具栏/}).click();
   await mode('floating');
   await page.locator('.floating-toolbar-drag').dblclick(); await mode('compact');
-  await modeButton.click();
+  await modeButton.press(mod+'+b');
   await mode('docked');
   await splitter.focus();
   await page.keyboard.press(mod+'+Shift+b'); await mode('floating');
@@ -256,7 +266,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.keyboard.press(mod+'+Shift+b'); await mode('floating');
   await pin.click(); await mode('compact');
-  await modeButton.click();
+  await modeButton.press(mod+'+b');
   await expect(nav).toBeVisible(); await expect(nav).toHaveCSS('width','360px');
   await expect(toolbar).toHaveCount(0);
   await expect(editor).toHaveValue('Retain this sidebar draft');
@@ -286,7 +296,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   };
   const checkAnchor=async (side,band) => {
     const {width,height}=page.viewportSize();
-    const safeTop=platform==='macos' && side==='left' ? 44 : platform==='windows' && side==='right' ? 40 : 12;
+    const safeTop=48;
     await expect.poll(async () => {
       const box=await toolbar.boundingBox();
       const space=height-box.height;
@@ -390,6 +400,7 @@ test('floating list retains real expanded groups and its scroll position between
   const rows=await nav.locator('[data-conversation-session]').count();
   assert(rows>=20);
   await page.locator('.workspace-shared-list-resize').dblclick();
+  await page.locator('.sidebar-float-button').click();
   const trigger=page.getByRole('button',{name:'对话列表',exact:true});
   await trigger.click();
   const list=nav.locator('#sessionBrowserList');
@@ -398,4 +409,91 @@ test('floating list retains real expanded groups and its scroll position between
   await trigger.click(); await trigger.click();
   await expect.poll(()=>list.evaluate(node=>node.scrollTop)).toBe(160);
   assert.equal(await nav.locator('[data-conversation-session]').count(),rows);
+});
+
+for (const platform of ['browser','macos']) test(platform+' conversation list, floating density and smart insets preserve the reader', async t => {
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
+  t.after(()=>app.close());
+  const browser=await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}});
+  page.setDefaultTimeout(5000);
+  if(platform==='macos') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(app.url);
+  await page.locator('#workspaceSharedList [data-conversation-session]').first().click();
+  const editor=page.locator('textarea.aui-composer-input:visible');
+  await editor.fill('rail draft');
+  const toggle=page.locator('.sidebar-float-button');
+  await page.locator('.workspace-shared-list-resize').dblclick();
+  const conversations=page.locator('.window-conversations-trigger');
+  await conversations.click();
+  const panel=page.locator('.sidebar-conversation-popover');
+  await expect(panel.locator('#workspaceSharedList #sessionBrowserList')).toBeVisible();
+  await expect(page.locator('.rail-projects')).toHaveCount(0);
+  await expect(panel.locator('.conversation-scrollbar')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await conversations.click();
+  const row=panel.locator('[data-conversation-session][aria-pressed="false"]').first();
+  await row.hover();
+  await page.mouse.down();
+  await page.mouse.move(1400,450,{steps:16});
+  await expect(page.locator('.pane-layout-drop-preview')).toHaveAttribute('data-zone','right');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(panel).toBeHidden();
+  await page.locator('.sidebar-float-button').click();
+  const toolbar=page.locator('.floating-toolbar');
+  await expect(toolbar).toHaveAttribute('data-density','standard');
+  const content=page.locator('.aui-thread-viewport-footer:visible');
+  const center=await content.boundingBox();
+  assert.ok(Math.abs(center.x+center.width/2-720)<3);
+  await page.setViewportSize({width:800,height:660});
+  await expect(toolbar).toHaveAttribute('data-density','standard');
+  await expect.poll(async()=> (await content.boundingBox()).x).toBeGreaterThanOrEqual(70);
+  await expect.poll(async()=> (await toolbar.boundingBox()).y).toBeLessThan(200);
+  const grip=await page.locator('.floating-toolbar-drag').boundingBox();
+  await page.mouse.move(grip.x+18,grip.y+3);
+  await page.mouse.down();
+  await page.mouse.move(780,10,{steps:8});
+  await page.mouse.up();
+  const right=async()=>{const b=await content.boundingBox();return b.x+b.width};
+  await expect.poll(right).toBeLessThanOrEqual(730);
+  await expect.poll(async()=> (await toolbar.boundingBox()).y).toBe(48);
+  const canvas=await page.locator('#workspacePages').boundingBox();
+  await toggle.click({button:'right'});
+  await page.getByRole('menuitemcheckbox',{name:/智能避让/}).click();
+  await expect.poll(right).toBeGreaterThan(750);
+  assert.deepEqual(await page.locator('#workspacePages').boundingBox(),canvas);
+  await expect(editor).toHaveValue('rail draft');
+  await page.reload();
+  await expect.poll(right).toBeGreaterThan(750);
+  await expect.poll(async()=> (await toolbar.boundingBox()).x).toBe(736);
+  await page.setViewportSize({width:800,height:380});
+  await expect(toolbar).toHaveAttribute('data-density','minimal');
+  await expect(toolbar.locator('.window-utility-button')).toHaveCount(4);
+  await page.locator('.window-functions').click();
+  await page.getByRole('menuitemcheckbox',{name:/智能避让/}).click();
+  await expect.poll(right).toBeLessThanOrEqual(730);
+  await page.setViewportSize({width:1440,height:900});
+  await expect(toolbar).toHaveAttribute('data-density','standard');
+  await expect(conversations).toBeVisible();
+  await page.locator('.window-functions').click();
+  await page.getByRole('menuitemcheckbox',{name:/极简悬浮栏/}).click();
+  await expect(toolbar).toHaveAttribute('data-density','minimal');
+  await page.locator('.window-functions').click();
+  await page.getByRole('menuitemcheckbox',{name:/极简悬浮栏/}).click();
+  await expect(toolbar).toHaveAttribute('data-density','standard');
+  // Only the top reader intersects a top-right toolbar in this stacked layout.
+  await page.setViewportSize({width:800,height:1300});
+  await splitConversation(page.locator('[data-panel=conversation]:visible').first(),'向下分屏');
+  const readers=page.locator('[data-panel=conversation]:visible');
+  await expect(readers).toHaveCount(2);
+  await expect.poll(()=>readers.evaluateAll(nodes=>nodes
+    .sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top)
+    .map(node=>parseFloat(getComputedStyle(node.querySelector('.chat-reading')).marginRight)>0)))
+    .toEqual([true,false]);
+  assert.deepEqual(errors,[]);
 });

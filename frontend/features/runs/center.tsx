@@ -1,37 +1,39 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Activity } from "lucide-react"
-import type { PageSnapshot } from "@/core/page-protocol"
+import { redactExecution } from "@/entities/conversations/execution"
+import type { OpenRunResource, RunFocus } from "@/core/page-protocol"
 import { uiText as t } from "@/shared/i18n"
 import { LoadingState } from "@/shared/ui/feedback/loading-state"
 import { Button } from "@/shared/ui/primitives/button"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/primitives/tooltip"
+import { RunCenterPopover, useRunPreview } from "./popover"
 import { Board } from "./board"
 import { groupKey } from "./board-model"
-import { Canvas } from "./canvas"
+import { Canvas, type CanvasView } from "./canvas"
 import { type Controls, type Panel, request } from "./common"
 import { Inspector } from "./detail"
 import { useRuns } from "./feed"
-import { ListView } from "./list"
-import { envKey, failed, keyOf, pending, phase, projectKey, type Run } from "./model"
+import { activeServiceCount, boardRows, done, envKey, failed, keyOf, pending, phase, projectKey, type Run } from "./model"
 import { inScope, matches, moved, noFilters, ordered, usePreferences, type Preferences, type Scope } from "./preferences"
 import { Toolbar } from "./toolbar"
 
 type Props = {
   side?: "left"|"right"|"bottom"|"top"
-  navigate: (s:PageSnapshot) => void
+  navigate: OpenRunResource
   target: HTMLElement | null
 }
 
 export function RunCenter({navigate,target,side}: Props) {
   const open = !!target
-  const [view, switchView] = useState<"board"|"canvas"|"list">("board")
+  const [view, switchView] = useState<"board"|"canvas">("board")
   const [prefs, update, prefError] = usePreferences()
   const [scope, setScope] = useState<Scope>("all")
   const [search, find] = useState("")
   const [selected, select] = useState("")
   const [expanded, expand] = useState("")
   const [panel, show] = useState<Panel>()
+  const canvasView = useRef<CanvasView | null>(null)
   const [tail, setTail] = useState("")
   const [history, setHistory] = useState(false)
   const [problem, report] = useState("")
@@ -41,32 +43,45 @@ export function RunCenter({navigate,target,side}: Props) {
   useLayoutEffect(() => {
     const area = container.current
     const toolbar = document.querySelector<HTMLElement>(".floating-toolbar")
-    if (!target || !area || !toolbar) return
+    if (!target || !area || !toolbar || side === "bottom") return
     const fit = () => {
       if (toolbar.hasAttribute("data-dragging")) return
+      if (!document.body.hasAttribute("data-avoid-toolbar")) {
+        area.style.paddingLeft = area.style.paddingRight = ""
+        return
+      }
       const rail = toolbar.getBoundingClientRect()
       const pane = target.getBoundingClientRect()
       const left = rail.left < pane.left + pane.width/2
       const inset = left ? rail.right - pane.left : pane.right - rail.left
-      area.style.paddingLeft = left && inset > 0 ? inset + 4 + "px" : ""
-      area.style.paddingRight = !left && inset > 0 ? inset + 4 + "px" : ""
+      area.style.paddingLeft = left && inset > 0 ? `${inset + 4}px` : ""
+      area.style.paddingRight = !left && inset > 0 ? `${inset + 4}px` : ""
     }
     const changes = new MutationObserver(fit)
+    changes.observe(document.body,{attributes:true,attributeFilter:["data-avoid-toolbar"]})
     changes.observe(toolbar,{attributes:true,attributeFilter:["style","data-dragging"]})
     const size = new ResizeObserver(fit)
     size.observe(target)
+    size.observe(toolbar)
     fit()
     return () => {
       size.disconnect()
       changes.disconnect()
       area.style.paddingLeft = area.style.paddingRight = ""
     }
-  }, [target])
+  }, [target,side])
   const scroll = useRef(0)
   const restore = useRef("")
-  const feed = useRuns(open, open ? tail : "", open && history)
+  const preview = useRunPreview(open)
+  const feed = useRuns(open || preview.open, open ? tail : preview.decision?.key || "", open && history)
   const {refresh,notice,away} = feed
-  const rows = feed.rows.filter(row => !row.historical)
+  const allRows = feed.rows.filter(row => !row.historical)
+  const rows = boardRows(allRows)
+  const requestRow = preview.decision && rows.find(row => keyOf(row) === preview.decision?.key)
+  const previewKey = requestRow && pending(requestRow) && requestRow.request_id === preview.decision?.request ? keyOf(requestRow) : ""
+  useEffect(() => {
+    if (!previewKey && preview.decision) preview.setDecision(undefined)
+  }, [previewKey,preview.decision,preview.setDecision])
   const order = ordered(rows,prefs,Math.floor(Date.now()/1000))
   const term = search.trim().toLowerCase()
   const range = order.filter(row => matches(row,prefs,term))
@@ -74,13 +89,13 @@ export function RunCenter({navigate,target,side}: Props) {
   const focused = visible.find(row => keyOf(row) === selected) || visible.find(pending) || visible[0]
   const drawer = !!panel && panel !== "services" && panel !== "history"
   const current = drawer ? feed.rows.find(row => keyOf(row) === selected) : undefined
-  const detail = drawer ? selected : view === "canvas" && focused ? keyOf(focused) : expanded
+  const detail = drawer ? selected : expanded
   const filterKey = JSON.stringify([prefs.project,prefs.env,prefs.agent,prefs.detail,scope,term])
   const error = [feed.error,prefError,problem].filter(Boolean).join(" · ")
 
   useEffect(() => {
-    if (view !== "list") setTail(detail)
-  }, [view,detail])
+    setTail(detail)
+  }, [detail])
   const owner = useRef<string | undefined>(undefined)
   const decision = visible.find(row => keyOf(row) === expanded)
   const requestID = decision?.request_id
@@ -94,24 +109,48 @@ export function RunCenter({navigate,target,side}: Props) {
     setHistory(false)
     report("")
   }, [])
+  const {open:previewing, close:dismissPreview} = preview
   const controls = useMemo<Controls>(() => {
     const go: Controls["go"] = (row,snapshot) => {
+      dismissPreview()
       restore.current = keyOf(row)
       select(restore.current)
       close()
       expand("")
       navigate({...snapshot,environment:row.environment})
     }
+    const openConversation = (row: Run, intent?: RunFocus["intent"], edge?: RunFocus["edge"]) => {
+      if (!row.session) return
+      dismissPreview()
+      restore.current = keyOf(row)
+      select(restore.current)
+      close()
+      expand("")
+      const destination = row.kind === "agent" ? {
+        environment: row.environment, session: row.session, run: row.id, turn: row.turn_id,
+        request: row.request_id, edge, preview:previewing,
+        intent: intent || (row.historical || done(row.status) && !row.request_id ? "result" : "active"),
+      } satisfies RunFocus : undefined
+      navigate({route:"/sessions", environment:row.environment, title:row.session_name || row.title,
+        conversation:{scope:{kind:"all"}, selected:row.session, pane:"detail"}}, destination)
+    }
     return {
       refresh, go,
-      conversation:row => go(row,{route:"/sessions",conversation:{
-        scope:{kind:"all"},selected:row.session,pane:"detail",
-      }}),
+      conversation: row => openConversation(row, row.historical ? "continue" : undefined),
+      split: (row,edge) => openConversation(row,undefined,edge),
       select:(row,panel="overview") => {
+        if (row.kind === "agent" && row.session && ["overview","conversation","review","steps"].includes(panel)) {
+          openConversation(row, panel === "review" ? "review" : undefined)
+          return
+        }
         report("")
         select(keyOf(row))
         expand("")
         show(panel)
+        if (previewing) {
+          dismissPreview()
+          navigate({route:"/runs",environment:"local"})
+        }
         setHistory(!!row.historical)
       },
       preview:(row,port) => {
@@ -121,10 +160,10 @@ export function RunCenter({navigate,target,side}: Props) {
         if (!row.session) window.open(url,"_blank","noopener,noreferrer")
         else void request("/api/sessions/"+encodeURIComponent(row.session)+"/open-link",{
           environment:row.environment, method:"POST", body:JSON.stringify({url}),
-        }).catch(error => report(String(error)))
+        }).catch(error => report(redactExecution(String(error))))
       },
     }
-  }, [close,navigate,refresh])
+  }, [close,navigate,refresh,previewing,dismissPreview])
   const onSelect = useCallback((row:Run) => select(keyOf(row)),[])
   const choose = (scope:Scope) => {
     setScope(scope)
@@ -168,7 +207,7 @@ export function RunCenter({navigate,target,side}: Props) {
   useLayoutEffect(() => {
     if (previous.current !== filterKey) scroll.current = 0
     previous.current = filterKey
-    const area = container.current?.querySelector<HTMLElement>(".rc-scroll")
+    const area = target?.querySelector<HTMLElement>(".rc-scroll")
     if (!layout || !area) return
     area.scrollTop = scroll.current
     const row = Array.from(area.querySelectorAll<HTMLElement>(".rc-row")).find(el => el.dataset.key === restore.current)
@@ -180,72 +219,84 @@ export function RunCenter({navigate,target,side}: Props) {
     const save = () => { scroll.current = area.scrollTop }
     area.addEventListener("scroll", save)
     return () => area.removeEventListener("scroll", save)
-  }, [layout,filterKey])
+  }, [layout,filterKey,target])
 
   const failures = rows.filter(row => failed(row.status)).length
   const waiting = rows.filter(row => pending(row) && !failed(row.status)).length
   const running = rows.filter(row => phase(row) === "running").length
   const title = t("运行中心")
   const dockLabel = feed.loaded ? [title,t("{0} 个运行中",running),t("待处理")+" "+waiting,t("失败")+" "+failures].join(" · ") : title
+  const launch = () => {
+    dismissPreview()
+    navigate({route:"/runs",environment:"local"})
+  }
   return <>
     <TooltipProvider delayDuration={450}>
       <Tooltip>
-        <TooltipTrigger asChild>
+        <RunCenterPopover preview={preview} rows={rows} running={running} launch={launch}
+          loaded={feed.loaded} error={feed.error} anchor={<TooltipTrigger asChild>
           <button type="button" className="window-utility-button rc-dock" aria-label={dockLabel}
             data-view="runs" data-status={failures ? "failed" : waiting ? "waiting" : undefined}
-            aria-current={open ? "page" : undefined} onClick={() => navigate({route:"/runs",environment:"local"})}>
+            aria-current={open ? "page" : undefined} onClick={launch}
+            onPointerEnter={preview.enter} onPointerLeave={preview.leave} onPointerDown={dismissPreview}>
             <Activity aria-hidden="true"/>
-            {running > 0 && <span aria-hidden="true">{running > 99 ? "99+" : running}</span>}
+            {side === "bottom" && <span className="window-nav-label">{title}</span>}
+            {running > 0 && <span aria-hidden="true">{running}</span>}
           </button>
-        </TooltipTrigger>
-        <TooltipContent side={side} className="window-header-tooltip">{dockLabel}</TooltipContent>
+        </TooltipTrigger>}>
+          {items => <Board preview rows={items} preferences={{...prefs,size:"small",group:"none",folded:[]}}
+            selected="" controls={controls} update={configure} pin={pin} move={move} expanded={previewKey}
+            expand={key => preview.setDecision(key ? {key,request:items.find(row => keyOf(row) === key)?.request_id} : undefined)}/>}
+        </RunCenterPopover>
+        {!previewing && <TooltipContent side={side} className="window-header-tooltip">{dockLabel}</TooltipContent>}
       </Tooltip>
     </TooltipProvider>
     {!open && notice && createPortal(<div role="status" className="rc-toast shadcn-scope">
       <button type="button" onClick={() => {
-        select(notice.key)
-        switchView("board")
-        show("overview")
-        navigate({route:"/runs",environment:"local"})
+        feed.dismiss()
+        const row = feed.rows.find(value => keyOf(value) === notice.key)
+        if (row?.kind === "agent" && row.session) controls.select(row, "conversation")
+        else {
+          select(notice.key)
+          switchView("board")
+          show(row ? "overview" : "history")
+          setHistory(!row)
+          navigate({route:"/runs",environment:"local"})
+        }
       }}>{notice.text} ↗</button>
     </div>,document.body)}
     {target && createPortal(
       <div className="rc-center" ref={container}>
-        {view === "list" ? <ListView navigate={navigate} rows={rows} loaded={feed.loaded} error={error}
-          away={away} clear={feed.clear} select={select} selected={selected} setTail={setTail} refresh={refresh}
-          cards={() => {restore.current = selected;switchView("board")}}/> :
-          <>
-            <Toolbar rows={rows} range={range} count={visible.length} prefs={prefs} update={configure}
-              search={search} find={find} scope={scope} choose={choose} away={away}
-              clear={() => {feed.clear();choose("all")}} canvas={view==="canvas"}
-              toggle={() => {
-                if (view === "canvas") restore.current = selected
-                else if (focused) select(keyOf(focused))
-                expand("")
-                switchView(view === "board" ? "canvas" : "board")
-              }} list={() => {expand("");switchView("list")}} start={newTask}
-              show={panel => {setHistory(panel==="history");show(panel)}}/>
-            {error && <div role="alert" className="rc-error">{error}
-              <Button variant="ghost" size="xs" onClick={() => {report("");refresh()}}>{t("刷新")}</Button>
-            </div>}
-            {!feed.loaded && !feed.error && <LoadingState className="rc-empty">{t("加载中…")}</LoadingState>}
-            {feed.loaded && !visible.length && !feed.error && <div className="rc-empty">
-              {rows.length ? t("没有匹配的任务") : t("暂无运行记录")}
-              {!!rows.length && <Button variant="ghost" size="sm" onClick={() => {
-                update(noFilters); find(""); setScope("all")
-              }}>{t("查看全部任务")}</Button>}
-            </div>}
-            {view === "board" ? <Board rows={visible} preferences={prefs} selected={selected}
-              controls={controls} update={configure} move={move} pin={pin} expanded={expanded}
-              expand={key => {
-                owner.current = visible.find(r => keyOf(r) === key)?.request_id
-                expand(key)
-                if (key) select(key)
-              }}/> : !!visible.length && <Canvas rows={visible} selected={selected}
-                onSelect={onSelect} controls={controls} filterKey={filterKey} pins={prefs.pins}/>}
-            {panel && <Inspector rows={feed.rows} row={current} panel={panel} controls={controls}
-              loading={feed.loading || tail !== detail} error={current ? feed.sourceError(current) : feed.error} close={close}/>}
-          </>}
+        <Toolbar services={activeServiceCount(feed.rows)} rows={rows} range={range} count={visible.length} prefs={prefs} update={configure}
+          search={search} find={find} scope={scope} choose={choose} away={away}
+          clear={() => {feed.clear();choose("all")}} canvas={view==="canvas"}
+          toggle={() => {
+            if (view === "canvas") restore.current = selected
+            else if (focused) select(keyOf(focused))
+            expand("")
+            switchView(view === "board" ? "canvas" : "board")
+          }} start={newTask}
+          show={panel => {setHistory(panel==="history" || panel==="services");show(panel)}}/>
+        {error && <div role="alert" className="rc-error">{error}
+          <Button variant="ghost" size="xs" onClick={() => {report("");refresh()}}>{t("刷新")}</Button>
+        </div>}
+        {!feed.loaded && !feed.error && <LoadingState className="rc-empty">{t("加载中…")}</LoadingState>}
+        {feed.loaded && !visible.length && !feed.error && <div className="rc-empty">
+          {rows.length ? t("没有匹配的任务") : t("暂无运行记录")}
+          {!!rows.length && <Button variant="ghost" size="sm" onClick={() => {
+            update(noFilters); find(""); setScope("all")
+          }}>{t("查看全部任务")}</Button>}
+        </div>}
+        {view === "board" ? <Board rows={visible} preferences={prefs} selected={selected}
+          controls={controls} update={configure} move={move} pin={pin} expanded={expanded}
+          expand={key => {
+            owner.current = visible.find(r => keyOf(r) === key)?.request_id
+            expand(key)
+            if (key) select(key)
+          }}/> : !!visible.length && <Canvas view={canvasView} rows={visible} selected={selected}
+            onSelect={onSelect} controls={controls} filterKey={filterKey} pins={prefs.pins}/>}
+        {panel && <Inspector rows={feed.rows} row={current} panel={panel} controls={controls}
+          loading={feed.loading || tail !== detail} error={current ? feed.sourceError(current) : feed.error} close={close}/>}
         {notice && <div className="rc-notice" role="status">{notice.text}</div>}
       </div>,target)}
   </>
