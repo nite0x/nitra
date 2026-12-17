@@ -1,16 +1,17 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { DropdownMenu } from "radix-ui"
 import {
   ArrowDown, ArrowUp, ChevronRight, Cloud, Ellipsis, ExternalLink, FileText, GitBranch, List,
   MessageSquare, Pin, Square, Workflow,
 } from "lucide-react"
+import { defaults, useComposerActivity } from "@/entities/conversations/composer-activity"
 import { uiText as t } from "@/shared/i18n"
 import { IconButton } from "@/shared/ui/actions/button"
 import { RunActions } from "./actions"
 import { useCardDrag } from "./board-drag"
 import { batches, groupKey, layout } from "./board-model"
 import { Mark, RunTime, type Controls } from "./common"
-import { activity, agentName, envKey, envName, keyOf, phase, phaseName, projectName, stepName, totals, type Run } from "./model"
+import { activity, agentName, envKey, envName, keyOf, phase, phaseName, projectName, recentSteps, stateName, stepName, totals, type Run } from "./model"
 import type { Preferences } from "./preferences"
 import "./board.css"
 
@@ -114,6 +115,7 @@ function useInteractions({ preferences, controls, pin, move, expand, update, exp
 export function Board(props: BoardProps) {
   const { rows, selected, preferences, controls, expanded, update } = props
   const { width, height, scroll } = useDimensions()
+  const motion = useComposerActivity()
   const groups = useMemo(() => batches(rows, preferences), [rows, preferences])
   const { columns, spans, density } = layout(groups, preferences, width, height)
   const handlers = useInteractions(props, groups, scroll)
@@ -121,7 +123,10 @@ export function Board(props: BoardProps) {
     preferences.folded.filter(item => item !== key) : [...preferences.folded, key] })
   const pinned = new Set(preferences.pins)
   return <div className="rc-scroll" ref={scroll}>
-    <div className="rc-board" data-size={density} style={{ gridTemplateColumns: `repeat(${columns},minmax(0,1fr))` }}>
+    <div className="rc-board" data-size={density} data-motion={motion.enabled} style={{
+      gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`,
+      "--rc-period": `${defaults.speed / motion.speed}s`,
+    } as CSSProperties}>
       {groups.map(({ key, items, folded, title }, i) =>
         <section key={key} className="rc-batch" style={{ gridColumn: `span ${spans[i]}` }}>
           {title && <h3><button type="button" aria-expanded={!folded} title={title} onClick={() => toggle(key)}>
@@ -150,14 +155,14 @@ type CardProps = {
 
 function Actions({ row, controls, handlers, pinned, previous, next }: CardProps) {
   const label = t("更多操作")
-  const iconStyle = "transition-opacity duration-[120ms] motion-reduce:transition-none"
+  const iconStyle = "size-[24px] [@media(hover:none)]:size-[36px] transition-opacity duration-[120ms] motion-reduce:transition-none"
   return <div className="rc-card-tools">
     {row.session && <IconButton size="icon-xs" className={`${iconStyle} text-muted-foreground`} label={t("打开原对话")} onClick={() => controls.conversation(row)}>
-      <MessageSquare size={14} className="size-3.5" />
+      <MessageSquare size={14} className="size-[14px]" />
     </IconButton>}
     <IconButton size="icon-xs" className={`rc-card-pin ${iconStyle} ${pinned ? "text-primary" : "text-muted-foreground"}`} label={pinned ? t("取消固定") : t("固定到顶部")}
       aria-pressed={pinned} onClick={() => handlers.current.togglePin(row)}>
-      <Pin size={14} className="size-3.5" />
+      <Pin size={14} className="size-[14px]" />
     </IconButton>
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger aria-label={label} title={label}><Ellipsis /></DropdownMenu.Trigger>
@@ -187,7 +192,7 @@ function Context({ row, controls }: Pick<CardProps,"row"|"controls">) {
   const children = row.children?.length || 0
   return <div className="rc-card-context">
     {row.branch && <GitBranch />}
-    <span className="rc-clip">{row.branch}</span>
+    <span className="rc-clip" title={row.branch}>{row.branch}</span>
     {!!port && <button type="button" className="rc-card-preview" title={t("预览服务端口 {0}",port)}
       aria-label={t("预览服务端口 {0}",port)} onClick={() => controls.preview(row,port)}>
       :{port}<ExternalLink />
@@ -203,17 +208,51 @@ function Context({ row, controls }: Pick<CardProps,"row"|"controls">) {
   </div>
 }
 
+function ReviewStats({row}: {row: Run}) {
+  // A completed test command is not evidence that every test passed.
+  const test = row.steps?.slice().reverse().find(step => step.action === "test" || step.action === "go-test")
+  const result = test?.completed_at_ms && test.status ? `${stepName(test)} · ${stateName(test.status)}` : ""
+  const [added,removed] = totals(row)
+  return <span className="rc-clip" title={result || row.summary}>
+    {result}
+    {!!row.files?.length && <>{result && " · "}{t("{0} 个文件",row.files.length)}
+      {!!(added || removed) && <> · +{added} <span>−{removed}</span></>}</>}
+    {!result && !row.files?.length && (row.summary || t("查看结果"))}
+  </span>
+}
+
+function Notes({row}: {row: Run}) {
+  if (phase(row) === "review") {
+    return <span className="rc-card-notes rc-card-summary">
+      {row.summary && <span title={row.summary}>{row.summary}</span>}
+      {row.files?.slice(0,2).map(file => <span key={file.path} title={file.path}>
+        <FileText size={14}/><span className="rc-clip">{file.path}</span>
+      </span>)}
+    </span>
+  }
+  return <span className="rc-card-notes">
+    {recentSteps(row).map(step => {
+      const timestamp = step.completed_at_ms || step.started_at_ms
+      const label = stepName(step)
+      return <span key={step.id} title={label}>
+        <span className="rc-clip">{label}</span>
+        {!!timestamp && <time>{new Date(timestamp).toTimeString().slice(0,8)}</time>}
+      </span>
+    })}
+  </span>
+}
+
 function Footer({ row, controls, handlers, expanded }: CardProps) {
   const state = phase(row)
   const close = () => handlers.current.expand("")
   if (state === "approval" || state === "question" || state === "failed") {
     const failed = state === "failed"
-    const prompt = (failed ? row.error : row.attention?.[0]) || activity(row) || phaseName(row)
+    const prompt = activity(row) || phaseName(row)
     if (expanded) return <div className="rc-card-decision">
       <RunActions key={row.request_id} row={row} controls={controls} compact close={close} />
     </div>
     return <div className="rc-card-decision rc-card-prompt">
-      <span className="rc-clip">{prompt}</span>
+      <span className="rc-clip" title={prompt}>{prompt}</span>
       <button type="button" onClick={() => controls.select(row, failed ? row.has_log ? "log" : "steps" : "overview")}>
         {failed ? row.has_log ? t("查看日志") : t("执行记录") : t("查看详情")}
       </button>
@@ -225,17 +264,15 @@ function Footer({ row, controls, handlers, expanded }: CardProps) {
     </div>
   }
   if (state === "review") {
-    const [added,removed] = totals(row)
     return <div className="rc-card-result">
-      <span className="rc-clip">{row.files?.length ?
-        <>{t("{0} 个文件",row.files.length)} · +{added} <span>−{removed}</span></> :
-        row.summary || t("查看结果")}</span>
+      <ReviewStats row={row}/>
       <button type="button" onClick={() => controls.select(row,"review")}>{t("验收")}<ChevronRight /></button>
     </div>
   }
+  const text = state === "running" ? activity(row) || phaseName(row) : [phaseName(row),row.error].filter(Boolean).join(" · ")
   return <div className="rc-card-activity">
     {state === "running" && <span className="rc-card-wave" aria-hidden="true"><i/><i/><i/><i/><i/></span>}
-    <span className="rc-clip">{state === "running" ? activity(row) || phaseName(row) : phaseName(row)}</span>
+    <span className="rc-clip">{text}</span>
   </div>
 }
 
@@ -264,16 +301,11 @@ const Card = memo(function Card(props: CardProps) {
         <span className="rc-card-time"><RunTime row={row}/></span>
       </span>
       <strong className="rc-card-title rc-clip" title={row.title}>{row.title}</strong>
+      {large && !decision && <Notes row={row}/>}
       <span className="sr-only">{phaseName(row)}</span>
     </button>
     <Actions {...props} />
     <Context row={row} controls={controls} />
-    {large && !decision && <div className="rc-card-notes">
-      {state === "review" ? <>
-        {row.summary && <div className="rc-clip">{row.summary}</div>}
-        {row.files?.slice(0,2).map(file => <div className="rc-clip" key={file.path}>{file.path}</div>)}
-      </> : row.steps?.slice(-4,-1).reverse().map(step => <div className="rc-clip" key={step.id}>{stepName(step)}</div>)}
-    </div>}
     <Footer {...props} />
   </article>
 })

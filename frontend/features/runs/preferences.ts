@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { uiText as t } from "@/shared/i18n"
 import { request } from "./common"
-import { agentName, duration, envKey, envName, keyOf, pending, phase, projectKey, projectName,
+import { agentName, stepName, duration, envKey, envName, keyOf, pending, phase, projectKey, projectName,
   waitDuration, type Run } from "./model"
 
 export const groups = {
@@ -29,7 +29,7 @@ export type Preferences = {
   detail: string
 }
 export const noFilters = { project: "", env:"", agent:"", detail:"" }
-export const defaults: Preferences = { group:"none", sort:"default", size:"auto", manual:[], pins:[], folded:[], ...noFilters }
+export const defaults: Preferences = { group:"none", sort:"default", size:"large", manual:[], pins:[], folded:[], ...noFilters }
 const key = "run-center.v1"
 const url = "/api/settings/pane-layout?context=" + key
 const validText = (v: unknown): v is string => typeof v === "string" && v.length < 4096
@@ -42,7 +42,7 @@ export function parsePreferences(data: unknown): Preferences {
   return {
     group:validText(value.group) && Object.hasOwn(groups,value.group) ? value.group : "none",
     sort:validText(value.sort) && Object.hasOwn(sorts,value.sort) ? value.sort : "default",
-    size:validText(value.size) && Object.hasOwn(sizes,value.size) ? value.size : "auto",
+    size:validText(value.size) && Object.hasOwn(sizes,value.size) ? value.size : defaults.size,
     manual:keys(value.manual), pins:keys(value.pins), folded:keys(value.folded),
     project:validText(value.project) ? value.project : "",
     agent:validText(value.agent) ? value.agent : "",
@@ -128,7 +128,7 @@ export function matches(row: Run, prefs: Preferences, search: string) {
     (!prefs.agent || prefs.agent === (row.provider || row.kind)) &&
     (!search || [row.title,row.session_name,row.session,row.cwd,projectName(row),row.branch,row.provider,
       agentName(row),envName(row),row.pid,...(row.ports || []),...(row.attention || []),
-      ...(row.files || []).map(f => f.path),...(row.steps || []).map(step => step.label)]
+      ...(row.files || []).map(f => f.path),...(row.steps || []).map(stepName)]
       .join(" ").toLowerCase().includes(search))
 }
 export type Scope = "all" | "running" | "pending" | "review" | "away"

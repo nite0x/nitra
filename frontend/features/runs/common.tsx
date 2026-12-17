@@ -1,10 +1,10 @@
 import { useMemo, useSyncExternalStore } from "react"
-import { Server, SquareTerminal } from "lucide-react"
+import { Bot, Server, SquareTerminal } from "lucide-react"
 import { createAPIClient } from "@/core/api-client"
 import type { PageSnapshot } from "@/core/page-protocol"
 import { AgentIcon } from "@/entities/conversations/agent-icon"
 import { uiText as t } from "@/shared/i18n"
-import { active, elapsed, pending, failed, phaseName, type Run } from "./model"
+import { agentName, active, elapsed, pending, failed, phaseName, type Run } from "./model"
 
 export type Panel = "overview" | "log" | "files" | "steps" | "topology" | "plan" | "review" | "handle" |
   "services" | "history" | "stop" | "retry"
@@ -27,11 +27,11 @@ export const request = createAPIClient({
 export function Mark({ row }: { row: Run }) {
   const provider = row.provider
   return (
-    <span className="rc-mark">
-      {row.kind === "terminal" ? <SquareTerminal /> : row.kind === "process" ? <Server /> : (
-        <AgentIcon agent={provider === "agy" || provider === "cursor" || provider === "opencode" ||
-          provider === "pi" || provider === "codex-cloud" ? provider : "codex"} size={18} />
-      )}
+    <span className="rc-mark" title={agentName(row)}>
+      {row.kind === "terminal" ? <SquareTerminal /> : row.kind === "process" ? <Server /> :
+        provider === "agy" || provider === "cursor" || provider === "opencode" ||
+        provider === "pi" || provider === "codex-cloud" || provider === "codex" ?
+          <AgentIcon agent={provider} size={18} /> : <Bot role="img" aria-label={agentName(row)} />}
     </span>
   )
 }
