@@ -34,6 +34,20 @@ export function sanitizeResourceViewState(value: unknown): ResourceViewState | u
 
 // The host owns navigation and pane placement. Readers own drafts, selection
 // restoration and subscriptions. Runtime/provider state remains on the backend.
+// A one-shot, in-memory destination. Never persist an operation or provider
+// payload in a navigation snapshot or a saved pane group.
+export interface RunFocus {
+  preview?: boolean
+  environment: string
+  session: string
+  run: string
+  turn?: string
+  request?: string
+  intent: "active" | "result" | "review" | "continue"
+  edge?: "left" | "right" | "top" | "bottom"
+}
+export type OpenRunResource = (snapshot: PageSnapshot, focus?: RunFocus) => void
+
 export interface PageSnapshot {
   route: string
   resourceView?: ResourceViewState

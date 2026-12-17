@@ -1,5 +1,3 @@
-import {syncProjectIcons} from "@/shared/ui/resource-icons"
-import {setupResourceIcons} from "@/shared/ui/project-icon-picker"
 import {renderToStaticMarkup} from "react-dom/server"
 import {createAPIClient} from "@/core/api-client"
 import type {PageSnapshot, ProjectDragContext} from "@/core/page-protocol"
@@ -67,6 +65,7 @@ export interface SidebarNavigationHost {
 }
 
 export interface SidebarNavigationHandle {
+  historyTarget: (environment:string, route:string, selected?:string) => {available:boolean; project?:string} | undefined
   canCreateConversation: boolean
   canCollapseAllGroups: boolean
   collapseAllGroups: () => void
@@ -269,10 +268,9 @@ export function mountSidebarNavigation(
   }
   applyDisplayAttributes()
 
-  const disposePicker=setupResourceIcons(document.body,true)
   const resourceIcons = createResourceIcons({
     request: (path, options) => request(path, options),
-    changed: () => {},
+    changed: () => { if (!disposed) renderList() },
     failed: () => {},
   })
   const resourceAppearance = (env: string, id: string, cwd?: string) => {
@@ -395,13 +393,13 @@ export function mountSidebarNavigation(
     host.onSelectConversation(sessionSnapshot(first), true)
   }
 
-  let projectFilter: {key:string; query:string; collapsed:boolean} | undefined
+  let projectFilter: {key:string; query:string; collapsed:string[]} | undefined
   let savedWindow: Pick<ConversationView, "loadedCount" | "windowStart" | "listHeights" | "locateSelection"> | undefined
   function filterProject(key?:string, query = "") {
     if (disposed || (!key && !projectFilter)) return
     if (key) {
       savedWindow ??= {loadedCount:view.loadedCount, windowStart:view.windowStart, listHeights:view.listHeights, locateSelection:view.locateSelection}
-      projectFilter = {key,query:query.trim().toLowerCase(),collapsed:false}
+      projectFilter = {key,query:query.trim().toLowerCase(),collapsed:[]}
       listEngine.reset(view)
     } else {
       projectFilter = undefined
@@ -461,7 +459,7 @@ export function mountSidebarNavigation(
       parallelSessions,
       reveal: view.locateSelection || undefined,
       limits: view.groupLimits,
-      collapsed: projectFilter ? (projectFilter.collapsed ? [projectFilter.key] : []) : view.collapsedGroups,
+      collapsed: projectFilter ? projectFilter.collapsed : view.collapsedGroups,
       filtered: !!projectFilter,
     })
     if (projectFilter) {
@@ -556,7 +554,6 @@ export function mountSidebarNavigation(
           ? (document.activeElement as HTMLElement | null)?.dataset.conversationListRow
           : null
         patchConversationList(listEl, markup)
-        syncProjectIcons(listEl)
         for (const el of listEl.querySelectorAll<HTMLElement>("[data-list-spacer]")) {
           el.style.height = `${el.dataset.listSpacer === "before" ? before : after}px`
         }
@@ -666,7 +663,6 @@ export function mountSidebarNavigation(
         void request<{projects?: Project[]}>("/api/state", {environment: env})
           .then((data) => {
             if (!current() || disposed) return
-            void resourceIcons.initialize(env,data.projects||[]).catch(()=>{})
             state.rememberOverview(env, {projects: Array.isArray(data?.projects) ? data.projects : []})
             renderList()
           })
@@ -864,7 +860,8 @@ export function mountSidebarNavigation(
       const key = toggle || more || less
       if (!key) return
       if (projectFilter && toggle) {
-        projectFilter.collapsed = !projectFilter.collapsed
+        const collapsed = projectFilter.collapsed
+        projectFilter.collapsed = collapsed.includes(key) ? collapsed.filter(id => id !== key) : [...collapsed,key]
         renderList()
         return
       }
@@ -1115,8 +1112,6 @@ export function mountSidebarNavigation(
   window.addEventListener("workhub:project-drag", onProjectDragEvent)
   window.addEventListener("storage", onStorage)
   window.addEventListener("workhub:sidebar-display", onSidebarDisplay)
-  const refreshIcons=()=>{lastRenderKey="";renderList()}
-  window.addEventListener("nitra:project-icons",refreshIcons)
   window.addEventListener("workhub:resource-icon-save", onResourceIconSave)
   document.addEventListener("visibilitychange", onVisibilityChange)
 
@@ -1133,6 +1128,20 @@ export function mountSidebarNavigation(
   host.onReady?.()
 
   return {
+    historyTarget(environment,route,selected) {
+      const projects = state.overview(environment)?.projects
+      if (selected) {
+        const session = view.sessions.find(item => sessionKey(item) === selected && (item.environment_id || "local") === environment)
+        if (session) return {available:session.available !== false && !session.archived,project:projects?.find(item => item.id === session.primary_project_id || item.path === session.cwd)?.name}
+        if (view.loading || view.error) return
+        return {available:false}
+      }
+      const id = route.match(/^\/projects\/([\w-]+)/)?.[1]
+      if (id && projects) {
+        const project = projects.find(item => item.id === id)
+        return {available:!!project,project:project?.name}
+      }
+    },
     canCreateConversation: !readOnly,
     get canCollapseAllGroups() {
       return canCollapseAll
@@ -1237,8 +1246,6 @@ export function mountSidebarNavigation(
       window.removeEventListener("workhub:project-drag", onProjectDragEvent)
       window.removeEventListener("storage", onStorage)
       window.removeEventListener("workhub:sidebar-display", onSidebarDisplay)
-      disposePicker()
-      window.removeEventListener("nitra:project-icons",refreshIcons)
       window.removeEventListener("workhub:resource-icon-save", onResourceIconSave)
       document.removeEventListener("visibilitychange", onVisibilityChange)
       root.remove()

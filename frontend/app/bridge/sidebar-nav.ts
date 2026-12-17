@@ -49,6 +49,7 @@ export function createSidebarNavigation(
     .catch(() => {})
 
   return {
+    historyTarget: (...args) => instance?.historyTarget(...args),
     get canCreateConversation() {
       return instance ? instance.canCreateConversation : !readOnly
     },

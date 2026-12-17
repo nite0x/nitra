@@ -1,3 +1,4 @@
+import type {HistoryProps} from "./history-controls"
 import type {ConversationPopoverProps, mountConversationPopover} from "./conversation-popover"
 import {setupFloatingToolbar} from "./floating-toolbar"
 import type {SidebarMode, ToolbarPosition} from "./sidebar-layout"
@@ -10,7 +11,7 @@ import {uiText} from "@/shared/i18n"
 import type {Root} from "react-dom/client"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
 import {flushSync} from "react-dom"
-import {ChevronsDownUp, PanelRight, Search, Settings, SquarePen, Pin, PinOff} from "lucide-react"
+import {PanelRight, Search, Settings, SquarePen, Pin, PinOff} from "lucide-react"
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/shared/ui/primitives/tooltip"
 import {setupSplitResize} from "@/shared/lib/split-resize"
 import {LayoutRoot, type LayoutRootProps} from "@/app/pane-layout/components/layout-root"
@@ -38,7 +39,7 @@ export { terminalPane } from "@/app/bridge/terminal-pane"
 const roots = new WeakMap<HTMLElement, Root>()
 type Destination = MenuDestination | "assistant" | "sessions" | "settings"
 type RefreshResult = "updated" | "pending" | "failed" | "cancelled"
-interface WindowChromeProps {
+interface WindowChromeProps extends HistoryProps {
   ready: boolean
   sidebarExpanded?: boolean
   compactSidebar?: boolean
@@ -57,10 +58,6 @@ interface WindowChromeProps {
   railStyle?: React.CSSProperties
   environment?: string
   activeView?: string
-  canGoBack?: boolean
-  canGoForward?: boolean
-  back?: () => void
-  forward?: () => void
   navigate: (view: Destination) => void
   createConversation?: (placement: "current" | "split") => void
   canCreateConversation?: boolean
@@ -156,6 +153,8 @@ function ConversationSlot(props: ConversationPopoverProps) {
 
 function WindowChrome(props: WindowChromeProps) {
   const toolbar = useRef<HTMLDivElement>(null)
+  const botSlot = useRef<HTMLDivElement>(null)
+  const historySlot = useRef<HTMLDivElement>(null)
   const destinationSlot = useRef<HTMLDivElement>(null)
   const drag = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
@@ -206,7 +205,7 @@ function WindowChrome(props: WindowChromeProps) {
       {floatLabel}{mode !== "floating" && (modifier === "⌘" ? " · ⌘⇧B" : " · Ctrl+Shift+B")}
     </TooltipContent>
   </Tooltip>
-  const functions = <FunctionsSlot key={mode} destinationSlot={destinationSlot} report={report} rail={props.projectRail} avoid={props.avoid} setAvoid={props.setAvoid}
+  const functions = <FunctionsSlot key={mode} historySlot={historySlot} history={props} botSlot={botSlot} unread={unread} collapseAll={props.canCollapseGroups ? props.collapseAllGroups : undefined} destinationSlot={destinationSlot} report={report} rail={props.projectRail} avoid={props.avoid} setAvoid={props.setAvoid}
     environment={props.environment} search={props.search} assistantLabel={assistantLabel} canCreate={props.canCreateConversation} sidebarMode={mode} setSidebarMode={selectMode} canDock={props.canDockSidebar} canCompact={props.canCompactSidebar} side={tooltipSide} align="start" ready={props.ready} navigate={view => { dismiss(); props.navigate(view) }} activeView={props.activeView} activeTaskCount={props.activeTaskCount} />
   const actions = <div className="window-conversation-actions" role="group" aria-label={uiText("快捷操作")}>
     {!minimal && props.search && <Tooltip>
@@ -259,11 +258,9 @@ function WindowChrome(props: WindowChromeProps) {
         {!minimal && <div className="floating-toolbar-group rail-modes">{floatButton}</div>}
       </div>
     </div> : <div role="group" aria-label={uiText("主导航")} className="window-header-row">
-      <div className="window-header-leading">{actions}
+      <div className="window-header-leading"><div ref={historySlot} className="history-slot" /><div className="sidebar-drag-space" />{actions}
         <nav className="window-destinations" aria-label={uiText("主导航")}>
-          <div className="sidebar-bot-row">{assistantButton}
-          {props.canCollapseGroups && props.collapseAllGroups && <Tooltip><TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={uiText("全部收起")} onClick={props.collapseAllGroups}><ChevronsDownUp aria-hidden="true" /></button></TooltipTrigger><TooltipContent side="bottom" className="window-header-tooltip">{uiText("全部收起")}</TooltipContent></Tooltip>}
-          </div>
+          <div className="sidebar-bot-row" ref={botSlot} />
           {run}{functions}
         </nav>
       </div>

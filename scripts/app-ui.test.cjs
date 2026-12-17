@@ -1218,10 +1218,14 @@ test('environment switching isolates identical conversation IDs and rejects late
   h.environments.environments.push({ id: 'remote', name: 'Remote' });
   await h.window.loadEnvironments();
   let release;
+  const remote = { id: 'session-1', name: 'Remote conversation', cwd: '/remote' };
   h.setIntercept((url, options) => {
+    // The automatically selected remote reader must not hydrate from the local fixture.
+    if (options.headers?.['X-Environment-ID'] === 'remote' && url.startsWith('/api/sessions/session-1/history') && !url.includes('/events'))
+      return {ok:true,json:async()=>({session:remote,entries:[]})};
     if (!url.startsWith('/api/sessions?')) return;
     if (options.headers['X-Environment-ID'] === 'local') return new Promise(resolve => { release = resolve; });
-    return { ok: true, json: async () => ({ sessions: [{ id: 'session-1', name: 'Remote conversation', cwd: '/remote' }] }) };
+    return { ok: true, json: async () => ({ sessions: [remote] }) };
   });
   await h.navigate('/sessions');
   const old = release;

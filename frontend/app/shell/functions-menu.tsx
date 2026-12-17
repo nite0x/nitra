@@ -1,3 +1,4 @@
+import {HistoryControls,type HistoryProps} from "./history-controls"
 import {useNavigationOverlay} from "@/shared/lib/navigation-overlay"
 import {setupToolbarOrder} from "./toolbar-order"
 import {createPortal} from "react-dom"
@@ -8,7 +9,7 @@ import type {ProjectRailState} from "@/features/conversations/list/sidebar-contr
 import type {SidebarMode} from "./sidebar-layout"
 import {useEffect, useRef, useState} from "react"
 import {DropdownMenu} from "radix-ui"
-import {ChevronRight, FolderGit2, LayoutGrid, ListTodo, Ticket} from "lucide-react"
+import {Bot, ChevronsDownUp, ChevronRight, FolderGit2, LayoutGrid, ListTodo, Ticket} from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 
@@ -19,6 +20,11 @@ const destinations = [
 ] as const
 export type MenuDestination = typeof destinations[number]["view"]
 export interface FunctionsMenuProps {
+  botSlot?: React.RefObject<HTMLDivElement | null>
+  unread?: number
+  collapseAll?:()=>void
+  historySlot?: React.RefObject<HTMLDivElement | null>
+  history?: HistoryProps
   destinationSlot?: React.RefObject<HTMLDivElement | null>
   rail?: ProjectRailState
   report?: (summary:{minimal:boolean; waiting:number; status:string|undefined})=>void
@@ -125,6 +131,17 @@ function FunctionsMenu(props: FunctionsMenuProps) {
   const focusHandlers = {onOpenAutoFocus: preserveHoverFocus, onCloseAutoFocus: preserveHoverFocus}
 
   return <>
+    {props.sidebarMode === "docked" && props.botSlot?.current && createPortal(<>
+      <button type="button" className="window-utility-button window-nav-item" data-view="assistant"
+        aria-label={props.assistantLabel} aria-current={props.activeView === "assistant" ? "page" : undefined}
+        disabled={!props.ready} onClick={() => props.navigate("assistant")}>
+        <Bot aria-hidden="true"/><span className="window-nav-label">Nitra Bot</span>
+        {!!props.unread && <span className="window-nav-badge" aria-hidden="true">{props.unread}</span>}
+      </button>
+      {props.collapseAll && <button type="button" className="window-utility-button" title={uiText("全部收起")}
+        aria-label={uiText("全部收起")} onClick={props.collapseAll}><ChevronsDownUp aria-hidden="true"/></button>}
+    </>,props.botSlot.current)}
+    {props.sidebarMode === "docked" && props.historySlot?.current && createPortal(<HistoryControls {...props.history}/>,props.historySlot.current)}
     {props.sidebarMode === "compact" ? destinationSlot && createPortal(<>
       {destinations.map(({view,label,Icon}) => <button type="button" key={view} className="window-utility-button"
         data-view={view} aria-current={props.activeView===view ? "page" : undefined}

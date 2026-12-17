@@ -402,3 +402,17 @@ body[data-sidebar-mode=docked] .window-destinations {
 .window-destinations .window-utility-button[aria-current=page] { background: var(--nitra-selected); }
 .rail-heading { height: 36px; padding: 0; }
 .rail-heading input { min-width: 0; }
+.navigation-history { display: flex; gap: 2px; }
+.navigation-history .window-utility-button {
+  width: 24px; height: 24px; padding: 0; border: none; box-shadow: none;
+  transition: background-color 120ms, opacity 120ms;
+  --window-header-icon-size: 16px;
+}
+.navigation-history .window-utility-button:enabled:hover { background: var(--nitra-hover); }
+.navigation-history-menu { max-width: min(360px,90vw); max-height: var(--radix-dropdown-menu-content-available-height); overflow-y: auto; }
+.navigation-history-menu .ui-menu-item { gap: 8px; }
+.navigation-history-menu small { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-drag-space { flex: 1; align-self: stretch; }
+.sidebar-conversation-popover .session-collection-toggle .session-workspace-name {
+  white-space: normal; overflow-wrap: anywhere; text-overflow: clip;
+}

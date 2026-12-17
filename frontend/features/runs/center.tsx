@@ -1,3 +1,4 @@
+import {RunCenterPopover,useRunPreview} from "./popover"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Activity } from "lucide-react"
@@ -198,19 +199,33 @@ export function RunCenter({navigate,target,side}: Props) {
   const running = rows.filter(row => phase(row) === "running").length
   const title = t("运行中心")
   const dockLabel = feed.loaded ? [title,t("{0} 个运行中",running),t("待处理")+" "+waiting,t("失败")+" "+failures].join(" · ") : title
+  const preview = useRunPreview(open)
+  const previewing = preview.open
+  const dismissPreview = preview.close
+  const previewKey = preview.decision?.key || ""
+  const launch = () => {
+    dismissPreview()
+    navigate({route:"/runs",environment:"local"})
+  }
   return <>
     <TooltipProvider delayDuration={450}>
       <Tooltip>
-        <TooltipTrigger asChild>
+        <RunCenterPopover preview={preview} rows={rows} running={running} launch={launch}
+          loaded={feed.loaded} error={feed.error} anchor={<TooltipTrigger asChild>
           <button type="button" className="window-utility-button rc-dock" aria-label={dockLabel}
             data-view="runs" data-status={failures ? "failed" : waiting ? "waiting" : undefined}
-            aria-current={open ? "page" : undefined} onClick={() => navigate({route:"/runs",environment:"local"})}>
+            aria-current={open ? "page" : undefined} onClick={launch}
+            onPointerEnter={preview.enter} onPointerLeave={preview.leave} onPointerDown={dismissPreview}>
             <Activity aria-hidden="true"/>
             {side === "bottom" && <span className="window-nav-label">{title}</span>}
             {running > 0 && <span aria-hidden="true">{running}</span>}
           </button>
-        </TooltipTrigger>
-        <TooltipContent side={side} className="window-header-tooltip">{dockLabel}</TooltipContent>
+        </TooltipTrigger>}>
+          {items => <Board rows={items.map(cardRow)} preferences={{...prefs,size:"small",group:"none",folded:[]}}
+            selected="" controls={controls} update={configure} pin={pin} move={move} expanded={previewKey}
+            expand={key => preview.setDecision(key ? {key,request:items.find(row => keyOf(row) === key)?.request_id} : undefined)}/>}
+        </RunCenterPopover>
+        {!previewing && <TooltipContent side={side} className="window-header-tooltip">{dockLabel}</TooltipContent>}
       </Tooltip>
     </TooltipProvider>
     {!open && notice && createPortal(<div role="status" className="rc-toast shadcn-scope">

@@ -50,8 +50,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   const panePages = new Map(); // Map<paneId, HostPage>
   const paneLastUsed = new Map(); // Map<paneId, number>
   const conversationMeta = new Map(); // Map<conversationId, PersistedConversationMeta>
-  const historyID = crypto.randomUUID(), visits = [];
-  let visitIndex = -1, restoringVisit = false, historyPending = false;
+  const historyID = crypto.randomUUID(), visits = new window.WorkHubLayout.NavigationHistory();
+  let restoringVisit = false, historyPending = false, queuedIndex;
   let usageTick = 0;
   const protocol = window.WorkHubBrowser;
   window.WorkHubApp = protocol.createRequestCache((path, options) => fetch(path, options));
@@ -554,13 +554,46 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     });
   }
 
-  const visitKey = (snapshot, pageID) => JSON.stringify([snapshot.environment, snapshot.route, identity(snapshot) || (isPaneView(snapshot) ? pageID : '')]);
-  function travel(offset) {
-    if (historyPending || !visits[visitIndex + offset]) return;
-    historyPending = true;
-    history.go(offset);
+  const visitKey = (snapshot, pageID) => JSON.stringify([snapshot.environment, snapshot.route.split('?')[0], identity(snapshot) || (isPaneView(snapshot) ? pageID : '')]);
+  function historyTarget(snapshot) {
+    return navigation?.handle?.historyTarget?.(snapshot.environment,snapshot.route,snapshot.conversation?.selected);
   }
-  function syncURL() {
+  function availableVisit(visit) {
+    if (!visit || visit.missing) return false;
+    const {snapshot,pageID,key} = visit;
+    if (isTerminal(snapshot) || snapshot.conversation?.creating) {
+      const pane = panePages.get(pageID);
+      return pane && visitKey(pane.snapshot,pageID) === key;
+    }
+    return historyTarget(snapshot)?.available !== false;
+  }
+  function nextIndex(from, direction) {
+    let index = from + direction;
+    while (visits.at(index) && !availableVisit(visits.at(index))) index += direction;
+    return visits.at(index) ? index : undefined;
+  }
+  function historyItems(direction) {
+    const items = [];
+    let index = visits.index;
+    while (items.length < 10 && (index = nextIndex(index,direction)) !== undefined) {
+      const {snapshot} = visits.at(index);
+      const project = historyTarget(snapshot)?.project;
+      items.push({index,kind:snapshot.kind,title:snapshot.title,project:project !== snapshot.title ? project : undefined});
+    }
+    return items;
+  }
+  function goTo(index) {
+    if (index === undefined || !visits.at(index)) return;
+    if (historyPending) { queuedIndex = index; return; }
+    if (index === visits.index) return;
+    historyPending = true;
+    queuedIndex = index;
+    history.go(index-visits.index);
+  }
+  function travel(offset) {
+    goTo(nextIndex(queuedIndex ?? visits.index,offset));
+  }
+  function syncURL(replace = false) {
     const activeId = activePaneId();
     const activePage = panePages.get(activeId);
     const page = conversationsVisible ? activePage : directMain;
@@ -569,7 +602,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         const url = new URL(location.href);
         url.searchParams.delete('environment');
         url.hash = '/sessions';
-        if (!restoringVisit) history.replaceState({...history.state, nitraNavigation:{id:historyID, index:Math.max(0, visitIndex)}}, '', url);
+        if (!restoringVisit) history.replaceState({...history.state, nitraNavigation:{id:historyID, index:Math.max(0, visits.index)}}, '', url);
         appliedURL = location.href;
         document.title = uiText("对话") + ' · Nitra';
       }
@@ -581,17 +614,20 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       ? '/sessions?' + new URLSearchParams({session:snapshot.conversation.selected})
       : conversationsVisible ? '/sessions' : snapshot.route;
     if (!restoringVisit) {
-      const snapshotCopy = JSON.parse(JSON.stringify(snapshot));
-      const key = visitKey(snapshot, page.id), previous = visits[visitIndex];
-      const resolving = (previous?.initialLanding || previous?.snapshot.route === '/sessions' && !isPaneView(previous.snapshot)) && snapshot.route === '/sessions' && previous.snapshot.environment === snapshot.environment;
-      const changed = previous?.key !== key && !resolving;
-      if (changed) {
-        visits.splice(visitIndex + 1);
-        visitIndex = visits.length;
+      const {route,environment,title,kind} = snapshot;
+      const snapshotCopy = {route,environment,title,kind};
+      if (isConversationView(snapshot)) {
+        snapshotCopy.conversation = {scope:{kind:'all'},pane:'detail',selected:snapshot.conversation.selected,creating:!!snapshot.conversation.creating};
       }
-      visits[visitIndex] = {key, snapshot:snapshotCopy, pageID:page.id, initialLanding:!!page.initialLanding};
-      const state = {...history.state, nitraNavigation:{id:historyID, index:visitIndex}};
-      history[changed && visitIndex > 0 ? 'pushState' : 'replaceState'](state, '', url);
+      if (isTerminal(snapshot)) snapshotCopy.terminal = {id:snapshot.terminal?.id};
+      const key = visitKey(snapshot, page.id), previous = visits.at(visits.index);
+      const resolving = (previous?.initialLanding || previous?.snapshot.route === '/sessions' && !isPaneView(previous.snapshot)) && snapshot.route === '/sessions' && previous.snapshot.environment === snapshot.environment;
+      const changed = !replace && previous?.key !== key && !resolving;
+      const visit = {key,snapshot:snapshotCopy,pageID:page.id,initialLanding:!!page.initialLanding};
+      if (changed) visits.push(visit); else visits.replace(visit);
+      const state = {...history.state,nitraNavigation:{id:historyID,index:visits.index}};
+      if (changed || url.href !== location.href || !history.state?.nitraNavigation)
+        history[changed && visits.index > 0 ? 'pushState' : 'replaceState'](state, '', url);
     }
     appliedURL = location.href;
     document.title = snapshot.title + ' · Nitra';
@@ -790,8 +826,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         syncNativeWindowInsets();
       },
       activeView,
-      canGoBack: visitIndex > 0,
-      canGoForward: visitIndex < visits.length - 1,
+      canGoBack: nextIndex(visits.index,-1) !== undefined,
+      canGoForward: nextIndex(visits.index,1) !== undefined,
+      historyItems, goTo,
       back: () => travel(-1),
       forward: () => travel(1),
       navigate: view => openPage({route:'/' + view, environment:view === 'assistant' ? 'local' : page?.snapshot.environment || 'local'}, true),
@@ -1354,6 +1391,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       if (!panePages.has(createdId)) panePages.set(createdId, createPage(clean, createdId));
     }
     allowInitialAutoSelect = false;
+    conversationPopoverOpen = false;
     conversationsVisible = true;
     store.setMaximized(null);
     schedulePersist();
@@ -1428,7 +1466,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const nextId = store.focusDirection(direction);
     if (!nextId) return;
     schedulePersist();
-    update();
+    update(true);
     const targetPage = panePages.get(nextId);
     if (targetPage) {
       targetPage.element.focus({preventScroll: true});
@@ -1455,6 +1493,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       ? event.key === '[' ? -1 : 1
       : !mac && event.altKey && !event.ctrlKey && !event.metaKey && ['ArrowLeft', 'ArrowRight'].includes(event.key) ? event.key === 'ArrowLeft' ? -1 : 1 : 0);
     if (direction) {
+      if (event.target?.closest?.('input,textarea,select,[contenteditable],.xterm,.cm-editor,.monaco-editor,[role=textbox],dialog,[role=menu]') ||
+          document.querySelector('dialog[open],[role=menu][data-state=open]')) return;
       event.preventDefault();
       travel(direction);
       return;
@@ -1626,6 +1666,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         onTitleChange: title => {
           if (!title || directMain.snapshot.title === title) return;
           directMain.snapshot = {...directMain.snapshot, title};
+          const visit = visits.at(visits.index);
+          if (visit?.key === visitKey(directMain.snapshot,directMain.id)) visits.replace({...visit,snapshot:{...visit.snapshot,title}});
           if (directMain.visible) {
             document.title = title + ' · Nitra';
             search.remember(directMain.snapshot);
@@ -1683,16 +1725,16 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (createdConversation && navigation?.ready) delete focusedPage.createdConversation;
 
     renderPaneChrome();
-    syncNativeWindowInsets();
     if (includeChrome) renderChrome();
+    syncNativeWindowInsets();
     const current = currentPage();
     if (current?.visible && current.restored) search.remember(current.snapshot);
     if (!performance.getEntriesByName?.('workhub:layout-ready').length) performance.mark?.('workhub:layout-ready');
   }
 
-  function update() {
+  function update(replace = false) {
     renderLayout(false);
-    syncURL();
+    syncURL(replace === true);
     renderChrome();
   }
 
@@ -1703,7 +1745,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (layout.activePaneId === paneId && (!maximized || maximized === paneId)) return;
     store.focus(paneId);
     schedulePersist();
-    update();
+    update(true);
   }
 
   function renderPane(page, active, split, view, caps) {
@@ -1717,6 +1759,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       onMissing: detail => {
         if (identity(page.snapshot) !== normalizeSessionIdentity(detail.sessionId,detail.environment)) return;
         if (panePages.get(page.id) !== page) return;
+        for (const visit of visits.getHistory()) {
+          if (visit.key === visitKey(page.snapshot,page.id)) visit.missing = true;
+        }
+        // Keep a missing run's error and retry affordance in its own pane.
+        if (page.runFocus?.session === detail.sessionId && page.runFocus.environment === detail.environment) return;
         allowInitialAutoSelect = false;
         panePages.delete(page.id);
         paneLastUsed.delete(page.id);
@@ -1756,7 +1803,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         if (panePages.get(page.id) === page && layoutEngine.findPane(store.getLayout().root, page.id)) {
           store.bindContent(page.id, contentForSnapshot(clean, page.id));
           schedulePersist();
-          update();
+          update(true);
         }
         if (isTerminal(clean)) void navigation?.handle?.refreshTerminals(true);
       },
@@ -2347,9 +2394,20 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   function followURL() {
     const destination = history.state?.nitraNavigation;
-    if (destination?.id === historyID && destination.index !== visitIndex && visits[destination.index]) {
-      const previous = visitIndex, visit = visits[destination.index];
+    if (destination?.id === historyID && destination.index !== visits.index) {
+      const previous = visits.index, visit = visits.at(destination.index);
+      if (queuedIndex !== undefined && queuedIndex !== destination.index) {
+        history.go(queuedIndex - destination.index);
+        return;
+      }
+      queuedIndex = undefined;
       historyPending = false;
+      if (!availableVisit(visit)) {
+        const next = nextIndex(destination.index,Math.sign(destination.index-previous)) ?? previous;
+        historyPending = true;
+        history.go(next-destination.index);
+        return;
+      }
       restoringVisit = true;
       const retained = panePages.get(visit.pageID);
       const inActiveLayout = retained && !!layoutEngine.findPane(store.getLayout().root, retained.id);
@@ -2359,10 +2417,12 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         conversationsVisible = true;
         store.focus(retained.id);
         update();
-      } else if (canLeaveWorkspace && !retainedMatches) {
-        dispatchOpen({snapshot: visit.snapshot});
-      } else if (canLeaveWorkspace && !inActiveLayout) {
-        dispatchOpen({snapshot: visit.snapshot});
+      } else if (canLeaveWorkspace) {
+        if (retainedMatches && visit.snapshot.conversation?.creating) {
+          conversationsVisible = true;
+          store.activateStandalone(contentForSnapshot(retained.snapshot,retained.id),retained.id);
+          update();
+        } else dispatchOpen({snapshot: retainedMatches ? retained.snapshot : visit.snapshot});
       }
       restoringVisit = false;
       const active = conversationsVisible ? panePages.get(activePaneId()) : directMain;
@@ -2371,14 +2431,15 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         history.go(previous - destination.index);
         return;
       }
-      visits[destination.index] = {...visit, pageID: active.id, key: visitKey(active.snapshot, active.id)};
-      visitIndex = destination.index;
+      visits.goTo(destination.index);
+      visits.replace({...visit,pageID:active.id,key:visitKey(active.snapshot,active.id)});
       appliedURL = location.href;
       renderChrome();
       currentPage()?.element.focus({preventScroll: true});
       return;
     }
     historyPending = false;
+    queuedIndex = undefined;
     if (appliedURL === location.href) return;
     appliedURL = location.href;
     openPage(locationSnapshot(), true);

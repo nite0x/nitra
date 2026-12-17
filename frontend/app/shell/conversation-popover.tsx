@@ -34,13 +34,16 @@ function ConversationPopover({filter,dock,create,status,waiting,list, open, chan
   const timer = useRef<number>(undefined)
   const temporary = useRef(false)
   const restore = useRef(false)
-  const cancel = () => clearTimeout(timer.current)
-  const nested = () => document.querySelector('dialog[open],[role=menu][data-state=open],[role=listbox],.sidebar-conversation-popover details[open]')
+  const dialog = useRef<HTMLDialogElement | null>(null)
+  const cancel = () => {clearTimeout(timer.current); timer.current = undefined}
+  const nested = () => document.querySelector('body[data-pane-dragging],dialog[open],[role=menu][data-state=open],[role=listbox][data-state=open],.sidebar-conversation-popover details[open]')
   const close = () => { cancel(); temporary.current = false; change(false) }
   useNavigationOverlay("conversations",open,close)
   useLayoutEffect(() => () => cancel(),[])
   useLayoutEffect(() => {
     if (!open) return
+    const blur = () => {if (!document.hasFocus() && !nested()) close()}
+    window.addEventListener("blur",blur)
     const escape = (event:KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || nested()) return
       event.preventDefault()
@@ -51,6 +54,8 @@ function ConversationPopover({filter,dock,create,status,waiting,list, open, chan
     window.addEventListener("keydown",escape,true)
     return () => {
       window.removeEventListener("keydown",escape,true)
+      window.removeEventListener("blur",blur)
+      dialog.current = null
       cancel()
       filter?.()
     }
@@ -67,9 +72,9 @@ function ConversationPopover({filter,dock,create,status,waiting,list, open, chan
     change(next)
   }}>
     <Tooltip><TooltipTrigger asChild><Popover.Trigger ref={trigger}
-      onPointerEnter={event => {
-        cancel()
-        if (!open && event.pointerType === "mouse" && !event.buttons)
+      onPointerEnter={cancel}
+      onPointerMove={event => {
+        if (!open && timer.current === undefined && event.pointerType === "mouse" && !event.buttons)
           timer.current = window.setTimeout(() => { temporary.current = true; change(true) },200)
       }} onPointerLeave={leave}
       onClick={event => {
@@ -84,7 +89,13 @@ function ConversationPopover({filter,dock,create,status,waiting,list, open, chan
       onPointerEnter={cancel} onPointerLeave={leave} onPointerDownCapture={() => {cancel(); temporary.current = false}}
       onOpenAutoFocus={event => { event.preventDefault(); if (!temporary.current) content.current?.focus({preventScroll:true}) }}
       onFocusOutside={event => event.preventDefault()}
-      onInteractOutside={event => {if (nested() || (event.target as Element)?.closest?.("[role=dialog],[role=menu],[data-radix-popper-content-wrapper]")) event.preventDefault()}}
+      onInteractOutside={event => {
+        const target = event.detail.originalEvent.target
+        // Radix may deliver the outside event after a native dialog removes itself.
+        dialog.current = document.querySelector<HTMLDialogElement>("dialog[open]") || dialog.current
+        if (nested() || (target instanceof Node && dialog.current?.contains(target)) ||
+            (target instanceof Element && target.closest("dialog,[role=menu],[role=listbox]"))) event.preventDefault()
+      }}
       onEscapeKeyDown={event => {if (nested()) event.preventDefault()}}
       onCloseAutoFocus={event => { event.preventDefault(); if (restore.current) trigger.current?.focus({preventScroll:true}); restore.current = false }}>
       <div className="rail-heading">

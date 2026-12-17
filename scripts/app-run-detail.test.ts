@@ -115,5 +115,8 @@ test("drawer binds service controls to a local terminal, confirms once and disca
   assert.equal(window.document.querySelector("[role=alert] span")?.textContent,"Unavailable")
   assert.equal(button("验收并归档"), undefined)
   render({...base,review:"pending"}, "review")
-  assert.ok(button("验收并归档"))
+  // Without a matching reader turn, the drawer must offer navigation only.
+  assert.equal(button("验收并归档"), undefined)
+  assert.equal(button("确认通过"), undefined)
+  assert.ok(button("打开对话"))
 })
