@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { batches, groupKey, layout } from "../frontend/features/runs/board-model"
-import { keyOf, type Run } from "../frontend/features/runs/model"
+import { activity, boardRows, keyOf, recentSteps, stepName, type Run } from "../frontend/features/runs/model"
 import { defaults, moved, ordered } from "../frontend/features/runs/preferences"
 
 function run(id: string, patch: Partial<Run> = {}): Run {
@@ -54,7 +54,7 @@ test("state grouping counts failures and requests once and separates acceptance 
 
 test("automatic density follows available space and number of runs", () => {
   const rows = Array.from({length:200}, (_, i) => run(String(i)))
-  const fill = (n: number, width: number, height: number) => layout(batches(rows.slice(0,n), defaults), defaults, width, height)
+  const fill = (n: number, width: number, height: number) => layout(batches(rows.slice(0,n), defaults), {...defaults, size:"auto"}, width, height)
   assert.equal(fill(1,1752,850).density, "large")
   for (const width of [1500,1752]) {
     assert.equal(fill(10,width,850).density, "medium")
@@ -74,4 +74,27 @@ test("moving visible cards leaves filtered identities in place and cannot import
   assert.deepEqual(moved(order,[a,c,e],e,a), [e,b,a,d,c])
   assert.deepEqual(moved(order,[a,c,e],a,d), order)
   assert.deepEqual(moved(order,[a,c,e],d,c), order)
+})
+
+test("recent actions separate completed steps from current work and collapse adjacent duplicates", () => {
+  const step = (id:string, action:string, label="", status="completed") =>
+    ({id,kind:"command",action,label,status,completed_at_ms: status==="completed" ? Number(id)*1000 : undefined})
+  const steps = [step("1","go-test"),step("2","edit","App.tsx"),step("3","read","main.go"),
+    step("4","git-stat"),step("5","git-stat"),step("6","test","sidebar","inProgress")]
+  const row = run("a",{steps})
+  assert.deepEqual(recentSteps(row).map(s => s.id),["5","3","2"])
+  assert.equal(activity(row),stepName(steps[5]))
+  assert.notEqual(activity(run("a",{steps:steps.slice(0,5)})),stepName(steps[4]))
+  assert.equal(recentSteps(run("b",{steps:[steps[0]]})).length,1)
+  assert.equal(recentSteps(run("b")).length,0)
+  assert.doesNotMatch(stepName(step("7","","zsh")),/zsh/)
+})
+
+test("service previews require the exact active process in the same environment and session", () => {
+  const agent = run("agent",{background_id:"server"})
+  const process = run("server",{kind:"process",ports:[5173]})
+  const terminal = run("term",{kind:"terminal"})
+  for (const patch of [{status:"exited"},{session:"other"},{environment:"remote"},{id:"other"},{historical:true}])
+    assert.deepEqual(boardRows([agent,{...process,...patch},terminal]),[agent])
+  assert.deepEqual(boardRows([agent,process,terminal]),[{...agent,ports:[5173]}])
 })

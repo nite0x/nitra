@@ -45,6 +45,7 @@ async function workspace(t, data) {
 test("Run cards keep controls stationary, respect the floating toolbar and persist filtered moves", {timeout:60000}, async t => {
   const data = Array.from({length:10},run)
   const {page,cards,rows,order,click,drag,open,url} = await workspace(t,data)
+  await page.addInitScript(() => localStorage.setItem("run-center.v1", JSON.stringify({layout:{size:"auto"}})))
   await page.goto(url)
   await open()
   const original = await order()
@@ -167,7 +168,7 @@ test("Run center shares one live feed and clock and retains selection during upd
   const top = await scroll()
   expect(top).toBeGreaterThan(0)
   for (let revision=2; revision<=5; revision++) {
-    Object.assign(data[5],{summary:"Stream "+revision,revision})
+    Object.assign(data[5],{steps:[{id:"active",kind:"tool",status:"running",label:"Stream "+revision}],revision})
     await refresh()
     await expect(cards.nth(5)).toContainText("Stream "+revision)
     expect(await element.evaluate(el => el.isConnected && document.activeElement===el)).toBe(true)
@@ -207,4 +208,45 @@ test("Run center shares one live feed and clock and retains selection during upd
   await open()
   await expect.poll(resources).toEqual({clocks:base+1,streams:1})
   await expect(page.locator('.rc-row[aria-pressed="true"]')).toHaveAttribute("data-key",key)
+})
+
+test("large cards show only timed history and isolate an exited process without ports", async t => {
+  const steps = ["git-status","read","git-stat","search"].map((action,i) => ({
+    action, kind:"command", id:String(i), label:["","App.tsx","","animationType"][i],
+    status:i===3 ? "inProgress" : "completed", started_at_ms:(started+i)*1000,
+  }))
+  const data = [{...run(null,0),steps,branch:"long/".repeat(60)}]
+  const {page,cards,open,url,click} = await workspace(t,data)
+  await page.goto(url)
+  await open()
+  const card = cards.first()
+  const notes = card.locator(".rc-card-notes")
+  await expect(notes.locator("time")).toHaveCount(3)
+  await expect(notes.locator("time").first()).toHaveText(new Date((started+2)*1000).toTimeString().slice(0,8))
+  await expect(notes).not.toContainText("animationType")
+  await expect(card.locator(".rc-card-activity")).toContainText("animationType")
+  for (const theme of ["light","dark"]) {
+    await page.evaluate(value => window.NitraTheme.apply(value), theme)
+    for (const width of [1200,1440,1920,460]) {
+      const board = page.locator(".rc-board")
+      await page.setViewportSize({width:width+300,height:900})
+      await expect.poll(async () => {
+        const delta = width - Math.round((await board.boundingBox()).width)
+        if (delta) await page.setViewportSize({width:page.viewportSize().width+delta,height:900})
+        return delta
+      }).toBe(0)
+      await expect(card).toHaveCSS("height","254px")
+      await expect(card.locator(".rc-card-title")).toHaveCSS("line-height","21px")
+      const top = (await card.boundingBox()).y
+      for (const [selector,y] of [[".rc-card-context",70],[".rc-card-notes",104],[".rc-card-activity",199]])
+        expect(Math.abs((await card.locator(selector).boundingBox()).y-top-y)).toBeLessThanOrEqual(2)
+    }
+  }
+  data.push({...run(null,1),kind:"process",status:"exited",title:"desktop.log",has_log:true})
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  await expect(page.locator(".rc-center button[aria-label='后台服务']")).toContainText("1")
+  await expect(cards).toHaveCount(1)
+  await click("后台服务")
+  await expect(page.locator(".rc-service")).toContainText("desktop.log")
+  await expect(page.locator(".rc-service")).toContainText("已退出")
 })
