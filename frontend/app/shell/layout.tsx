@@ -235,7 +235,7 @@ function WindowChrome(props: WindowChromeProps) {
     {!props.sidebarExpanded && <TooltipContent side={tooltipSide} className="window-header-tooltip">{assistantLabel}</TooltipContent>}
   </Tooltip>
   const usage = <AgentUsage load={loadSidebarNavigation} side={tooltipSide} align="start" key={JSON.stringify([props.environment, props.activeView])} environment={props.environment || "local"} expanded={!!props.sidebarExpanded} />
-  const run = props.openRunResource && local && <RunDock side={tooltipSide} open={snapshot => { dismiss(); props.openRunResource?.(snapshot) }} target={props.runTarget} />
+  const run = props.openRunResource && (local || props.runTarget) && <RunDock side={tooltipSide} open={snapshot => { dismiss(); props.openRunResource?.(snapshot) }} target={props.runTarget} />
   return <TooltipProvider delayDuration={450}>
     {floating ? <div key="toolbar" ref={toolbar} role="group" aria-label={props.compactSidebar ? uiText("导航") : uiText("悬浮工具栏")} className="window-header-row floating-toolbar" data-no-window-drag="" style={props.railStyle}
       onClickCapture={event => { if ((event.target as Element).closest(".floating-toolbar") && !(event.target as Element).closest(".window-conversations-trigger")) dismiss() }}>

@@ -1,4 +1,5 @@
 import { ArrowUpRight, Folder, GitBranch } from "lucide-react"
+import type { ConversationDrawer, MountConversationDrawer } from "@/features/conversations/ui/drawer"
 import { useId, useLayoutEffect, useRef, useState } from "react"
 import { sessionTime } from "@/entities/conversations/presentation"
 import { uiText as t } from "@/shared/i18n"
@@ -82,7 +83,6 @@ function Details({ row, panel, controls, close, onDetachedSuccess }: DetailProps
   ]
   const selected = tabs.some(item => item.id === tab) ? tab : "overview"
   const confirming = panel === "stop" || panel === "retry"
-  const review = panel === "review"
   const decision = panel === "handle" || row.request_id || phase(row) === "failed"
   return (
     <>
@@ -103,7 +103,7 @@ function Details({ row, panel, controls, close, onDetachedSuccess }: DetailProps
         </>}
         actions={<>
           {row.session && <Button type="button" size="xs" onClick={() => controls.conversation(row)}>
-            {review ? t("追加修改") : waiting(row) ? t("前往处理") : t("打开对话")} <ArrowUpRight />
+            {waiting(row) ? t("前往处理") : t("打开对话")} <ArrowUpRight />
           </Button>}
           {row.task && <Button size="xs" variant="outline" onClick={() => controls.go(row, { route: `/tasks/${row.task}` })}>
             {t("任务")}
@@ -111,56 +111,96 @@ function Details({ row, panel, controls, close, onDetachedSuccess }: DetailProps
           {row.can_stop && !confirming && <Button size="xs" variant="outline" onClick={() => controls.select(row, "stop")}>
             {t("停止本轮")}
           </Button>}
-          {row.review === "pending" && !review && <Button size="xs" variant="outline" onClick={() => controls.select(row, "review")}>
+          {row.review === "pending" && !row.historical && row.kind === "agent" && row.session && <Button size="xs" variant="outline" onClick={() => controls.select(row, "review")}>
             {t("验收")}
           </Button>}
           <Ports row={row} controls={controls} />
           <ServiceControls row={row} controls={controls} close={close} />
         </>}
       />
-      {review ? (
-        <div className="rc-review">
-          {row.summary && <p className="rc-summary">{row.summary}</p>}
-          {row.files?.length ? <RunFiles row={row} controls={controls} review /> : <Records row={row} limit={4} />}
-          <RunActions row={row} panel={panel} onDetachedSuccess={onDetachedSuccess} controls={controls} close={close} />
-        </div>
-      ) : (
-        <>
-          {(confirming || decision) && <div className="rc-detail-actions">
-            <RunActions row={row} panel={panel} onDetachedSuccess={onDetachedSuccess} controls={controls} close={close} />
-          </div>}
-          {!confirming && <DetailTabs prefix="run" label={t("运行详情")} items={tabs} value={selected}
-            onChange={id => { setTab(id); setStep(undefined) }}
-            panelClassName="rc-detail-panel">
-            {id => {
-              if (id === "log") return <RunLog row={row} visible={id === selected} />
-              if (id !== selected) return null
-              switch (id) {
-                case "steps": return <Records row={row} focus={step} />
-                case "files": return <RunFiles row={row} controls={controls} />
-                case "topology": return <Topology row={row} onStep={showStep} />
-                case "plan": return <p className="rc-summary">{row.plan}</p>
-                default: return <Overview row={row} controls={controls} onStep={showStep} />
-              }
-            }}
-          </DetailTabs>}
-        </>
-      )}
+      {(confirming || decision) && <div className="rc-detail-actions">
+        <RunActions row={row} panel={panel} onDetachedSuccess={onDetachedSuccess} controls={controls} close={close} />
+      </div>}
+      {!confirming && <DetailTabs prefix="run" label={t("运行详情")} items={tabs} value={selected}
+        onChange={id => { setTab(id); setStep(undefined) }}
+        panelClassName="rc-detail-panel">
+        {id => {
+          if (id === "log") return <RunLog row={row} visible={id === selected} />
+          if (id !== selected) return null
+          switch (id) {
+            case "steps": return <Records row={row} focus={step} />
+            case "files": return <RunFiles row={row} controls={controls} />
+            case "topology": return <Topology row={row} onStep={showStep} />
+            case "plan": return <p className="rc-summary">{row.plan}</p>
+            default: return <Overview row={row} controls={controls} onStep={showStep} />
+          }
+        }}
+      </DetailTabs>}
     </>
   )
 }
 
+type RunConversationProps = Omit<DetailProps, "row"> & {
+  source: Run
+  row?: Run
+  error?: string
+  onDetachedSuccess: () => void
+}
+
+function RunConversation({source, row, controls, close, panel, error, onDetachedSuccess}: RunConversationProps) {
+  const host = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const [canReview, allowReview] = useState(false)
+  const [failed, fail] = useState(false)
+  useLayoutEffect(() => {
+    const node = host.current
+    if (!node) return
+    let disposed = false
+    let release: (() => void) | undefined
+    const path = "/chat/assistant.js"
+    const options: ConversationDrawer = {
+      snapshot: {
+        route: "/sessions", environment: source.environment, title: source.session_name || source.title,
+        conversation: {selected: source.session, session: {
+          id: source.session, name: source.session_name || source.title, cwd: source.cwd,
+          provider: source.provider, primary_project_id: source.project_id, cloud_environment: source.cloud_environment,
+        }},
+      },
+      readOnly: !!source.read_only || document.querySelector<HTMLMetaElement>('meta[name="session-mode"]')?.content === "read-only",
+      close, refresh: controls.refresh,
+      expand: () => controls.conversation(source),
+      navigate: snapshot => controls.go(source, snapshot),
+      onRun: (run, busy) => { if (!disposed) allowReview(!busy && run === source.id) },
+    }
+    void import(/* @vite-ignore */ path).then((module: {mountConversationDrawer: MountConversationDrawer}) => {
+      if (!disposed) release = module.mountConversationDrawer(node, options)
+    }).catch(() => { if (!disposed) fail(true) })
+    return () => {
+      disposed = true
+      queueMicrotask(() => release?.())
+    }
+  }, [source, controls, close])
+  return <>
+    <div ref={host} id={id} className="rc-conversation" />
+    {failed && <Button onClick={() => controls.conversation(source)}>{t("打开原对话")}</Button>}
+    {error && <div role="alert">{error}</div>}
+    {panel === "review" && row?.review === "pending" && canReview && !error &&
+      <div className="rc-review-bar"><RunActions onDetachedSuccess={onDetachedSuccess} row={row} panel={panel} controls={controls} close={close} /></div>}
+  </>
+}
+
 type InspectorProps = Omit<DetailProps, "row"> & {
+  conversation?: Run
   row?: Run
   rows: Run[]
   loading?: boolean
   error?: string
 }
 
-export function Inspector({ row, rows, panel, controls, close, loading, error }: InspectorProps) {
+export function Inspector({ conversation, row, rows, panel, controls, close, loading, error }: InspectorProps) {
   const id = useId()
   const ref = useRef<HTMLDialogElement>(null)
-  const scope = row ? keyOf(row) : ""
+  const scope = conversation ? keyOf(conversation) : row ? keyOf(row) : ""
   // A stream update can remove a resolved form before its HTTP receipt.
   // Only the same dialog, with no replacement request, may close on that receipt.
   const request = row?.request_id
@@ -189,12 +229,14 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
     : panel === "review" ? t("验收结果") : panel === "stop" ? t("停止本轮运行") : t("运行详情")
   return (
     <dialog ref={ref} className="rc-inspector shadcn-scope" data-panel={panel}
-      aria-labelledby={id} onCancel={close}
+      data-conversation={!!conversation} aria-label={conversation ? title : undefined} aria-labelledby={conversation ? undefined : id} onCancel={close}
       onPointerDown={event => {
         if (event.target !== event.currentTarget) return
         const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect()
         if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) close()
       }}>
+      {conversation ? <RunConversation key={scope} onDetachedSuccess={onDetachedSuccess} source={conversation} row={row} panel={panel}
+        controls={controls} close={close} error={error} /> : <>
       <ModalHeader id={id} className="mb-0" title={title} closeLabel={t("返回列表")} closeButton={{ size: "icon-sm", onClick: close }} />
       {error && <div role="alert" className="ui-query-error">
         <span>{error}</span>
@@ -206,6 +248,7 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
         : panel === "services" ? <Services rows={rows} controls={controls} />
         : row ? <Details key={scope + panel} onDetachedSuccess={onDetachedSuccess} row={row} panel={panel} controls={controls} close={close} />
         : <p className="rc-empty">{t("此运行已不可用")}</p>}
+      </>}
     </dialog>
   )
 }

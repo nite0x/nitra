@@ -7,7 +7,8 @@ import {ConversationHeader, ConversationPaneButtons, ConversationWorkingContext}
 import {useChatState} from "../runtime/use-chat-state"
 import {memo, useId, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from "react"
 import {WebSpeechSynthesisAdapter, makeAssistantToolUI, ExportedMessageRepository, MessageNotSentError, type ThreadMessage} from "@assistant-ui/react"
-import {FolderOpen, ChevronDownIcon, PlusIcon, TerminalIcon} from "lucide-react"
+import type {ConversationDrawer} from "./drawer"
+import {ArrowUpRight, XIcon, FolderOpen, ChevronDownIcon, PlusIcon, TerminalIcon} from "lucide-react"
 import {ConversationPanel, ConversationFeedback, ConversationOccupied, ConversationNotice, ConversationRunIndicator, useConversationRuntime} from "./conversation-panel"
 import {TooltipIconButton} from "../components/assistant-ui/elements/tooltip-icon-button"
 import {Alert, AlertDescription} from "@/shared/ui/primitives/alert"
@@ -267,7 +268,7 @@ function ApprovalCard({approval, controller}: {approval: Approval; controller: C
   </form></Card>;
 }
 
-export function ChatPanel({controller}: {controller: ChatController}) {
+export function ChatPanel({controller, drawer}: {controller: ChatController; drawer?: ConversationDrawer}) {
   const readOnly = !!controller.options.readOnly;
   const editorRef = useRef<SessionEditor>(null);
 
@@ -338,7 +339,18 @@ export function ChatPanel({controller}: {controller: ChatController}) {
     },
     onCancel: state.chat.external && state.chat.busy ? undefined : controller.stop,
   });
-  const reading = useChatReading(controller, runtime.thread);
+  useLayoutEffect(() => {
+    drawer?.onRun(state.chat.id, state.submitting || state.chat.busy)
+  }, [drawer, state.chat.id, state.submitting, state.chat.busy])
+  const reader = useMemo(() => drawer ? {
+    reading: {top: 0, bottom: true, anchor: "", offset: 0},
+    get opening() { return controller.opening },
+    subscribe: controller.subscribe,
+    latestMessage: controller.latestMessage,
+    getReadingSnapshot: controller.getReadingSnapshot,
+    readingChanged() {},
+  } : controller, [controller, drawer])
+  const reading = useChatReading(reader, runtime.thread);
   /* biome-ignore lint/correctness/useExhaustiveDependencies: A restored draft explicitly replays persisted attachments into the composer. */
   useEffect(() => {
     const composer = runtime.thread.composer;
@@ -421,7 +433,10 @@ export function ChatPanel({controller}: {controller: ChatController}) {
             {!readOnly && state.session && controller.options.newConversation && <TooltipIconButton tooltip={uiText("新建对话")} aria-label={uiText("新建对话")} onClick={controller.options.newConversation}><PlusIcon /></TooltipIconButton>}
             {!cloud && !assistantDraft && !showDirectoryPicker && workingDetails}
             <ChatSessionMenu layout={layout} onTrack={trackProcess} editorRef={editorRef} controller={controller} portal={panel} onSearch={() => setSearchOpen(true)} />
-            {layout?.split && <ConversationPaneButtons {...layout} />}
+            {drawer ? <>
+              <TooltipIconButton tooltip={uiText("打开原对话")} aria-label={uiText("打开原对话")} onClick={drawer.expand}><ArrowUpRight /></TooltipIconButton>
+              <TooltipIconButton tooltip={uiText("返回列表")} aria-label={uiText("返回列表")} onClick={drawer.close}><XIcon /></TooltipIconButton>
+            </> : layout?.split && <ConversationPaneButtons {...layout} />}
         </>}
         context={!assistantDraft && cloud ? <span className="chat-workspace-project">{"Codex Cloud" + (state.session?.cloud_environment ? " · " + state.session.cloud_environment : "")}</span> : undefined}>
         {!cloud && directories.dialog}

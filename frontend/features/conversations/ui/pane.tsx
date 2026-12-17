@@ -1,4 +1,6 @@
+import type {ConversationDrawer} from "./drawer"
 import {Activity} from "react"
+import {createPortal} from "react-dom"
 import {createRoot} from "react-dom/client"
 import {createAPIClient} from "@/core/api-client"
 import type {ReadRequest} from "@/core/request-cache"
@@ -35,8 +37,13 @@ function unpack(value?: string | null) {
   } catch {}
   return value
 }
-function mount(host: HTMLElement, initial: ConversationPaneProps) {
+type Drawer = ConversationDrawer & {host: HTMLElement}
+
+function mount(host: HTMLElement, initial: ConversationPaneProps, drawer?: Drawer) {
   let props = initial
+  const openPage: ConversationPaneProps["onOpenPage"] = message =>
+    drawer ? drawer.navigate(message.snapshot) : props.onOpenPage(message)
+
   const root = createRoot(host)
   const lifetime = new AbortController()
   const {signal} = lifetime
@@ -46,7 +53,9 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
   let lastScope: string | undefined
   let lastAnchor: string | undefined
   let bindings: {id: string; path: string; project?: string; git?: boolean}[] = []
+  const resources: [string, EventListener][] = []
   function listen(type: string, handler: EventListener, capture = false) {
+    if (type.startsWith("workhub:")) resources.push([type, handler])
     host.addEventListener(type, handler, {signal, capture})
   }
   listen("workhub:flush-drafts", (e) =>
@@ -61,7 +70,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
   })
   listen("workhub:open-terminal", (e) => {
     const terminal = (e as CustomEvent).detail
-    props.onOpenPage({
+    openPage({
       snapshot: {route: "/terminals", environment: "local", title: terminal.name, terminal},
       placement: "current",
     })
@@ -88,7 +97,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
     const projectId =
       binding?.project || (directory === session?.cwd ? session?.primary_project_id : target?.project_id)
     if (!session && !projectId) return false
-    props.onOpenPage({
+    openPage({
       snapshot: {
         route: "/files",
         environment: controller.options.environment,
@@ -115,16 +124,18 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
     const {path, file, mode} = (e as CustomEvent).detail
     files(file, undefined, path, mode)
   })
-  const draw = () =>
+  const draw = () => {
+    const content = <div className="chat-retained-view">
+      <ChatPanel controller={controller} drawer={drawer} />
+    </div>
     root.render(
       <RenderBoundary key={version}>
-        <Activity mode={props.active ? "visible" : "hidden"}>
-          <div className="chat-retained-view">
-            <ChatPanel controller={controller} />
-          </div>
+        <Activity mode={drawer || props.active ? "visible" : "hidden"}>
+          {drawer && drawer.host !== host ? createPortal(content, drawer.host) : content}
         </Activity>
       </RenderBoundary>,
     )
+  }
   function open() {
     version++
     const current = version
@@ -197,7 +208,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       draftExecution: view?.draftExecution,
       focusComposer: props.layout.focused,
       persistDraft: true,
-      readOnly: document.querySelector<HTMLMetaElement>('meta[name="session-mode"]')?.content === "read-only",
+      readOnly: drawer?.readOnly || document.querySelector<HTMLMetaElement>('meta[name="session-mode"]')?.content === "read-only",
       stream: (path, signal) =>
         fetch(path, {signal, headers: {"X-CSRF-Token": token, "X-Environment-ID": environment}}),
       updateDraftBindings: (bindings) => {
@@ -214,7 +225,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       managed: (session, action) => {
         if (valid()) {
           if (action === "fork")
-            props.onOpenPage({
+            openPage({
               snapshot: {
                 route: "/sessions",
                 environment,
@@ -233,10 +244,10 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
         }
       },
       close: () => {
-        if (valid()) props.onPaneCommand("close")
+        if (valid()) drawer ? drawer.close() : props.onPaneCommand("close")
       },
       openTask: (id) =>
-        props.onOpenPage({
+        openPage({
           snapshot: {
             route: id
               ? "/tasks/" + id
@@ -246,15 +257,15 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
           },
         }),
       openProject: (id, path, env) =>
-        props.onOpenPage({
+        openPage({
           snapshot: {
             route: "/projects/" + id + (path ? "?" + new URLSearchParams({directory: path}) : ""),
             environment: env || environment,
           },
         }),
-      attachTerminal: (id) => props.onOpenPage({placement: props.layout.canSplitRight ? "split" : "current", snapshot: {route: "/terminals", environment, terminal: {id}}}),
+      attachTerminal: (id) => openPage({placement: props.layout.canSplitRight ? "split" : "current", snapshot: {route: "/terminals", environment, terminal: {id}}}),
       openTerminal: (b) =>
-        props.onOpenPage({
+        openPage({
           placement: props.layout.canSplitRight ? "split" : "current",
           snapshot: {
             route: "/terminals",
@@ -332,6 +343,10 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       view?.draftId !== controller.options.draftId ||
       view?.historyAnchor !== lastAnchor
     ) {
+      if (controller && drawer && drawer.host !== host) {
+        drawer.close()
+        drawer = undefined
+      }
       controller?.dispose()
       open()
     } else if (changed) {
@@ -346,7 +361,30 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
   })
   return {
     update,
+    // Render the retained controller in one place at a time. Two ChatPanels
+    // would disconnect each other's stream and compete for the same draft.
+    present(next: Drawer) {
+      const session = controller.getSnapshot().session
+      const pane = controller.options.pane
+      if (!pane || drawer || !session || controller.options.environment !== next.snapshot.environment ||
+          session.id !== next.snapshot.conversation?.selected || (!!controller.options.readOnly !== next.readOnly)) return
+      const owner = controller
+      const events = new AbortController()
+      for (const [type, handler] of resources)
+        next.host.addEventListener(type, handler, {signal: events.signal})
+      drawer = next
+      pane.host = next.host
+      draw()
+      return () => {
+        events.abort()
+        if (signal.aborted || controller !== owner) return
+        drawer = undefined
+        pane.host = host
+        draw()
+      }
+    },
     dispose: () => {
+      if (drawer && drawer.host !== host) drawer.close()
       lifetime.abort()
       clearTimeout(timer)
       root.unmount()
@@ -354,7 +392,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
     },
   }
 }
-const panes = new WeakMap<HTMLElement, ReturnType<typeof mount>>()
+const panes = new Map<HTMLElement, ReturnType<typeof mount>>()
 export function renderConversationPane(host: HTMLElement, props: ConversationPaneProps) {
   const pane = panes.get(host)
   if (pane) pane.update(props)
@@ -363,4 +401,30 @@ export function renderConversationPane(host: HTMLElement, props: ConversationPan
 export function unmountConversationPane(host: HTMLElement) {
   panes.get(host)?.dispose()
   panes.delete(host)
+}
+
+
+export function mountConversationDrawer(host: HTMLElement, options: ConversationDrawer) {
+  const drawer = {...options, host}
+  host.toggleAttribute("data-workspace-conversation", true)
+  for (const pane of panes.values()) {
+    const restore = pane.present(drawer)
+    if (restore) return restore
+  }
+  const pane = mount(host, {
+    snapshot: options.snapshot,
+    active: true,
+    layout: {},
+    read: (path, init) => fetch(path, init),
+    onOpenPage: ({snapshot}) => options.navigate(snapshot),
+    onRefresh: options.refresh,
+    onActivity: options.refresh,
+    onMissing: options.close,
+    onPaneCommand: options.close,
+    onFocus() {},
+    onRestored() {},
+    onState() {},
+    onPaneDrag() {},
+  }, drawer)
+  return pane.dispose
 }

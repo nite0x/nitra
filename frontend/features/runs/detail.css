@@ -50,7 +50,7 @@ dialog.rc-inspector .dialog-header h2 {font-size: var(--nitra-font-size-row)}
 dialog.rc-inspector .ui-detail-header {grid-template-columns:minmax(0, 1fr); gap:10px}
 dialog.rc-inspector .ui-detail-title h2 {font-size:var(--nitra-font-size-list-title); user-select:text}
 dialog.rc-inspector .rc-mark {display:inline-flex; flex:none}
-dialog.rc-inspector svg {width:15px; height:15px; flex:none}
+dialog.rc-inspector[data-conversation=false] svg {width:15px; height:15px; flex:none}
 dialog.rc-inspector .ui-detail-meta {column-gap:12px; row-gap:4px; user-select:text}
 dialog.rc-inspector .ui-detail-meta span {display:flex; gap:4px; align-items:center; min-width:0}
 dialog.rc-inspector .ui-detail-meta svg {width:13px; height:13px}
@@ -59,9 +59,9 @@ dialog.rc-inspector .ui-resource-actions button {min-height:var(--ui-control); p
 dialog.rc-inspector .ui-detail-tabs {top:var(--ui-header); flex-wrap:wrap; padding-inline:calc(var(--gutter) - 6px); gap:0}
 dialog.rc-inspector .ui-detail-tabs button {padding:8px; min-height:var(--ui-control)}
 dialog.rc-inspector .rc-detail-panel {padding:var(--gutter)}
-dialog.rc-inspector .rc-detail-actions,dialog.rc-inspector .rc-review {padding:0 var(--gutter) var(--gutter)}
+dialog.rc-inspector .rc-detail-actions {padding:0 var(--gutter) var(--gutter)}
 dialog.rc-inspector .rc-summary {white-space:pre-wrap; user-select:text}
-.rc-review,.rc-overview {display:grid; grid-template-columns:minmax(0,1fr); gap:14px}
+.rc-overview {display:grid; grid-template-columns:minmax(0,1fr); gap:14px}
 .rc-overview .rc-counts {display:flex; flex-wrap:wrap; gap:14px; color:var(--muted-foreground)}
 dialog.rc-inspector .rc-service {display:grid; gap:10px; grid-template-columns:minmax(0,1fr); padding:var(--gutter)}
 dialog.rc-inspector .rc-service+.rc-service {border-top:1px solid var(--border)}
@@ -136,3 +136,22 @@ dialog.rc-inspector .rc-log .rc-lines mark {color:var(--foreground); background:
 :is(dialog.rc-inspector,.rc-map-reading) pre .rc-del {background:var(--nitra-danger-soft,#fff0f0)}
 dialog.rc-inspector .ui-detail-meta .rc-activity-window {gap:2px; align-items:center; min-height:16px}
 .rc-activity-window i {width:3px; border-radius:2px; background:var(--primary)}
+
+.rc-center dialog.rc-inspector[open][data-conversation=true] {
+  display:flex;
+  flex-direction:column;
+  width:min(690px,100vw);
+  overflow:hidden;
+}
+.rc-conversation {min-height:0; flex:1}
+.rc-review-bar {border-top:1px solid var(--border); padding:8px 12px; flex:none}
+.rc-review-bar .rc-actions[data-compact=false] {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  background:transparent;
+  padding:0;
+}
+.rc-review-bar .rc-action-title {display:none}
+.rc-review-bar .rc-actions p {flex:1 1 240px; color:var(--muted-foreground)}
+.rc-review-bar .rc-decisions {margin-inline-start:auto}

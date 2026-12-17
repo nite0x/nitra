@@ -32,6 +32,7 @@ export interface PaneContextHint {
  * Add future content kinds (for example workflows) with a matching validated adapter.
  */
 export type PaneContent =
+  | { type: "runs" } // Display only, outside persisted conversation groups.
   | {
       type: "empty"
       context?: PaneContextHint

@@ -284,9 +284,9 @@ const Card = memo(function Card(props: CardProps) {
   const decision = state === "approval" || state === "question" || state === "failed"
   const activate = () => {
     if (decision && !expanded && (row.request_id || state === "failed")) handlers.current.expand(keyOf(row))
-    else controls.select(row, state === "review" ? "review" : "overview")
+    else controls.select(row, state === "review" ? "review" : state === "running" && row.kind === "agent" && row.session ? "conversation" : "overview")
   }
-  const prompt = row.attention?.[0] || row.error || row.summary || activity(row)
+  const prompt = state === "review" ? t("查看结果") : row.attention?.[0] || row.error || row.summary || activity(row)
   return <article className="rc-card" data-phase={state} data-pinned={pinned} data-decision={decision} data-expanded={expanded}>
     <button type="button" className="rc-row" data-key={keyOf(row)} aria-pressed={selected}
       aria-expanded={decision && (row.request_id || state === "failed") ? expanded : undefined}

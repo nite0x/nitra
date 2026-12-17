@@ -230,3 +230,6 @@
 @media(pointer:coarse) {
   .rc-header .ui-resource-actions > button,.rc-statuses button {min-height:40px}
 }
+
+[data-run-target] .rc-header h1 { display:none }
+.rc-dock { touch-action:none }

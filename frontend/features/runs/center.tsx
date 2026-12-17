@@ -23,6 +23,13 @@ type Props = {
   target: HTMLElement | null
 }
 
+// The feed can include expanded records for a selected run. Keep review
+// payloads out of the board even when switching back from a detailed view.
+function cardRow(row: Run): Run {
+  if (phase(row) !== "review") return row
+  return {...row, summary: undefined, files: undefined, steps: undefined, children: undefined, entries: undefined}
+}
+
 export function RunCenter({navigate,target,side}: Props) {
   const open = !!target
   const [view, switchView] = useState<"board"|"canvas"|"list">("board")
@@ -32,6 +39,7 @@ export function RunCenter({navigate,target,side}: Props) {
   const [selected, select] = useState("")
   const [expanded, expand] = useState("")
   const [panel, show] = useState<Panel>()
+  const [conversation, setConversation] = useState<Run>()
   const [tail, setTail] = useState("")
   const [history, setHistory] = useState(false)
   const [problem, report] = useState("")
@@ -75,7 +83,7 @@ export function RunCenter({navigate,target,side}: Props) {
   const focused = visible.find(row => keyOf(row) === selected) || visible.find(pending) || visible[0]
   const drawer = !!panel && panel !== "services" && panel !== "history"
   const current = drawer ? feed.rows.find(row => keyOf(row) === selected) : undefined
-  const detail = drawer ? selected : view === "canvas" && focused ? keyOf(focused) : expanded
+  const detail = conversation ? "" : drawer ? selected : view === "canvas" && focused ? keyOf(focused) : expanded
   const filterKey = JSON.stringify([prefs.project,prefs.env,prefs.agent,prefs.detail,scope,term])
   const error = [feed.error,prefError,problem].filter(Boolean).join(" · ")
 
@@ -91,6 +99,7 @@ export function RunCenter({navigate,target,side}: Props) {
   }, [decision,expanded,requestID])
 
   const close = useCallback(() => {
+    setConversation(undefined)
     show(undefined)
     setHistory(false)
     report("")
@@ -112,6 +121,7 @@ export function RunCenter({navigate,target,side}: Props) {
         report("")
         select(keyOf(row))
         expand("")
+        setConversation((panel === "review" || panel === "conversation") && row.kind === "agent" && row.session && !row.historical ? row : undefined)
         show(panel)
         setHistory(!!row.historical)
       },
@@ -206,6 +216,7 @@ export function RunCenter({navigate,target,side}: Props) {
       <button type="button" onClick={() => {
         select(notice.key)
         switchView("board")
+        setConversation(undefined)
         show("overview")
         navigate({route:"/runs",environment:"local"})
       }}>{notice.text} ↗</button>
@@ -225,7 +236,7 @@ export function RunCenter({navigate,target,side}: Props) {
                 expand("")
                 switchView(view === "board" ? "canvas" : "board")
               }} list={() => {expand("");switchView("list")}} start={newTask}
-              show={panel => {setHistory(panel==="history");show(panel)}}/>
+              show={panel => {setConversation(undefined);setHistory(panel==="history");show(panel)}}/>
             {error && <div role="alert" className="rc-error">{error}
               <Button variant="ghost" size="xs" onClick={() => {report("");refresh()}}>{t("刷新")}</Button>
             </div>}
@@ -236,7 +247,7 @@ export function RunCenter({navigate,target,side}: Props) {
                 update(noFilters); find(""); setScope("all")
               }}>{t("查看全部任务")}</Button>}
             </div>}
-            {view === "board" ? <Board rows={visible} preferences={prefs} selected={selected}
+            {view === "board" ? <Board rows={visible.map(cardRow)} preferences={prefs} selected={selected}
               controls={controls} update={configure} move={move} pin={pin} expanded={expanded}
               expand={key => {
                 owner.current = visible.find(r => keyOf(r) === key)?.request_id
@@ -244,7 +255,7 @@ export function RunCenter({navigate,target,side}: Props) {
                 if (key) select(key)
               }}/> : !!visible.length && <Canvas rows={visible} selected={selected}
                 onSelect={onSelect} controls={controls} filterKey={filterKey} pins={prefs.pins}/>}
-            {panel && <Inspector rows={feed.rows} row={current} panel={panel} controls={controls}
+            {panel && <Inspector conversation={conversation} rows={feed.rows} row={current} panel={panel} controls={controls}
               loading={feed.loading || tail !== detail} error={current ? feed.sourceError(current) : feed.error} close={close}/>}
           </>}
         {notice && <div className="rc-notice" role="status">{notice.text}</div>}

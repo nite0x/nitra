@@ -8,6 +8,36 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   const layoutEngine = window.WorkHubLayout.paneLayout;
   const rightPanelEngine = window.WorkHubLayout.rightPanel;
   const constraints = layoutEngine.constraints;
+  // The monitor wraps the active group. It never becomes a conversation
+  // member, a replacement target, or a second instance of the runs feed.
+  const runsPane = {type:'pane', id:'tool:runs', content:{type:'runs'}};
+  const runsSplit = 'split:runs';
+  const runsKey = 'nitra.run-pane.v1';
+  let monitor = null, monitorZoom = null, narrowRuns = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(runsKey));
+    if (['left','right','top','bottom'].includes(saved?.side) && saved.ratio >= 0.1 && saved.ratio <= 0.9 && Number.isFinite(saved.ratio)) monitor = saved;
+  } catch {}
+  function saveMonitor(next) {
+    monitor = next;
+    try { localStorage.setItem(runsKey, JSON.stringify(next)); } catch {}
+  }
+  function withMonitor(layout, dock = monitor) {
+    if (!dock) return layout;
+    const before = dock.side === 'left' || dock.side === 'top';
+    const horizontal = dock.side === 'left' || dock.side === 'right';
+    const children = before ? [runsPane, layout.root] : [layout.root, runsPane];
+    const axis = horizontal ? 'width' : 'height';
+    const size = layoutViewport()[axis];
+    const min = children.map(node => layoutEngine.computeMinSubtreeSize(node, constraints)[axis] / size);
+    const ratio = min[0] + min[1] <= 1 ? Math.max(min[0], Math.min(dock.ratio, 1 - min[1])) : dock.ratio;
+    return {...layout, activePaneId:narrowRuns ? runsPane.id : layout.activePaneId,
+      root:{type:'split', id:runsSplit, direction:horizontal ? 'horizontal' : 'vertical', ratio, children}};
+  }
+  function visibleInteraction() {
+    const state = store.getInteraction();
+    return monitorZoom ? {...state, maximizedPaneId:monitorZoom} : state;
+  }
   const SIDEBAR_PARALLEL_LIMIT = constraints.maxPanes;
   const MAX_BACKGROUND_PAGES = 8;
   const BUSY_STATUSES = new Set(['running', 'starting', 'waiting', 'stopping', 'handoff']);
@@ -292,7 +322,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (readerMinimum?.root !== root || readerMinimum.minPaneWidth !== minPaneWidth) {
       readerMinimum = {root, minPaneWidth, width:layoutEngine.computeMinSubtreeSize(root, constraints).width};
     }
-    return readerMinimum.width;
+    return readerMinimum.width + (monitor?.side === 'left' || monitor?.side === 'right' ? minPaneWidth : 0);
   }
   function sidebarMaximum() {
     const st = rightPanelStore.getState();
@@ -414,17 +444,17 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     return layout.activePaneId || layoutEngine.listPanes(layout.root)[0]?.id || '';
   }
   function visibleLayout() {
-    const saved = store.getLayout();
+    const saved = withMonitor(store.getLayout());
     return resizingPane?.ratio === undefined ? saved : layoutEngine.resizeSplit(saved, resizingPane.id, resizingPane.ratio);
   }
   function currentView() {
-    return layoutEngine.computeLayoutView(visibleLayout(), store.getInteraction(), layoutViewport(), constraints);
+    return layoutEngine.computeLayoutView(visibleLayout(), visibleInteraction(), layoutViewport(), constraints);
   }
   function canSplitActive() {
     const layout = store.getLayout();
     const id = activePaneId();
     if (!id) return false;
-    const caps = layoutEngine.getPaneCapabilities(layout, store.getInteraction(), id, layoutViewport(), constraints);
+    const caps = layoutEngine.getPaneCapabilities(withMonitor(layout), visibleInteraction(), id, layoutViewport(), constraints);
     if (!caps.canSplitRight && !caps.canSplitDown) return false;
     const panes = layoutEngine.listPanes(layout.root);
     return panes.every(pane => {
@@ -753,7 +783,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       back: () => travel(-1),
       forward: () => travel(1),
       navigate: view => openPage({route:'/' + view, environment:view === 'assistant' ? 'local' : page?.snapshot.environment || 'local'}, true),
-      runTarget: activeView === 'runs' ? mainView.querySelector('#runsPage') : null,
+      runTarget: activeView === 'runs' ? mainView.querySelector('#runsPage') : conversationsPresented ? paneChrome.querySelector('[data-run-target]') : null,
       openRunResource: snapshot => openPage(snapshot, snapshot.route === '/runs'),
       activeTaskCount,
       assistantUnreadCount,
@@ -851,8 +881,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   }
 
   function narrowPaneOptions() {
-    const panes = layoutEngine.listPanes(store.getLayout().root);
+    const panes = layoutEngine.listPanes(visibleLayout().root);
     return panes.map((pane, index) => {
+      if (pane.content.type === 'runs') return {paneId:pane.id, label:uiText("运行中心")};
       if (pane.content.type === 'empty') {
         return {paneId: pane.id, label: uiText("打开内容")};
       }
@@ -926,6 +957,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     document.body.toggleAttribute('data-workspace-native-actions', nativeActions);
     for (const surface of [rightPanelContainer, ...paneChrome.querySelectorAll('.pane-layout-pane')]) {
       const box = surface.getBoundingClientRect();
+      if (surface.dataset.paneType === 'runs') {
+        surface.toggleAttribute('data-window-actions', nativeActions && !resourcesOpen && box.top < 32 && box.right > innerWidth - 138);
+      }
       surface.toggleAttribute('data-traffic-lights', lights && !surface.hidden && box.width > 0 && box.left < leftEdge && box.top < 36);
     }
     const mainBox = mainView.getBoundingClientRect();
@@ -970,26 +1004,36 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     onFocus: paneId => focusPane(paneId),
     onSelectNarrowPane: paneId => {
       store.setMaximized(null);
-      focusPane(paneId);
+      monitorZoom = null;
+      narrowRuns = paneId === runsPane.id;
+      if (!narrowRuns) store.focus(paneId);
+      update();
     },
     onResizeStart: (splitId, direction) => {
       resizingPane = {id: splitId, direction, viewport: layoutViewport()};
       // Only a change in inline size rewraps message history. Sibling
       // branches and height-only splits keep their readers entirely live.
-      if (direction === 'horizontal') startReaderResize(layoutEngine.findNode(store.getLayout().root, splitId));
+      if (direction === 'horizontal') startReaderResize(layoutEngine.findNode(visibleLayout().root, splitId));
       store.setResizingSplit(splitId);
       renderPaneChrome();
     },
     onResize: (splitId, ratio) => {
-      if (resizingPane?.id !== splitId) { store.resize(splitId, ratio); return; }
+      if (resizingPane?.id !== splitId) {
+        if (splitId === runsSplit) saveMonitor({...monitor, ratio});
+        else store.resize(splitId, ratio);
+        return;
+      }
       resizingPane.ratio = ratio;
       // Update retained pane rectangles without rendering the React shell or
       // notifying the persistent layout store on every animation frame.
-      const layout = layoutEngine.resizeSplit(store.getLayout(), splitId, ratio);
+      const layout = visibleLayout();
       applyPaneFrameGeometry(layoutEngine.computeLayoutView(layout, store.getInteraction(), resizingPane.viewport, constraints), resizingPane.direction);
     },
     onResizeCommit: splitId => {
-      if (splitId && resizingPane?.id === splitId && resizingPane.ratio !== undefined) store.resize(splitId, resizingPane.ratio);
+      if (splitId && resizingPane?.id === splitId && resizingPane.ratio !== undefined) {
+        if (splitId === runsSplit) saveMonitor({...monitor, ratio:resizingPane.ratio});
+        else store.resize(splitId, resizingPane.ratio);
+      }
       resizingPane = undefined;
       endReaderResize();
       store.setResizingSplit(null);
@@ -997,7 +1041,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       renderLayout();
     },
     onResetRatio: splitId => {
-      store.resetSplit(splitId);
+      if (splitId === runsSplit) saveMonitor({...monitor, ratio:0.5});
+      else store.resetSplit(splitId);
       schedulePersist();
       renderLayout();
     },
@@ -1015,7 +1060,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const navigator = navigation?.restored && navigation.handle;
     layoutEngine.render(paneChrome, {
       layout: visibleLayout(),
-      interaction: store.getInteraction(),
+      interaction: visibleInteraction(),
       viewport: layoutViewport(),
       container: pages,
       constraints,
@@ -1070,6 +1115,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function startPaneDrag(paneId) {
     const view = currentView();
     if (!view.isSplit || view.isCompactFocusMode || store.getInteraction().maximizedPaneId) return;
+    if (paneId === runsPane.id) { startMonitorDrag(); return; }
     store.startDrag(paneId);
     dragContainerBox = pages.getBoundingClientRect();
     pages.setAttribute('data-pane-dragging', '');
@@ -1078,6 +1124,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     renderPaneChrome();
   }
   function updatePaneDrag(clientX, clientY) {
+    if (externalDrag?.runs) return updateExternalConversationDrag(clientX, clientY);
     const interaction = store.getInteraction();
     const sourcePaneId = interaction.draggingPaneId;
     if (!sourcePaneId) return;
@@ -1093,6 +1140,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     }
   }
   function commitPaneDrag() {
+    if (externalDrag?.runs) return endExternalConversationDrag();
     dragContainerBox = null;
     pages.removeAttribute('data-pane-dragging');
     document.body.removeAttribute('data-pane-dragging');
@@ -1135,19 +1183,70 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (currentView().isCompactFocusMode) return false;
     if (sourcePaneId) {
       const candidate = layoutEngine.movePane(layout, sourcePaneId, targetPaneId, zone, {splitId: 'drop-preview'});
-      return candidate !== layout && layoutEngine.layoutFitsViewport(candidate.root, viewport, constraints);
+      return candidate !== layout && layoutEngine.layoutFitsViewport(withMonitor(candidate).root, viewport, constraints);
     }
-    return layoutEngine.canSplitPaneInDirection(layout.root, targetPaneId, placementForZone(zone), viewport, constraints);
+    return layoutEngine.canSplitPaneInDirection(withMonitor(layout).root, targetPaneId, placementForZone(zone), viewport, constraints);
   }
   function resolvePaneDrop(clientX, clientY, sourcePaneId) {
     const layout = store.getLayout();
     const view = currentView();
-    const root = view.visiblePanes.length === 1 ? view.visiblePanes[0] : layout.root;
+    const root = view.visiblePanes.length === 1 ? view.visiblePanes[0] : visibleLayout().root;
     const box = pages.getBoundingClientRect();
-    return layoutEngine.resolveDropTarget(root, box, {clientX, clientY}, sourcePaneId, {
+    if (externalDrag?.runs) {
+      const drop = layoutEngine.resolveDropTarget(runsPane, box, {clientX, clientY});
+      if (!drop) return null;
+      if (drop.zone === 'center') drop.zone = 'right';
+      const next = withMonitor(layout, {side:drop.zone, ratio:0.5});
+      const preview = layoutEngine.computeLayoutView(next, {}, layoutViewport(), constraints);
+      return {...drop, allowed:!preview.isCompactFocusMode, previewRect:preview.paneRects.get(runsPane.id) || drop.previewRect};
+    }
+    const drop = layoutEngine.resolveDropTarget(root, box, {clientX, clientY}, sourcePaneId, {
       canSplitZone: (paneId, zone) => canDropAt(paneId, zone, sourcePaneId),
     });
+    return drop?.targetPaneId === runsPane.id ? null : drop;
   }
+  function startMonitorDrag() {
+    cancelPaneDrag();
+    externalDrag = {runs:true, previousVisible:conversationsVisible};
+    store.startExternalDrag({label:uiText("运行中心")});
+    pages.setAttribute('data-pane-dragging', '');
+    document.body.setAttribute('data-pane-dragging', '');
+    renderPaneChrome();
+  }
+  // Capture outside the lazy-loaded dock so dragging from a full page can
+  // switch back to the workspace without losing the gesture.
+  document.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.target.closest?.('.rc-dock')) return;
+    const events = new AbortController();
+    const options = {capture:true, signal:events.signal};
+    let started = false;
+    const cancel = () => {
+      events.abort();
+      if (started) cancelPaneDrag();
+    };
+    window.addEventListener('blur', cancel, {signal:events.signal});
+    document.addEventListener('pointercancel', cancel, options);
+    document.addEventListener('pointermove', move => {
+      if (move.pointerId !== event.pointerId) return;
+      if (!started) {
+        if (Math.hypot(move.clientX-event.clientX, move.clientY-event.clientY) < 6) return;
+        started = true;
+        startMonitorDrag();
+        dragGhost.textContent = uiText("运行中心");
+        dragGhost.hidden = false;
+      }
+      updateExternalConversationDrag(move.clientX, move.clientY);
+    }, options);
+    document.addEventListener('pointerup', up => {
+      if (up.pointerId !== event.pointerId) return;
+      events.abort();
+      if (!started) return;
+      const suppress = click => { click.preventDefault(); click.stopImmediatePropagation(); };
+      document.addEventListener('click', suppress, {capture:true, once:true});
+      setTimeout(() => document.removeEventListener('click', suppress, true), 0);
+      endExternalConversationDrag(up.clientX, up.clientY);
+    }, options);
+  }, true);
   function startExternalConversationDrag(snapshot, clientX, clientY, project) {
     const clean = normalize(snapshot);
     if (!isPaneView(clean)) return;
@@ -1236,7 +1335,15 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     pages.removeAttribute('data-pane-dragging');
     document.body.removeAttribute('data-pane-dragging');
     store.cancelDrag();
-    if (!dropTarget || !commitExternalConversationDrop(dragData.snapshot, dropTarget, dragData.project)) {
+    if (dragData.runs && dropTarget?.allowed) {
+      saveMonitor({side:dropTarget.zone, ratio:0.5});
+      monitorZoom = null;
+      narrowRuns = false;
+      store.setMaximized(null);
+      update();
+      return;
+    }
+    if (!dropTarget || dragData.runs || !commitExternalConversationDrop(dragData.snapshot, dropTarget, dragData.project)) {
       conversationsVisible = dragData.previousVisible;
       renderLayout();
     }
@@ -1244,7 +1351,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   function splitPaneInDirection(targetPaneId, placement) {
     const layout = store.getLayout();
-    const caps = layoutEngine.getPaneCapabilities(layout, store.getInteraction(), targetPaneId, layoutViewport(), constraints);
+    const caps = layoutEngine.getPaneCapabilities(withMonitor(layout), visibleInteraction(), targetPaneId, layoutViewport(), constraints);
     const allowed = placement === 'right' ? caps.canSplitRight
       : placement === 'down' ? caps.canSplitDown
         : placement === 'left' ? caps.canSplitLeft
@@ -1271,7 +1378,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function toggleMaximizePane(paneId) {
     const view = currentView();
     if (!view.isSplit || view.isCompactFocusMode) return;
-    store.toggleMaximize(paneId);
+    if (monitor) {
+      if (paneId !== runsPane.id) store.focus(paneId);
+      monitorZoom = monitorZoom === paneId ? null : paneId;
+      store.setMaximized(null);
+    } else store.toggleMaximize(paneId);
     update();
   }
 
@@ -1339,7 +1450,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       const command = layoutEngine.matchPaneShortcut(event, mac);
       if (command) {
         event.preventDefault();
-        const activeId = activePaneId();
+        const activeId = monitorZoom === runsPane.id || event.target?.closest?.('[data-resource-type="runs"]')
+          ? runsPane.id : activePaneId();
         switch (command) {
           case 'pane.splitRight': splitPaneInDirection(activeId, 'right'); break;
           case 'pane.splitDown': splitPaneInDirection(activeId, 'down'); break;
@@ -1371,7 +1483,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function ensurePagesForVisiblePanes(view, shared) {
     if (!conversationsVisible) return;
     for (const pane of view.visiblePanes) {
-      if (pane.content.type === 'empty') continue;
+      if (pane.content.type === 'empty' || pane.content.type === 'runs') continue;
       let page = panePages.get(pane.id);
       if (!page) {
         const key = pane.content.type === 'conversation' ? pane.content.conversationId : '';
@@ -1418,7 +1530,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function renderLayout(includeChrome = true) {
     hydrateEmptyPanes(allowInitialAutoSelect);
     renderRightPanel();
-    const view = currentView();
+    let view = currentView();
+    if (narrowRuns && !view.isCompactFocusMode) {
+      narrowRuns = false;
+      view = currentView();
+    }
     const split = view.isSplit;
     const shared = sharedLayout();
     const viewport = layoutViewport();
@@ -1431,7 +1547,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const visibleFramePages = view.visiblePanes
       .map(pane => pane.content.type === 'empty' ? null : panePages.get(pane.id))
       .filter(Boolean);
-    const hasEmptyVisible = view.visiblePanes.some(pane => pane.content.type === 'empty');
+    const hasEmptyVisible = view.visiblePanes.some(pane => pane.content.type === 'empty' || pane.content.type === 'runs');
     const destinationReady =
       (visibleFramePages.length > 0 || hasEmptyVisible) &&
       visibleFramePages.every(page => page.restored) &&
@@ -1487,10 +1603,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       });
     }
     applyPaneFrameGeometry(view);
-    syncNativeWindowInsets();
 
-    const layout = store.getLayout();
-    const interaction = store.getInteraction();
+    const layout = visibleLayout();
+    const interaction = visibleInteraction();
     for (const [paneId, page] of panePages) {
       const active = conversationsPresented && view.paneRects.has(paneId);
       const inCurrentLayout = !!layoutEngine.findPane(layout.root, paneId);
@@ -1503,7 +1618,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
     pruneInactivePages();
 
-    const focusedPage = panePages.get(view.activePaneId);
+    const focusedPage = panePages.get(activePaneId());
     const selected = conversationsVisible && focusedPage ? listIdentity(focusedPage.snapshot) : '';
     const createdConversation = !!selected && focusedPage.createdConversation === selected;
     const allOpenSessions = view.allPanes
@@ -1512,7 +1627,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         return p ? listIdentity(p.snapshot) : pane.content.type === 'conversation' && !pane.content.conversationId.startsWith('landing:') ? pane.content.conversationId : null;
       })
       .filter(Boolean);
-    const full = view.allPanes.length >= SIDEBAR_PARALLEL_LIMIT;
+    const full = layoutEngine.countPanes(store.getLayout().root) >= SIDEBAR_PARALLEL_LIMIT;
     const canSplit = canSplitActive();
 
     navigation?.handle?.setRoute(conversationsVisible ? focusedPage?.snapshot.route || '/sessions' : directMain.snapshot.route);
@@ -1530,6 +1645,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (createdConversation && navigation?.ready) delete focusedPage.createdConversation;
 
     renderPaneChrome();
+    syncNativeWindowInsets();
     if (includeChrome) renderChrome();
     const current = currentPage();
     if (current?.visible && current.restored) search.remember(current.snapshot);
@@ -1840,6 +1956,14 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   }
 
   function closePaneById(paneId) {
+    if (paneId === runsPane.id) {
+      saveMonitor(null);
+      monitorZoom = null;
+      narrowRuns = false;
+      update();
+      return;
+    }
+    if (monitorZoom === paneId) monitorZoom = null;
     const layout = store.getLayout();
     const target = layoutEngine.findPane(layout.root, paneId);
     if (!target) return;
@@ -2080,6 +2204,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       return;
     }
     if (!isPaneView(clean)) { openPage(clean); return; }
+    monitorZoom = null;
+    narrowRuns = false;
     allowInitialAutoSelect = false;
     conversationsVisible = true;
 
@@ -2106,7 +2232,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const basePaneId = layoutEngine.findPane(layout.root, targetPaneId) ? targetPaneId : activePaneId();
 
     if (placement === 'split') {
-      const caps = layoutEngine.getPaneCapabilities(layout, store.getInteraction(), basePaneId, layoutViewport(), constraints);
+      const caps = layoutEngine.getPaneCapabilities(withMonitor(layout), visibleInteraction(), basePaneId, layoutViewport(), constraints);
       const splitDirection = caps.canSplitRight ? 'right' : caps.canSplitDown ? 'down' : null;
       if (!splitDirection) return;
       // Rule 4: Adding a conversation into another split removes it from any previous group.
