@@ -4,7 +4,6 @@ import {fitToolbar, SIDEBAR_LAYOUT, snapToolbar, toolbarTarget, type ToolbarPosi
 /** Geometry belongs to the toolbar; the retained list has no independent geometry. */
 export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, saved: ToolbarPosition | null, save: (position: ToolbarPosition) => void, close: () => void) {
   const win = toolbar.ownerDocument.defaultView!
-  const doc = toolbar.ownerDocument
   const viewport = () => ({width:win.innerWidth,height:win.innerHeight})
   // Older layouts stored the top-left corner within the toolbar's travel range.
   let anchor = saved?.anchor ?? (saved ? snapToolbar(saved, {
@@ -13,12 +12,10 @@ export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, 
   let drag: {id:number; x:number; y:number; start:ToolbarPosition; pending:ToolbarPosition} | undefined
   const fit = (p: ToolbarPosition) => {
     const area = viewport()
-    const macos = doc.documentElement.dataset.workhubPlatform === "macos"
-    const windows = doc.documentElement.dataset.workhubPlatform === "windows"
-    const {y:top} = fitToolbar({x:p.x,y:0},area,0,macos,windows)
+    const top = SIDEBAR_LAYOUT.toolbarTop
     const maximum = `${Math.max(0,area.height - top - SIDEBAR_LAYOUT.margin)}px`
     if (toolbar.style.maxHeight !== maximum) toolbar.style.maxHeight = maximum
-    return fitToolbar(p,area,toolbar.offsetHeight,macos,windows)
+    return fitToolbar(p,area,toolbar.offsetHeight)
   }
   const paint = (p: ToolbarPosition) => {
     toolbar.style.left = `${p.x}px`

@@ -1,3 +1,5 @@
+import {syncProjectIcons} from "@/shared/ui/resource-icons"
+import {setupResourceIcons} from "@/shared/ui/project-icon-picker"
 import {renderToStaticMarkup} from "react-dom/server"
 import {createAPIClient} from "@/core/api-client"
 import type {PageSnapshot, ProjectDragContext} from "@/core/page-protocol"
@@ -15,6 +17,7 @@ import {createSessionRequests} from "./requests"
 import {type ConversationScope, type ConversationView, createConversationState} from "./state"
 import {
   type ConversationGroup,
+  type RailProject,
   conversationProjectOrder,
   conversationTree,
   projectConversationStep,
@@ -32,7 +35,14 @@ export interface SidebarGroupState {
   canSplit?: boolean
 }
 
+export interface ProjectRailState {
+  projects: RailProject[]
+  beginDrag: (event:PointerEvent, button:HTMLButtonElement, project:RailProject, peers:RailProject[]) => void
+  filter: (key?:string, query?:string) => void
+  move: (from:string, to:string, after:boolean) => void
+}
 export interface SidebarNavigationHost {
+  onProjects?: (rail:ProjectRailState) => void
   onReady?: () => void
   onCollapsibleStateChange?: (canCollapseAll: boolean) => void
   onSelectConversation: (snapshot: PageSnapshot, initial?: boolean) => void
@@ -259,11 +269,10 @@ export function mountSidebarNavigation(
   }
   applyDisplayAttributes()
 
+  const disposePicker=setupResourceIcons(document.body,true)
   const resourceIcons = createResourceIcons({
     request: (path, options) => request(path, options),
-    changed: () => {
-      if (!disposed) renderList()
-    },
+    changed: () => {},
     failed: () => {},
   })
   const resourceAppearance = (env: string, id: string, cwd?: string) => {
@@ -277,6 +286,7 @@ export function mountSidebarNavigation(
   state.mode = "page"
 
   const rememberView = () => {
+    if (projectFilter) return
     state.remember(view, listEl.scrollTop, true, "local")
   }
 
@@ -385,11 +395,27 @@ export function mountSidebarNavigation(
     host.onSelectConversation(sessionSnapshot(first), true)
   }
 
+  let projectFilter: {key:string; query:string; collapsed:boolean} | undefined
+  let savedWindow: Pick<ConversationView, "loadedCount" | "windowStart" | "listHeights" | "locateSelection"> | undefined
+  function filterProject(key?:string, query = "") {
+    if (disposed || (!key && !projectFilter)) return
+    if (key) {
+      savedWindow ??= {loadedCount:view.loadedCount, windowStart:view.windowStart, listHeights:view.listHeights, locateSelection:view.locateSelection}
+      projectFilter = {key,query:query.trim().toLowerCase(),collapsed:false}
+      listEngine.reset(view)
+    } else {
+      projectFilter = undefined
+      Object.assign(view,savedWindow)
+      savedWindow = undefined
+    }
+    renderList()
+  }
+
   function renderList() {
     if (disposed) return
     const items = [...view.sessions, ...terminalItems()]
     const initialLoading = !items.length && (view.loading || view.agyListing || (!view.checkedAt && !view.error))
-    const recent = listMode === "recent"
+    const recent = !projectFilter && listMode === "recent"
     const annotatedItems = items.map((session) => {
       const env = session.environment_id || "local"
       const overview = overviewFor(env)
@@ -408,30 +434,26 @@ export function mountSidebarNavigation(
           (b.updated_at || 0) - (a.updated_at || 0),
       )
     const selected = parallelSelected || null
-    const projectDirectories =
-      listMode === "grouped"
-        ? environmentList().flatMap((entry) =>
-            overviewFor(entry.id).projects.map((project) => ({
-              cwd: project.path,
-              key: conversationEnvironmentKey(entry.id, conversationPathKey(project.path)),
-              environment: entry.id,
-              environmentName: environmentName(entry.id),
-              name: project.name,
-              projectID: project.id,
-              projectName: project.name,
-              projectRoot: true,
-              appearance: resourceAppearance(entry.id, `project:${project.id}`, project.path),
-            })),
-          )
-        : []
+    const projectDirectories = environmentList().flatMap((entry) =>
+      overviewFor(entry.id).projects.map((project) => ({
+        cwd: project.path,
+        key: conversationEnvironmentKey(entry.id, conversationPathKey(project.path)),
+        environment: entry.id,
+        environmentName: environmentName(entry.id),
+        name: project.name,
+        projectID: project.id,
+        projectName: project.name,
+        projectRoot: true,
+        appearance: resourceAppearance(entry.id, `project:${project.id}`, project.path),
+      })),
+    )
     projectGroupOrder = conversationProjectOrder(projectDirectories, projectOrdering.order)
     view.listItems = sessions
+    const projects: RailProject[] = []
     view.listRows = conversationTree(sessions, {
       recent,
-      navigator:
-        listMode === "grouped"
-          ? {directories: projectDirectories, projectOrder: projectGroupOrder}
-          : undefined,
+      projects,
+      navigator: {directories: projectDirectories, projectOrder: projectGroupOrder},
       selected,
       selectedSession: selected
         ? annotatedItems.find((item) => sessionKey(item) === selected)
@@ -439,8 +461,21 @@ export function mountSidebarNavigation(
       parallelSessions,
       reveal: view.locateSelection || undefined,
       limits: view.groupLimits,
-      collapsed: view.collapsedGroups,
-      filtered: false,
+      collapsed: projectFilter ? (projectFilter.collapsed ? [projectFilter.key] : []) : view.collapsedGroups,
+      filtered: !!projectFilter,
+    })
+    if (projectFilter) {
+      const {key,query} = projectFilter
+      view.listRows = view.listRows.filter(row => (key === "*" || row.group.key === key) && (row.kind !== "session" || !query ||
+        [row.group.name,row.session.name,row.session.cwd,row.session.context?.branch].some(value => value?.toLowerCase().includes(query))))
+    }
+    host.onProjects?.({
+      projects, filter:filterProject,
+      beginDrag:(event,button,project,peers) => {
+        const container = button.parentElement
+        if (container) projectOrdering.beginDrag(event,button,project.group,!readOnly,{container,groups:peers.map(item => item.group)})
+      },
+      move:(from,to,after) => projectOrdering.move(from,to,after,false,projects.filter(p => p.group.collection === "project").map(p => p.group)),
     })
     if (view.locateSelection) {
       const opened = new Set(
@@ -450,7 +485,7 @@ export function mountSidebarNavigation(
       )
       view.collapsedGroups = view.collapsedGroups.filter((key) => !opened.has(key))
     }
-    const groups = listMode === "grouped" ? view.listRows.filter((row) => row.kind === "group") : []
+    const groups = projectFilter || listMode === "grouped" ? view.listRows.filter((row) => row.kind === "group") : []
     projectGroups = groups
       .filter((row) => row.group.collection === "project")
       .map((row) => row.group)
@@ -466,13 +501,13 @@ export function mountSidebarNavigation(
     const listProps = {
       sessions: rows.filter((row) => row.kind === "session").map((row) => row.session),
       rows,
-      sidebarMode: listMode,
+      sidebarMode: projectFilter ? "grouped" as const : listMode,
       canReorderProjects: projectGroups.length > 1,
       parallel: true,
       parallelSessions,
       parallelFull,
       selected,
-      search: "",
+      search: projectFilter?.query || "",
       showDirectory: showContext,
       showContext,
       loading: initialLoading,
@@ -521,6 +556,7 @@ export function mountSidebarNavigation(
           ? (document.activeElement as HTMLElement | null)?.dataset.conversationListRow
           : null
         patchConversationList(listEl, markup)
+        syncProjectIcons(listEl)
         for (const el of listEl.querySelectorAll<HTMLElement>("[data-list-spacer]")) {
           el.style.height = `${el.dataset.listSpacer === "before" ? before : after}px`
         }
@@ -630,6 +666,7 @@ export function mountSidebarNavigation(
         void request<{projects?: Project[]}>("/api/state", {environment: env})
           .then((data) => {
             if (!current() || disposed) return
+            void resourceIcons.initialize(env,data.projects||[]).catch(()=>{})
             state.rememberOverview(env, {projects: Array.isArray(data?.projects) ? data.projects : []})
             renderList()
           })
@@ -826,6 +863,11 @@ export function mountSidebarNavigation(
         groupControl.dataset
       const key = toggle || more || less
       if (!key) return
+      if (projectFilter && toggle) {
+        projectFilter.collapsed = !projectFilter.collapsed
+        renderList()
+        return
+      }
       const previous = view.listRows || []
       view.locateSelection = null
       if (toggle) {
@@ -949,7 +991,7 @@ export function mountSidebarNavigation(
     }
     const target = event.target instanceof Element ? event.target : null
     if (!target) return
-    const grouped = listMode === "grouped"
+    const grouped = !!projectFilter || listMode === "grouped"
     const item = target.closest<HTMLElement>(
       grouped
         ? "[data-conversation-session], [data-conversation-group-toggle], [data-conversation-group-more], [data-conversation-group-less]"
@@ -1063,7 +1105,7 @@ export function mountSidebarNavigation(
   }
 
   const onVisibilityChange = () => {
-    if (!document.hidden && visible && !disposed) void refresh(false)
+    if (!document.hidden && (visible || host.onProjects) && !disposed) void refresh(false)
   }
 
   listEl.addEventListener("scroll", scheduleScrollSync, {passive: true})
@@ -1073,6 +1115,8 @@ export function mountSidebarNavigation(
   window.addEventListener("workhub:project-drag", onProjectDragEvent)
   window.addEventListener("storage", onStorage)
   window.addEventListener("workhub:sidebar-display", onSidebarDisplay)
+  const refreshIcons=()=>{lastRenderKey="";renderList()}
+  window.addEventListener("nitra:project-icons",refreshIcons)
   window.addEventListener("workhub:resource-icon-save", onResourceIconSave)
   document.addEventListener("visibilitychange", onVisibilityChange)
 
@@ -1081,7 +1125,7 @@ export function mountSidebarNavigation(
   resizeObserver?.observe(listEl)
 
   pollTimer = setInterval(() => {
-    if (!disposed && visible && !document.hidden) void refresh(false)
+    if (!disposed && (visible || host.onProjects) && !document.hidden) void refresh(false)
   }, 15000)
 
   renderList()
@@ -1193,6 +1237,8 @@ export function mountSidebarNavigation(
       window.removeEventListener("workhub:project-drag", onProjectDragEvent)
       window.removeEventListener("storage", onStorage)
       window.removeEventListener("workhub:sidebar-display", onSidebarDisplay)
+      disposePicker()
+      window.removeEventListener("nitra:project-icons",refreshIcons)
       window.removeEventListener("workhub:resource-icon-save", onResourceIconSave)
       document.removeEventListener("visibilitychange", onVisibilityChange)
       root.remove()

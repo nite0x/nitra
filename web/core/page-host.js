@@ -62,6 +62,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   let sidebarState;
   try { sidebarState = window.WorkHubLayout.readSidebarLayout(localStorage); }
   catch { sidebarState = {mode:'docked',dockedWidth:260,toolbarPosition:null}; }
+  let projectRail;
   let preferredMode = sidebarState.mode, liveListWidth, conversationPopoverOpen = false;
   sharedListWidth?.resize(sidebarState.dockedWidth);
   function saveSidebarState() {
@@ -771,12 +772,23 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       setSidebarMode,
       canCompactSidebar: sidebarMaximum() >= compactWidth,
       canDockSidebar: sidebarMaximum() >= sidebar.expandedMinWidth,
+      projectRail,
+      avoid:sidebarState.avoid !== false,
+      setAvoid:avoid => {
+        sidebarState = {...sidebarState,avoid};
+        saveSidebarState();
+        renderLayout();
+      },
       conversationList: navigation?.wrapper,
       navigationScrollTop,
       conversationPopoverOpen,
       changeConversationPopover,
       toolbarPosition: sidebarState.toolbarPosition,
-      saveToolbarPosition: position => { sidebarState = {...sidebarState, toolbarPosition:position}; saveSidebarState(); },
+      saveToolbarPosition: position => {
+        sidebarState = {...sidebarState, toolbarPosition:position};
+        saveSidebarState();
+        syncNativeWindowInsets();
+      },
       activeView,
       canGoBack: visitIndex > 0,
       canGoForward: visitIndex < visits.length - 1,
@@ -948,12 +960,27 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     }
   }
 
+  // A density change may alter which stacked readers intersect the toolbar.
+  let observedToolbar;
+  const toolbarObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+    if (!observedToolbar?.hasAttribute('data-dragging')) syncNativeWindowInsets();
+  });
   function syncNativeWindowInsets() {
     const platform = document.documentElement.getAttribute('data-workhub-platform');
     const nativeActions = platform === 'windows';
     const lights = platform === 'macos' && navigationWidth() === 0;
     const leftEdge = pages.getBoundingClientRect().left + 76;
     const resourcesOpen = rightPanelVisible();
+    const avoid = sidebarMode() === 'floating' && sidebarState.avoid !== false;
+    const toolbar = avoid ? header.querySelector('.floating-toolbar') : null;
+    if (toolbar !== observedToolbar) {
+      toolbarObserver?.disconnect();
+      observedToolbar = toolbar;
+      if (toolbar) toolbarObserver?.observe(toolbar);
+    }
+    const rail = toolbar?.getBoundingClientRect();
+    const right = sidebarState.toolbarPosition?.anchor?.endsWith('right');
+    document.body.toggleAttribute('data-avoid-toolbar',avoid);
     document.body.toggleAttribute('data-workspace-native-actions', nativeActions);
     for (const surface of [rightPanelContainer, ...paneChrome.querySelectorAll('.pane-layout-pane')]) {
       const box = surface.getBoundingClientRect();
@@ -974,6 +1001,17 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       const inset = nativeActions && !resourcesOpen && !page.element.hidden && box.top < 32
         ? Math.max(0, Math.min(138, box.right - (innerWidth - 138))) : 0;
       const root = page.element;
+      // The edge toolbar is outside the split tree. Only inset the reader
+      // that it actually overlaps, leaving adjacent panes at full width.
+      if (avoid && !root.hidden && (!rail || (box.top < rail.bottom && box.bottom > rail.top))) {
+        const edge = sidebar.toolbarWidth + 12 + 8;
+        const overlap = right ? box.right - (innerWidth - edge) : edge - box.left;
+        root.style.setProperty('--reader-inset', Math.max(0,overlap) + 'px');
+        root.dataset.readerToolbar = right ? 'right' : 'left';
+      } else if (root.dataset.readerToolbar) {
+        delete root.dataset.readerToolbar;
+        root.style.removeProperty('--reader-inset');
+      }
       root?.toggleAttribute('data-workspace-native-controls', inset > 0);
       root?.style.setProperty('--workspace-native-controls-inset', inset + 'px');
     }
@@ -1812,6 +1850,10 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         navigation.wrapper.setAttribute('data-ready', '');
         renderLayout();
       },
+      onProjects: rail => {
+        projectRail = rail;
+        if (!sidebarExpanded()) renderChrome();
+      },
       onCollapsibleStateChange: renderChrome,
       onSelectConversation: (snapshot, initial) => {
         const hasRealPane = [...panePages.values()].some(p => isPaneView(p.snapshot)) ||
@@ -1836,6 +1878,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       },
       onConversationDrag: detail => {
         if (detail.phase === 'start' && detail.snapshot) {
+          changeConversationPopover(false);
           startExternalConversationDrag(detail.snapshot, detail.clientX, detail.clientY);
         } else if (detail.phase === 'move' && typeof detail.clientX === 'number' && typeof detail.clientY === 'number') {
           updateExternalConversationDrag(detail.clientX, detail.clientY);

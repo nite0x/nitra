@@ -34,7 +34,15 @@ export type ConversationTreeRow = { key: string; group: ConversationGroup } & (
   { kind: "group" } | { kind: "session"; session: Session; projectName?: string } | { kind: "more"; showLess: boolean }
 )
 type NavigatorDirectory = {cwd: string; key: string; environment: string; environmentName?: string; name: string; projectID?: string; projectName?: string; projectRoot?: boolean; appearance?: ShortcutIcon}
+export interface RailProject {
+  group: ConversationGroup
+  sessions: Session[]
+  waiting: number
+  focused: boolean
+  appearance?: ShortcutIcon
+}
 interface TreeOptions {
+  projects?: RailProject[]
   selected?: string | null
   selectedSession?: Session
   parallelSessions?: string[]
@@ -59,19 +67,13 @@ export function conversationProjectOrder(directories: NavigatorDirectory[], save
   return [...new Set([...saved, ...defaults.map(projectGroupKey)])]
 }
 
-function projectBadgeAppearance(directory: NavigatorDirectory): ShortcutIcon {
-  if (directory.appearance?.icon && directory.appearance.icon !== "auto") {
-    return {icon: directory.appearance.icon, color: "theme"}
-  }
-  return {icon: "folder", color: "theme"}
-}
-
 export function conversationTree(sessions: Session[], options: TreeOptions): ConversationTreeRow[] {
   const visibleSessions = sessions.filter(session => !session.yolu_assistant)
-  if (options.recent) {
+  const recentRows = (): ConversationTreeRow[] => {
     const group = {key: "recent", name: "", environment: "", showContext: false, collapsed: false, total: visibleSessions.length, shown: visibleSessions.length}
     return visibleSessions.map(session => ({key: JSON.stringify(["recent", sessionIdentity(session)]), group, kind: "session", session, projectName: session.context?.project}))
   }
+  if (options.recent && !options.projects) return recentRows()
   const parallelSet = new Set((options.parallelSessions || []).filter(Boolean))
   const isHighlighted = (session: Session) => {
     const id = sessionIdentity(session)
@@ -82,7 +84,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
   const cloud = visibleSessions.filter(session => session.provider === "codex-cloud")
   for (const session of cloud) filed.add(sessionIdentity(session))
   const directories = options.navigator?.directories || []
-  const projectGroups = new Map<string, { group: ConversationGroup; sessions: Session[] }>()
+  const projectGroups = new Map<string, {group: ConversationGroup; sessions: Session[]}>()
   let selectedInProject = false
   for (const directory of directories) {
     const {cwd, environment, projectID, projectName, projectRoot} = directory
@@ -102,7 +104,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     const name = projectName || directory.name
     const href = projectID ? `#/projects/${encodeURIComponent(projectID)}` : undefined
     projectGroups.set(key, {group: {key, name, environment, environmentName:directory.environmentName, collapsed:options.collapsed.includes(key), total:0, shown:0, showContext:false,
-      collection:"project", projectID, projectPath:cwd, href, icon:projectBadgeAppearance(directory), identity:projectID ? `project:${projectID}` : directory.key, iconName:directory.name,
+      collection:"project", projectID, projectPath:cwd, href, icon:directory.appearance, identity:projectID ? `project:${projectID}` : directory.key, iconName:directory.name,
       containsSelection:(options.selectedSession ? matchesDirectory(options.selectedSession) : false) || matching.some(isHighlighted)}, sessions:matching})
   }
   const appendCloudGroups = (checkHighlighted: (session: Session) => boolean) => {
@@ -135,7 +137,8 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
   if (options.navigator) {
     for (const key of conversationProjectOrder(directories, options.navigator.projectOrder)) {
       const project = projectGroups.get(key)
-      if (project) groups.set(key, project)
+      if (!project) continue
+      groups.set(key, project)
     }
     appendCloudGroups(isHighlighted)
     const independent = visibleSessions.filter(session => !filed.has(sessionIdentity(session)))
@@ -171,6 +174,12 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     group.waiting = sessions.some(session => conversationStatusMatches(session, "waiting"))
     group.failed = sessions.some(session => session.chat_status === "failed" || !!session.error)
     group.unread = sessions.some(session => conversationStatusMatches(session, "unread"))
+    options.projects?.push({
+      group, sessions, appearance:group.icon,
+      waiting:sessions.filter(item => conversationStatusMatches(item,"waiting")).length,
+      focused:sessions.some(item => sessionIdentity(item) === options.selected),
+    })
+    if (options.recent) continue
     if (revealed && revealed.group === group) group.collapsed = false
     const limit = options.limits[group.key] || projectConversationPreview
     const preview = new Set(sessions.filter(session => {
@@ -195,5 +204,5 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     const showLess = !showAll && visible.length > previewSize
     if (visible.length < sessions.length || showLess) rows.push({ key: JSON.stringify(["more", group.key]), kind: "more", group, showLess })
   }
-  return rows
+  return options.recent ? recentRows() : rows
 }

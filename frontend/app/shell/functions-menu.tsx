@@ -1,3 +1,9 @@
+import {setupToolbarOrder} from "./toolbar-order"
+import {createPortal} from "react-dom"
+import {AgentUsage} from "@/features/conversations/usage/agent-usage"
+import {mountUsageDetails} from "@/features/conversations/usage/usage-details"
+import {useRailDensity} from "./rail-density"
+import type {ProjectRailState} from "@/features/conversations/list/sidebar-controller"
 import type {SidebarMode} from "./sidebar-layout"
 import {useEffect, useRef, useState} from "react"
 import {DropdownMenu} from "radix-ui"
@@ -12,6 +18,15 @@ const destinations = [
 ] as const
 export type MenuDestination = typeof destinations[number]["view"]
 export interface FunctionsMenuProps {
+  destinationSlot?: React.RefObject<HTMLDivElement | null>
+  rail?: ProjectRailState
+  report?: (summary:{minimal:boolean; waiting:number; status:string|undefined})=>void
+  environment?:string
+  assistantLabel?:string
+  search?:(trigger:HTMLButtonElement)=>void
+  avoid?:boolean
+  setAvoid?:(value:boolean)=>void
+  canCreate?: boolean
   sidebarMode?: SidebarMode
   setSidebarMode?: (mode: SidebarMode) => void
   canDock?: boolean
@@ -21,17 +36,17 @@ export interface FunctionsMenuProps {
   activeView?: string
   activeTaskCount?: number
   ready: boolean
-  navigate: (view: MenuDestination | "settings") => void
+  navigate: (view: MenuDestination | "settings" | "assistant" | "sessions") => void
 }
 
-function SidebarModeMenu({sidebarMode, setSidebarMode, canDock, canCompact}: FunctionsMenuProps) {
+function SidebarModeMenu({sidebarMode, setSidebarMode, canDock, canCompact,avoid,setAvoid}: FunctionsMenuProps) {
   const [point, setPoint] = useState<{x:number; y:number} | null>(null)
   useEffect(() => {
     const show = (event: MouseEvent) => {
       const target = event.target
       if (event.defaultPrevented || !(target instanceof Element)) return
-      if (!target.closest(".sidebar-mode-button")) {
-        if (!target.closest("#workspaceSharedList,.workhub-window-drag,.workspace-shared-list-resize")) return
+      if (!target.closest(".sidebar-float-button")) {
+        if (!target.closest(".floating-toolbar,#workspaceSharedList,.workhub-window-drag,.workspace-shared-list-resize")) return
         if (target.closest("button,a,input,textarea,[contenteditable],[role=button],[data-conversation-session],.session-item-menu")) return
       }
       event.preventDefault()
@@ -60,12 +75,28 @@ function SidebarModeMenu({sidebarMode, setSidebarMode, canDock, canCompact}: Fun
               mode === (sidebarMode === "docked" ? "compact" : "docked") ? (mac ? "⌘B" : "Ctrl+B") : null}
           </DropdownMenu.RadioItem>)}
         </DropdownMenu.RadioGroup>
+        {sidebarMode==="floating" && <AvoidItem avoid={avoid} setAvoid={setAvoid}/>}
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
   </DropdownMenu.Root>
 }
 
+function AvoidItem({avoid,setAvoid}:Pick<FunctionsMenuProps,"avoid"|"setAvoid">) {
+  return <DropdownMenu.CheckboxItem className="ui-menu-item" checked={avoid!==false} onCheckedChange={checked => setAvoid?.(checked===true)}>
+    <span style={{width:14}}><DropdownMenu.ItemIndicator>✓</DropdownMenu.ItemIndicator></span>{uiText("智能避让内容")}
+  </DropdownMenu.CheckboxItem>
+}
+const loadUsage = async () => ({mountUsageDetails})
 function FunctionsMenu(props: FunctionsMenuProps) {
+  useEffect(() => {
+    if (props.sidebarMode !== "docked") return setupToolbarOrder()
+  }, [props.sidebarMode])
+  const density = useRailDensity(props.sidebarMode ?? "docked",props.rail)
+  const {minimal,waiting,status} = density
+  const report = props.report
+  useEffect(() => report?.({minimal,waiting,status}),[report,minimal,waiting,status])
+  const [usage,setUsage] = useState<HTMLButtonElement|null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const hovering = useRef(false)
   const timer = useRef<number | undefined>(undefined)
@@ -88,11 +119,19 @@ function FunctionsMenu(props: FunctionsMenuProps) {
   function preserveHoverFocus(event: {preventDefault: () => void}) {
     if (hovering.current) event.preventDefault()
   }
+  const destinationSlot = props.destinationSlot?.current
   const focusHandlers = {onOpenAutoFocus: preserveHoverFocus, onCloseAutoFocus: preserveHoverFocus}
 
   return <>
-    <DropdownMenu.Root modal={false} open={open} onOpenChange={changeOpen}>
-      <DropdownMenu.Trigger className="window-utility-button window-functions" disabled={!props.ready} aria-label={uiText("全部功能")}
+    {props.sidebarMode === "compact" ? destinationSlot && createPortal(<>
+      {destinations.map(({view,label,Icon}) => <button type="button" key={view} className="window-utility-button"
+        data-view={view} aria-current={props.activeView===view ? "page" : undefined}
+        title={uiText(label)} aria-label={uiText(label)} disabled={!props.ready} onClick={() => props.navigate(view)}>
+        <Icon aria-hidden="true"/>
+        {view==="tasks" && !!props.activeTaskCount && <span className="window-nav-badge">{props.activeTaskCount}</span>}
+      </button>)}
+    </>, destinationSlot) : <DropdownMenu.Root modal={false} open={open} onOpenChange={changeOpen}>
+      <DropdownMenu.Trigger ref={trigger} className="window-utility-button window-functions" disabled={!props.ready} aria-label={uiText("全部功能")}
         onPointerEnter={event => {
           if (event.pointerType !== "mouse" || event.buttons || !props.ready) return
           cancelTimer()
@@ -102,8 +141,14 @@ function FunctionsMenu(props: FunctionsMenuProps) {
           }, 120)
         }}
         onPointerLeave={leave}
+        onClick={() => {
+          if (props.sidebarMode === "floating") changeOpen(hovering.current || !open)
+        }}
         onPointerDown={event => {
-          if (open && hovering.current && event.button === 0 && !event.ctrlKey) {
+          if (props.sidebarMode === "floating" && event.button === 0 && !event.ctrlKey) {
+            cancelTimer()
+            event.preventDefault()
+          } else if (open && hovering.current && event.button === 0 && !event.ctrlKey) {
             event.preventDefault()
             changeOpen(true)
           }
@@ -124,9 +169,24 @@ function FunctionsMenu(props: FunctionsMenuProps) {
               {count > 0 && <span className="window-nav-badge" title={uiText("{0} 个进行中", count)}>{count}</span>}
             </DropdownMenu.Item>
           })}
+          {minimal && <>
+            <DropdownMenu.Item className="ui-menu-item" onSelect={() => trigger.current && props.search?.(trigger.current)}>{uiText("搜索")}</DropdownMenu.Item>
+            <DropdownMenu.Item className="ui-menu-item" onSelect={() => props.navigate("assistant")}>{props.assistantLabel}</DropdownMenu.Item>
+            <DropdownMenu.Item className="ui-menu-item" onSelect={() => props.navigate(props.activeView==="settings" ? "sessions" : "settings")}>{uiText("设置")}</DropdownMenu.Item>
+            <DropdownMenu.Item className="ui-menu-item" disabled={props.canCompact===false} onSelect={() => props.setSidebarMode?.("compact")}>{uiText("固定到左侧")}</DropdownMenu.Item>
+            <DropdownMenu.Item className="ui-menu-item" disabled={props.canDock===false} onSelect={() => props.setSidebarMode?.("docked")}>{uiText("展开侧栏")}</DropdownMenu.Item>
+          </>}
+          {props.sidebarMode==="floating" && <>
+            <DropdownMenu.Item className="ui-menu-item" onSelect={() => setUsage(trigger.current)}>{uiText("Agent 使用量")}</DropdownMenu.Item>
+            <DropdownMenu.CheckboxItem className="ui-menu-item" checked={density.focus} onCheckedChange={density.toggleFocus}>
+              <span style={{width:14}}><DropdownMenu.ItemIndicator>✓</DropdownMenu.ItemIndicator></span>{uiText("极简悬浮栏")}
+            </DropdownMenu.CheckboxItem>
+            <AvoidItem {...props}/>
+          </>}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    </DropdownMenu.Root>}
+    {usage && <AgentUsage anchorButton={usage} dismiss={setUsage} load={loadUsage} environment={props.environment || "local"} expanded={false} side="right"/>}
     {props.setSidebarMode && <SidebarModeMenu {...props} />}
   </>
 }

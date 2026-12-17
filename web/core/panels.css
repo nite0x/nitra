@@ -115,6 +115,15 @@ body[data-resource-focus] #workspaceRightPanel { left: var(--resource-edge); wid
   align-content: center;
 }
 [data-panel=conversation] { --reader-canvas: transparent; }
+/* Consume the existing centered gutter before shifting or narrowing the thread. */
+[data-reader-toolbar] .chat-reading {
+  --needed: max(0px, var(--reader-inset) - var(--conversation-content-gutter, 16px));
+  --shift: clamp(0px, 2 * var(--needed) - (100% - var(--conversation-content-width, 820px)), var(--needed));
+}
+[data-reader-toolbar=left] .chat-reading { margin-left: var(--shift); }
+[data-reader-toolbar=right] .chat-reading { margin-right: var(--shift); }
+[data-reader-toolbar=left] [data-slot=conversation-panel] > :not(header,.chat-reading) { margin-left: var(--reader-inset); }
+[data-reader-toolbar=right] [data-slot=conversation-panel] > :not(header,.chat-reading) { margin-right: var(--reader-inset); }
 body[data-sidebar-mode=docked] .workspace-drawer-backdrop {
   left: calc(var(--workspace-navigation-width) + var(--sidebar-edge) + var(--layout-gap));
 }
@@ -169,9 +178,10 @@ html[data-workhub-desktop] body .sidebar-conversation-popover #workspaceSharedLi
   position: relative; inset: auto; width: 100%; height: auto;
   padding: 0; border: 0; border-radius: 0; box-shadow: none; overflow: visible; visibility: visible;
 }
+.sidebar-conversation-popover { --project-tools-height: 36px; }
 .sidebar-conversation-popover .workspace-sidebar-nav {
   position: relative; inset: auto; width: 100%; border: 0;
-  max-height: min(544px,calc(70dvh - 16px),calc(var(--radix-popover-content-available-height,560px) - 16px));
+  max-height: calc(min(560px,70dvh,var(--radix-popover-content-available-height,560px)) - 16px - var(--project-tools-height,0px));
 }
 .sidebar-conversation-popover .session-browser-list { flex: 0 1 auto; width: 100%; }
 .sidebar-conversation-popover .session-browser-list-scroll { flex: 0 1 auto; overflow-y: auto; overscroll-behavior: contain; }

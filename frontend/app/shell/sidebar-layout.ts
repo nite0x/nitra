@@ -3,11 +3,11 @@ const anchors = ["top-left","middle-left","bottom-left","top-right","middle-righ
 type ToolbarAnchor = typeof anchors[number]
 type Viewport = {width: number; height: number}
 export interface ToolbarPosition {x: number; y: number; anchor?: ToolbarAnchor}
-export interface SidebarLayoutState {mode: SidebarMode; lastFixed?: "compact" | "docked"; dockedWidth: number; toolbarPosition: ToolbarPosition | null}
+export interface SidebarLayoutState {avoid?:boolean; mode: SidebarMode; lastFixed?: "compact" | "docked"; dockedWidth: number; toolbarPosition: ToolbarPosition | null}
 export const SIDEBAR_STORAGE_KEY = "workhub:sidebar-layout:v2"
 export const SIDEBAR_LAYOUT = {
   expandedMinWidth: 220, expandedDefaultWidth: 260, expandedMaxWidth: 360,
-  compactWidth: 68, collapseThreshold: 150, dividerHitWidth: 8, toolbarWidth: 52, margin: 8,
+  compactWidth: 68, collapseThreshold: 150, dividerHitWidth: 8, toolbarWidth: 52, margin: 8, toolbarTop: 48,
 }
 export function effectiveSidebarMode(mode: SidebarMode, maximum: number): SidebarMode {
   if (mode === "floating" || maximum < SIDEBAR_LAYOUT.compactWidth) return "floating"
@@ -34,10 +34,10 @@ export function toolbarTarget(anchor: ToolbarAnchor, viewport: Viewport, height:
   const y = anchor.startsWith("top") ? inset : anchor.startsWith("bottom") ? space - inset : space/2
   return {x,y}
 }
-export function fitToolbar(position: ToolbarPosition, viewport: Viewport, height: number, macos: boolean, windows = false): ToolbarPosition {
+export function fitToolbar(position: ToolbarPosition, viewport: Viewport, height: number): ToolbarPosition {
   const {margin,toolbarWidth} = SIDEBAR_LAYOUT
   const x = Math.round(Math.max(margin, Math.min(position.x, viewport.width - toolbarWidth - margin)))
-  const top = macos && x < 84 ? 44 : windows && x + toolbarWidth > viewport.width - 138 ? 40 : margin
+  const top = SIDEBAR_LAYOUT.toolbarTop
   return {x, y: Math.round(Math.max(top, Math.min(position.y, viewport.height - height - margin)))}
 }
 export function readSidebarLayout(storage: Pick<Storage,"getItem" | "setItem" | "removeItem">): SidebarLayoutState {
@@ -48,7 +48,7 @@ export function readSidebarLayout(storage: Pick<Storage,"getItem" | "setItem" | 
       const width = Number(value.dockedWidth)
       const pos = value.toolbarPosition
       const anchor = anchors.find(item => item === pos?.anchor)
-      return {mode:value.mode,
+      return {mode:value.mode, ...(value.avoid===false && {avoid:false}),
         ...(value.lastFixed === "compact" || value.lastFixed === "docked" ? {lastFixed:value.lastFixed} : {}),
         dockedWidth:Number.isFinite(width) && width >= 220 ? Math.min(360,width) : 260,
         toolbarPosition:pos && Number.isFinite(pos.x) && Number.isFinite(pos.y) ? {x:pos.x,y:pos.y,...(anchor && {anchor})} : null}
