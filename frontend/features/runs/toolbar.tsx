@@ -1,4 +1,4 @@
-import { CircleAlert, History, LayoutGrid, List, Network, Plus, Server, SlidersHorizontal, X } from "lucide-react"
+import { CircleAlert, History, LayoutGrid, Network, Plus, Server, SlidersHorizontal, X } from "lucide-react"
 import { Popover } from "radix-ui"
 import { useEffect, useId } from "react"
 import { uiText as t } from "@/shared/i18n"
@@ -26,7 +26,6 @@ type Props = {
   clear: () => void
   canvas: boolean
   toggle: () => void
-  list: () => void
   start: () => void
   show: (panel:"services"|"history") => void
 }
@@ -43,12 +42,14 @@ function Select<K extends string>({label, value, items, change}:{
 }
 const rangeItems = (rows:Run[], key:(r:Run)=>string, label:(r:Run)=>string) =>
   Object.fromEntries([["",t("全部")], ...rows.map(row => [key(row),label(row)])])
-export function Toolbar({services,rows,range,count,prefs,update,search,find,scope,choose,away,clear,canvas,toggle,list,start,show}:Props) {
+export function Toolbar({services,rows,range,count,prefs,update,search,find,scope,choose,away,clear,canvas,toggle,start,show}:Props) {
   useEffect(() => {
     const key = (e:KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || document.querySelector("dialog[open]")) return
       const field = document.querySelector<HTMLInputElement>("#rc-search")
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f" && field) {
+      if (!field?.getClientRects().length || (field.closest('[data-resource-type="runs"]') &&
+        e.target instanceof Element && e.target !== document.body && !e.target.closest(".rc-center"))) return
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
         e.preventDefault()
         field.focus()
         field.select()
@@ -62,6 +63,7 @@ export function Toolbar({services,rows,range,count,prefs,update,search,find,scop
     return () => document.removeEventListener("keydown",key)
   },[find])
 
+  const shortcut = navigator.platform.startsWith("Mac") ? "⌘ F" : "Ctrl F"
   const filters = [
     ["project", t("项目"), rangeItems(rows,projectKey,projectName)],
     ["env", t("运行环境"), rangeItems(rows,envKey,envName)],
@@ -94,7 +96,7 @@ export function Toolbar({services,rows,range,count,prefs,update,search,find,scop
         <Plus/>{t("新任务")}
       </Button>
       <Button type="button" variant="ghost" size="sm" title={t("后台服务")} aria-label={t("后台服务")}
-        onClick={() => show("services")}><Server/><span className="rc-number">{services}</span>
+        onClick={() => show("services")}><Server/><span className="rc-number" data-active={services > 0}>{services}</span>
       </Button>
       <Popover.Root>
         <Popover.Trigger asChild>
@@ -123,8 +125,10 @@ export function Toolbar({services,rows,range,count,prefs,update,search,find,scop
       <Button type="button" variant="ghost" size="sm" onClick={toggle}>
         {canvas ? <LayoutGrid/> : <Network/>}{canvas ? t("卡片") : t("画布")}
       </Button>
-      <IconButton label={t("列表")} size="icon-sm" onClick={list}><List/></IconButton>
-      <SearchField id="rc-search" label={t("搜索任务")} value={search} onChange={find} />
+      <div className="rc-search">
+        <SearchField id="rc-search" label={t("搜索任务")} value={search} onChange={find} />
+        {!search && <kbd>{shortcut}</kbd>}
+      </div>
       <IconButton label={t("运行历史")} size="icon-sm" onClick={() => show("history")}><History/></IconButton>
     </ResourceListHeader>
     {!!selected.length && <div className="rc-ranges">

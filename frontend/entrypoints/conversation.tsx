@@ -71,4 +71,4 @@ export const bridge = {
   },
   updateSession(session: NonNullable<ChatOptions['session']>) { active?.updateSession(session); },
 };
-export {mountConversationDrawer,renderConversationPane,unmountConversationPane} from "@/features/conversations/ui/pane"
+export {renderConversationPane,unmountConversationPane} from "@/features/conversations/ui/pane"

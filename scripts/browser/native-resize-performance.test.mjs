@@ -91,7 +91,7 @@ async function exerciseNativeReaders(ids, measure) {
     results[selector==='.workspace-shared-list-resize'?0:1].readingDrift=drift;
   }
   const retained = readers();
-  const toggle=()=>document.querySelector('.sidebar-mode-button').click();
+  const toggle=()=>document.querySelector('.workspace-shared-list-resize').dispatchEvent(new MouseEvent('dblclick'));
   const started=performance.now();
   toggle();
   const collapseMs=performance.now()-started;

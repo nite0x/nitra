@@ -67,13 +67,6 @@ export function conversationProjectOrder(directories: NavigatorDirectory[], save
   return [...new Set([...saved, ...defaults.map(projectGroupKey)])]
 }
 
-function projectBadgeAppearance(directory: NavigatorDirectory): ShortcutIcon {
-  if (directory.appearance?.icon && directory.appearance.icon !== "auto") {
-    return {icon: directory.appearance.icon, color: "theme"}
-  }
-  return {icon: "folder", color: "theme"}
-}
-
 export function conversationTree(sessions: Session[], options: TreeOptions): ConversationTreeRow[] {
   const visibleSessions = sessions.filter(session => !session.yolu_assistant)
   const recentRows = (): ConversationTreeRow[] => {
@@ -111,7 +104,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     const name = projectName || directory.name
     const href = projectID ? `#/projects/${encodeURIComponent(projectID)}` : undefined
     projectGroups.set(key, {group: {key, name, environment, environmentName:directory.environmentName, collapsed:options.collapsed.includes(key), total:0, shown:0, showContext:false,
-      collection:"project", projectID, projectPath:cwd, href, icon:projectBadgeAppearance(directory), identity:projectID ? `project:${projectID}` : directory.key, iconName:directory.name,
+      collection:"project", projectID, projectPath:cwd, href, icon:directory.appearance, identity:projectID ? `project:${projectID}` : directory.key, iconName:directory.name,
       containsSelection:(options.selectedSession ? matchesDirectory(options.selectedSession) : false) || matching.some(isHighlighted)}, sessions:matching})
   }
   const appendCloudGroups = (checkHighlighted: (session: Session) => boolean) => {

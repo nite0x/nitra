@@ -16,12 +16,14 @@ import (
 )
 
 type runMonitor struct {
-	events           *runChanges
-	providerCanceled bool
-	admitted         int64
-	branch           string
-	waiting          map[string]int64
-	ended, updated   int64
+	finalizing                                    <-chan struct{}
+	events                                        *runChanges
+	providerCanceled                              bool
+	admitted                                      int64
+	branch                                        string
+	waiting                                       map[string]int64
+	ended, updated                                int64
+	durationMs, waitingMs, waitingStartMs, tokens int64
 }
 
 func (r *ChatRun) observeTimingLocked(now int64) {
@@ -31,8 +33,22 @@ func (r *ChatRun) observeTimingLocked(now int64) {
 	}
 	if m.ended == 0 {
 		m.updated = now
+		nowMs := time.Now().UnixMilli()
+		// Overlapping requests share a single wait interval. Only blocking
+		// requests stop progress. An async question can outlive execution.
+		if r.state.Busy && len(r.state.Approvals) > 0 && !r.stopRequested {
+			if m.waitingStartMs == 0 {
+				m.waitingStartMs = nowMs
+			}
+		} else if m.waitingStartMs != 0 {
+			m.waitingMs += max(int64(0), nowMs-m.waitingStartMs)
+			m.waitingStartMs = 0
+		}
 		if !r.state.Busy && r.state.Status != "" {
 			m.ended = now
+			if m.admitted > 0 && m.durationMs == 0 {
+				m.durationMs = max(int64(0), nowMs-m.admitted/int64(time.Millisecond))
+			}
 		}
 	}
 	track := func(id string) {
@@ -74,13 +90,18 @@ func (a *Service) publishRun(r *ChatRun) error {
 	return nil
 }
 
+const (
+	runPreviewBytes   = 128 << 10
+	runPreviewEntries = 100
+)
+
 // Keep only a bounded public result preview. The provider owns the original
 // conversation. Never persist user input, images, approval payloads, command
 // arguments, output, retry settings or permission data here.
 func resultPreview(entries []HistoryEntry) []byte {
 	var preview []HistoryEntry
-	remaining := 128 << 10
-	for i := len(entries) - 1; i >= 0 && remaining > 0 && len(preview) < 100; i-- {
+	remaining := runPreviewBytes
+	for i := len(entries) - 1; i >= 0 && remaining > 0 && len(preview) < runPreviewEntries; i-- {
 		e := entries[i]
 		if e.Kind != "assistant" && e.Kind != "change" && e.ActivityType != "plan" && e.Tool != "计划" {
 			continue
@@ -97,6 +118,87 @@ func resultPreview(entries []HistoryEntry) []byte {
 	slices.Reverse(preview)
 	data, _ := json.Marshal(preview)
 	return data
+}
+
+// Pending questions are separate from the bounded preview. Store only
+// references, so resolving one after a restart cannot bypass an earlier one.
+type savedQuestion struct {
+	ID    string `json:"id"`
+	Since int64  `json:"since,omitempty"`
+}
+
+type savedRun struct {
+	RunOverview
+	Questions []savedQuestion `json:"pending_questions,omitempty"`
+}
+
+func (r *ChatRun) openQuestions(turn string) []savedQuestion {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var questions []savedQuestion
+	for i := len(r.state.Entries) - 1; i >= 0; i-- {
+		e := r.state.Entries[i]
+		if e.Kind == "user" {
+			break
+		}
+		if e.TurnID == turn && e.ID != "" && e.Delivery == "async" && len(e.Questions) > 0 {
+			questions = append(questions, savedQuestion{ID: e.ID, Since: r.monitor.waiting[e.ID]})
+		}
+	}
+	return questions
+}
+
+// Cached snapshots are evidence, never provider handles. Older versions
+// can contain stale controller flags or absolute file paths.
+func (row *RunOverview) restoreReceipt() {
+	row.CanStop, row.CanRetry, row.HasLog = false, false, false
+	row.Approvals, row.Entries, row.Output, row.Plan = nil, nil, "", ""
+	row.ApprovalNote = ""
+	if !terminalStep(row.Status) {
+		row.Status, row.Error = "unknown", "连接中断，状态待确认"
+	}
+	if row.Status != "completed" || row.RequestKind != "question" || row.RequestID == "" {
+		row.RequestID, row.RequestKind, row.WaitingSince, row.Attention = "", "", 0, nil
+	}
+	for i, title := range row.Attention {
+		row.Attention[i] = redactExecutionText(title)
+	}
+	for i, child := range row.Children {
+		row.Children[i].Path = redactExecutionText(child.Path)
+		row.Children[i].Model = redactExecutionText(child.Model)
+	}
+	for i, step := range row.Steps {
+		row.Steps[i].Label = redactExecutionText(step.Label)
+		if step.Kind == "command" {
+			// Legacy receipts stored an executable, never the actual command.
+			row.Steps[i].Label = ""
+			if step.Action == "" {
+				row.Steps[i].Action = "command"
+			}
+		}
+	}
+	if len(row.Files) > 0 {
+		if row.Cwd != "" {
+			row.roots = []runRoot{{dir: executionPath(row.Cwd)}}
+		}
+		files := row.Files[:0]
+		seen := map[[2]string]bool{}
+		for _, file := range row.Files {
+			f, ok := row.resolveChange(HistoryEntry{}, file)
+			if !ok || f.Path == "" {
+				row.ChangeScopeUnknown = true
+				continue
+			}
+			f.BindingID = file.BindingID
+			key := [2]string{f.BindingID, f.Path}
+			if !seen[key] {
+				files = append(files, f)
+				seen[key] = true
+			}
+		}
+		row.Files = files
+		row.roots = nil
+	}
 }
 
 func (a *Service) recordRun(r *ChatRun, starting bool) {
@@ -124,9 +226,15 @@ func (a *Service) recordRun(r *ChatRun, starting bool) {
 	row.Approvals, row.Entries, row.Summary, row.Plan, row.Error = nil, nil, "", "", ""
 	// The result already lives in the selected preview. Keep a bounded
 	// excerpt so card refreshes never need to fetch the full transcript.
-	if !starting && row.Review == "pending" {
-		row.Summary = row.cardText
+	if !starting {
+		if row.Status == "failed" || row.Status == "errored" {
+			row.Error = row.cardText
+		} else {
+			row.Summary = row.cardText
+		}
 	}
+	row.Title = redactExecutionText(row.Title)
+	row.Branch = redactExecutionText(row.Branch)
 	row.ReadOnly, row.CanRetry, row.CanStop, row.HasLog = false, false, false, false
 	// Search terms and test selectors are transient command arguments.
 	for i, step := range row.Steps {
@@ -134,7 +242,11 @@ func (a *Service) recordRun(r *ChatRun, starting bool) {
 			row.Steps[i].Label = ""
 		}
 	}
-	receipt.Snapshot, err = json.Marshal(row)
+	saved := savedRun{RunOverview: row}
+	if row.Status == "completed" && row.RequestKind == "question" {
+		saved.Questions = r.openQuestions(row.TurnID)
+	}
+	receipt.Snapshot, err = json.Marshal(saved)
 	if err == nil {
 		err = a.Execution.Store.SaveRunReceipt(ctx, receipt)
 	}
@@ -147,12 +259,13 @@ type RunQuery struct {
 	Agent, ID string
 	History   bool
 	Cards     bool
+	Summary   bool
 }
 
 // RunSnapshots merges live data with saved per-turn receipts. Never attach an
 // old receipt, approval or tail to the next run in the same conversation.
 func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, error) {
-	receipts, err := a.Execution.Store.RunReceipts(ctx, q.Agent, q.ID, q.History)
+	receipts, err := a.Execution.Store.RunReceipts(ctx, q.Agent, q.ID, q.History, q.Summary)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +273,7 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 	live := map[string]*ChatRun{}
 	for _, r := range a.runList() {
 		// Terminal handoffs have no provider turn or durable acceptance.
-		if r.handoff {
+		if r.handoff && !q.Summary {
 			record, err := a.Execution.Store.SessionContext(ctx, r.session)
 			if err != nil {
 				return nil, err
@@ -192,7 +305,7 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 				continue
 			}
 		}
-		selected := q.Agent == receipt.Session && q.ID == receipt.ID
+		selected := !q.Summary && q.Agent == receipt.Session && q.ID == receipt.ID
 		var row RunOverview
 		r := live[receipt.Session]
 		if r != nil && r.monitor.admitted == receipt.Admitted {
@@ -204,17 +317,17 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 				continue
 			}
 		} else {
-			if err = json.Unmarshal(receipt.Snapshot, &row); err != nil {
+			var saved savedRun
+			if err = json.Unmarshal(receipt.Snapshot, &saved); err != nil {
 				return nil, err
 			}
-			row.cardText, row.Summary = row.Summary, ""
-			// Pre-action receipts only stored the executable. There is no
-			// underlying command to recover, so show the generic action.
-			for i, step := range row.Steps {
-				if step.Kind == "command" && step.Action == "" {
-					row.Steps[i].Action, row.Steps[i].Label = "command", ""
-				}
+			row = saved.RunOverview
+			row.restoreReceipt()
+			row.cardText, row.Summary = cardExcerpt(redactExecutionText(row.Summary)), ""
+			if row.Status == "failed" || row.Status == "errored" {
+				row.cardText = cardExcerpt(redactExecutionText(row.Error))
 			}
+			row.Error = redactExecutionText(row.Error)
 			if row.ID != receipt.ID || row.Session != receipt.Session {
 				continue
 			}
@@ -222,6 +335,7 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 				if err = json.Unmarshal(receipt.Preview, &row.Entries); err != nil {
 					return nil, err
 				}
+				row.Entries = runEntries(row.Entries, RunOverview{})
 				row.Summary = lastResult(row.Entries)
 				for _, e := range row.Entries {
 					if e.ActivityType == "plan" || e.Tool == "计划" {
@@ -242,6 +356,16 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 				}
 				if status := statuses[store.AsyncQuestionKey{Turn: row.TurnID, Item: row.RequestID}]; status == "accepted" || status == "skipped" {
 					row.RequestID, row.RequestKind, row.WaitingSince, row.Attention = "", "", 0, nil
+					for _, q := range saved.Questions {
+						status := statuses[store.AsyncQuestionKey{Turn: row.TurnID, Item: q.ID}]
+						if q.ID != "" && status != "accepted" && status != "skipped" {
+							row.RequestID, row.RequestKind, row.WaitingSince = q.ID, "question", q.Since
+							break
+						}
+					}
+				}
+				if selected && r == nil && row.Provider == model.ProviderCodex && !receipt.Reviewed && !row.ReadOnly && !a.Execution.ReadOnlySessions && row.RequestID != "" && row.TurnID != "" {
+					a.restoreSelectedQuestion(ctx, &row, statuses[store.AsyncQuestionKey{Turn: row.TurnID, Item: row.RequestID}])
 				}
 			}
 		}
@@ -250,7 +374,16 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 		}
 		row.admitted = receipt.Admitted
 		interrupted := row.Status == "interrupted" || row.Status == "canceled" || row.Status == "stopped"
-		row.Historical = interrupted || receipt.Historical || receipt.Reviewed || r != nil && r.monitor.admitted > receipt.Admitted
+		superseded := receipt.Historical || r != nil && r.monitor.admitted > receipt.Admitted
+		// Re-evaluate older receipts, including questions answered after a
+		// restart. Old text-only pending receipts have no file evidence.
+		if row.Status == "completed" && row.RequestID == "" && len(row.Files) > 0 {
+			row.Review = "pending"
+		} else {
+			row.Review = ""
+		}
+		row.Superseded = superseded && !receipt.Reviewed && row.Status == "completed"
+		row.Historical = interrupted || superseded || receipt.Reviewed || row.Status == "completed" && row.RequestID == "" && row.Review == ""
 		if row.Historical && !q.History {
 			continue
 		}
@@ -258,8 +391,16 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 			row.CanStop, row.CanRetry, row.ReadOnly = false, false, true
 			row.RequestID, row.RequestKind, row.WaitingSince, row.Attention, row.Approvals = "", "", 0, nil, nil
 			row.Review = ""
+			row.ApprovalNote = ""
 		}
-		if q.Cards && !selected && !row.Historical {
+		if q.Summary {
+			if row.Status == "failed" || row.Status == "errored" {
+				row.Error = row.cardText
+			} else {
+				row.Summary = row.cardText
+			}
+			row.Entries, row.Approvals, row.Output, row.Plan = nil, nil, "", ""
+		} else if q.Cards && !selected && !row.Historical {
 			if row.Review == "pending" {
 				row.Summary = row.cardText
 			} else if row.Status == "failed" || row.Status == "errored" {
@@ -277,13 +418,49 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 		}
 		row.ProjectID, row.Project, row.CloudEnvironment = receipt.ProjectID, receipt.Project, receipt.Cloud
 		row.ReadOnly = row.ReadOnly || a.Execution.ReadOnlySessions
+		row.Title = redactExecutionText(row.Title)
+		row.Branch = redactExecutionText(row.Branch)
+		row.Project = redactExecutionText(row.Project)
+		if row.StepCount == 0 {
+			row.StepCount = len(row.Steps)
+		}
 		out = append(out, row)
 	}
 	return out, nil
 }
 
+// An earlier pending question can fall outside the saved tail. Recover only
+// its public fields, keeping the newest entries that still fit the preview.
+func (a *Service) restoreSelectedQuestion(ctx context.Context, row *RunOverview, status string) {
+	if slices.ContainsFunc(row.Entries, func(e HistoryEntry) bool {
+		return e.TurnID == row.TurnID && e.ID == row.RequestID && e.Delivery == "async" && len(e.Questions) > 0
+	}) {
+		return
+	}
+	q, err := a.pendingAsyncQuestion(ctx, row.Session, row.RequestID, row.TurnID)
+	if err != nil || q.TurnStatus != "" && q.TurnStatus != "completed" {
+		return
+	}
+	entry := HistoryEntry{ID: q.ID, TurnID: q.TurnID, Kind: "assistant", Delivery: "async", QuestionStatus: status, Questions: publicQuestions(q.Questions)}
+	data, err := json.Marshal(entry)
+	if err != nil || len(data)+2 > runPreviewBytes {
+		return
+	}
+	remaining := runPreviewBytes - len(data) - 2
+	first := len(row.Entries)
+	for first > 0 && len(row.Entries)-first < runPreviewEntries-1 {
+		data, err := json.Marshal(row.Entries[first-1])
+		if err != nil || len(data)+1 > remaining {
+			break
+		}
+		remaining -= len(data) + 1
+		first--
+	}
+	row.Entries = append([]HistoryEntry{entry}, row.Entries[first:]...)
+}
+
 func (a *Service) currentAsyncRun(ctx context.Context, session, id, turn, item string) bool {
-	rows, err := a.RunSnapshots(ctx, RunQuery{Agent: session, ID: id})
+	rows, err := a.RunSnapshots(ctx, RunQuery{Agent: session, ID: id, Summary: true})
 	if err != nil {
 		return false
 	}
@@ -311,13 +488,13 @@ func (a *Service) ReviewRunHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	release := a.lockSessionControl(input.Session)
 	defer release()
-	rows, err := a.RunSnapshots(r.Context(), RunQuery{Agent: input.Session, ID: input.ID})
+	rows, err := a.RunSnapshots(r.Context(), RunQuery{Agent: input.Session, ID: input.ID, Summary: true})
 	if err != nil {
 		httpx.DbError(w, err)
 		return
 	}
 	for _, row := range rows {
-		if row.Session != input.Session || row.ID != input.ID || row.Review != "pending" || row.ReadOnly || row.Status != "completed" || row.RequestID != "" {
+		if input.Kind != "" && input.Kind != "agent" || input.TurnID != "" && row.TurnID != input.TurnID || row.Session != input.Session || row.ID != input.ID || len(row.Files) == 0 || row.Review != "pending" || row.ReadOnly || row.Status != "completed" || row.RequestID != "" {
 			continue
 		}
 		if current := a.ChatFor(row.Session); current != nil && current.snapshot().ID != row.ID {

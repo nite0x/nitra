@@ -21,11 +21,17 @@ The wide sidebar resizes from 220px to 360px. Drag its divider below a 150px tar
 
 The 60px compact rail occupies a separate 68px column. It contains the macOS window controls at the top. All panes remain rectangular and preserve their split ratios. The floating toolbar reserves no space. Drag its top strip to snap to the top, middle or bottom of either edge. Escape cancels the drag.
 
-The compact rail and floating toolbar share four groups in order. More apps, Search, New conversation and Conversations come first. Local Run center and Bot follow. Agent usage and Settings precede the pin and sidebar width controls. Use 36px square buttons with 8px corners, 4px between buttons and at least 12px between groups.
+The compact rail starts with Bot and Run center, followed by Projects, Issues and Tasks, then Search, New conversation and Conversations. Agent usage, Settings and layout controls stay at the bottom. Use 36px buttons with 8px corners, 4px between buttons and 12px between groups.
+
+Both the compact rail and floating toolbar keep one Conversations button. Open it to browse named project groups, cloud environments and unbound conversations in the retained list. The button summarizes pending decisions, failures, unread messages and running work across groups. Project icons stay visible in the grouped list when enabled.
+
+The floating toolbar has standard and minimal densities. Minimal keeps New conversation, Conversations, local Run center and More apps. Choose Minimal floating toolbar from More apps to retain it at larger sizes. Agent usage and any displaced actions remain in More apps.
+
+Keep content clear of the toolbar is enabled by default. Toggle it in More apps or the floating sidebar mode menu. It uses existing conversation gutters, then adjusts only the affected reader content and composer. The split tree keeps its bounds. Run center honors the same preference. Both sides keep 48px clear at the top even when content may extend beneath the toolbar.
 
 - Click the crossed-out pin in either fixed sidebar to float it directly.
-- Click the bottom button to expand either toolbar or collapse the wide sidebar. Double-click the fixed divider to switch between wide and compact. Pin or double-click the floating drag strip to return to compact.
-- Right-click the mode button or blank sidebar space to choose any available mode.
+- Drag upper actions to reorder them. Both toolbars share the saved order and retain hidden actions in that order. Escape cancels reordering. Double-click the fixed divider to switch between wide and compact. Pin or double-click the floating drag strip to return to compact.
+- Right-click the pin button or blank sidebar space to choose any available mode.
 - Outside editors and terminals, Cmd/Ctrl+B switches between fixed widths or expands a floating toolbar. Cmd/Ctrl+Shift+B toggles floating and restores the last fixed mode.
 - When space runs out, the wide sidebar temporarily becomes compact, then floats below 68px of available space. The preferred mode returns when the window can accommodate it.
 

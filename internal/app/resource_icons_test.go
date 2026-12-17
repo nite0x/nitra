@@ -2,7 +2,10 @@ package app
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"net/http/httptest"
 	"testing"
 )
@@ -90,5 +93,57 @@ func TestResourceIconWritesStayOnHostAndRequireAuthentication(t *testing.T) {
 		if code, _ := call(t, a, "GET", url, nil); code != 404 {
 			t.Fatalf("removed feature still available: %s %d", url, code)
 		}
+	}
+}
+
+func TestResourceIconMigrationAndLogo(t *testing.T) {
+	a := testApp(t)
+	save := func(body any) resourceIcons {
+		code, raw := call(t, a, "PUT", "/api/resource-icons", body)
+		var result resourceIcons
+		if code != 200 || json.Unmarshal(raw, &result) != nil {
+			t.Fatalf("save %d %s", code, raw)
+		}
+		return result
+	}
+	const key = "project:app"
+	save(map[string]any{"id": key, "appearance": resourceIcon{Icon: "code", Color: "theme"}})
+	defaults := map[string]any{"defaults": map[string]resourceIcon{key: {Icon: "bot", Color: "orange"}}}
+	if got := save(defaults).Icons[key]; got.Icon != "code" || got.Color != "orange" {
+		t.Fatalf("lost legacy choice %+v", got)
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 5, 3))); err != nil {
+		t.Fatal(err)
+	}
+	logo := save(map[string]any{"id": key, "appearance": resourceIcon{Icon: "network", Color: "cyan"}, "png": base64.StdEncoding.EncodeToString(buf.Bytes())}).Icons[key]
+	if logo.Logo == "" || save(defaults).Icons[key] != logo {
+		t.Fatal("concurrent initialization overwrote custom logo")
+	}
+	dataDir, root := a.Execution.DataDir, a.Execution.Root
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := openApp(dataDir, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	code, raw := call(t, restarted, "GET", "/api/resource-icons?asset="+logo.Logo, nil)
+	var response struct {
+		PNG []byte `json:"png"`
+	}
+	if code != 200 || json.Unmarshal(raw, &response) != nil {
+		t.Fatalf("read logo %d", code)
+	}
+	img, err := png.Decode(bytes.NewReader(response.PNG))
+	if err != nil || img.Bounds() != image.Rect(0, 0, 5, 3) {
+		t.Fatal("logo corrupted")
+	}
+	if code, _ := call(t, restarted, "GET", "/api/resource-icons?asset=..%2Fsettings", nil); code != 404 {
+		t.Fatal("invalid path accepted")
+	}
+	if code, _ := call(t, restarted, "PUT", "/api/resource-icons", map[string]any{"id": key, "appearance": logo, "png": "PHN2Zz4="}); code != 400 {
+		t.Fatal("raw SVG accepted")
 	}
 }

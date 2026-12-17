@@ -7,8 +7,9 @@ import {ConversationHeader, ConversationPaneButtons, ConversationWorkingContext}
 import {useChatState} from "../runtime/use-chat-state"
 import {memo, useId, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from "react"
 import {WebSpeechSynthesisAdapter, makeAssistantToolUI, ExportedMessageRepository, MessageNotSentError, type ThreadMessage} from "@assistant-ui/react"
-import type {ConversationDrawer} from "./drawer"
-import {ArrowUpRight, XIcon, FolderOpen, ChevronDownIcon, PlusIcon, TerminalIcon} from "lucide-react"
+import type {RunFocus} from "@/core/page-protocol"
+import {useRunFocus} from "./run-focus"
+import {FolderOpen, ChevronDownIcon, PlusIcon, TerminalIcon} from "lucide-react"
 import {ConversationPanel, ConversationFeedback, ConversationOccupied, ConversationNotice, ConversationRunIndicator, useConversationRuntime} from "./conversation-panel"
 import {TooltipIconButton} from "../components/assistant-ui/elements/tooltip-icon-button"
 import {Alert, AlertDescription} from "@/shared/ui/primitives/alert"
@@ -32,7 +33,7 @@ import {ChatUserText} from "./user-message"
 import {sendShortcut} from "@/shared/hooks/use-send-shortcut"
 import {ComposerMenu} from "./composer-menu"
 import {useSessionDirectories} from "./session-directories"
-import {ChatToolGroup} from "./tool-activity"
+import {ChatToolGroup, ChatExecutionProvider} from "./tool-activity"
 import {ConversationTaskReference} from "./task-reference"
 import {HistoryFeedback, HistoryUnavailable} from "./history-feedback"
 import {TerminalCreationTools} from "./terminal-launcher"
@@ -229,22 +230,23 @@ function runStatus(state: {stopping:boolean; chat:{status:string;busy:boolean}})
 function ApprovalCard({approval, controller}: {approval: Approval; controller: ChatController}) {
   const state = useSyncExternalStore(controller.subscribe, controller.getViewSnapshot);
   const [error, setError] = useState("");
-  const disabled = !!state.answering || state.stopping || !state.chat.busy || state.chat.status === "stopping";
+  const disabled = !!state.connectionFailure || !!state.answering || state.stopping || !state.chat.busy || state.chat.status === "stopping";
   return <Card className="gap-3 py-4">{/* biome-ignore lint/a11y/useKeyWithClickEvents: This form delegates clicks from native buttons; those buttons already generate keyboard activation. */}
-    <form onSubmit={event => {
+    <form data-request-id={approval.id} onSubmit={event => {
     event.preventDefault();
     if (disabled) return;
     setError("");
     const data = new FormData(event.currentTarget);
     const answers: Record<string, string[]> = {};
     for (const q of approval.questions || []) answers[q.id] = [String(data.get(`text:${q.id}`) || "").trim() || String(data.get(`choice:${q.id}`) || "")];
-    const decision = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "accept";
+    const decision = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+    if (!decision || approval.redacted) return;
     try { void controller.answer(approval, decision, answers, readElicitation(event.currentTarget, approval.elicitation)); }
     catch (error) { setError((error as Error).message); }
   }} onClick={event => {
     if ((event.target as Element).closest("[data-elicitation-open]")) {
       event.preventDefault();
-      if (!disabled) void controller.openApprovalURL(approval);
+      if (!disabled && !approval.redacted) void controller.openApprovalURL(approval);
       return;
     }
     const button = (event.target as Element).closest<HTMLButtonElement>("[data-chat-decision]");
@@ -254,7 +256,7 @@ function ApprovalCard({approval, controller}: {approval: Approval; controller: C
     <CardHeader className="px-4"><CardTitle>{cleanText(approval.title)}</CardTitle></CardHeader>
     <CardContent className="space-y-3 px-4 py-3">
       {approval.details && <pre className="m-0 max-h-36 overflow-auto whitespace-pre-wrap wrap-anywhere text-xs">{cleanText(approval.details)}</pre>}
-      <ElicitationFields elicitation={approval.elicitation} disabled={disabled} />
+      <ElicitationFields elicitation={approval.elicitation} disabled={disabled || approval.redacted} />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {(approval.questions || []).map(q => <fieldset key={q.id} className="m-0 min-w-0 space-y-2 border-0 p-0" disabled={disabled}>
         <legend className="mb-2 text-sm">{q.header} · {q.question}</legend>
@@ -268,7 +270,7 @@ function ApprovalCard({approval, controller}: {approval: Approval; controller: C
   </form></Card>;
 }
 
-export function ChatPanel({controller, drawer}: {controller: ChatController; drawer?: ConversationDrawer}) {
+export function ChatPanel({controller, runFocus, openChild}: {controller: ChatController; runFocus?: RunFocus; openChild?: (id:string) => void}) {
   const readOnly = !!controller.options.readOnly;
   const editorRef = useRef<SessionEditor>(null);
 
@@ -302,7 +304,7 @@ export function ChatPanel({controller, drawer}: {controller: ChatController; dra
     previousQuestion.current = question?.id;
   }, [question]);
   const entries = useMemo(() => mergeEntries(state.entries, state.chat.entries), [state.entries, state.chat.entries]);
-  const messages = useMemo(() => convertEntries(entries), [entries]);
+  const messages = useMemo(() => convertEntries(entries, state.chat), [entries, state.chat]);
   // The server owns a linear history. Replacing a local echo must remove its
   // old repository entry rather than retain it as an alternate branch.
   const messageRepository = useMemo(() => ExportedMessageRepository.fromArray(messages), [messages]);
@@ -337,20 +339,10 @@ export function ChatPanel({controller, drawer}: {controller: ChatController; dra
         throw new MessageNotSentError((error as Error).message);
       }
     },
-    onCancel: state.chat.external && state.chat.busy ? undefined : controller.stop,
+    onCancel: state.connectionFailure || state.chat.external && state.chat.busy ? undefined : controller.stop,
   });
-  useLayoutEffect(() => {
-    drawer?.onRun(state.chat.id, state.submitting || state.chat.busy)
-  }, [drawer, state.chat.id, state.submitting, state.chat.busy])
-  const reader = useMemo(() => drawer ? {
-    reading: {top: 0, bottom: true, anchor: "", offset: 0},
-    get opening() { return controller.opening },
-    subscribe: controller.subscribe,
-    latestMessage: controller.latestMessage,
-    getReadingSnapshot: controller.getReadingSnapshot,
-    readingChanged() {},
-  } : controller, [controller, drawer])
-  const reading = useChatReading(reader, runtime.thread);
+  const reading = useChatReading(controller, runtime.thread);
+  const run = useRunFocus(controller, state, panel, runFocus, focusComposer);
   /* biome-ignore lint/correctness/useExhaustiveDependencies: A restored draft explicitly replays persisted attachments into the composer. */
   useEffect(() => {
     const composer = runtime.thread.composer;
@@ -426,6 +418,7 @@ export function ChatPanel({controller, drawer}: {controller: ChatController; dra
     </div>
   </ConversationWorkingContext>;
   return <VoiceContext.Provider value={voice}><ChatMediaProvider controller={controller} entries={entries}><ChatChangePathsProvider value={changePaths}>
+    <ChatExecutionProvider value={{controller, review:run.review, openChild}}>
     <ConversationPanel runtime={runtime} panelRef={panel} reading={reading}
       header={<ConversationHeader title={state.session ? state.session.name || uiText("未命名对话") : <ConversationDraftTitle controller={controller} />} titleID={controller.options.pane ? controller.options.pane.host.id+"-title" : "assistantChatTitle"} titleHint={state.session?.name}
         actions={<>
@@ -433,10 +426,7 @@ export function ChatPanel({controller, drawer}: {controller: ChatController; dra
             {!readOnly && state.session && controller.options.newConversation && <TooltipIconButton tooltip={uiText("新建对话")} aria-label={uiText("新建对话")} onClick={controller.options.newConversation}><PlusIcon /></TooltipIconButton>}
             {!cloud && !assistantDraft && !showDirectoryPicker && workingDetails}
             <ChatSessionMenu layout={layout} onTrack={trackProcess} editorRef={editorRef} controller={controller} portal={panel} onSearch={() => setSearchOpen(true)} />
-            {drawer ? <>
-              <TooltipIconButton tooltip={uiText("打开原对话")} aria-label={uiText("打开原对话")} onClick={drawer.expand}><ArrowUpRight /></TooltipIconButton>
-              <TooltipIconButton tooltip={uiText("返回列表")} aria-label={uiText("返回列表")} onClick={drawer.close}><XIcon /></TooltipIconButton>
-            </> : layout?.split && <ConversationPaneButtons {...layout} />}
+            {layout?.split && <ConversationPaneButtons {...layout} />}
         </>}
         context={!assistantDraft && cloud ? <span className="chat-workspace-project">{"Codex Cloud" + (state.session?.cloud_environment ? " · " + state.session.cloud_environment : "")}</span> : undefined}>
         {!cloud && directories.dialog}
@@ -449,7 +439,7 @@ export function ChatPanel({controller, drawer}: {controller: ChatController; dra
       onChange={event => {
         if (event.target instanceof HTMLTextAreaElement && event.target.closest(".aui-composer-root")) controller.setDraft(event.target.value);
       }}
-      beforeThread={<><CommandTool/><ChangeTool/><ConversationTaskReference controller={controller} />{state.historyError && <HistoryFeedback error={state.historyError} code={state.historyErrorCode} running={state.chat.busy} provider={state.provider} loading={state.loading} hasMessages={messages.length > 0} onRetry={() => void controller.history(!!state.historyErrorOlder)} />}</>}
+      beforeThread={<>{run.feedback}<CommandTool/><ChangeTool/><ConversationTaskReference controller={controller} />{state.historyError && <HistoryFeedback error={state.historyError} code={state.historyErrorCode} running={state.chat.busy} provider={state.provider} loading={state.loading} hasMessages={messages.length > 0} onRetry={() => void controller.history(!!state.historyErrorOlder)} />}</>}
       thread={{
         dockComposer: !readOnly,
         emptyState: state.historyError ? <HistoryUnavailable /> : !readOnly && !state.session && <ConversationCreationSetup controller={controller} cloud={cloud} terminalMode={activeTerminalMode} onTerminalMode={setTerminalMode} disabled={state.submitting || terminalLaunching}>
@@ -463,7 +453,7 @@ export function ChatPanel({controller, drawer}: {controller: ChatController; dra
         composerControls: cloud || activeTerminalMode ? undefined : <ChatControls controller={controller} portal={panel} managedDirectories={directories.managed} />,
       }}
       composerRunning={runStatus(state) === "running" && !state.chat.external}
-      composerInput={{placeholder: uiText(state.session ? "补充说明、询问进展，或交代下一步…" : controller.isNitraAssistant() ? "询问项目、分支或工作树状态…" : "描述你要完成的任务…")}}
+      composerInput={{placeholder: uiText(run.historical ? "发送消息将开始新一轮…" : state.session ? "补充说明、询问进展，或交代下一步…" : controller.isNitraAssistant() ? "询问项目、分支或工作树状态…" : "描述你要完成的任务…")}}
       composerPrediction={!readOnly && state.provider === "codex" && !state.submitting && !state.chat.busy && !state.chat.external && !state.session?.archived && !state.chat.blocked && state.chat.status === "completed" && state.chat.prediction?.source_turn_id === state.chat.turn_id && entries.at(-1)?.turn_id === state.chat.turn_id ? state.chat.prediction : undefined}
       onDismissPrediction={controller.dismissPrediction}
       afterThread={<>
@@ -471,8 +461,9 @@ export function ChatPanel({controller, drawer}: {controller: ChatController; dra
         <p>{uiText("终端有待确认事项，请在原终端处理。")}{!terminal.connected && uiText("连接已断开，以下提示尚未核实。")}</p>
         {terminal.confirmations?.map(item => <div key={item.id} className="space-y-2"><strong>{cleanText(item.title)}</strong>{item.details && <pre className="whitespace-pre-wrap wrap-anywhere">{cleanText(item.details)}</pre>}{item.questions?.map(q => <p key={q.id}>{cleanText(q.header)} · {cleanText(q.question)}{q.options?.map(o => <span key={o.label} className="block">{cleanText(o.label)} · {cleanText(o.description)}</span>)}</p>)}</div>)}
       </AlertDescription></Alert>}
-      {approvals.length > 0 && <div className="max-h-[40%] shrink-0 space-y-2 overflow-y-auto border-t p-4" aria-live="polite">{approvals.map(a => <ApprovalCard key={a.id} approval={a} controller={controller} />)}</div>}
+      {!readOnly && approvals.length > 0 && <div className="max-h-[40%] shrink-0 space-y-2 overflow-y-auto border-t p-4" aria-live="polite">{approvals.map(a => <ApprovalCard key={a.id} approval={a} controller={controller} />)}</div>}
 </>}
       feedback={readOnly && feedback} />
+    </ChatExecutionProvider>
   </ChatChangePathsProvider></ChatMediaProvider></VoiceContext.Provider>;
 }

@@ -1,3 +1,4 @@
+import {redactExecution} from "@/entities/conversations/execution"
 import {uiText} from "@/shared/i18n"
 import {createContext, useCallback, useContext, useMemo, type AnchorHTMLAttributes, type HTMLAttributes, type PropsWithChildren} from "react"
 import {useIsMarkdownCodeBlock} from "@assistant-ui/react-markdown"
@@ -20,7 +21,7 @@ export function ChatFileProvider({controller, children}: PropsWithChildren<{cont
 
 export function ChatFileButton({reference, children}: PropsWithChildren<{reference: FileReference}>) {
   const links = useContext(LinkContext);
-  return <button type="button" className="chat-file-reference" title={reference.line ? uiText("打开 {0}:{1}", reference.path, reference.line) : reference.path} disabled={!links} onClick={event => {event.preventDefault(); event.stopPropagation(); links?.open(reference);}}>{children}</button>;
+  return <button type="button" className="chat-file-reference" title={redactExecution(reference.line ? uiText("打开 {0}:{1}", reference.path, reference.line) : reference.path)} disabled={!links} onClick={event => {event.preventDefault(); event.stopPropagation(); links?.open(reference);}}>{children}</button>;
 }
 
 export function ChatInlineCode({children, className, ...props}: HTMLAttributes<HTMLElement>) {

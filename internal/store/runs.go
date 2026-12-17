@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
@@ -24,9 +25,9 @@ func (s *Store) SaveRunReceipt(ctx context.Context, r RunReceipt) error {
 	return err
 }
 
-func (s *Store) RunReceipts(ctx context.Context, session, id string, history bool) ([]RunReceipt, error) {
+func (s *Store) RunReceipts(ctx context.Context, session, id string, history, summary bool) ([]RunReceipt, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT r.session_id,r.run_id,r.admitted,r.snapshot,
- CASE WHEN r.session_id=? AND r.run_id=? THEN r.preview END,
+ CASE WHEN NOT ? AND r.session_id=? AND r.run_id=? THEN r.preview END,
  r.reviewed_at<>0, r.admitted<>latest.stamp, s.name,COALESCE(p.id,''),COALESCE(p.name,''),
  COALESCE(c.environment_name,''),COALESCE(c.account_identity,'')
  FROM conversation_runs r
@@ -37,9 +38,10 @@ func (s *Store) RunReceipts(ctx context.Context, session, id string, history boo
  LEFT JOIN projects p ON p.id=b.project_id OR (b.project_id IS NULL AND s.cwd=p.path)
  LEFT JOIN codex_cloud_sessions c ON c.session_id=s.id
  WHERE COALESCE(o.archived,0)=0 AND (s.provider<>'codex-cloud' OR c.account_identity<>'')
+ AND (NOT ? OR (r.session_id=? AND r.run_id=?))
  AND ((r.admitted=latest.stamp AND r.reviewed_at=0)
-      OR (? AND r.rowid IN (SELECT rowid FROM conversation_runs ORDER BY admitted DESC LIMIT 1000)))
- ORDER BY r.admitted DESC`, session, id, history)
+      OR (? AND (? OR r.rowid IN (SELECT rowid FROM conversation_runs ORDER BY admitted DESC LIMIT 1000))))
+ ORDER BY r.admitted DESC`, summary, session, id, summary, session, id, history, summary)
 	if err != nil {
 		return nil, err
 	}
@@ -68,4 +70,37 @@ func (s *Store) ReviewRun(ctx context.Context, r RunReceipt) (bool, error) {
 	}
 	n, err := result.RowsAffected()
 	return n == 1, err
+}
+
+// TurnReceipts reads only the conversation's turn metadata for the current
+// history page. Never join a receipt to a message by its display text or by
+// assuming that the Nitra admission ID is the provider turn ID.
+func (s *Store) TurnReceipts(ctx context.Context, session string, turns []string) (map[string][]byte, error) {
+	if len(turns) == 0 {
+		return nil, nil
+	}
+	ids, err := json.Marshal(turns)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT json_extract(CAST(snapshot AS TEXT),'$.turn_id'),snapshot
+ FROM conversation_runs WHERE session_id=?
+ AND json_extract(CAST(snapshot AS TEXT),'$.turn_id') IN (SELECT value FROM json_each(?))
+ ORDER BY admitted DESC`, session, string(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string][]byte)
+	for rows.Next() {
+		var id string
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			return nil, err
+		}
+		if _, ok := out[id]; !ok {
+			out[id] = raw
+		}
+	}
+	return out, rows.Err()
 }

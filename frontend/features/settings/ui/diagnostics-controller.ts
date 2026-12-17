@@ -17,7 +17,51 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
   const codexInstallationMonitors = new Set<string>()
   let codexDiagnosticsBatch = false
   let codexUnregisteredDistros: string[] = []
+  const reports = {
+    codex: codexDiagnostics,
+    agy: agyDiagnostics,
+    cursor: cursorDiagnostics,
+    opencode: openCodeDiagnostics,
+    pi: piDiagnostics,
+  }
+  const filter = document.querySelector<HTMLInputElement>("#onlyProblems")
+  function totals() {
+    let bad = 0,
+      ok = 0
+    for (const [agent, store] of Object.entries(reports)) {
+      const card = document.getElementById(`${agent}DiagnosticsTitle`)?.closest<HTMLElement>(".settings-card")
+      const state = card?.querySelector<HTMLElement>("summary span")
+      if (!card || !state) continue
+      const rows = [...store.values()]
+      const issue = rows.some(
+        (r) =>
+          r.error ||
+          r.installError ||
+          (!r.loading && r.report && ["error", "warning"].includes(r.report.status)),
+      )
+      const pass = rows.length && rows.every((r) => !r.loading && r.report?.status === "ok")
+      if (issue) bad++
+      else if (pass) ok++
+      card.style.order = issue ? "-1" : "0"
+      card.hidden = !!filter?.checked && !issue
+      state.textContent = uiText(
+        issue ? "异常" : pass ? "通过" : rows.some((r) => r.loading) ? "正在检测…" : "尚未检测",
+      )
+      state.style.color = issue
+        ? "var(--nitra-warning)"
+        : pass
+          ? "var(--nitra-success)"
+          : "var(--nitra-muted-ink)"
+    }
+    const label = document.getElementById("diagnosticTotals")
+    if (label) label.textContent = uiText("{0} 项通过 · {1} 项异常 · {2} 项未检测", ok, bad, 5 - ok - bad)
+    const nav = document.querySelector<HTMLElement>('[data-settings-section="settings-diagnostics"]')
+    if (nav) nav.dataset.warnings = bad ? String(bad) : ""
+  }
+  filter?.addEventListener("change", totals)
+  totals()
   function renderCodexDiagnostics() {
+    totals()
     const results = [...codexDiagnostics.values()]
     const loading = codexDiagnosticsBatch || results.some((result) => result.loading)
     // Do not replace report DOM on the regular workspace poll: retain details,
@@ -145,6 +189,7 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
 
   $("#checkCodex").addEventListener("click", () => checkCodexEnvironment(host.context().environment))
   function renderAgyDiagnostics() {
+    totals()
     const results = [...agyDiagnostics.values()]
     const loading = results.some((result) => result.loading)
     const button = $("#checkAgy")
@@ -187,6 +232,7 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
   }
   $("#checkAgy")?.addEventListener("click", () => checkAgyEnvironment(host.context().environment))
   function renderCursorDiagnostics() {
+    totals()
     const results = [...cursorDiagnostics.values()]
     const loading = results.some((result) => result.loading)
     const button = $("#checkCursor")
@@ -237,6 +283,7 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
     renderView?: (container: HTMLElement, results: DiagnosticResult[]) => void,
   ) {
     function render() {
+      totals()
       const results = [...store.values()]
       const loading = results.some((result) => result.loading)
       const button = document.querySelector<HTMLButtonElement>(buttonId)
@@ -335,6 +382,31 @@ export function createDiagnosticsController(host: SettingsHost, views: Diagnosti
       sync.disabled = button.disabled = provider.disabled = key.disabled = false
     }
   })
+  async function diagnose(all: boolean) {
+    const buttons = document.querySelectorAll<HTMLButtonElement>("#diagnoseCurrent,#diagnoseAll")
+    for (const button of buttons) button.disabled = true
+    try {
+      if (all) await host.loadEnvironments()
+      const environments = all
+        ? new Set(["local", ...host.context().inventory.map((entry) => entry.id)])
+        : [host.context().environment]
+      for (const id of environments) {
+        await Promise.all([
+          checkCodexEnvironment(id),
+          checkCursorEnvironment(id),
+          checkAgyEnvironment(id),
+          openCodeDiag.check(id),
+          piDiag.check(id),
+        ])
+      }
+    } catch (error) {
+      host.toast(String(error), true)
+    } finally {
+      for (const button of buttons) button.disabled = false
+    }
+  }
+  document.getElementById("diagnoseCurrent")?.addEventListener("click", () => void diagnose(false))
+  document.getElementById("diagnoseAll")?.addEventListener("click", () => void diagnose(true))
   $("#checkAllCodex").addEventListener("click", async () => {
     if (codexDiagnosticsBatch || [...codexDiagnostics.values()].some((result) => result.loading)) return
     codexDiagnosticsBatch = true

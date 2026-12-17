@@ -20,7 +20,7 @@ export function HistoryControls(props:HistoryProps) {
   const timer = useRef<number>(undefined)
   const held = useRef(false)
   const cancel = () => clearTimeout(timer.current)
-  useEffect(() => () => cancel(),[])
+  useEffect(() => () => clearTimeout(timer.current),[])
   useNavigationOverlay("history",!!direction,() => {cancel(); setDirection(0)})
   return <div className="navigation-history" data-no-window-drag="">
     {([-1,1] as const).map(step => {

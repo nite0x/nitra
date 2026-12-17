@@ -16,6 +16,16 @@ import (
 // Only user-visible messages and command records cross the HTTP boundary.
 // Do not forward raw thread items (which can contain internal reasoning).
 type HistoryEntry struct {
+	Revision        uint64 `json:"revision,omitempty"`
+	argv            []string
+	Step            *RunStep               `json:"step,omitempty"`
+	Children        []RunChild             `json:"children,omitempty"`
+	RunID           string                 `json:"run_id,omitempty"`
+	TurnStatus      string                 `json:"turn_status,omitempty"`
+	TurnDurationMs  int64                  `json:"turn_duration_ms,omitempty"`
+	TurnWaitMs      int64                  `json:"turn_wait_ms,omitempty"`
+	TurnTokens      int64                  `json:"turn_tokens,omitempty"`
+	TurnStepCount   int                    `json:"turn_step_count,omitempty"`
 	CommandActions  []HistoryCommandAction `json:"command_actions,omitempty"`
 	ActivityType    string                 `json:"activity_type,omitempty"`
 	FileChanges     []HistoryFileChange    `json:"file_changes,omitempty"`
@@ -50,9 +60,12 @@ type HistoryCommandAction struct {
 // Keep file identities and counts separate from the bounded text preview.
 // A large patch must not hide the remaining files in the same operation.
 type HistoryFileChange struct {
-	Path      string `json:"path"`
-	Additions int    `json:"additions"`
-	Deletions int    `json:"deletions"`
+	delta         bool
+	BindingID     string `json:"binding_id,omitempty"`
+	CountsUnknown bool   `json:"counts_unknown,omitempty"`
+	Path          string `json:"path"`
+	Additions     int    `json:"additions"`
+	Deletions     int    `json:"deletions"`
 }
 
 func historyFileChange(path, diff string) HistoryFileChange {
@@ -77,6 +90,9 @@ func historyFileChange(path, diff string) HistoryFileChange {
 }
 
 type codexHistoryItem struct {
+	ParentID      string   `json:"parentThreadId"`
+	SenderID      string   `json:"senderThreadId"`
+	Argv          []string `json:"argv"`
 	AgentThreadID string   `json:"agentThreadId"`
 	AgentPath     string   `json:"agentPath"`
 	AgentKind     string   `json:"kind"`
@@ -98,6 +114,8 @@ type codexHistoryItem struct {
 	AggregatedOutput *string                  `json:"aggregatedOutput"`
 	ExitCode         *int                     `json:"exitCode"`
 	DurationMs       *int64                   `json:"durationMs"`
+	StartedAtMs      *int64                   `json:"startedAtMs"`
+	CompletedAtMs    *int64                   `json:"completedAtMs"`
 	Server           string                   `json:"server"`
 	Tool             string                   `json:"tool"`
 	Query            string                   `json:"query"`
@@ -124,9 +142,19 @@ type SessionHistory struct {
 	HasUserMessage bool           `json:"has_user_message"`
 }
 
+func providerTimestamp(envelope, item *int64) *int64 {
+	if envelope != nil && *envelope > 0 {
+		return envelope
+	}
+	if item != nil && *item > 0 {
+		return item
+	}
+	return nil
+}
+
 func visibleHistoryEntry(raw codexHistoryEntry) (HistoryEntry, bool) {
 	i := raw.Item
-	e := HistoryEntry{ID: i.ID, TurnID: raw.TurnID, StartedAtMs: raw.StartedAtMs, CompletedAtMs: raw.CompletedAtMs}
+	e := HistoryEntry{ID: i.ID, TurnID: raw.TurnID, StartedAtMs: providerTimestamp(raw.StartedAtMs, i.StartedAtMs), CompletedAtMs: providerTimestamp(raw.CompletedAtMs, i.CompletedAtMs)}
 	switch i.Type {
 	case "userMessage":
 		e.Kind = "user"
@@ -174,6 +202,7 @@ func visibleHistoryEntry(raw codexHistoryEntry) (HistoryEntry, bool) {
 			e.Delivery, e.Questions = "async", asyncChatQuestions(i.Questions)
 		}
 	case "commandExecution":
+		e.argv = i.Argv
 		e.Kind, e.Command, e.Cwd, e.Status = "command", i.Command, i.Cwd, i.Status
 		e.Output, e.ExitCode, e.DurationMs = i.AggregatedOutput, i.ExitCode, i.DurationMs
 		for _, action := range i.CommandActions {
@@ -191,12 +220,21 @@ func visibleHistoryEntry(raw codexHistoryEntry) (HistoryEntry, bool) {
 	case "fileChange":
 		e.Kind, e.Status = "change", i.Status
 		for _, change := range i.Changes {
-			e.FileChanges = append(e.FileChanges, historyFileChange(change.Path, change.Diff))
+			file := historyFileChange(change.Path, change.Diff)
+			// A Codex fileChange is the patch applied by one call. Other
+			// providers can send cumulative snapshots of an entire checkout.
+			file.delta = change.Diff != ""
+			e.FileChanges = append(e.FileChanges, file)
 			e.Text += change.Path + "\n" + change.Diff + "\n"
 		}
 	case "plan":
 		e.Kind, e.Text, e.Tool = "activity", i.Text, "计划"
 	case "mcpToolCall", "dynamicToolCall", "collabAgentToolCall":
+		if i.Type == "collabAgentToolCall" {
+			run := ChatRun{session: i.SenderID, state: ChatState{TurnID: raw.TurnID}}
+			run.observeChildren(i)
+			e.Children = run.turnMetadataLocked().Children
+		}
 		// Tool names/status are useful progress. Raw arguments/results may
 		// contain credentials or internal payloads and stay with Codex.
 		e.Kind, e.Tool, e.Status, e.DurationMs = "activity", i.Tool, i.Status, i.DurationMs
@@ -273,8 +311,10 @@ func readSessionHistory(c codex.SessionClient, s codex.Session, cursor string) (
 		params["limit"], params["itemsView"] = 20, "full"
 		var page struct {
 			Data []struct {
-				ID    string             `json:"id"`
-				Items []codexHistoryItem `json:"items"`
+				ID         string             `json:"id"`
+				Status     string             `json:"status"`
+				DurationMs int64              `json:"durationMs"`
+				Items      []codexHistoryItem `json:"items"`
 			} `json:"data"`
 			NextCursor *string `json:"nextCursor"`
 		}
@@ -285,6 +325,8 @@ func readSessionHistory(c codex.SessionClient, s codex.Session, cursor string) (
 		for _, turn := range page.Data {
 			for _, item := range turn.Items {
 				if e, ok := visibleHistoryEntry(codexHistoryEntry{TurnID: turn.ID, Item: item}); ok {
+					e.TurnStatus = turn.Status
+					e.TurnDurationMs = max(0, turn.DurationMs)
 					history.Entries = append(history.Entries, e)
 				}
 			}
@@ -333,7 +375,7 @@ func (a *Service) SessionHistoryHandler(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		a.prepareHistoryMedia(record.ID, history.Entries)
-		httpx.WriteJSON(w, 200, history)
+		a.writeSessionHistory(w, r, history)
 		return
 	}
 	if model.IsPiProvider(record.Provider) {
@@ -343,7 +385,7 @@ func (a *Service) SessionHistoryHandler(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		a.prepareHistoryMedia(record.ID, history.Entries)
-		httpx.WriteJSON(w, 200, history)
+		a.writeSessionHistory(w, r, history)
 		return
 	}
 	c, err := a.openSessions(r.Context())
@@ -376,5 +418,5 @@ func (a *Service) SessionHistoryHandler(w http.ResponseWriter, r *http.Request) 
 		httpx.DbError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, 200, history)
+	a.writeSessionHistory(w, r, history)
 }

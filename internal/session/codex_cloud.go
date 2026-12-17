@@ -209,7 +209,7 @@ func (a *Service) driveCloudTurn(ctx context.Context, run *ChatRun, client *code
 		select {
 		case <-ctx.Done():
 			run.change(func(s *ChatState) {
-				s.Busy, s.Status, s.Retrying, s.Error = false, "failed", "", "云端状态暂未确认，请刷新历史查看进展"
+				s.Busy, s.Status, s.Retrying, s.Error = false, "unknown", "", "连接中断，状态待确认"
 			})
 			return
 		case <-ticker.C:
@@ -255,5 +255,5 @@ func (a *Service) cloudHistory(w http.ResponseWriter, r *http.Request, record mo
 	if cursor != "" {
 		history.NextCursor = &cursor
 	}
-	httpx.WriteJSON(w, 200, history)
+	a.writeSessionHistory(w, r, history)
 }

@@ -18,6 +18,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
     name:'A long conversation name that should truncate cleanly '+i,
     primary_project_id:app.project.id, provider:i===1?'codex-cloud':'codex', updated_at:nowSec-i,
   }));
+  sessions.push({id:'independent-entry',name:'Unbound session',provider:'codex',cwd:'/tmp/independent-entry',updated_at:nowSec-20});
   await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
   let statuses = ['running','running','waiting','failed'];
   await page.route('**/api/runs', route => route.fulfill({json:statuses.map((status,index) => ({
@@ -85,7 +86,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
     await nav.screenshot({path:process.env.NITRA_TEST_ARTIFACT_DIR+'/sidebar-'+entry+'.png'});
   }
   const left = locator => locator.first().evaluate(el => el.getBoundingClientRect().left);
-  const start = await left(toggle.locator('.shortcut-badge'));
+  const start = await left(toggle.locator('.project-icon'));
   const titleStart = start + 4 + 12 + 6;
   assert.equal(await left(list.locator('.session-collection-fallback-icon')), start);
   for (const group of ['project','cloud']) {
@@ -121,4 +122,50 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await expect(page.locator('.workspace-page:visible').locator('.conversation-creation-setup')).toBeVisible();
   await projectRow.click();
   await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
+  await page.locator('.workspace-shared-list-resize').dblclick();
+  const checkList=async mode=>{
+    await expect(page.locator('.rail-project')).toHaveCount(0);
+    const trigger=page.locator('.window-conversations-trigger');
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    const groups=page.locator('.sidebar-conversation-popover .session-browser-group');
+    await expect(groups).toHaveCount(3);
+    assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(n=>n.dataset.collection)),['project','cloud','independent']);
+    await expect(groups.first().locator('.project-icon')).toBeVisible();
+    await page.mouse.move(900,500);
+    if(process.env.NITRA_TEST_ARTIFACT_DIR) await page.screenshot({animations:'disabled',path:process.env.NITRA_TEST_ARTIFACT_DIR+'/'+mode+'-'+entry+'.png'});
+    await page.keyboard.press('Escape');
+    await expect(groups).toHaveCount(0);
+  };
+  await checkList('compact');
+  const bar=page.locator('.floating-toolbar');
+  const bot=bar.locator('[data-view=assistant]');
+  const conversations=bar.locator('.window-conversations-trigger');
+  const moveFirst=async (from,to,cancel=false)=>{
+    const a=await from.boundingBox(), b=await to.boundingBox();
+    await page.mouse.move(a.x+18,a.y+18);
+    await page.mouse.down();
+    await page.mouse.move(b.x+18,b.y+3,{steps:8});
+    await expect(page.locator('.toolbar-drop-line')).toBeVisible();
+    if(cancel) await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(page.locator('.toolbar-drop-line')).toHaveCount(0);
+    await expect(page.locator('.sidebar-conversation-popover')).toHaveCount(0);
+  };
+  const first=async()=>bar.locator('.window-utility-button').evaluateAll(nodes=>
+    nodes.sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top)[0].getAttribute('aria-label'));
+  await moveFirst(conversations,bot,true);
+  assert.equal(await first(),await bot.getAttribute('aria-label'));
+  await moveFirst(conversations,bot);
+  await expect.poll(first).toBe('对话列表');
+  await page.locator('.sidebar-float-button').click();
+  await expect.poll(first).toBe('对话列表');
+  await checkList('floating');
+  await moveFirst(bot,conversations);
+  await page.reload();
+  await expect(bot).toBeVisible();
+  await expect.poll(first).toBe(await bot.getAttribute('aria-label'));
+  assert.ok((await conversations.boundingBox()).y < (await bar.locator('.rc-dock').boundingBox()).y);
+  await page.setViewportSize({width:1100,height:620});
+  await checkList('short');
 });

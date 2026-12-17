@@ -18,6 +18,7 @@ export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, 
     return fitToolbar(p,area,toolbar.offsetHeight)
   }
   const paint = (p: ToolbarPosition) => {
+    toolbar.dataset.edge = anchor.endsWith("right") ? "right" : "left"
     toolbar.style.left = `${p.x}px`
     toolbar.style.top = `${p.y}px`
   }
@@ -70,6 +71,7 @@ export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, 
   return () => {
     cancel(); observer?.disconnect()
     // The compact rail reuses this node and gets its geometry from CSS.
+    delete toolbar.dataset.edge
     toolbar.style.removeProperty("left")
     toolbar.style.removeProperty("top")
     toolbar.style.removeProperty("max-height")

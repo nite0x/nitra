@@ -110,7 +110,37 @@ func (a *Service) pendingAsyncQuestion(ctx context.Context, session, item, turn 
 	}
 }
 
+// The provider retains questions even after an unsuccessful turn. Only a
+// running owner or a completed turn can still receive an answer. Native
+// history can have no local receipt, so distinguish absence from failure.
+func (a *Service) canAnswerAsyncQuestion(ctx context.Context, session string, current ChatState, question HistoryEntry) bool {
+	if current.Busy {
+		return current.TurnID == question.TurnID && (current.Status == "running" || current.Status == "waiting")
+	}
+	if current.Status == "unknown" || question.TurnStatus != "" && question.TurnStatus != "completed" {
+		return false
+	}
+	if current.ID != "" && current.TurnID == question.TurnID {
+		return current.Status == "completed"
+	}
+	receipts, err := a.Execution.Store.TurnReceipts(ctx, session, []string{question.TurnID})
+	if err != nil {
+		return false
+	}
+	raw, ok := receipts[question.TurnID]
+	if !ok {
+		return true
+	}
+	var saved RunOverview
+	return current.ID == "" && json.Unmarshal(raw, &saved) == nil && saved.Status == "completed" &&
+		a.currentAsyncRun(ctx, session, saved.ID, question.TurnID, question.ID)
+}
+
 func (a *Service) AsyncQuestionHandler(w http.ResponseWriter, r *http.Request) {
+	if a.Execution.ReadOnlySessions {
+		httpx.WriteError(w, http.StatusMethodNotAllowed, "当前环境为只读模式。")
+		return
+	}
 	releaseControl := a.lockSessionControl(r.PathValue("session"))
 	defer releaseControl()
 	var input apitypes.RunQuestionRequest
@@ -184,7 +214,7 @@ func (a *Service) AsyncQuestionHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	current := state()
-	if record.Archived || current.Busy && (current.TurnID == "" || current.Status != "running" && current.Status != "waiting") {
+	if record.Archived || !a.canAnswerAsyncQuestion(r.Context(), record.ID, current, question) {
 		httpx.WriteError(w, 409, "当前暂不能提交回答，请稍后重试")
 		return
 	}
@@ -227,10 +257,15 @@ func (a *Service) AsyncQuestionHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if current.Busy {
 		run := a.ChatFor(record.ID)
+		if run == nil {
+			httpx.WriteError(w, 409, "回答未确认，请检查历史后再操作；已保留你的选择")
+			return
+		}
 		run.mu.Lock()
+		valid := run.state.Busy && !run.stopRequested && run.state.ID == current.ID && run.state.TurnID == current.TurnID
 		client, _ := run.connection.(codex.LiveClient)
 		run.mu.Unlock()
-		if client == nil || steerCodex(r.Context(), client, record.ID, current.TurnID, requestID, text, nil) != nil {
+		if !valid || client == nil || steerCodex(r.Context(), client, record.ID, current.TurnID, requestID, text, nil) != nil {
 			httpx.WriteError(w, 409, "回答未确认，请检查历史后再操作；已保留你的选择")
 			return
 		}

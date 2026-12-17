@@ -1,7 +1,15 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { execFileSync } from "node:child_process"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { splitEdge } from "../frontend/features/runs/board-drag"
 import { batches, groupKey, layout } from "../frontend/features/runs/board-model"
-import { activity, boardRows, keyOf, recentSteps, stepName, type Run } from "../frontend/features/runs/model"
+import {
+  activity, activeServiceCount, activeSteps, boardRows, destination, elapsed, keyOf, phase, recentSteps, serviceRows,
+  stepCountLabel, stepName, stepTime, type Run, type Step,
+} from "../frontend/features/runs/model"
 import { defaults, moved, ordered } from "../frontend/features/runs/preferences"
 
 function run(id: string, patch: Partial<Run> = {}): Run {
@@ -76,13 +84,24 @@ test("moving visible cards leaves filtered identities in place and cannot import
   assert.deepEqual(moved(order,[a,c,e],d,c), order)
 })
 
-test("recent actions separate completed steps from current work and collapse adjacent duplicates", () => {
+test("only the closest edge inside the board competes with card reordering", () => {
+  const area = {left:200,top:100,right:1400,bottom:900} as DOMRect
+  assert.equal(splitEdge(area,207,300),"left")
+  assert.equal(splitEdge(area,1390,300),"right")
+  assert.equal(splitEdge(area,206,101),"top")
+  assert.equal(splitEdge(area,678,882),undefined)
+  assert.equal(splitEdge(area,678,883),"bottom")
+  assert.equal(splitEdge(area,864,400),undefined)
+  assert.equal(splitEdge(area,170,100),undefined)
+})
+
+test("recent actions separate completed steps from current work and preserve distinct calls with the same name", () => {
   const step = (id:string, action:string, label="", status="completed") =>
     ({id,kind:"command",action,label,status,completed_at_ms: status==="completed" ? Number(id)*1000 : undefined})
   const steps = [step("1","go-test"),step("2","edit","App.tsx"),step("3","read","main.go"),
     step("4","git-stat"),step("5","git-stat"),step("6","test","sidebar","inProgress")]
   const row = run("a",{steps})
-  assert.deepEqual(recentSteps(row).map(s => s.id),["5","3","2"])
+  assert.deepEqual(recentSteps(row).map(s => s.id),["5","4","3"])
   assert.equal(activity(row),stepName(steps[5]))
   assert.notEqual(activity(run("a",{steps:steps.slice(0,5)})),stepName(steps[4]))
   assert.equal(recentSteps(run("b",{steps:[steps[0]]})).length,1)
@@ -97,4 +116,106 @@ test("service previews require the exact active process in the same environment 
   for (const patch of [{status:"exited"},{session:"other"},{environment:"remote"},{id:"other"},{historical:true}])
     assert.deepEqual(boardRows([agent,{...process,...patch},terminal]),[agent])
   assert.deepEqual(boardRows([agent,process,terminal]),[{...agent,ports:[5173]}])
+})
+
+test("cards preserve calls with distinct IDs, include failures, and follow source order across clock skew", () => {
+  const steps = Array.from({length: 105}, (_, index) => ({
+    id: String(index), kind: "command", action: "git-stat", label: "",
+    status: index === 103 ? "failed" : "completed", started_at_ms: (105 - index) * 1000,
+  }))
+  const row = run("many", {steps})
+  assert.deepEqual(recentSteps(row).map(step => step.id), ["104", "103", "102"])
+  assert.equal(activity(row), "正在运行")
+  assert.equal(stepCountLabel({...row,step_count:105,steps:steps.slice(-100)}), "最近 100 步 · 共 105 步")
+})
+
+test("completed questions preempt review, and old or cancelled requests cannot be revived", () => {
+  const row = run("q", {status: "completed", request_kind: "question", request_id: "q1", review: "pending"})
+  assert.equal(phase(row), "question")
+  assert.equal(phase({...row, historical: true}), "ended")
+  assert.equal(phase({...row, status: "interrupted"}), "ended")
+  assert.equal(phase({...row, status: "stopping"}), "running")
+  assert.equal(activity({...row, status: "stopping"}), "停止中")
+  assert.equal(phase({...row, status: "failed"}), "failed")
+})
+
+test("unverified, cross-binding and cloud ports never attach previews to agent rows", () => {
+  const agent = run("agent", {background_id: "server", ports: [9999]})
+  const server = run("server", {kind: "process", ports: [5173]})
+  for (const patch of [{cwd: "/other"}, {cloud_environment: "other"}, {ports: [-1, 0, 70000]}, {status: "exited"}])
+    assert.equal(boardRows([agent, {...server, ...patch}])[0].ports?.length ?? 0, 0)
+})
+
+test("service totals count only distinct live instances and retain exited terminals and logs", () => {
+  const running = run("same", {kind: "process"})
+  const other = {...running, environment: "remote"}
+  const terminal = run("same", {kind: "terminal", status: "exited"})
+  const history = run("previous", {kind: "process", status: "failed", has_log: true})
+  const rows = [running, other, {...running,session:"shadow"}, terminal, history]
+  assert.equal(activeServiceCount(rows), 2)
+  assert.deepEqual(serviceRows(rows), [running, other, terminal, history])
+  assert.equal(activeServiceCount([...rows,{...running,status:"exited"}]), 1)
+  assert.equal(activeServiceCount([{...running,status:"unknown"}]),0)
+  assert.deepEqual(boardRows(rows), [])
+})
+
+test("latest started action shows concurrent count without displacing history, missing timestamps stay absent", () => {
+  const first = {kind:"command", action:"read", label:"app.ts", id:"1", status:"running", started_at_ms:2900}
+  const second = {...first, label:"ui.ts", id:"2", started_at_ms:undefined}
+  const row = run("live", {steps:[first,second]})
+  assert.equal(activeSteps(row)[0].id, "2")
+  assert.equal(activeSteps({...row, steps:[first,{...second,started_at_ms:2200}]})[0].id, "1")
+  assert.equal(activity(row), "读取 ui.ts · 另有 1 项运行中")
+  assert.equal(stepTime({...first,completed_at_ms:3500}), 2900)
+  assert.equal(stepTime({...second,completed_at_ms:3100}), 3100)
+  assert.equal(stepTime({...second,completed_at_ms:-3}), undefined)
+  assert.equal(stepTime({...second,started_at_ms:Infinity}), undefined)
+})
+
+test("a completed run uses measured time and never invents zero from rounded timestamps", () => {
+  const row = run("closed", {status:"completed", started:100, ended:100})
+  assert.equal(elapsed(row,170),"")
+  assert.equal(elapsed({...row,ended:98,duration_ms:-2},170),"")
+  assert.equal(elapsed({...row,duration_ms:258},170),"<1s")
+  assert.equal(elapsed({...row,duration_ms:61301},170),"01:01")
+})
+
+const kit = resolve(process.env.NITRA_RUN_KIT || join(homedir(), "Downloads", "Nitra-Run-Kit"))
+const source = join(kit, "fixtures.json")
+test("Run Kit contracts project real Go actions, routing and concurrent event sequences into cards", {
+  skip: !process.env.NITRA_RUN_KIT && !existsSync(source) && "Set NITRA_RUN_KIT to the extracted design kit",
+}, t => {
+  const dir = mkdtempSync(join(tmpdir(), "nitra-actions-"))
+  t.after(() => rmSync(dir, {recursive:true, force:true}))
+  const path = join(dir, "steps.json")
+  // Feed static sample strings to the Go projector. Never invoke a fixture command.
+  execFileSync("go", ["test", "./internal/session", "-count=1", "-run", "^TestRunKitCommands$"], {
+    env: {...process.env, NITRA_RUN_KIT:kit, NITRA_RUN_COMMAND_STEPS:path},
+  })
+  const commands: Record<string, Step> = JSON.parse(readFileSync(path, "utf8"))
+  const cases = JSON.parse(readFileSync(source,"utf8"))
+  for (const {group, name, input, expected} of cases) {
+    if (group === "command") {
+      const step = commands[name]
+      const recent = recentSteps(run("command",{steps:[step]}))
+      assert.equal(recent.length, expected.steps, name)
+      assert.equal(stepName(recent[0]), expected.title, name)
+      for (const token of expected.forbidden) assert.ok(!JSON.stringify([step,stepName(step)]).includes(token),name)
+    }
+    if (group === "routing") assert.equal(destination(run(name,input)), expected.destination, name)
+    if (group === "events" && expected.recent) {
+      const steps = input.events.map((event: {id:string;status:string;started?:number}) =>
+        ({id:event.id, kind:"command", label:"", status:event.status, started_at_ms:event.started}))
+      const row = run(name, {steps, status:input.runStatus})
+      assert.deepEqual(recentSteps(row).map(step => step.id), expected.recent, name)
+      if (expected.current) assert.equal(activeSteps(row)[0].id, expected.current, name)
+    }
+  }
+})
+
+test("uncertain connection status has no pending action or made-up progress", () => {
+  const row = run("offline",{status:"unknown", request_id:"stale", request_kind:"approval"})
+  assert.equal(phase(row), "unknown")
+  assert.equal(activity(row), "连接中断，状态待确认")
+  assert.deepEqual(activeSteps(row), [])
 })

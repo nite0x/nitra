@@ -1,6 +1,8 @@
 import {useLayoutEffect, useRef, useState} from "react"
+import {APIError} from "@/core/api-client"
+import {redactExecution} from "@/entities/conversations/execution"
 import {X} from "lucide-react"
-import type {RunApprovalRequest, RunCommandRequest, RunQuestionRequest, RunReviewRequest} from "@/api/contracts"
+import type {RunApprovalRequest, RunCommandRequest, RunQuestionRequest} from "@/api/contracts"
 import {readElicitation, type ApprovalChoice} from "@/features/conversations/model/approval"
 import {
   cleanText, pendingAsyncQuestion, type Approval, type ChatState, type Question,
@@ -97,13 +99,7 @@ async function respond(row: Run, approval: Approval, choice: ApprovalChoice, for
   }
 }
 
-async function command(row: Run, action: "stop" | "retry" | "review") {
-  if (action === "review") {
-    const body: RunReviewRequest = {session: row.session, id: row.id}
-    const result = await post<{review: string}>(row, "/api/runs/review", body)
-    if (result?.review !== "accepted") throw unconfirmed()
-    return
-  }
+async function command(row: Run, action: "stop" | "retry") {
   const body: RunCommandRequest = {run_id: row.id}
   const state = await post<ChatState>(row, chatPath(row) + action, body)
   if (!state?.id || (action === "retry" ? state.id === row.id : state.id !== row.id)) throw unconfirmed()
@@ -147,10 +143,11 @@ function Decision({row, approval, busy, submit}: {row: Run; approval: Approval; 
   const primary = selected || choices.find(c => c.accepts && !needsConfirmation(approval, c)) ||
     choices.find(c => c.accepts)
   const disabled = !!busy || approval.question_status === "pending"
+  const blocked = (choice: ApprovalChoice) => !!approval.redacted && (choice.accepts || choice.id.startsWith("amendment-"))
   const form = useRef<HTMLFormElement>(null)
   const choose = (choice: ApprovalChoice) => {
     const fields = form.current
-    if (disabled || !fields || (choice.accepts && !fields.reportValidity())) return
+    if (disabled || blocked(choice) || !fields || (choice.accepts && !fields.reportValidity())) return
     if (!selected && needsConfirmation(approval, choice)) {
       setConfirm(choice.id)
       return
@@ -162,17 +159,18 @@ function Decision({row, approval, busy, submit}: {row: Run; approval: Approval; 
       onClickCapture={event => {
         if (!(event.target as Element).closest("[data-elicitation-open]")) return
         event.preventDefault()
-        if (!disabled) submit("open", () => post(row, `${chatPath(row)}approval/open`, {
+        if (!disabled && !approval.redacted) submit("open", () => post(row, `${chatPath(row)}approval/open`, {
           run_id: row.id, approval_id: approval.id,
         }), false)
       }}>
-      {!!approval.details && <pre>{cleanText(approval.details)}</pre>}
+      {!!approval.details && <pre>{redactExecution(approval.details)}</pre>}
+      {approval.redacted && <p role="alert">{t("授权范围无法安全显示，不能批准此请求。")}</p>}
       {approval.delivery === "async" && (
         <small>{approval.question_status === "pending"
           ? t("回答的投递结果未确认，请检查对话历史。你的选择已保留。")
           : t("回答会作为消息发送到当前对话。")}</small>
       )}
-      <ElicitationFields elicitation={approval.elicitation} disabled={disabled} />
+      <ElicitationFields elicitation={approval.elicitation} disabled={disabled || approval.redacted} />
       {approval.questions?.map(q => <QuestionField question={q} key={q.id} disabled={disabled} />)}
       {(selected ? [selected] : choices).map(choice => choice.description && (
         <div key={choice.id}>
@@ -187,7 +185,7 @@ function Decision({row, approval, busy, submit}: {row: Run; approval: Approval; 
         {(selected ? [selected] : choices).map(choice => (
           <PendingButton key={choice.id} size="xs" className="h-auto whitespace-normal"
             variant={choice === primary ? "default" : "ghost"}
-            disabled={disabled} pending={busy === `choice:${choice.id}`} pendingLabel={t("提交中…")}
+            disabled={disabled || blocked(choice)} pending={busy === `choice:${choice.id}`} pendingLabel={t("提交中…")}
             onClick={() => choose(choice)}>
             {selected ? t("确认") : cleanText(choice.label)}
           </PendingButton>
@@ -243,7 +241,7 @@ function ActionPanel({row, panel, controls, close, approval, compact, onDetached
       }
     } catch (error) {
       if (!owner.current) return
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(error instanceof APIError && error.status === 409 ? t("该请求已处理或已过期，已刷新状态。") : redactExecution(error instanceof Error ? error.message : String(error)))
       controls.refresh()
     } finally {
       inFlight.delete(key)
@@ -251,15 +249,14 @@ function ActionPanel({row, panel, controls, close, approval, compact, onDetached
     setBusy("")
   }
   const status = phase(row)
-  const action = panel === "stop" || panel === "retry" || panel === "review" ? panel : undefined
-  const allowed = writable && (action === "stop" ? row.can_stop
+  const action = panel === "stop" || panel === "retry" ? panel : undefined
+  const allowed = writable && (action === "stop" ? row.can_stop && row.status !== "stopping"
     : action === "retry" ? row.can_retry && status === "failed"
-    : action === "review" ? row.review === "pending"
     : !!approval && (status === "question" || status === "approval") && row.status !== "stopping")
   const unavailable = row.read_only ? t("当前环境为只读模式。") : t("此操作已不可用，请刷新后查看最新状态。")
   const requestTitle = approval && !["acp_permission", "pi_extension_ui"].includes(approval.kind)
     ? t(approval.title) : approval?.title
-  const title = action === "review" ? t("验收结果") : action === "stop" ? t("停止本轮运行")
+  const title = action === "stop" ? t("停止本轮运行")
     : action === "retry" ? t("重试本轮") : status === "failed" ? t("运行失败")
     : cleanText(requestTitle || row.attention?.[0]) || t("待处理")
 
@@ -267,9 +264,8 @@ function ActionPanel({row, panel, controls, close, approval, compact, onDetached
     if (action) {
       if (!allowed) return <small>{unavailable}</small>
       const explanation = action === "stop" ? t("停止本轮运行，保留对话和已写入的文件。")
-        : action === "retry" ? t("将在原对话重新发送本轮原文，可能重复执行先前的操作。")
-        : t("只记录本轮验收结果，不会提交或合并代码。")
-      const label = action === "stop" ? t("确认停止") : action === "retry" ? t("确认重试") : t("验收并归档")
+        : t("将在原对话重新发送本轮原文，可能重复执行先前的操作。")
+      const label = action === "stop" ? t("确认停止") : t("确认重试")
       return (
         <>
           <p>{explanation}</p>
@@ -303,7 +299,13 @@ function ActionPanel({row, panel, controls, close, approval, compact, onDetached
     }
 
     if (allowed && approval) return <Decision row={row} approval={approval} busy={busy} submit={submit} />
-    if (row.request_id && !approval && writable) return <p role="status">{t("正在获取请求详情…")}</p>
+    if (row.request_id && !approval && writable) {
+      if (row.approvals?.length || row.entries?.some(e => e.id === row.request_id)) return <small>{unavailable}</small>
+      return <div className="rc-decisions">
+        <small role="status">{t("正在获取请求详情…")}</small>
+        {row.request_kind === "question" && <Button type="button" size="xs" variant="outline" onClick={() => controls.select(row,"conversation")}>{t("打开原对话")}</Button>}
+      </div>
+    }
     return <small>{unavailable}</small>
   }
 

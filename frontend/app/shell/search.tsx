@@ -1,3 +1,4 @@
+import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {Command} from "cmdk"
 import {File, Folder, FolderGit2, GitBranch, MessageSquare, Search, X} from "lucide-react"
 import {useEffect, useRef, useState, useSyncExternalStore} from "react"
@@ -199,7 +200,7 @@ function SearchItem({ result, query, showKind, environmentName, select }: { resu
   const Icon = icons[result.kind]
   const detail = [environmentName, result.detail].filter(Boolean).join(" · ")
   return <Command.Item className="global-search-result" value={resultIdentity(result)} onSelect={() => select(result)}>
-    <Icon aria-hidden="true" />
+    {result.kind==="project"?<ProjectIcon identity={"project:"+result.id} name={result.name} environment={result.environment} size={20}/>:<Icon aria-hidden="true" />}
     <span className="global-search-result-text">
       <strong title={result.name}>{result.name}</strong>
       {result.message && <MessagePreview text={result.message.snippet} query={query} />}

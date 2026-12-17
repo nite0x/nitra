@@ -1,4 +1,4 @@
-export interface FileReference {path: string; line?: number}
+export interface FileReference {path: string; line?: number; binding_id?: string}
 
 export function projectReference(href: string) {
   const match = /^#\/projects\/([\w-]{1,200})\?([^#]{1,4096})$/.exec(href);

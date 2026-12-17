@@ -16,6 +16,7 @@ import (
 )
 
 type ChatApproval struct {
+	Redacted         bool                   `json:"redacted,omitempty"`
 	ID               string                 `json:"id"`
 	Kind             string                 `json:"kind"`
 	Title            string                 `json:"title"`
@@ -42,6 +43,7 @@ type ChatQuestion struct {
 	} `json:"options"`
 }
 type ChatState struct {
+	turn              RunOverview
 	BackgroundID      string          `json:"background_id,omitempty"`
 	Commands          *[]acp.Command  `json:"commands,omitempty"`
 	Prediction        *ChatPrediction `json:"prediction,omitempty"`
@@ -70,6 +72,8 @@ type approvalConnection interface {
 type ChatRun struct {
 	seenRequests           map[[2]string]bool
 	completedItems         map[[2]string]bool
+	itemRevisions          map[[2]string]uint64
+	sourceOrdinal          uint64
 	retryInput             *retryPrompt
 	monitor                runMonitor
 	admittedAt             int64
@@ -114,6 +118,7 @@ func (run *ChatRun) snapshot() ChatState {
 
 func (run *ChatRun) snapshotLocked() ChatState {
 	s := run.state
+	s.turn = run.turnMetadataLocked()
 	s.Entries = append([]HistoryEntry{}, s.Entries...)
 	s.Approvals = append([]ChatApproval{}, s.Approvals...)
 	s.AcceptedInputs = append([]string{}, s.AcceptedInputs...)
@@ -288,7 +293,7 @@ func (a *Service) ChatStopHandler(w http.ResponseWriter, r *http.Request) {
 // StopTurn transitions the identified run atomically. A queued Codex stop is
 // delivered by its driver when turn/start returns an identity.
 func (a *Service) StopTurn(ctx context.Context, session, id string) (ChatState, error) {
-	run, err := a.currentRun(ctx, session, id)
+	run, err := a.controllableRun(ctx, session, id)
 	if err != nil {
 		return ChatState{}, err
 	}

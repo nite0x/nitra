@@ -1,12 +1,13 @@
 import {useNavigationOverlay} from "@/shared/lib/navigation-overlay"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
-import {useLayoutEffect, useRef} from "react"
+import {useCallback, useLayoutEffect, useRef} from "react"
 import {Popover} from "radix-ui"
 import {Input} from "@/shared/ui/primitives/input"
 import {MessagesSquare, PanelLeftOpen, SquarePen} from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/shared/ui/primitives/tooltip"
 
+const nested = () => document.querySelector('body[data-pane-dragging],dialog[open],[role=menu][data-state=open],[role=listbox][data-state=open],.sidebar-conversation-popover details[open]')
 const noScroll = () => 0
 function RetainedList({list, getScrollTop}: {list: HTMLElement; getScrollTop: () => number}) {
   const slot = useRef<HTMLDivElement>(null)
@@ -35,31 +36,31 @@ function ConversationPopover({filter,dock,create,status,waiting,list, open, chan
   const temporary = useRef(false)
   const restore = useRef(false)
   const dialog = useRef<HTMLDialogElement | null>(null)
-  const cancel = () => {clearTimeout(timer.current); timer.current = undefined}
-  const nested = () => document.querySelector('body[data-pane-dragging],dialog[open],[role=menu][data-state=open],[role=listbox][data-state=open],.sidebar-conversation-popover details[open]')
-  const close = () => { cancel(); temporary.current = false; change(false) }
+  const cancel = useCallback(() => {clearTimeout(timer.current); timer.current = undefined},[])
+
+  const close = useCallback(() => { cancel(); temporary.current = false; change(false) },[cancel,change])
   useNavigationOverlay("conversations",open,close)
-  useLayoutEffect(() => () => cancel(),[])
+  useLayoutEffect(() => cancel,[cancel])
   useLayoutEffect(() => {
     if (!open) return
     const blur = () => {if (!document.hasFocus() && !nested()) close()}
     window.addEventListener("blur",blur)
-    const escape = (event:KeyboardEvent) => {
+    const handleEscape = (event:KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || nested()) return
       event.preventDefault()
       event.stopPropagation()
       restore.current = true
       close()
     }
-    window.addEventListener("keydown",escape,true)
+    window.addEventListener("keydown",handleEscape,true)
     return () => {
-      window.removeEventListener("keydown",escape,true)
+      window.removeEventListener("keydown",handleEscape,true)
       window.removeEventListener("blur",blur)
       dialog.current = null
       cancel()
       filter?.()
     }
-  },[open,filter,change])
+  },[open,filter,close,cancel])
   const leave = () => {
     cancel()
     if (temporary.current) timer.current = window.setTimeout(() => {

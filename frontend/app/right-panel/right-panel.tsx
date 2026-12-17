@@ -1,3 +1,4 @@
+import {ProjectIcon} from "@/shared/ui/resource-icons"
 import { useMemo } from "react"
 import { Files, Folder, GitCompareArrows, PanelRightClose, X, Pin, PinOff, List, Maximize2, Minimize2, Columns2, FolderGit2, Ticket, ListTodo, GitBranch } from "lucide-react"
 import { createAPIClient } from "@/core/api-client"
@@ -187,7 +188,7 @@ export function RightPanel({
                   onClick={() => onActivateTab(tab.id)}
                 >
                   <span className="right-panel-tab-icon" aria-hidden="true">
-                    {(tab.kind === "issue-list" || tab.kind === "issue") ? <Ticket /> : (tab.kind === "task-list" || tab.kind === "task") ? <ListTodo /> : tab.kind === "project" || tab.kind === "project-list" ? <FolderGit2 /> : tab.kind === "worktree" || tab.kind === "project-git" ? <GitBranch /> : tab.path ? (
+                    {(tab.kind === "issue-list" || tab.kind === "issue") ? <Ticket /> : (tab.kind === "task-list" || tab.kind === "task") ? <ListTodo /> : tab.kind === "project" && tab.projectId ? <ProjectIcon identity={"project:"+tab.projectId} environment={tab.environment} size={16}/> : tab.kind === "project-list" ? <FolderGit2 /> : tab.kind === "worktree" || tab.kind === "project-git" ? <GitBranch /> : tab.path ? (
                       <FileTypeIcon path={tab.path} />
                     ) : tab.mode === "working" || tab.mode === "index" ? (
                       <GitCompareArrows />

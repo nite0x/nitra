@@ -17,7 +17,7 @@
     "projects": {"conversations": ["list/browser.tsx"]},
     "issues": {},
     "tasks": {},
-    "runs": {"conversations": ["model/change-summary.ts", "model/messages.ts", "model/approval.ts", "ui/approval-fields.tsx", "ui/drawer.ts"]},
+    "runs": {"conversations": ["model/change-summary.ts", "model/messages.ts", "model/approval.ts", "ui/approval-fields.tsx"]},
     "settings": {},
     "terminal": {}
   },

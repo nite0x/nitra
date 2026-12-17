@@ -1,3 +1,4 @@
+import { redactExecution } from "@/entities/conversations/execution"
 import { Copy, Pause, Play, SquareTerminal } from "lucide-react"
 import { BatchProgress } from "@/entities/conversations/batch-progress"
 import { Fragment, useLayoutEffect, useRef, useState } from "react"
@@ -27,7 +28,8 @@ export function RunLog({ row, visible = true }: { row: Run; visible?: boolean })
   const [copied, setCopied] = useState("")
   const area = useRef<HTMLDivElement>(null)
   const filter = text.trim().toLowerCase()
-  const lines = (row.output || "")
+  const safeOutput = redactExecution(row.output || "")
+  const lines = safeOutput
     .split(/\r?\n/)
     .map((line, index) => ({
       line,
@@ -44,7 +46,7 @@ export function RunLog({ row, visible = true }: { row: Run; visible?: boolean })
   if (row.log_error) return <p role="alert">{t("日志文件已变更或不可读")}</p>
   return (
     <section className="rc-log">
-      {row.kind === "process" && <BatchProgress output={row.output} />}
+      {row.kind === "process" && <BatchProgress output={safeOutput} />}
       <div className="rc-bar">
         <h3>
           <SquareTerminal />
@@ -54,7 +56,7 @@ export function RunLog({ row, visible = true }: { row: Run; visible?: boolean })
           {follow ? <Pause /> : <Play />}
           {follow ? t("暂停跟随") : t("跟随最新")}
         </Button>
-        <Button
+        {!!filtered.length && <Button
           size="xs"
           variant="ghost"
           onClick={async () => {
@@ -68,7 +70,7 @@ export function RunLog({ row, visible = true }: { row: Run; visible?: boolean })
         >
           <Copy />
           {copied || t("复制")}
-        </Button>
+        </Button>}
       </div>
       <SearchField className="rc-log-search" label={t("搜索日志")} value={text} onChange={setText} />
       <FilterGroup

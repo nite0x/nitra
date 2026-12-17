@@ -1,9 +1,13 @@
 import {
   Activity,
   Bot,
+  ChevronRight,
+  KeyRound,
+  Menu,
   MessageSquare,
   Plug,
   RefreshCw,
+  Search,
   SlidersHorizontal,
   Terminal,
   TextQuote,
@@ -18,11 +22,36 @@ import {Field} from "@/shared/ui/forms/field"
 import {HelpTip} from "@/shared/ui/help-tip"
 import {SectionHeading} from "@/shared/ui/layout/section-heading"
 import {Button} from "@/shared/ui/primitives/button"
-import {Card} from "@/shared/ui/primitives/card"
+
 import {Input} from "@/shared/ui/primitives/input"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {AppearanceFields, LanguageFields, ShortcutFields} from "./preferences"
 
+const agents = [
+  ["codex", "Codex"],
+  ["agy", "Antigravity"],
+  ["cursor", "Cursor"],
+  ["opencode", "OpenCode"],
+  ["pi", "Pi"],
+] as const
+function diagnosticFields(id: string, button: string, title: string, description: string, action: string) {
+  return (
+    <>
+      <SectionHeading className="settings-card-heading" id={`${id}DiagnosticsTitle`} title={uiText(title)}>
+        {uiText(description)}
+      </SectionHeading>
+      <div className="detail-actions codex-diagnostic-actions">
+        <Button type="button" variant="outline" size="sm" id={button}>
+          {uiText(action)}
+        </Button>
+      </div>
+      <p id={`${id}DiagnosticsStatus`} className="settings-help" role="status">
+        {uiText("尚未检测")}
+      </p>
+      <div id={`${id}DiagnosticsResults`} />
+    </>
+  )
+}
 export function SettingsPage() {
   const groups: {
     id: string
@@ -35,9 +64,15 @@ export function SettingsPage() {
     {
       category: uiText("使用偏好"),
       id: "settings-general",
-      label: uiText("通用"),
+      label: uiText("外观与布局"),
       Icon: SlidersHorizontal,
-      cards: ["appearanceTitle", "languageTitle", "resourcePanelTitle", "sidebarListTitle"],
+      cards: [
+        "appearanceTitle",
+        "languageTitle",
+        "resourcePanelTitle",
+        "sidebarListTitle",
+        "composerActivityMount",
+      ],
     },
     {
       id: "settings-conversation",
@@ -63,13 +98,19 @@ export function SettingsPage() {
           <span>{uiText("刷新可用模型")}</span>
         </Button>
       ),
-      cards: ["defaultAgentHeading", "conversationDefaultsHeading", "piKeyHeading"],
+      cards: ["defaultAgentHeading", "conversationDefaultsHeading"],
     },
     {
       id: "settings-instructions",
       label: uiText("提示词与增强"),
       Icon: TextQuote,
       cards: ["agentPromptsHeading"],
+    },
+    {
+      id: "settings-keys",
+      label: uiText("API 密钥"),
+      Icon: KeyRound,
+      cards: ["piKeyHeading"],
     },
     {
       category: uiText("环境与集成"),
@@ -80,7 +121,7 @@ export function SettingsPage() {
     },
     {
       id: "settings-access",
-      label: uiText("连接与访问"),
+      label: uiText("MCP 与浏览器"),
       Icon: Plug,
       cards: ["mcpSettingsTitle", "browserAccessTitle"],
     },
@@ -105,6 +146,7 @@ export function SettingsPage() {
     },
   ]
   const cards = {
+    composerActivityMount: <div id="composerActivityMount" />,
     issueSourcesHeading: <div id="issueSourcesMount" />,
     agentPromptsHeading: <div id="agentInstructionsMount" />,
     appearanceTitle: (
@@ -120,46 +162,51 @@ export function SettingsPage() {
       </form>
     ),
     piKeyHeading: (
-      <form id="piKeyForm" autoComplete="off">
-        <SectionHeading className="settings-card-heading" id="piKeyHeading" title="Pi & OpenCode API Key">
-          {uiText(
-            "密钥以明文保存在本机 Pi 的 auth.json 中，与 Pi CLI 共用。保存会替换该提供商原有的 API Key。",
-          )}
-        </SectionHeading>
-        <div className="settings-context-grid">
-          <Field id="piProvider" label={uiText("提供商 ID")}>
-            <Input
-              id="piProvider"
-              list="piProviders"
-              defaultValue="openai"
-              required
-              spellCheck={false}
-              autoCapitalize="none"
+      <details className="key-editor">
+        <summary>
+          Pi &amp; OpenCode <span>{uiText("配置密钥")}</span>
+        </summary>
+        <form id="piKeyForm" autoComplete="off">
+          <SectionHeading className="settings-card-heading" id="piKeyHeading" title="Pi & OpenCode API Key">
+            {uiText(
+              "密钥以明文保存在本机 Pi 的 auth.json 中，与 Pi CLI 共用。保存会替换该提供商原有的 API Key。",
+            )}
+          </SectionHeading>
+          <div className="settings-context-grid">
+            <Field id="piProvider" label={uiText("提供商 ID")}>
+              <Input
+                id="piProvider"
+                list="piProviders"
+                defaultValue="openai"
+                required
+                spellCheck={false}
+                autoCapitalize="none"
+              />
+              <datalist id="piProviders">
+                {["openai", "anthropic", "google", "openrouter", "deepseek", "xai", "mistral"].map((id) => (
+                  <option key={id} value={id} />
+                ))}
+              </datalist>
+            </Field>
+            <Field id="piKey" label="API Key">
+              <Input id="piKey" type="password" autoComplete="new-password" required spellCheck={false} />
+            </Field>
+          </div>
+          <div id="openCodeSyncRow">
+            <Check
+              id="openCodeSync"
+              defaultChecked
+              label={uiText("同时保存到 OpenCode，并切换到 Nitra 的 OpenAI 账号")}
             />
-            <datalist id="piProviders">
-              {["openai", "anthropic", "google", "openrouter", "deepseek", "xai", "mistral"].map((id) => (
-                <option key={id} value={id} />
-              ))}
-            </datalist>
-          </Field>
-          <Field id="piKey" label="API Key">
-            <Input id="piKey" type="password" autoComplete="new-password" required spellCheck={false} />
-          </Field>
-        </div>
-        <div id="openCodeSyncRow">
-          <Check
-            id="openCodeSync"
-            defaultChecked
-            label={uiText("同时保存到 OpenCode，并切换到 Nitra 的 OpenAI 账号")}
-          />
-        </div>
-        <div className="detail-actions codex-diagnostic-actions">
-          <Button type="submit" size="sm">
-            {uiText("保存 API Key")}
-          </Button>
-          <span role="status" id="piKeyStatus" className="settings-inline-status" />
-        </div>
-      </form>
+          </div>
+          <div className="detail-actions codex-diagnostic-actions">
+            <Button type="submit" size="sm">
+              {uiText("保存 API Key")}
+            </Button>
+            <span role="status" id="piKeyStatus" className="settings-inline-status" />
+          </div>
+        </form>
+      </details>
     ),
     defaultAgentHeading: (
       <form id="defaultAgentForm">
@@ -177,6 +224,13 @@ export function SettingsPage() {
             <small id="environmentStatus" role="status" className="sr-only" />
           </Field>
           <Field id="defaultAgentSelect" label={uiText("默认 Agent")}>
+            <span hidden>
+              {agents.map(([agent]) => (
+                <span key={agent} data-icon-for={agent}>
+                  <AgentIcon agent={agent} decorative />
+                </span>
+              ))}
+            </span>
             <NativeSelect id="defaultAgentSelect" size="sm" disabled>
               <Option value="codex">Codex</Option>
               <Option value="agy">Antigravity (AGY)</Option>
@@ -197,11 +251,14 @@ export function SettingsPage() {
         <SectionHeading
           className="settings-card-heading"
           id="conversationDefaultsHeading"
-          title={uiText("Agent 默认配置")}
+          title={uiText("各 Agent 的配置")}
           actions={<span id="conversationDefaultsStatus" role="status" className="settings-inline-status" />}
         >
           {uiText("按执行环境和引擎分别保存，仅用于新建对话。已有对话可单独调整。")}
         </SectionHeading>
+        <button type="button" id="agentBack" hidden>
+          ‹ {uiText("所有 Agent")}
+        </button>
         <div className="settings-agent-field">
           <span id="conversationDefaultProvider-label" className="settings-field-label">
             {uiText("配置 Agent")}
@@ -212,37 +269,30 @@ export function SettingsPage() {
             aria-label={uiText("配置 Agent")}
             disabled
           >
-            <label>
-              <input
-                type="radio"
-                className="sr-only"
-                name="conversation_default_provider"
-                value="codex"
-                defaultChecked
-              />
-              <AgentIcon agent="codex" decorative />
-              <span>Codex</span>
-            </label>
-            <label>
-              <input type="radio" className="sr-only" name="conversation_default_provider" value="agy" />
-              <AgentIcon agent="agy" decorative />
-              <span>Antigravity (AGY)</span>
-            </label>
-            <label>
-              <input type="radio" className="sr-only" name="conversation_default_provider" value="cursor" />
-              <AgentIcon agent="cursor" decorative />
-              <span>Cursor</span>
-            </label>
-            <label>
-              <input type="radio" className="sr-only" name="conversation_default_provider" value="opencode" />
-              <AgentIcon agent="opencode" decorative />
-              <span>OpenCode</span>
-            </label>
-            <label>
-              <input type="radio" className="sr-only" name="conversation_default_provider" value="pi" />
-              <AgentIcon agent="pi" decorative />
-              <span>Pi</span>
-            </label>
+            {agents.map(([agent, name]) => (
+              <label key={agent}>
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name="conversation_default_provider"
+                  value={agent}
+                  defaultChecked={agent === "codex"}
+                />
+                <span className="agent-symbol">
+                  <AgentIcon agent={agent} decorative size={17} />
+                </span>
+                <span>
+                  {name}{" "}
+                  <small hidden data-default={agent}>
+                    {uiText("默认")}
+                  </small>
+                  <span className="agent-summary" data-summary={agent}>
+                    {uiText("沿用默认")}
+                  </span>
+                </span>
+                <ChevronRight size={14} />
+              </label>
+            ))}
           </fieldset>
         </div>
         <fieldset id="conversationDefaultsFields" disabled>
@@ -258,7 +308,7 @@ export function SettingsPage() {
               </NativeSelect>
             </Field>
           </div>
-          <div className="field grid gap-2 settings-segment-field">
+          <div className="field">
             <div className="settings-label">
               <span id="conversationDefaultEffort-label" className="settings-field-label">
                 {uiText("默认思考强度")}
@@ -267,22 +317,14 @@ export function SettingsPage() {
                 {uiText("更高的思考强度通常需要更多时间。默认值由所选模型决定。")}
               </HelpTip>
             </div>
-            <div
-              id="conversationDefaultEffort"
-              className="settings-segments"
-              role="radiogroup"
+            <NativeSelect
+              id="conversationDefaultEffortSelect"
+              size="sm"
               aria-labelledby="conversationDefaultEffort-label"
+              aria-describedby="conversationDefaultEffortHelp"
             />
-            <div id="conversationDefaultEffortDropdown" hidden>
-              <NativeSelect
-                id="conversationDefaultEffortSelect"
-                size="sm"
-                aria-labelledby="conversationDefaultEffort-label"
-                aria-describedby="conversationDefaultEffortHelp"
-              />
-            </div>
           </div>
-          <div className="field grid gap-2 settings-segment-field">
+          <div className="field">
             <div className="settings-label">
               <span id="conversationDefaultPermission-label" className="settings-field-label">
                 {uiText("默认权限")}
@@ -291,10 +333,9 @@ export function SettingsPage() {
                 <span />
               </HelpTip>
             </div>
-            <div
+            <NativeSelect
               id="conversationDefaultPermission"
-              className="settings-segments"
-              role="radiogroup"
+              size="sm"
               aria-labelledby="conversationDefaultPermission-label"
               aria-describedby="conversationDefaultPermissionHelp"
             />
@@ -363,7 +404,7 @@ export function SettingsPage() {
             </div>
           }
         >
-          {uiText("目录与终端使用上方选择的执行环境；MCP 接入和浏览器访问由本机管理。")}
+          {uiText("目录与终端使用「模型与权限」中选择的执行环境；MCP 接入和浏览器访问由本机管理。")}
         </SectionHeading>
         <dl className="settings-facts">
           <div>
@@ -576,104 +617,63 @@ export function SettingsPage() {
         />
       </>
     ),
-    agyDiagnosticsTitle: (
-      <>
-        <SectionHeading
-          className="settings-card-heading"
-          id="agyDiagnosticsTitle"
-          title={uiText("Antigravity (AGY) 检测")}
-        >
-          {uiText(
-            "检测仅执行 ACP 初始化与只读列表探活，不会发送模型请求。如提示未登录，请在终端执行 agy 或 agy acp --login。",
-          )}
-        </SectionHeading>
-        <div className="detail-actions codex-diagnostic-actions">
-          <Button type="button" variant="outline" size="sm" id="checkAgy">
-            {uiText("检测 Antigravity")}
-          </Button>
-        </div>
-        <p id="agyDiagnosticsStatus" className="settings-help" role="status">
-          {uiText("尚未检测")}
-        </p>
-        <div id="agyDiagnosticsResults" />
-      </>
+    agyDiagnosticsTitle: diagnosticFields(
+      "agy",
+      "checkAgy",
+      "Antigravity (AGY) 检测",
+      "检测仅执行 ACP 初始化与只读列表探活，不会发送模型请求。如提示未登录，请在终端执行 agy 或 agy acp --login。",
+      "检测 Antigravity",
     ),
-    cursorDiagnosticsTitle: (
-      <>
-        <SectionHeading
-          className="settings-card-heading"
-          id="cursorDiagnosticsTitle"
-          title={uiText("Cursor Agent 检测")}
-        >
-          {uiText(
-            "检测仅执行 ACP 初始化、认证与只读列表探活，不会发送模型请求。如提示未登录，请在终端执行 cursor-agent login。",
-          )}
-        </SectionHeading>
-        <div className="detail-actions codex-diagnostic-actions">
-          <Button type="button" variant="outline" size="sm" id="checkCursor">
-            {uiText("检测 Cursor")}
-          </Button>
-        </div>
-        <p id="cursorDiagnosticsStatus" className="settings-help" role="status">
-          {uiText("尚未检测")}
-        </p>
-        <div id="cursorDiagnosticsResults" />
-      </>
+    cursorDiagnosticsTitle: diagnosticFields(
+      "cursor",
+      "checkCursor",
+      "Cursor Agent 检测",
+      "检测仅执行 ACP 初始化、认证与只读列表探活，不会发送模型请求。如提示未登录，请在终端执行 cursor-agent login。",
+      "检测 Cursor",
     ),
-    opencodeDiagnosticsTitle: (
-      <>
-        <SectionHeading
-          className="settings-card-heading"
-          id="opencodeDiagnosticsTitle"
-          title={uiText("OpenCode 检测")}
-        >
-          {uiText(
-            "检测仅执行 ACP 初始化与只读列表探活，不会发送模型请求。如提示未登录，请在终端执行 opencode auth login。",
-          )}
-        </SectionHeading>
-        <div className="detail-actions codex-diagnostic-actions">
-          <Button type="button" variant="outline" size="sm" id="checkOpenCode">
-            {uiText("检测 OpenCode")}
-          </Button>
-        </div>
-        <p id="opencodeDiagnosticsStatus" className="settings-help" role="status">
-          {uiText("尚未检测")}
-        </p>
-        <div id="opencodeDiagnosticsResults" />
-      </>
+    opencodeDiagnosticsTitle: diagnosticFields(
+      "opencode",
+      "checkOpenCode",
+      "OpenCode 检测",
+      "检测仅执行 ACP 初始化与只读列表探活，不会发送模型请求。如提示未登录，请在终端执行 opencode auth login。",
+      "检测 OpenCode",
     ),
-    piDiagnosticsTitle: (
-      <>
-        <SectionHeading className="settings-card-heading" id="piDiagnosticsTitle" title={uiText("Pi 检测")}>
-          {uiText(
-            "检测仅启动临时 Pi RPC 连接并查询状态与可用模型，不会发送模型请求。如提示无可用模型，请在终端运行 pi 并执行 /login。",
-          )}
-        </SectionHeading>
-        <div className="detail-actions codex-diagnostic-actions">
-          <Button type="button" variant="outline" size="sm" id="checkPi">
-            {uiText("检测 Pi")}
-          </Button>
-        </div>
-        <p id="piDiagnosticsStatus" className="settings-help" role="status">
-          {uiText("尚未检测")}
-        </p>
-        <div id="piDiagnosticsResults" />
-      </>
+    piDiagnosticsTitle: diagnosticFields(
+      "pi",
+      "checkPi",
+      "Pi 检测",
+      "检测仅启动临时 Pi RPC 连接并查询状态与可用模型，不会发送模型请求。如提示无可用模型，请在终端运行 pi 并执行 /login。",
+      "检测 Pi",
     ),
   }
   return (
     <div className="settings-shell">
       <header className="desktop-pane-header">
+        <button
+          type="button"
+          id="categoryToggle"
+          aria-expanded="false"
+          aria-controls="categoryNav"
+          aria-label={uiText("设置分类")}
+        >
+          <Menu size={16} />
+        </button>
         <h1>{uiText("设置")}</h1>
       </header>
       <div className="settings-layout">
-        <nav className="settings-index" aria-label={uiText("设置分类")}>
+        <button type="button" id="categoryShade" aria-label={uiText("关闭")} tabIndex={-1} />
+        <nav id="categoryNav" className="settings-index" aria-label={uiText("设置分类")}>
+          <label className="settings-search">
+            <Search size={14} />
+            <input type="search" placeholder={uiText("搜索设置")} aria-label={uiText("搜索设置")} />
+          </label>
           {groups.map((group, index) => (
             <Fragment key={group.id}>
               {group.category && <span className="settings-category">{group.category}</span>}
               <button
                 type="button"
                 aria-controls={group.id}
+                aria-label={group.label}
                 aria-current={index === 0 ? "location" : undefined}
                 data-settings-section={group.id}
               >
@@ -688,6 +688,7 @@ export function SettingsPage() {
             {groups.map((group) => (
               <section
                 id={group.id}
+                hidden={group.id !== "settings-general"}
                 className="settings-section"
                 key={group.id}
                 aria-labelledby={`${group.id}-title`}
@@ -700,15 +701,62 @@ export function SettingsPage() {
                   </div>
                   {group.headerAction}
                 </div>
+                {group.id === "settings-diagnostics" && (
+                  <div className="diagnostic-summary">
+                    <span role="status" id="diagnosticTotals" />
+                    <div className="detail-actions">
+                      <Button type="button" size="sm" variant="outline" id="diagnoseCurrent">
+                        {uiText("检测当前环境")}
+                      </Button>
+                      <Button type="button" size="sm" id="diagnoseAll">
+                        {uiText("检测全部已登记环境")}
+                      </Button>
+                    </div>
+                    <label>
+                      <input type="checkbox" id="onlyProblems" /> {uiText("只看异常")}
+                    </label>
+                  </div>
+                )}
                 <div className="settings-group">
                   {group.cards.map((id) => (
-                    <Card
-                      key={id}
-                      aria-labelledby={id}
-                      className="settings-card gap-0 rounded-none border-0 border-b border-border bg-transparent py-4 shadow-none last:border-b-0"
-                    >
-                      {cards[id]}
-                    </Card>
+                    <section key={id} aria-labelledby={id} className="settings-card">
+                      {group.id === "settings-diagnostics" ? (
+                        <details>
+                          <summary>
+                            {
+                              (
+                                {
+                                  codex: "Codex",
+                                  agy: "Antigravity",
+                                  cursor: "Cursor",
+                                  opencode: "OpenCode",
+                                  pi: "Pi",
+                                } as Record<string, string>
+                              )[id.split("Diagnostics")[0]]
+                            }{" "}
+                            · <span>{uiText("尚未检测")}</span>
+                          </summary>
+                          {cards[id]}
+                        </details>
+                      ) : (
+                        cards[id]
+                      )}
+                      {id === "terminalTitle" && (
+                        <button type="button" className="settings-link" data-jump="settings-defaults">
+                          {uiText("前往模型与权限")} →
+                        </button>
+                      )}
+                      {id === "sessionTitleHeading" && (
+                        <button
+                          type="button"
+                          className="settings-link"
+                          data-jump="settings-general"
+                          data-target="composerActivityMount"
+                        >
+                          {uiText("输入框动效")} · {uiText("前往外观与布局")} →
+                        </button>
+                      )}
+                    </section>
                   ))}
                 </div>
               </section>

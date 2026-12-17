@@ -209,12 +209,13 @@ func (a *App) assistantTimelineHandler(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) assistantSendMessageHandler(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Text string `json:"text"`
+		Text     string `json:"text"`
+		NewTopic bool   `json:"new_topic"`
 	}
 	if !httpx.DecodeLimit(w, r, &body, 128*1024) {
 		return
 	}
-	userItem, replyItem, err := a.Assistant.SendMessage(r.Context(), body.Text)
+	userItem, replyItem, err := a.Assistant.SendTurn(r.Context(), body.Text, body.NewTopic)
 	if err != nil {
 		status := http.StatusBadRequest
 		if strings.Contains(err.Error(), "忙碌") || strings.Contains(err.Error(), "正在处理") {

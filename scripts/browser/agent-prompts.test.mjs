@@ -21,6 +21,7 @@ for (const entry of ['browser', 'desktop-chrome']) {
     await page.goto(app.url);
     await page.getByRole('button',{name:'设置',exact:true}).click();
     const settings=page.locator('#workspaceMainView');
+    await settings.locator('[data-settings-section="settings-instructions"]').click();
     const text = settings.locator('#userAgentInstructions');
     await expect(text).toBeEnabled();
     await expect(text).toHaveValue('');

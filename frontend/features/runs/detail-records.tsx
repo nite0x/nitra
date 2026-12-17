@@ -1,3 +1,4 @@
+import { redactExecution } from "@/entities/conversations/execution"
 import { Check, ChevronRight, FileCode2, Terminal } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 import { uiText as t, uiLocale } from "@/shared/i18n"
@@ -13,19 +14,19 @@ export function RunFiles({ row, controls, review }: { row: Run; controls: Contro
   return (
     <section className="rc-diffs">
       <h3>
-        {t("文件变更")} · {files.length}　<span className="rc-add">+{added}</span> <span className="rc-del">−{deleted}</span>
+        {t("文件变更")} · {files.length}　{!files.some(file => file.counts_unknown) && <><span className="rc-add">+{added}</span> <span className="rc-del">−{deleted}</span></>}
       </h3>
       {files.map(file => (
-        <details key={file.path} open={review || files.length <= 3}>
+        <details key={JSON.stringify([file.binding_id,file.path])} open={review || files.length <= 3}>
           <summary className="rc-file">
             <ChevronRight aria-hidden="true" />
-            <span>{file.path}</span>
-            <small><span className="rc-add">+{file.additions}</span> <span className="rc-del">−{file.deletions}</span></small>
+            <span>{redactExecution(file.path)}</span>
+            {!file.counts_unknown && <small><span className="rc-add">+{file.additions}</span> <span className="rc-del">−{file.deletions}</span></small>}
           </summary>
           {file.patches.length ? file.patches.map((patch, n) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: Immutable patch previews follow the order of edits within this file.
             <pre key={n}>
-              {patch.split("\n").map((line, i) => (
+              {redactExecution(patch).split("\n").map((line, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: Diff source lines are stateless and can repeat.
                 <span key={i} className={line.startsWith("+") ? "rc-add" : line.startsWith("-") ? "rc-del" : undefined}>
                   {line || " "}
@@ -35,7 +36,7 @@ export function RunFiles({ row, controls, review }: { row: Run; controls: Contro
           )) : <p>{t("此文件没有可显示的文本差异，或差异预览已达到长度上限。")}</p>}
           {row.cwd && row.session && (
             <Button type="button" size="xs" variant="ghost"
-              onClick={() => controls.go(row, { route: "/files", file: { path: file.path, cwd: row.cwd, sessionId: row.session, line: file.line } })}>
+              onClick={() => controls.go(row, { route: "/files", file: { path: file.path, cwd: row.cwd, sessionId: row.session, bindingId:file.binding_id, line: file.line } })}>
               <FileCode2 /> {t("打开当前文件")}
             </Button>
           )}
@@ -54,8 +55,8 @@ export function Topology({ row, onStep }: { row: Run; onStep: (id: string) => vo
         {row.children.map(child => {
           const step = row.steps?.find(s => s.id === child.step_id)
           const body = <>
-            <strong title={child.id}>{child.path || child.id}</strong>
-            {child.model && <small>{child.model}</small>}
+            <strong title={redactExecution(child.id)}>{redactExecution(child.path || child.id)}</strong>
+            {child.model && <small>{redactExecution(child.model)}</small>}
             {step && <span>{stepName(step)}</span>}
             <small>{stateName(child.status)}{step && <ChevronRight aria-hidden="true" />}</small>
           </>
@@ -92,7 +93,7 @@ export function Records({ row, focus, limit }: { row: Run; focus?: string; limit
             step.status === "completed" ? <Check aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
           <span>{title}</span>
           {status && <small className={failed(step.status) ? "rc-del" : undefined}>{status}</small>}
-          {duration != null && <small>{duration} ms</small>}
+          {duration != null && duration > 0 && <small>{duration} ms</small>}
         </>
         if (!started && !text && !entry?.output && !entry?.cwd && entry?.exit_code == null)
           return <div key={step.id} className="rc-record" ref={step.id === focus ? focusStep : undefined}>{summary}</div>
@@ -100,9 +101,9 @@ export function Records({ row, focus, limit }: { row: Run; focus?: string; limit
           <details key={step.id} open={step.id === initial} ref={step.id === focus ? focusStep : undefined}>
             <summary className="rc-record">{summary}</summary>
             {started != null && started > 0 && <time>{new Date(started).toLocaleString(uiLocale())}</time>}
-            {entry?.cwd && <p>{entry.cwd}</p>}
-            {text && <pre>{text}</pre>}
-            {entry?.output && <pre>{entry.output}</pre>}
+            {entry?.cwd && <p>{redactExecution(entry.cwd)}</p>}
+            {text && <pre>{redactExecution(text)}</pre>}
+            {entry?.output && <pre>{redactExecution(entry.output)}</pre>}
             {entry?.exit_code != null && <small>{t("退出码 {0}", entry.exit_code)}</small>}
           </details>
         )

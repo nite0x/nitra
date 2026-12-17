@@ -1,17 +1,29 @@
-import { useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react"
 import { keyOf, type Run } from "./model"
 import type { Batch } from "./board-model"
+import type { Controls, SplitDirection } from "./common"
 import type { Preferences } from "./preferences"
 
 type Move = (from: Run, to: Run) => void
 
+// The full-page board has no pane targets yet. Only the outer edge of its
+// scrollport opens a split, leaving the card interiors available for sorting.
+export function splitEdge(area: DOMRect, x: number, y: number): SplitDirection | undefined {
+  const edges: [SplitDirection, number][] = [
+    ["left", x - area.left], ["right", area.right - x], ["top", y - area.top], ["bottom", area.bottom - y],
+  ]
+  const [edge, distance] = edges.sort((a,b) => a[1] - b[1])[0]
+  return distance >= 0 && distance < 18 ? edge : undefined
+}
+
 // Positions stay tied to run identities, never to the index of a filtered or refreshed list.
-export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Move) {
+export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Move, split: Controls["split"], preview = false) {
   const cancel = useRef<(() => void) | null>(null)
   const suppress = useRef(false)
+  const [edge, highlight] = useState<SplitDirection>()
 
-  const commit = useRef(move)
-  useLayoutEffect(() => { commit.current = move }, [move])
+  const commit = useRef({move, split})
+  useLayoutEffect(() => { commit.current = {move, split} }, [move, split])
   useEffect(() => () => cancel.current?.(), [])
 
   function start(event: PointerEvent<HTMLButtonElement>) {
@@ -27,10 +39,19 @@ export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Mo
     const cards = Array.from(grid.querySelectorAll<HTMLElement>(".rc-card"))
     const from = cards.indexOf(source)
     const row = group.items[from]
+    if (!row || keyOf(row) !== button.dataset.key) return
+    const canSplit = !!split && row.kind === "agent" && !!row.session
+    const docked = preview || !!button.closest('[data-resource-type="runs"]')
     const fixed = pins.includes(keyOf(row))
     const id = event.pointerId
     const x = event.clientX, y = event.clientY
     let px = x, py = y, to = from, frame = 0
+    let target: SplitDirection | undefined
+    let outside = false
+    function paneDrag(type: "move" | "drop" | "cancel") {
+      outside = type === "move"
+      document.dispatchEvent(new CustomEvent("nitra:run-drag", {detail:{type,row,preview,clientX:px,clientY:py}}))
+    }
     let slots: DOMRect[] = []
     const top = scroll.scrollTop
     const listeners = new AbortController()
@@ -39,6 +60,8 @@ export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Mo
     function clear() {
       cancelAnimationFrame(frame)
       listeners.abort()
+      if (outside) paneDrag("cancel")
+      if (target) highlight(undefined)
       if (button.hasPointerCapture(id)) button.releasePointerCapture(id)
       if (slots.length) {
         grid?.removeAttribute("data-reordering")
@@ -56,10 +79,18 @@ export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Mo
         return
       }
       const area = scroll.getBoundingClientRect()
+      if (canSplit && docked) {
+        if (px < area.left || px > area.right || py < area.top || py > area.bottom) paneDrag("move")
+        else if (outside) paneDrag("cancel")
+      } else if (canSplit) {
+        const next = splitEdge(area,px,py)
+        if (next !== target) highlight(next)
+        target = next
+      }
       const dy = scroll.scrollTop - top
       const surface = document.elementFromPoint(px, py)?.closest(".rc-grid")
       let index = from, distance = Infinity
-      if (surface === grid) {
+      if (!preview && !target && surface === grid) {
         slots.forEach((rect, i) => {
           const d = Math.hypot(rect.x + rect.width / 2 - px, rect.y + rect.height / 2 - py - dy)
           if (d < distance) {
@@ -78,7 +109,7 @@ export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Mo
           card.style.transform = `translate(${slots[dest].x-slots[i].x}px,${slots[dest].y-slots[i].y}px)`
         })
       }
-      if (px < area.left || px > area.right || py < area.top || py > area.bottom) return
+      if (target || px < area.left || px > area.right || py < area.top || py > area.bottom) return
       if (py < area.top + 30) scroll.scrollTop -= 9
       else if (py > area.bottom - 30) scroll.scrollTop += 9
     }
@@ -112,9 +143,18 @@ export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Mo
       py = e.clientY
       if (slots.length) update()
       if (!cancel.current) return
+      if (outside) {
+        paneDrag("drop")
+        clear()
+        return
+      }
       clear()
+      if (target) {
+        commit.current.split?.(row,target)
+        return
+      }
       if (to === from || cards.some((card,i) => grid.children[i] !== card || card.dataset.pinned !== String(pins.includes(keyOf(group.items[i]))))) return
-      commit.current(row,group.items[to])
+      commit.current.move(row,group.items[to])
     }, opts)
     window.addEventListener("pointercancel", clear, opts)
     button.addEventListener("lostpointercapture", clear, opts)
@@ -133,5 +173,5 @@ export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Mo
     suppress.current = false
     return false
   }
-  return { start, clicked }
+  return { start, clicked, edge }
 }

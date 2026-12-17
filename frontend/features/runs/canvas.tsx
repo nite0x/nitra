@@ -1,25 +1,35 @@
-import { Fragment, memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {ProjectIcon} from "@/shared/ui/resource-icons"
+import { Fragment, type RefObject, memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
   Activity, Check, ChevronLeft, ChevronRight, CircleAlert, Clock, Cloud, Crosshair, Folder,
   GitBranch, LockKeyhole, Maximize, MessageSquare, MessageSquareMore, Minus, Monitor,
   PanelRight, Pin, Plus, Server, Square, Waypoints,
 } from "lucide-react"
+import { redactExecution } from "@/entities/conversations/execution"
 import { uiText as t } from "@/shared/i18n"
 import { IconButton } from "@/shared/ui/actions/button"
 import { Button } from "@/shared/ui/primitives/button"
-import { Records, RunFiles } from "./detail-records"
-import { RunActions } from "./actions"
 import { type Controls, RunTime } from "./common"
 import {
   activity, active, agentName, done, envName, failed, keyOf, phase, phaseName, projectName, pending, projectKey,
-  type Run, stateName, totals,
+  type Run, stateName, stepCountLabel,
 } from "./model"
 import { groupProjects, layoutCanvas, nextRun, zoomLevel } from "./canvas-layout"
 import "./canvas.css"
 
 type Scene = ReturnType<typeof layoutCanvas>
 type Leaf = Scene["hubs"][number]["leaves"][number]
+export type CanvasView = {
+  filterKey?: string
+  selected: string
+  open: boolean
+  scale: number
+  folded: Set<string>
+  x: number
+  y: number
+}
 type CanvasProps = {
+  view: RefObject<CanvasView | null>
   rows: Run[]
   selected: string
   pins?: string[]
@@ -61,12 +71,12 @@ function tipInfo(row: Run, tip: Leaf["tips"][number]) {
     const { status, path, id, model } = tip.child
     const tone = failed(status) ? "failed" : active(status) ? "running" : done(status) ? "ended" : "unknown"
     return {
-      Icon: status === "completed" || status === "succeeded" ? Check : glyph[tone], tone, text: path || id,
-      hint: [path, id, model, stateName(status)].filter(Boolean).join(" · "),
+      Icon: status === "completed" || status === "succeeded" ? Check : glyph[tone], tone, text: redactExecution(path || id),
+      hint: redactExecution([path, id, model, stateName(status)].filter(Boolean).join(" · ")),
     }
   }
   const tone = phase(row)
-  return { Icon: glyph[tone], tone, text: row.attention?.[0] || row.error || phaseName(row) }
+  return { Icon: glyph[tone], tone, text: activity(row) }
 }
 
 const NodeLabel = memo(function NodeLabel({ row, pinned }: { row: Run; pinned: boolean }) {
@@ -76,7 +86,7 @@ const NodeLabel = memo(function NodeLabel({ row, pinned }: { row: Run; pinned: b
     <>
       <span className="rc-map-port"><Icon /></span>
       <span className="rc-map-label">
-        <b className="rc-map-text">{row.title}</b>
+        <b className="rc-map-text">{redactExecution(row.title)}</b>
         <small><strong>{phaseName(row)}</strong><RunTime row={row} />
           <i /><Environment /><span className="rc-map-text">{envName(row)}</span>
           <i /><span className="rc-map-text">{agentName(row)}</span>
@@ -103,7 +113,7 @@ function Branch({ leaf, scene, selected, pinned, choose, controls }: {
         style={{ ...scene.run, top: y }} data-phase={state} data-linked={!!tips.length}
         aria-pressed={selected} onClick={() => choose(row)}
         onDoubleClick={() => { if (row.session) controls.conversation(row) }}
-        title={[row.title, activity(row), envName(row), agentName(row)].filter(Boolean).join(" · ")}>
+        title={[redactExecution(row.title), activity(row), envName(row), agentName(row)].filter(Boolean).join(" · ")}>
         <NodeLabel row={row} pinned={pinned} />
       </button>
       {tips.map((item) => {
@@ -112,9 +122,12 @@ function Branch({ leaf, scene, selected, pinned, choose, controls }: {
           <button key={item.key} type="button" className="rc-map-tip" style={{ ...scene.tip, top: item.y }}
             data-phase={tone} data-request={item.type === "request"} title={hint || text}
             onClick={() => {
+              if (item.type === "port") {
+                controls.preview(row, item.port)
+                return
+              }
               choose(row)
-              if (item.type === "child") controls.select(row, "topology")
-              if (item.type === "port") controls.preview(row, item.port)
+              controls.select(row, item.type === "child" ? "topology" : "handle")
             }}>
             <TipIcon /><span className="rc-map-text">{text}</span><ChevronRight />
           </button>
@@ -132,14 +145,10 @@ function Inspector({ row, controls, close, walk }: {
 }) {
   const status = phase(row)
   const Icon = glyph[status]
-  const [add, del] = totals(row)
   return (
     <aside className="rc-map-inspector" data-phase={status} aria-label={t("当前任务")}>
       <div className="rc-map-heading">
         <b>{t("当前任务")}</b>
-        {row.session && <IconButton label={t("打开原对话")} size="icon-sm" onClick={() => controls.conversation(row)}>
-          <MessageSquare />
-        </IconButton>}
         <IconButton label={t("上一项")} size="icon-sm" onClick={() => walk(-1)}><ChevronLeft /></IconButton>
         <IconButton label={t("下一项")} size="icon-sm" onClick={() => walk(1)}><ChevronRight /></IconButton>
         <IconButton label={t("收起操作面板")} size="icon-sm" onClick={close}><PanelRight /></IconButton>
@@ -149,9 +158,9 @@ function Inspector({ row, controls, close, walk }: {
           <strong><Icon />{phaseName(row)}</strong>
           {[envName(row), agentName(row), projectName(row)].filter(Boolean).join("　/　")}
         </div>
-        <h2>{row.title}</h2>
+        <h2>{redactExecution(row.title)}</h2>
         <div className="rc-map-meta">
-          {row.branch && <><GitBranch />{row.branch}</>}
+          {row.branch && <><GitBranch />{redactExecution(row.branch)}</>}
           {row.ports?.map((port) => (
             <Button type="button" key={port} variant="secondary" size="xs"
               onClick={() => controls.preview(row, port)}><Server />{port}</Button>
@@ -159,61 +168,45 @@ function Inspector({ row, controls, close, walk }: {
           <RunTime row={row} />
         </div>
         <div className="rc-map-action" data-pending={pending(row)}>
-          {pending(row) ? (
-            <RunActions key={row.request_id || status} row={row} panel="handle" controls={controls} close={close} />
-          ) : status === "review" ? (
-            <>
-              <h3>{t("检查执行结果")}</h3>
-              {row.summary && <p>{row.summary}</p>}
-              {!!row.files?.length && (row.files.length <= 3 ? <RunFiles row={row} controls={controls} review /> : (
-                <button type="button" className="rc-map-files" onClick={() => controls.select(row, "files")}>
-                  {t("文件变更")} · {row.files.length}　+{add} −{del}
-                </button>
-              ))}
-              <div className="rc-map-buttons">
-                {row.session && <Button type="button" size="sm" variant="outline"
-                  onClick={() => controls.conversation(row)}>{t("追加修改")}</Button>}
-                <Button type="button" size="sm" onClick={() => controls.select(row, "review")}>{t("验收")}</Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <strong><Icon />{activity(row) || phaseName(row)}</strong>
-              {row.plan && <button type="button" className="rc-map-plan" onClick={() => controls.select(row, "plan")}>
-                <b>{t("执行计划")}</b><span>{row.plan}</span>
-              </button>}
-              <div className="rc-map-buttons">
-                {row.can_stop && <Button type="button" variant="outline" size="sm"
-                  onClick={() => controls.select(row, "stop")}><Square />{t("停止本轮")}</Button>}
-                {row.session && <Button type="button" size="sm" onClick={() => controls.conversation(row)}>
-                  <MessageSquare />{t("打开原对话")}
-                </Button>}
-              </div>
-            </>
-          )}
+          {status === "review" ? stepCountLabel(row) && <strong>{stepCountLabel(row)}</strong> :
+            <strong><Icon />{activity(row)}</strong>}
+          <div className="rc-map-buttons">
+            {row.can_stop && !row.read_only && row.status !== "stopping" && row.status !== "unknown" && <Button type="button" variant="outline" size="sm"
+              onClick={() => controls.select(row, "stop")}><Square />{t("停止本轮")}</Button>}
+            {row.has_log && <Button type="button" variant="outline" size="sm"
+              onClick={() => controls.select(row, "log")}>{t("查看日志")}</Button>}
+            {pending(row) && !row.read_only && (row.request_id || row.can_retry) && <Button type="button" size="sm"
+              onClick={() => controls.select(row, status === "failed" ? "retry" : "handle")}>
+              {status === "failed" ? t("重试") : status === "question" ? t("回答") : t("授权选项")}
+            </Button>}
+            {status === "review" && <Button type="button" size="sm" onClick={() => controls.select(row, "review")}>
+              {row.read_only ? t("查看结果") : t("验收")}
+            </Button>}
+            <Button type="button" size="sm" variant={status === "review" || pending(row) ? "outline" : "default"}
+              onClick={() => controls.select(row, row.session && row.kind === "agent" ? "conversation" : "overview")}>
+              <MessageSquare />{row.session && row.kind === "agent" ? t("打开对话") : t("执行记录")}
+            </Button>
+          </div>
         </div>
+        {!!row.files?.length && <Button type="button" variant="link" size="xs"
+          onClick={() => controls.select(row, "files")}>{t("文件变更")} · {row.files.length}</Button>}
         {!!row.children?.length && <Button type="button" variant="link" size="xs"
           onClick={() => controls.select(row, "topology")}><Waypoints />{t("查看子任务记录")} · {row.children.length}</Button>}
-        <div className="rc-map-heading">
-          <b>{t("最近活动")}</b>
-          <Button type="button" size="xs" variant="ghost" onClick={() => controls.select(row)}>
-            {t("完整记录")} <ChevronRight />
-          </Button>
-        </div>
-        <Records row={row} limit={3} />
       </div>
     </aside>
   )
 }
 
-export function Canvas({ rows, selected, pins = [], filterKey, onSelect, controls }: CanvasProps) {
-  const [open, setOpen] = useState(true)
-  const [scale, setScale] = useState(1)
-  const [folded, setFolded] = useState<Set<string>>(() => new Set())
+export function Canvas({ rows, selected, pins = [], filterKey, onSelect, controls, view }: CanvasProps) {
+  const [saved] = useState(() => view.current?.filterKey === filterKey ? view.current : null)
+  const [open, setOpen] = useState(saved?.open ?? true)
+  const [scale, setScale] = useState(saved?.scale ?? 1)
+  const [folded, setFolded] = useState<Set<string>>(() => saved?.folded ?? new Set())
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
   const space = useRef<HTMLDivElement>(null)
   const pan = useRef<{ x: number; y: number; id: number } | null>(null)
-  const follow = useRef(true)
+  const restore = useRef(saved?.selected === selected ? saved : null)
+  const follow = useRef(!restore.current)
   const projects = useMemo(() => groupProjects(rows), [rows])
   const ordered = useMemo(() => projects.flatMap(p => p.runs), [projects])
   const scene = useMemo(() => layoutCanvas(projects, folded, viewport, scale), [projects, folded, viewport, scale])
@@ -267,6 +260,18 @@ export function Canvas({ rows, selected, pins = [], filterKey, onSelect, control
     el.scrollTo(centerX, centerY)
     if (focus) el.querySelector<HTMLButtonElement>(".rc-map-node[aria-pressed=true]")?.focus({ preventScroll: true })
   }, [centerX, centerY])
+
+  // The RunCenter outlives a change of view or pane placement. Keep only
+  // geometry there, never a retained tree of run or transcript objects.
+  useLayoutEffect(() => {
+    const el = space.current
+    if (!el || !viewport.width || !viewport.height) return
+    if (restore.current) {
+      el.scrollTo(restore.current.x, restore.current.y)
+      restore.current = null
+    }
+    view.current = {open, scale, folded, filterKey, selected:key, x:el.scrollLeft, y:el.scrollTop}
+  }, [view, open, scale, folded, filterKey, key, viewport])
 
   const focusNext = useRef(false)
   useLayoutEffect(() => {
@@ -342,6 +347,11 @@ export function Canvas({ rows, selected, pins = [], filterKey, onSelect, control
         {!open && chosen && <IconButton className="rc-map-reopen" label={t("展开操作面板")}
           size="icon-sm" variant="outline" onClick={() => choose(chosen, true)}><PanelRight /></IconButton>}
         <div className="rc-map-space" ref={space}
+          onScroll={e => {
+            if (!view.current) return
+            view.current.x = e.currentTarget.scrollLeft
+            view.current.y = e.currentTarget.scrollTop
+          }}
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0) return
             if (e.pointerType === "touch") {
@@ -377,7 +387,7 @@ export function Canvas({ rows, selected, pins = [], filterKey, onSelect, control
                       data-active={open && project === hub.id} aria-expanded={!hub.collapsed}
                       onClick={() => toggle(hub.id)}
                       title={[label, envName(hub.runs[0]), count].join(" · ")}>
-                      <span><Folder /></span><b className="rc-map-text">{label}</b>
+                      <span>{hub.runs[0].project_id?<ProjectIcon identity={"project:"+hub.runs[0].project_id} name={label} environment={hub.runs[0].environment} size={20}/>:<Folder />}</span><b className="rc-map-text">{label}</b>
                       <small className="rc-map-text">{t("{0} 项", hub.runs.length)}
                         {!!waiting && <em> {t("{0} 待处理", waiting)}</em>}
                       </small>

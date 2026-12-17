@@ -2,6 +2,8 @@ import {before, test, type TestContext} from "node:test"
 import assert from "node:assert/strict"
 import {build} from "esbuild"
 import {JSDOM} from "jsdom"
+import {canReview,acceptRun} from "../frontend/features/conversations/ui/run-focus"
+import {idleChat} from "../frontend/features/conversations/model/messages"
 import type {Run} from "../frontend/features/runs/model"
 
 let bundle: string
@@ -72,6 +74,14 @@ function fixture(t: TestContext) {
     },
   }
 }
+
+test("missing question previews can still open the original conversation without posting", async t => {
+  const h = fixture(t)
+  h.render({request_kind:"question",request_id:"outside-preview",turn_id:"turn"})
+  h.button("打开原对话").click()
+  assert.equal(h.state.selected,"conversation")
+  assert.equal(h.calls.length,0)
+})
 
 test("run approvals use only offered choices and ignore late receipts after a request replacement", async t => {
   const h = fixture(t)
@@ -212,14 +222,35 @@ test("stop, retry and review require explicit action and matching receipts", asy
   assert.deepEqual(h.calls[1].body, {run_id: "run-a"})
   h.calls[1].reply({id: "new", status: "starting"}, 202)
   await until(() => h.state.closed === 1)
-  for (const blocked of [{historical: true}, {read_only: true}]) {
-    h.render({review: "pending", status: "completed", ...blocked}, "review")
-    assert.equal(h.doc.querySelectorAll("button").length, 0)
+  const state = {session:{id:base.session,name:"Session",cwd:base.cwd},chat:{...idleChat(),id:base.id,turn_id:"native-turn"},submitting:false}
+  const row = {...base,review:"pending" as const,status:"completed",turn_id:"native-turn",files:[{path:"main.go",additions:1,deletions:0}]}
+  for (const blocked of [{files:[]},{historical:true},{read_only:true},{request_id:"new"},{status:"failed"},{superseded:true},{turn_id:"another"},{kind:"process"}]) {
+    assert.equal(canReview({...row,...blocked},state),false)
   }
-  h.render({review: "pending", status: "completed"}, "review")
-  h.button("验收并归档").click()
-  assert.equal(h.calls[2].path, "/api/runs/review")
-  assert.deepEqual(h.calls[2].body, {session: "one/two", id: "run-a"})
-  h.calls[2].reply({review: "accepted"})
-  await until(() => h.state.closed === 2)
+  assert.equal(canReview(row,state),true)
+  const posts: unknown[] = []
+  const request = async <T>(path:string, options?: RequestInit) => {
+    posts.push({path,body:JSON.parse(String(options?.body))})
+    return {review:"accepted"} as T
+  }
+  await acceptRun(row,request)
+  assert.deepEqual(posts,[{path:"/api/runs/review",body:{session:"one/two",id:"run-a",kind:"agent",turn_id:"native-turn"}}])
+  await assert.rejects(acceptRun(row,async <T>() => ({review:"pending"} as T)), /未收到操作回执/)
+})
+
+test("redacted permissions retain denial and disable grants and network amendments", async t => {
+  const h=fixture(t)
+  h.render({request_id:"secret",approvals:[{
+    id:"secret",kind:"decision",title:"Test",details:"Authorization: Bearer DEMO_SECRET",redacted:true,can_accept:false,
+    choices:[{id:"accept",label:"Grant",accepts:true},{id:"decline",label:"Deny",accepts:false},{id:"amendment-0",label:"Rule",accepts:false}],
+  }]})
+  assert.ok(h.button("Grant").disabled)
+  assert.ok(h.button("Rule").disabled)
+  assert.doesNotMatch(h.doc.body.textContent || "",/DEMO_SECRET/)
+  h.button("Deny").click()
+  assert.equal(h.calls.length,1)
+  h.calls[0].reply({error:"old request"},409)
+  await until(() => h.doc.body.textContent?.includes("已过期"))
+  assert.equal(h.state.refreshed,1)
+  assert.equal(h.calls.length,1)
 })

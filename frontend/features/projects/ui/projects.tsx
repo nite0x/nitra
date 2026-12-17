@@ -17,8 +17,8 @@ export type ProjectFilter = "all" | "dirty" | "error" | "running" | "missing"
 const hasIssue = (p: Project) => !!p.error || p.worktrees.some(directoryHasIssue)
 const hasChanges = (p: Project) => p.worktrees.some(t => (t.dirty || 0) > 0)
 
-export function Projects({projects, selectedID, openTool = "vscode", filter = "all", detailOpen = false, detailView, searching = false, status, listMode = "list", activity = {sessions:[], loading:true}}: {
-  projects: Project[]; selectedID: string | null; openTool?: ProjectOpenTool; filter?: ProjectFilter; detailOpen?: boolean; detailView: ProjectDetailView; searching?: boolean; status?: "loading" | "empty"; listMode?: "list" | "card"; activity?: ProjectConversations
+export function Projects({environment="local", projects, selectedID, openTool = "vscode", filter = "all", detailOpen = false, detailView, searching = false, status, listMode = "list", activity = {sessions:[], loading:true}}: {
+  environment?: string; projects: Project[]; selectedID: string | null; openTool?: ProjectOpenTool; filter?: ProjectFilter; detailOpen?: boolean; detailView: ProjectDetailView; searching?: boolean; status?: "loading" | "empty"; listMode?: "list" | "card"; activity?: ProjectConversations
 }) {
   const metrics = new Map(projects.map(project => {
     const paths = new Set([project.path, ...project.worktrees.map(tree => tree.path)].map(conversationPathKey))
@@ -38,9 +38,11 @@ export function Projects({projects, selectedID, openTool = "vscode", filter = "a
         const dirty = project.worktrees.reduce((sum, tree) => sum + (tree.dirty || 0), 0)
         const usable = directoryUsable(project.worktrees.find(tree => conversationPathKey(tree.path) === conversationPathKey(project.path))) && !project.error
         return <article key={project.id} className="project-list-item" data-id={project.id}>
-          <Action action="select-project" id={project.id} variant="ghost" className="project-list-identity justify-start h-auto" aria-label={uiText("打开 {0} 的工作目录", project.name)}>
-            <span className="project-list-avatar" aria-hidden="true"><ResourceIcon kind="project" id={project.id} name={project.name} environment="" /></span><span><strong>{project.name}</strong><small title={project.path}>{compactWorkspacePath(project.path)}</small></span>
-          </Action>
+          <div className="project-list-identity">
+            <span className="project-list-avatar"><ResourceIcon kind="project" id={project.id} name={project.name} environment={environment} size={listMode==="card"?32:24} editable /></span>
+            <Action action="select-project" id={project.id} variant="ghost" className="project-list-open justify-start h-auto" aria-label={uiText("打开 {0} 的工作目录", project.name)}>
+            <span><strong>{project.name}</strong><small title={project.path}>{compactWorkspacePath(project.path)}</small></span>
+          </Action></div>
           <div className="project-list-activity"><span>{activity.loading || activity.error ? "—" : uiText("{0} 个运行中 Agent", metric.running)}</span><small>{activity.loading || activity.error ? uiText("暂不可用") : metric.updated ? sessionTime(metric.updated) : uiText("暂无关联对话")}</small></div>
           <div className="project-list-stats"><span>{uiText("{0} 个目录", project.worktrees.length)}</span><small>{uiText("{0} 项本地变更", dirty)}</small>{metric.missing ? <Action action="project-missing-open" id={project.id} variant="ghost" className="project-cleanup-tag">{uiText("{0} 个待清理", metric.missing)}</Action> : project.error ? <StatusBadge tone="error">{uiText("读取失败")}</StatusBadge> : hasIssue(project) ? <StatusBadge tone="error">{uiText("需要处理")}</StatusBadge> : null}</div>
           <div className="project-list-quick-actions"><Action action="project-conversation-new" id={project.id} data-path={project.path} variant="ghost" size="icon-sm" disabled={!usable || detailView.readOnly} aria-label={uiText("新建对话")} title={uiText("新建对话")}><Plus aria-hidden="true" /></Action><Action action="project-open-folder" id={project.id} data-path={project.path} variant="ghost" size="icon-sm" disabled={!usable} aria-label={uiText("打开目录")} title={uiText("打开目录")}><FolderOpen aria-hidden="true" /></Action></div>
@@ -48,7 +50,7 @@ export function Projects({projects, selectedID, openTool = "vscode", filter = "a
       })}</div> : null}{status ? <div className="project-list-empty" role="status">{status === "loading" ? uiText("正在读取当前环境的项目…") : uiText("当前环境没有已登记的项目")}</div> : !visible.length ? <div className="project-list-empty">{uiText("没有匹配的项目")}{searching ? <Action action="clear-project-search" variant="link">{uiText("清除搜索")}</Action> : null}{filter !== "all" ? <Action action="project-filter" data-filter="all" variant="link">{uiText("查看全部项目")}</Action> : null}</div> : null}</div>
     </section>
     <section id="projectDetail" className="project-detail workspace-pane" hidden={!detailOpen} aria-label={p ? uiText("{0} 项目详情", p.name) : uiText("项目详情")}>
-      {p ? <ProjectDetail project={p} tool={openTool} view={detailView} /> : <div className="resource-detail-content">
+      {p ? <ProjectDetail environment={environment} project={p} tool={openTool} view={detailView} /> : <div className="resource-detail-content">
         <div className="project-detail-empty" role="status">{status === "empty" ? uiText("登记本地 Git 仓库，或从 Git 克隆新项目。已有 Worktree 会自动发现。") : status === "loading" ? uiText("正在读取当前环境的项目…") : uiText("这个项目已不存在，请重新选择项目")}</div>
         {detailOpen ? <a href="#/projects" data-action="project-list" className="resource-breadcrumb-link">{uiText("返回项目列表")}</a> : null}
       </div>}

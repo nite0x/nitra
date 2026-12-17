@@ -5,10 +5,12 @@ import {mkdir,readFile,truncate,writeFile} from 'node:fs/promises';
 import {chromium,expect} from '@playwright/test';
 import {startBrowserApp} from '../fixtures/browser-app.mjs';
 
-for (const entry of ['browser','desktop-chrome']) test(`${entry} opens a large HTML report from a relative chat link`, {timeout:60000}, async t => {
-  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
+for (const entry of ['browser','desktop-chrome']) test(`${entry} opens relative reports and external files from conversation links`, {timeout:60000}, async t => {
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),entry === 'browser' ? path.resolve('bin') : process.platform === 'darwin' ? '/tmp' : undefined);
   t.after(() => app.close());
   const file = 'bin/qa/index.html';
+  const external = path.resolve(app.repository,'..','verification.txt');
+  await writeFile(external,'External verification passed');
   const target = path.join(app.repository,file);
   await mkdir(path.dirname(target),{recursive:true});
   await writeFile(target,'<!doctype html><style>h1{color:red}</style><h1>Report content</h1><script>document.body.remove()</script><!--'+'x'.repeat(750*1024)+'-->');
@@ -17,6 +19,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} opens a large H
   t.after(() => browser.close());
   const page = await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
   if(entry==='desktop-chrome') await page.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("windows");'});
+  page.setDefaultTimeout(5000);
   const actions = [];
   await page.route('**/api/files/open',async route => {
     actions.push(route.request().postDataJSON());
@@ -25,8 +28,8 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} opens a large H
   await page.goto(app.url);
   await page.locator('meta[name="host-file-actions"]').evaluate(meta => {meta.content='finder';});
   await page.locator(`[data-conversation-session="${session.id}"]`).first().click();
-  await page.getByText('Report',{exact:true}).first().click();
   const panel = page.locator('#workspaceRightPanel');
+  await page.getByText('Report',{exact:true}).first().click();
   await expect(panel.locator(`[data-change-file="${file}"]`)).toHaveAttribute('aria-pressed','true');
   await expect(panel.frameLocator('iframe').locator('h1')).toHaveCSS('color','rgb(255, 0, 0)');
   await panel.getByRole('button',{name:'源码'}).click();
@@ -42,4 +45,9 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} opens a large H
   await expect.poll(()=>actions.length).toBe(1);
   await panel.getByRole('button',{name:'用默认应用打开'}).click();
   await expect.poll(()=>actions.map(a=>[a.file,a.action])).toEqual([[file,'reveal'],[file,'open']]);
+  await page.locator(".workspace-drawer-backdrop:visible").click({position:{x:2,y:2}});
+  await page.setViewportSize({width:1440,height:900});
+  await page.getByText('Verification',{exact:true}).first().click();
+  await expect(panel.locator('.changes-text:visible')).toContainText('External verification passed');
+  await expect(panel.locator(`[data-change-file="${external}"]`)).toHaveAttribute('aria-pressed','true');
 });

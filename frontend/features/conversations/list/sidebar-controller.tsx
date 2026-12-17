@@ -1,3 +1,5 @@
+import {syncProjectIcons} from "@/shared/ui/resource-icons"
+import {setupResourceIcons} from "@/shared/ui/project-icon-picker"
 import {renderToStaticMarkup} from "react-dom/server"
 import {createAPIClient} from "@/core/api-client"
 import type {PageSnapshot, ProjectDragContext} from "@/core/page-protocol"
@@ -268,9 +270,10 @@ export function mountSidebarNavigation(
   }
   applyDisplayAttributes()
 
+  const disposePicker=setupResourceIcons(document.body,true)
   const resourceIcons = createResourceIcons({
     request: (path, options) => request(path, options),
-    changed: () => { if (!disposed) renderList() },
+    changed: () => {},
     failed: () => {},
   })
   const resourceAppearance = (env: string, id: string, cwd?: string) => {
@@ -554,6 +557,7 @@ export function mountSidebarNavigation(
           ? (document.activeElement as HTMLElement | null)?.dataset.conversationListRow
           : null
         patchConversationList(listEl, markup)
+        syncProjectIcons(listEl)
         for (const el of listEl.querySelectorAll<HTMLElement>("[data-list-spacer]")) {
           el.style.height = `${el.dataset.listSpacer === "before" ? before : after}px`
         }
@@ -663,6 +667,7 @@ export function mountSidebarNavigation(
         void request<{projects?: Project[]}>("/api/state", {environment: env})
           .then((data) => {
             if (!current() || disposed) return
+            void resourceIcons.initialize(env,data.projects||[]).catch(()=>{})
             state.rememberOverview(env, {projects: Array.isArray(data?.projects) ? data.projects : []})
             renderList()
           })
@@ -1112,6 +1117,8 @@ export function mountSidebarNavigation(
   window.addEventListener("workhub:project-drag", onProjectDragEvent)
   window.addEventListener("storage", onStorage)
   window.addEventListener("workhub:sidebar-display", onSidebarDisplay)
+  const refreshIcons=()=>{lastRenderKey="";renderList()}
+  window.addEventListener("nitra:project-icons",refreshIcons)
   window.addEventListener("workhub:resource-icon-save", onResourceIconSave)
   document.addEventListener("visibilitychange", onVisibilityChange)
 
@@ -1246,6 +1253,8 @@ export function mountSidebarNavigation(
       window.removeEventListener("workhub:project-drag", onProjectDragEvent)
       window.removeEventListener("storage", onStorage)
       window.removeEventListener("workhub:sidebar-display", onSidebarDisplay)
+      disposePicker()
+      window.removeEventListener("nitra:project-icons",refreshIcons)
       window.removeEventListener("workhub:resource-icon-save", onResourceIconSave)
       document.removeEventListener("visibilitychange", onVisibilityChange)
       root.remove()

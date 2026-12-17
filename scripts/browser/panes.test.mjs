@@ -27,8 +27,10 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   const frames=page.locator('.workspace-page:visible');
   await expect(frames).toHaveCount(1);
   const initialFrame=await frames.first().elementHandle();
-  const drag=async(zone,{cancel=false}={})=>{
+  const drag=async(zone,{cancel=false,rail=false}={})=>{
+    if(rail && !await nav.isVisible()) await page.locator('.window-conversations-trigger').click();
     const title=nav.locator('[data-project-drag]').first();
+    await expect(title).toBeVisible();
     const source=await title.boundingBox();
     const box=await page.locator('#workspacePages').boundingBox();
     assert(source&&box);
@@ -55,7 +57,12 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   await expect(editor).toBeVisible();
   await editor.fill('preserved project draft');
   const draftElement=await frames.nth(1).elementHandle();
-  await drag('center');
+  await page.locator('.workspace-shared-list-resize').dblclick();
+  await drag('right',{rail:true,cancel:true});
+  await expect(editor).toHaveValue('preserved project draft');
+  await drag('center',{rail:true});
+  await expect(page.locator('.sidebar-conversation-popover')).toHaveCount(0);
+  await page.locator('.workspace-shared-list-resize').dblclick();
   await expect(frames).toHaveCount(2);
   assert(await initialFrame.evaluate(node=>node.isConnected));
   assert(await draftElement.evaluate(node=>node.isConnected&&node.hidden));
@@ -120,6 +127,9 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} run center stay
   page.on('pageerror',error=>errors.push(error.message));
   page.setDefaultTimeout(12000);
   const nav=page.locator('#workspaceSharedList');
+  const chatPath='/api/sessions/'+app.sessions[1].id+'/chat';
+  await app.request(chatPath,'POST',{request_id:'monitor-second',text:'[run-center]',allow_shared:true});
+  await expect.poll(async()=>(await app.request(chatPath)).status).toBe('completed');
   await page.goto(app.url);
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy','false');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
@@ -139,11 +149,18 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} run center stay
   };
   const dock=page.locator('.rc-dock');
   await expect(dock).toBeVisible();
+  const preview=page.locator('.rc-preview');
+  await dock.hover();
+  await expect(preview).toBeVisible();
   await drag(dock,'right',true);
+  await expect(preview).toHaveCount(0);
   await expect(pane).toHaveCount(0);
   await drag(dock,'right');
   await expect(pane.locator('.rc-center')).toBeVisible();
   await expect(frames).toHaveCount(1);
+  await dock.hover();
+  await page.waitForTimeout(400);
+  await expect(preview).toHaveCount(0);
   const initial=await pane.boundingBox();
   assert(initial.x > (await frames.boundingBox()).x);
   const divider=page.locator('.pane-layout-divider');
@@ -153,9 +170,13 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} run center stay
   const card=pane.locator('.rc-card').filter({hasText:'Second conversation'}).first();
   await card.hover();
   await card.getByRole('button',{name:'打开原对话'}).click();
-  await expect(frames).toContainText('Second conversation');
+  await expect(frames).toHaveCount(2);
+  await expect(page.locator('.workspace-page[data-session-id="'+app.sessions[1].id+'"]')).toContainText('Second conversation');
   await expect(pane.locator('.rc-center')).toBeVisible();
   await nav.locator(`[data-conversation-session="${app.sessions[1].id}"]`).first().click();
+  await expect(frames).toHaveCount(2);
+  await page.locator('.workspace-page[data-session-id="'+app.sessions[0].id+'"]').getByRole('button',{name:'关闭面板'}).click();
+  await expect(frames).toHaveCount(1);
   await expect(pane.locator('.rc-center')).toBeVisible();
   const title=pane.locator('.pane-layout-header-title');
   await title.dblclick();
@@ -168,6 +189,10 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} run center stay
   assert((await pane.boundingBox()).y > (await frames.boundingBox()).y);
   await page.setViewportSize({width:760,height:480});
   await expect(page.locator('#workspaceNarrowPanes')).toBeVisible();
+  await expect(pane).toBeHidden();
+  await dock.hover();
+  await expect(preview).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.locator('#workspaceNarrowPanes').selectOption({label:'运行中心'});
   await expect(pane.locator('.rc-center')).toBeVisible();
   await page.setViewportSize({width:1800,height:1000});

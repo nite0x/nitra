@@ -30,6 +30,7 @@ export function useChatReading(controller: ConversationReadingController, thread
     syncHeaderHeight();
     let frame = 0;
     let restoring = false;
+    let restoredTop: number | undefined;
     let initialized = false;
     let disposed = false;
     const visible = () => !disposed && viewport.isConnected && !!viewport.ownerDocument.documentElement && !viewport.ownerDocument.documentElement.hasAttribute('data-workspace-inactive') && !viewport.closest('[hidden]') && (typeof viewport.checkVisibility !== 'function' || viewport.checkVisibility());
@@ -108,11 +109,21 @@ export function useChatReading(controller: ConversationReadingController, thread
       const top = readingTop();
       const anchor = firstVisibleMessage(top);
       controller.reading = {top: viewport.scrollTop, bottom, anchor: anchor?.dataset.chatMessageId || "", offset: anchor ? anchor.getBoundingClientRect().top - top : 0, latest: bottom ? latestMessage() : controller.reading.latest};
+      if (bottom) reader.removeAttribute("data-chat-unread");
       controller.readingChanged();
     };
     let held: ReturnType<typeof holdOffscreenMessages>;
     let resizing = false;
-    const onScroll = () => { if (!resizing) { record(); loadEarlier(); } };
+    const onScroll = () => {
+      // A native scroll caused by restore() can arrive after an offscreen
+      // placeholder was measured. Keep the original reader anchor for the
+      // next layout pass instead of recording that transient position.
+      const {anchor} = controller.reading;
+      // Replacement messages can reuse the same coordinates with a new ID.
+      const restored = restoredTop === viewport.scrollTop && (!anchor || messages().byID.has(anchor));
+      restoredTop = undefined;
+      if (!resizing && !restored) { record(); loadEarlier(); }
+    };
     const restore = () => {
       frame = 0;
       if (!visible()) return;
@@ -120,16 +131,27 @@ export function useChatReading(controller: ConversationReadingController, thread
       const saved = controller.reading;
       const anchor = !saved.bottom && saved.anchor ? messages().byID.get(saved.anchor) : undefined;
       restoring = true;
+      const top = viewport.scrollTop;
       viewport.scrollTop = saved.bottom ? viewport.scrollHeight : anchor ? viewport.scrollTop + anchor.getBoundingClientRect().top - readingTop() - saved.offset : saved.top;
+      if (top !== viewport.scrollTop) restoredTop = viewport.scrollTop;
       if (saved.bottom) saved.top = viewport.scrollTop;
       restoring = false;
       if (!controller.opening) {
         initialized = true;
         if (saved.bottom) saved.latest = latestMessage();
+        reader.toggleAttribute("data-chat-unread",!saved.bottom && latestMessage() !== saved.latest);
       }
       if (!resizing) loadEarlier();
     };
-    const schedule = () => { if (!frame && !resizing && visible()) frame = requestAnimationFrame(restore); };
+    const schedule = () => {
+      if (frame || resizing || !visible()) return;
+      frame = requestAnimationFrame(() => {
+        restore();
+        // Composer collapse and a new message can cancel out in the observed
+        // border box while content-visibility updates the actual scroll range.
+        if (controller.reading.bottom && !frame) frame = requestAnimationFrame(restore);
+      });
+    };
     const layout = (event: Event) => {
       const detail = (event as CustomEvent).detail;
       if (detail?.phase === 'before') record();

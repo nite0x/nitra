@@ -20,7 +20,7 @@ func saveReviewableTurn(t *testing.T, a *App, id, title string) {
 	if err := a.Execution.Store.SaveSession(model.Session{ID: "s", Name: title, Cwd: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal(session.RunOverview{ID: id, Session: "s", Status: "completed", Review: "pending", Provider: "codex", Started: 100, Ended: 130})
+	raw, err := json.Marshal(session.RunOverview{ID: id, Session: "s", Status: "completed", Review: "pending", TurnID: "native-turn", Files: []session.HistoryFileChange{{Path: "edited.go", Additions: 1}}, Provider: "codex", Started: 100, Ended: 130})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,5 +150,35 @@ func TestRunCenterEnvironmentRouting(t *testing.T) {
 	read()
 	if code, raw := call(t, local, "GET", "/api/runs?desk=1", nil); code != 200 || !strings.Contains(string(raw), "local context") || !strings.Contains(string(raw), `"review":"pending"`) {
 		t.Fatalf("wrong environment: %d %s", code, raw)
+	}
+}
+
+func TestRunSummarySelectsOnlyOneReceipt(t *testing.T) {
+	a, _, _ := executionTaskFixture(t)
+	saveReviewableTurn(t, a, "review", "title")
+	if err := a.Execution.Store.SaveSession(model.Session{ID: "other", Name: "other conversation", Cwd: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Execution.Store.SaveRunReceipt(t.Context(), store.RunReceipt{ID: "review", Session: "other", Admitted: 2, Snapshot: []byte(`{"session":"other","id":"review","status":"running"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Execution.Store.DB.ExecContext(t.Context(), `UPDATE conversation_runs SET preview=? WHERE session_id='s'`, []byte(`[{"kind":"assistant","text":"private review body"}]`)); err != nil {
+		t.Fatal(err)
+	}
+	code, raw := call(t, a, "GET", "/api/runs?desk=1&summary=1&history=1&cards=1&agent=s&run=review", nil)
+	var rows []liveRun
+	if code != 200 || json.Unmarshal(raw, &rows) != nil || len(rows) != 1 || rows[0].Session != "s" || len(rows[0].Files) != 1 || rows[0].Review != "pending" || len(rows[0].Entries) != 0 || strings.Contains(string(raw), "private review body") {
+		t.Fatalf("unexpected summary: %d %s", code, raw)
+	}
+	for _, body := range []map[string]string{
+		{"id": "review", "session": "s", "turn_id": "other-turn", "kind": "agent"},
+		{"id": "review", "session": "s", "turn_id": "native-turn", "kind": "process"},
+	} {
+		if code, raw := call(t, a, "POST", "/api/runs/review", body); code != 409 {
+			t.Fatalf("stale acceptance returned %d %s", code, raw)
+		}
+	}
+	if code, raw := call(t, a, "POST", "/api/runs/review", map[string]string{"id": "review", "session": "s", "turn_id": "native-turn", "kind": "agent"}); code != 200 {
+		t.Fatalf("current acceptance returned %d %s", code, raw)
 	}
 }

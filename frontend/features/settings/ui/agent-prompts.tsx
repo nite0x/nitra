@@ -7,6 +7,7 @@ import {
 } from "@/entities/conversations/agent-prompts"
 import {uiText} from "@/shared/i18n"
 import {Feedback} from "@/shared/ui/feedback/message"
+import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {Check} from "@/shared/ui/forms/check"
 import {Field} from "@/shared/ui/forms/field"
 import {HelpTip} from "@/shared/ui/help-tip"
@@ -98,6 +99,15 @@ export function AgentPromptSettings({host}: {host: SettingsHost}) {
     }
   }
   const dirty = !!saved && (draft.enabled !== saved.enabled || draft.text !== saved.text)
+  useEffect(() => {
+    if (!dirty) return
+    const protect = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener("beforeunload", protect)
+    return () => window.removeEventListener("beforeunload", protect)
+  }, [dirty])
   const bytes = new TextEncoder().encode(draft.text).length
   return (
     <>
@@ -147,8 +157,11 @@ export function AgentPromptSettings({host}: {host: SettingsHost}) {
               aria-invalid={bytes > 32768}
             />
           </Field>
-          <p className="text-muted-foreground text-xs">{bytes} / 32768 bytes</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="prompt-actions">
+            <span>{bytes} / 32768 bytes</span>{" "}
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void refresh()}>
+              {uiText("读取最新版本")}
+            </Button>
             <Button type="submit" size="sm" disabled={!dirty || bytes > 32768}>
               {uiText("保存提示词")}
             </Button>
@@ -185,16 +198,6 @@ export function AgentPromptSettings({host}: {host: SettingsHost}) {
           {error}
         </Feedback>
       )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="mt-2"
-        disabled={busy}
-        onClick={() => void refresh()}
-      >
-        {uiText("读取最新版本")}
-      </Button>
       <div className="mt-5 space-y-3">
         <div className="flex items-center gap-2">
           <h3 className="font-semibold text-sm">{uiText("Nitra 增强说明")}</h3>
@@ -212,4 +215,10 @@ export function AgentPromptSettings({host}: {host: SettingsHost}) {
       </div>
     </>
   )
+}
+
+export function mountPromptSettings(container: HTMLElement, host: SettingsHost) {
+  const root = createRecoverableRoot(container)
+  root.render(<AgentPromptSettings host={host} />)
+  return () => root.unmount()
 }

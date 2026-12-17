@@ -34,7 +34,7 @@ func TestRunActivityDisplay(t *testing.T) {
 		{"zsh", "command", ""},
 	} {
 		t.Run(tc.command, func(t *testing.T) {
-			got, label := runAction(HistoryEntry{Kind: "command", Command: tc.command})
+			got, label, _ := executionAction(HistoryEntry{Kind: "command", Command: tc.command})
 			if got != tc.action || label != tc.label {
 				t.Fatalf("%q %q", got, label)
 			}
@@ -93,7 +93,7 @@ func TestRunRecordRedactsCommandArguments(t *testing.T) {
 		`TOKEN=PRIVATE npm run test`:                                             "",
 		`cat "$PRIVATE"`:                                                         "",
 	} {
-		part := runEntries([]HistoryEntry{{Kind: "command", Command: raw}})[0]
+		part := runEntries([]HistoryEntry{{Kind: "command", Command: raw}}, RunOverview{})[0]
 		if part.Command != want {
 			t.Errorf("%q: got %q, want %q", raw, part.Command, want)
 		}

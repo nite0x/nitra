@@ -105,7 +105,7 @@ test("unbound conversations are automatically grouped into one collapsible empty
   assert.equal(listed(revealed).some(row => row.session.id === "standalone-5"), true)
 })
 
-test("projects default to a uniform folder icon while preserving explicit custom icons", () => {
+test("projects defer defaults to the shared icon and preserve explicit custom icons", () => {
   const directories = [
     {...directory("a"), name:"North Market"},
     {...directory("b"), name:"North Maps", appearance:{icon:"rocket", color:"theme"}},
@@ -117,9 +117,9 @@ test("projects default to a uniform folder icon while preserving explicit custom
   const second = session("two","b")
   const third = session("three","c")
   const [firstIcon, secondIcon, thirdIcon] = badges([first, second, third])
-  assert.deepEqual(firstIcon, {icon:"folder", color:"theme"})
+  assert.deepEqual(firstIcon, undefined)
   assert.deepEqual(secondIcon, {icon:"rocket", color:"theme"})
-  assert.deepEqual(thirdIcon, {icon:"folder", color:"theme"})
+  assert.deepEqual(thirdIcon, undefined)
   assert.deepEqual(badges([first]), [firstIcon])
 })
 
@@ -161,4 +161,27 @@ test("grouped navigation omits retired legacy Bot sessions and flattens projects
   ])
   assert.equal(listed(rows).length, 5)
   assert.equal(rows.some(row => row.kind === "session" && row.session.id === "assistant-1"), false)
+})
+
+test("rail omits empty projects and retains scoped worktrees and attention in both list modes", () => {
+  const sessions = [
+    ...Array.from({length:8},(_,i)=>session(String(i),"app")),
+    session("selected","app",{cwd:"/outside/worktree", chat_status:"waiting"}),
+    session("remote","app",{environment_id:"remote",chat_status:"failed"}),
+    session("solo"),
+    session("cloud",undefined,{provider:"codex-cloud",cloud_environment:"infra"}),
+  ]
+  for (const recent of [false,true]) {
+    const projects: import("../frontend/features/conversations/list/tree").RailProject[] = []
+    const options = setup({recent,selected:"selected",navigator:{directories:[directory("app"),directory("api"),directory("app","remote")]}})
+    const rows = conversationTree(sessions,{...options,projects})
+    assert.deepEqual(rows,conversationTree(sessions,options))
+    const grouped = conversationTree(sessions, {...options, recent:false})
+    assert.deepEqual(projects.map(p => p.group.key), grouped
+      .filter(row => row.kind === "group")
+      .map(row => row.group.key))
+    assert.deepEqual(projects.map(p=>[p.sessions.length,p.focused,p.waiting,!!p.group.failed]),[
+      [9,true,1,false],[1,false,0,true],[1,false,0,false],[1,false,0,false],
+    ])
+  }
 })

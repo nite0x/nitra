@@ -18,6 +18,27 @@ test("async question selection survives turn completion and only later user inpu
   assert.equal(pendingAsyncQuestion([user,question,{...user,id:"answer"}]),undefined);
   for(const status of ["accepted","skipped"])assert.equal(pendingAsyncQuestion([user,{...question,question_status:status}]),undefined);
   assert.equal(pendingAsyncQuestion([user,{...question,question_status:"pending"}])?.question_status,"pending");
+  const later = {...question,id:"newer"};
+  assert.equal(pendingAsyncQuestion([user,question,later])?.id,"newer");
+  assert.equal(pendingAsyncQuestion([user,question,{...later,question_status:"skipped"}])?.id,"question");
+  assert.equal(pendingAsyncQuestion([user,{...question,turn_status:"failed"}]),undefined);
+});
+
+test("a stale async question cannot be answered or skipped after a run stops or changes",async()=>{
+  let writes=0;
+  const c=controller(async path=>{
+    if (path.endsWith("/chat/question")) writes++;
+    return idleChat() as any;
+  });
+  const latest = pendingAsyncQuestion([user,question])!;
+  for(const status of ["unknown","stopping","failed","interrupted","canceled","stopped","running"]){
+    c["apply"]({...idleChat(),id:"run",turn_id:status==="running"?"other":"turn",status,busy:status==="running"||status==="stopping",entries:[user,question]});
+    assert.equal(c.question(),undefined,status);
+    await c.answer(latest,"decline",{});
+  }
+  assert.equal(writes,0);
+  c["apply"]({...idleChat(),id:"run",turn_id:"turn",status:"completed",entries:[user,question]});
+  assert.equal(c.question()?.id,latest.id);
 });
 
 test("opening scans older history pages for async questions until the last user input",async()=>{

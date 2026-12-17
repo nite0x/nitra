@@ -298,6 +298,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
   page.on('requestfailed', request => {
     if (relevantCreationRequest(request)) creationTraffic.push({path:new URL(request.url()).pathname, failure:request.failure()});
   });
+  await expect(draft.locator('.aui-composer-send')).toBeEnabled();
   const isolatedSend = page.waitForResponse(response => response.url().endsWith('/api/sessions/new'));
   await editor.press('Enter');
   const isolated = await isolatedSend.catch(async error => {
@@ -316,6 +317,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
   await expect(worktree).not.toBeChecked();
   const message = 'Use the selected directory directly';
   await editor.fill(message);
+  await expect(draft.locator('.aui-composer-send')).toBeEnabled();
   const sharedSend = page.waitForResponse(response => response.url().endsWith('/api/sessions/new'));
   await editor.press('Enter');
   const response = await sharedSend;
@@ -498,8 +500,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await context.setOffline(false);
   await recoveredSave;
   await expect(split.locator('textarea.aui-composer-input')).toHaveValue('Draft kept while offline');
-  await expect((await pane(first)).getByRole('alert').filter({hasText:/状态读取失败|Failed to fetch/})).toHaveCount(0);
-  await expect(split.getByRole('alert').filter({hasText:/状态读取失败|Failed to fetch/})).toHaveCount(0);
+  await expect((await pane(first)).getByRole('alert').filter({hasText:/连接中断|状态读取失败|Failed to fetch/})).toHaveCount(0);
+  await expect(split.getByRole('alert').filter({hasText:/连接中断|状态读取失败|Failed to fetch/})).toHaveCount(0);
   // Approval ownership stays with the original conversation while panes switch.
   await app.request(`/api/sessions/${second}/chat`, 'POST', {text:'[request-directory]',request_id:'browser-approval'});
   await page.locator('.window-functions').click();
@@ -571,8 +573,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
       assert.equal(toolbar.y,card.y+1);
       assert.equal(canvas.x,card.width);
     }
-    await page.locator('.window-functions').click();
-    await page.locator('.window-functions-menu [data-view="projects"]').click();
+    if (sidebarMode === 'compact') await page.locator('.rail-destinations [data-view="projects"]').click();
+    else {
+      await page.locator('.window-functions').click();
+      await page.locator('.window-functions-menu [data-view="projects"]').click();
+    }
     const projectPage = page.locator('#workspaceMainView');
     await projectPage.getByRole('button', {name:'添加项目',exact:true}).click();
     const dialog = projectPage.locator('#projectDialog');
@@ -636,7 +641,13 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} Bot uses share
   const editor = bot.locator('.aui-composer-input');
   await expect(editor).toBeVisible();
   await bot.locator('.conversation-surface-header').getByText('新话题').click();
-  await expect(bot.locator('.nitra-assistant-divider').last()).toBeVisible();
+  await expect(bot.locator('.nitra-assistant-divider')).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await bot.getByRole('button',{name:'项目进度'}).click();
+  await expect(editor).not.toHaveValue('');
+  const draft = await editor.inputValue();
+  await bot.getByRole('button',{name:'记录偏好'}).click();
+  await expect(editor).toHaveValue(draft);
   await page.route('**/api/assistant/messages', route => route.fulfill({status:409,json:{error:'Bot unavailable'}}));
   await editor.fill('Test draft');
   await editor.press('Shift+Enter');
@@ -662,4 +673,43 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} Bot uses share
   await row(app.sessions[0].id).click();
   await expect(page.locator('.workspace-page:visible .aui-composer-input')).toBeVisible();
   assert.deepEqual(errors, []);
+});
+
+test('Bot commits one topic on retry and keeps the composer while inspecting personal memory', {timeout:60000}, async t => {
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(() => app.close());
+  const browser = await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1440,height:1000},locale:'zh-CN'});
+  await page.goto(app.url);
+  await page.locator('.window-nav-item[data-view=assistant]').click();
+  const bot = page.locator('.nitra-assistant-shell');
+  const composer = bot.locator('.aui-composer-input');
+  const provider = bot.locator('[data-agent-picker]');
+  await provider.click();
+  await page.keyboard.press('c');
+  await page.keyboard.press('u');
+  await page.keyboard.press('Enter');
+  await expect(provider).toHaveValue('cursor');
+  await composer.fill('Review progress');
+  await composer.press('Enter');
+  await expect(bot.getByText('Cursor fixture completed the request.')).toBeVisible();
+  await composer.fill('Review tests');
+  await bot.locator('.nitra-assistant-controls button[aria-pressed]').click();
+  await expect(bot.locator('.nitra-assistant-drawer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(composer).toHaveValue('Review tests');
+  const topic = bot.getByRole('button',{name:'新话题',exact:true});
+  await topic.click();
+  await topic.click();
+  await expect(bot.locator('.topic-pending')).toHaveCount(1);
+  await page.route('**/api/assistant/messages',r=>r.fulfill({status:409,json:{error:'busy'}}),{times:1});
+  await composer.press('Enter');
+  await expect(bot.getByRole('alert')).toContainText('busy');
+  await expect(composer).toHaveValue('Review tests');
+  await expect(bot.locator('.topic-pending')).toBeVisible();
+  await composer.press('Enter');
+  await expect(bot.locator('.nitra-assistant-divider')).toHaveCount(1);
+  await expect(bot.locator('.topic-pending')).toHaveCount(0);
+  assert.equal((await app.request('/api/assistant/state')).items.filter(item=>item.kind==='topic_divider').length,1);
 });

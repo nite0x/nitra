@@ -1,5 +1,6 @@
 import { ArrowUpRight, MessageSquare, Server, Square } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { redactExecution } from "@/entities/conversations/execution"
 import { sessionTime } from "@/entities/conversations/presentation"
 import { uiText as t } from "@/shared/i18n"
 import { PendingButton } from "@/shared/ui/actions/button"
@@ -8,24 +9,24 @@ import { ResourceListItem } from "@/shared/ui/layout/workspace"
 import { Button } from "@/shared/ui/primitives/button"
 import { Mark, request, type Controls } from "./common"
 import { historyRows } from "./detail-model"
-import { service, keyOf, envKey, envName, phaseName, projectName, type Run } from "./model"
+import { destination, localPorts, service, serviceRows, keyOf, envKey, envName, phaseName, projectName, type Run } from "./model"
 
 type Resources = { rows: Run[]; controls: Controls }
 
 export function History({ rows, controls }: Resources) {
   const [search, setSearch] = useState("")
-  const visible = historyRows(rows, search)
+  const visible = historyRows([...rows.filter(row => !service(row)), ...serviceRows(rows)], search)
   return (
     <section className="rc-history">
       <SearchField label={t("搜索历史")} placeholder={t("搜索任务、项目或分支")} value={search} onChange={setSearch} />
       {!visible.length && <p className="rc-empty">{search ? t("没有匹配的历史任务") : t("暂无运行历史")}</p>}
       {visible.map(row => (
         <div key={keyOf(row)}>
-          <ResourceListItem title={row.title} selected={false} icon={<Mark row={row} />}
-            description={[projectName(row), row.branch, envName(row), phaseName(row),
+          <ResourceListItem title={redactExecution(row.title)} selected={false} icon={<Mark row={row} />}
+            description={[projectName(row), redactExecution(row.branch || ""), envName(row), phaseName(row),
               row.ended && sessionTime(row.ended)].filter(Boolean).join(" · ")}
-            onSelect={() => controls.select(row, "overview")} />
-          {row.session && <Button type="button" size="xs" variant="ghost" onClick={() => controls.conversation(row)}>
+            onSelect={() => controls.select(row, row.kind === "agent" && row.session ? "conversation" : row.has_log ? "log" : "overview")} />
+          {row.session && (!row.read_only || row.historical) && !service(row) && <Button type="button" size="xs" variant="ghost" onClick={() => controls.conversation(row)}>
             <MessageSquare />{t("继续对话")}
           </Button>}
         </div>
@@ -35,18 +36,33 @@ export function History({ rows, controls }: Resources) {
 }
 
 export function Services({ rows, controls }: Resources) {
-  const services = rows.filter(row => !row.historical && service(row))
+  const services = serviceRows(rows)
   if (!services.length) return <p className="rc-empty">{t("暂无后台服务")}</p>
-  return services.map(row => (
-    <section key={keyOf(row)} className="rc-service">
-      <h3><Server aria-hidden="true" />{row.title}<small>{phaseName(row)}</small></h3>
-      <p>{[envName(row), projectName(row), row.branch, row.pid && `PID ${row.pid}`].filter(Boolean).join(" · ")}</p>
-      <div className="ui-resource-actions">
+  const sections = [
+    ["services", t("运行中")],
+    ["serviceHistory", t("服务历史")],
+    ["terminalHistory", t("终端历史")],
+  ] as const
+  return sections.map(([key,title]) => {
+    const items = services.filter(row => destination(row) === key)
+    return items.length ? <section key={key} aria-label={title}>
+      <h3 className="rc-service-group">{title} <small>{items.length}</small></h3>
+      {items.map(row => <Service key={keyOf(row)} row={row} controls={controls} />)}
+    </section> : null
+  })
+}
+
+function Service({row, controls}: {row: Run; controls: Controls}) {
+  return (
+    <section className="rc-service">
+      <h3><Server aria-hidden="true" />{redactExecution(row.title)}<small>{phaseName(row)}</small></h3>
+      <p>{[envName(row), projectName(row), redactExecution(row.branch || ""), row.pid && `PID ${row.pid}`].filter(Boolean).join(" · ")}</p>
+      {localPorts(row).length > 0 && <div className="ui-resource-actions">
         <Ports row={row} controls={controls} />
-      </div>
+      </div>}
       <div className="ui-resource-actions">
-        <Button type="button" variant="outline" size="xs" onClick={() => controls.select(row)}>
-          {t("查看来源任务")} <ArrowUpRight />
+        <Button type="button" variant="outline" size="xs" onClick={() => controls.select(row, row.has_log ? "log" : "overview")}>
+          {row.has_log ? t("查看日志") : t("查看来源任务")} <ArrowUpRight />
         </Button>
         {row.session && <Button type="button" size="xs" variant="ghost" onClick={() => controls.conversation(row)}>
           <MessageSquare />{t("原对话")}
@@ -54,12 +70,12 @@ export function Services({ rows, controls }: Resources) {
       </div>
       <ServiceControls row={row} controls={controls} />
     </section>
-  ))
+  )
 }
 
 export function Ports({ row, controls }: { row: Run; controls: Controls }) {
-  if (envKey(row) !== "local" || row.historical) return null
-  return row.ports?.filter(port => Number.isInteger(port) && port > 0 && port <= 65535).map(port => (
+  if (!service(row)) return null
+  return localPorts(row).map(port => (
     <Button type="button" key={port} variant="secondary" size="xs"
       onClick={() => controls.preview(row, port)}>
       localhost:{port} <ArrowUpRight />
@@ -100,7 +116,7 @@ export function ServiceControls({ row, controls, close }: { row: Run; controls: 
       if (!terminal) close?.()
     } catch (e) {
       if (!controller.signal.aborted) {
-        setError(String(e))
+        setError(redactExecution(String(e)))
         setStatus("idle")
       }
     } finally {

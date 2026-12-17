@@ -19,8 +19,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (['left','right','top','bottom'].includes(saved?.side) && saved.ratio >= 0.1 && saved.ratio <= 0.9 && Number.isFinite(saved.ratio)) monitor = saved;
   } catch {}
   function saveMonitor(next) {
-    monitor = next;
-    try { localStorage.setItem(runsKey, JSON.stringify(next)); } catch {}
+    monitor = next && {side:next.side, ratio:next.ratio};
+    try { localStorage.setItem(runsKey, JSON.stringify(monitor)); } catch {}
   }
   function withMonitor(layout, dock = monitor) {
     if (!dock) return layout;
@@ -833,7 +833,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       forward: () => travel(1),
       navigate: view => openPage({route:'/' + view, environment:view === 'assistant' ? 'local' : page?.snapshot.environment || 'local'}, true),
       runTarget: activeView === 'runs' ? mainView.querySelector('#runsPage') : conversationsPresented ? paneChrome.querySelector('[data-run-target]') : null,
-      openRunResource: snapshot => openPage(snapshot, snapshot.route === '/runs'),
+      openRunResource,
       activeTaskCount,
       assistantUnreadCount,
       canCreateConversation: ready && !!navigator?.canCreateConversation,
@@ -1777,6 +1777,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       read: window.WorkHubApp.read,
       paneId: page.id,
       snapshot: page.snapshot,
+      runFocus: page.runFocus,
       active,
       layout: {
         split,
@@ -1818,6 +1819,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       onPaneCommand: command => {
         if (!conversationsVisible) return;
         switch (command) {
+          case 'runs': openPage({route:'/runs', environment:'local'}, true); break;
           case 'close': closePaneById(page.id); break;
           case 'zoom': toggleMaximizePane(page.id); break;
           case 'split-right': splitPaneInDirection(page.id, 'right'); break;
@@ -1951,7 +1953,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       },
     });
     navigation.handle = handle || null;
-    const rememberScroll = event => { if (event.target.id === 'sessionBrowserList' && !wrapper.hidden && (sidebarExpanded() || wrapper.closest('.sidebar-conversation-popover'))) navigation.scrollTop = event.target.scrollTop; };
+    const rememberScroll = event => { if (event.target.id === 'sessionBrowserList' && !wrapper.hidden && !wrapper.closest('.rail-popover') && (sidebarExpanded() || wrapper.closest('.sidebar-conversation-popover'))) navigation.scrollTop = event.target.scrollTop; };
     wrapper.addEventListener('scroll',rememberScroll,true);
     let startedCompact, initialWidth;
     const saveWidth = width => {
@@ -2157,6 +2159,60 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     update();
   }
 
+  function focusRun(snapshot, focus) {
+    const page = panePages.get(findExistingPaneInActiveLayout(identity(snapshot)));
+    if (!page || identity(page.snapshot) !== normalizeSessionIdentity(focus.session, focus.environment)) return;
+    page.runFocus = focus;
+    renderLayout();
+  }
+
+  function openRunResource(snapshot, focus) {
+    if (!focus || !isConversation(snapshot) || identity(snapshot) !== normalizeSessionIdentity(focus.session, focus.environment)) {
+      openPage(snapshot, snapshot.route === '/runs');
+      return;
+    }
+    // Opening a card uses the same group and retained pane lookup as the
+    // navigator. Keep manual docking preferences separate from a temporary
+    // side-by-side view opened by a card click.
+    const layout = store.getLayout();
+    if (!focus.preview && !monitor && layoutEngine.countPanes(layout.root) < SIDEBAR_PARALLEL_LIMIT) {
+      const opposite = {left:'right', right:'left', top:'bottom', bottom:'top'};
+      const candidate = {side:opposite[focus.edge] || 'left', ratio:0.5, temporary:true};
+      const viewport = layoutViewport();
+      if (viewport.width > 760 && layoutEngine.layoutFitsViewport(withMonitor(layout, candidate).root, viewport, constraints)) {
+        monitor = candidate;
+      }
+    }
+    const haveReader = conversationsPresented && isConversation(currentPage()?.snapshot || {});
+    const known = findExistingPaneInActiveLayout(identity(snapshot)) || store.findGroupForConversation(identity(snapshot));
+    const split = !focus.preview && haveReader && !known && canSplitActive() && !monitor?.temporary;
+    openPaneContent(snapshot, split ? 'split' : 'current');
+    focusRun(snapshot, focus);
+  }
+
+  document.addEventListener('nitra:run-drag', event => {
+    const {type,row,clientX,clientY} = event.detail || {};
+    if (type === 'cancel') {
+      if (externalDrag?.runFocus) cancelPaneDrag();
+      return;
+    }
+    if ((!monitor && !event.detail?.preview) || !conversationsPresented || row?.kind !== 'agent' || !row.session ||
+        !Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
+    const snapshot = {route:'/sessions', environment:row.environment, title:row.session_name || row.title,
+      conversation:{selected:row.session, pane:'detail', scope:{kind:'all'}}};
+    if (type === 'move') {
+      if (!externalDrag) {
+        startExternalConversationDrag(snapshot, clientX, clientY);
+        if (externalDrag) externalDrag.runFocus = {session:row.session, environment:row.environment, run:row.id,
+          turn:row.turn_id, request:row.request_id, intent:row.ended && !row.request_id ? 'result' : 'active'};
+      } else if (externalDrag.runFocus) updateExternalConversationDrag(clientX, clientY);
+    } else if (type === 'drop' && externalDrag?.runFocus) {
+      const focus = externalDrag.runFocus;
+      endExternalConversationDrag(clientX, clientY);
+      focusRun(snapshot, focus);
+    }
+  });
+
   function openPage(snapshot, fullPage = false) {
     const clean = normalize(snapshot);
     if (!fullPage && rightPanelEngine.fromSnapshot(clean)) {
@@ -2190,6 +2246,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       }
     } else if (isDirectMainRoute(clean.route)) {
       cancelPaneDrag();
+      if (monitor?.temporary) {
+        monitor = null;
+        monitorZoom = null;
+        narrowRuns = false;
+      }
       conversationsVisible = false;
       directMain.active = true;
       directMain.snapshot = {...clean, title: typeof snapshot?.title === 'string' && snapshot.title ? clean.title : defaultDirectTitle(clean.route)};
@@ -2232,6 +2293,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         panePages.set(paneId, page);
         dispose(old);
       } else {
+        if (identity(old.snapshot) !== identity(clean)) delete old.runFocus;
         old.snapshot = clean;
         old.element.title = clean.title;
       }

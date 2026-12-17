@@ -985,6 +985,11 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 			Status: "inProgress",
 		}
 	}
+	// ACP has no call revision. A replay cannot reopen a finished
+	// operation or replace a denied/failed edit with a later success.
+	if terminalStep(entry.Status) {
+		return
+	}
 	if u.Status != "" {
 		entry.Status = mapACPStatus(u.Status)
 	}
@@ -1060,6 +1065,12 @@ func (r *acpUpdateReducer) applyToolCall(u acp.SessionUpdate) {
 		entry.Kind = "command"
 		if cwd := acpToolString(u.RawInput, "cwd", "workdir", "working_directory", "Cwd"); cwd != "" {
 			entry.Cwd = cwd
+		}
+		var args struct {
+			Argv []string `json:"argv"`
+		}
+		if json.Unmarshal(u.RawInput, &args) == nil && len(args.Argv) > 0 {
+			entry.argv = args.Argv
 		}
 		if cmd := extractACPCommand(u.RawInput); cmd != "" {
 			entry.Command = cmd

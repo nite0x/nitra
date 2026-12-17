@@ -1,3 +1,4 @@
+import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {useCallback, useEffect, useMemo, useRef, useState, createContext, useContext, useId} from "react"
 import {ExportedMessageRepository, MessageNotSentError, useAuiState, useExternalStoreRuntime, type ThreadMessage} from "@assistant-ui/react"
 import {ConversationHeader} from "@/shared/ui/conversation-surface"
@@ -9,7 +10,7 @@ import {
   CheckCircle2,
   LoaderCircle,
   MessageSquarePlus,
-  Sparkles,
+  Search, Activity,
   Wrench,
 } from "lucide-react"
 import {uiText} from "@/shared/i18n"
@@ -21,7 +22,7 @@ import {
   fetchProviderModels,
   markAssistantRead,
   sendAssistantMessage,
-  startAssistantNewTopic,
+
   stopAssistantRun,
   subscribeAssistantStream,
   updateAssistantProfile,
@@ -45,10 +46,10 @@ const PROVIDERS: {value: AssistantProvider; label: string}[] = [
 ]
 
 const STARTERS = [
-  "盘点一下所有已注册项目，看看哪些 worktree 有未提交改动",
-  "看看现在有哪些运行中、待审批或失败的对话和任务",
-  "记住我的日常开发偏好：功能分支用 feat/ 前缀，提交前先跑单测",
-]
+  ["项目进度","帮我汇总最近的项目进度",Activity],
+  ["检索历史对话","帮我检索历史对话：",Search],
+  ["记录偏好","请记住我的偏好：",Brain],
+] as const
 
 function parseNitraLink(href: string) {
   if (!href.startsWith("#/")) return null
@@ -139,7 +140,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       setProfile(data.profile)
       prevBusyRef.current = !!data.live?.busy
       setLive(data.live)
-      setItems(data.items || [])
+      const recent = data.items || []
+      setItems(previous => recent.length ? [...previous.filter(item => item.id < recent[0].id), ...recent] : [])
       setHasMore(!!data.has_more)
       setError("")
       context.onUnreadChange?.(data.profile.unread_count || 0)
@@ -200,6 +202,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   const currentProvider = profile?.provider || "codex"
   useEffect(() => {
     let cancelled = false
+    setModels([])
     void fetchProviderModels(csrfToken, currentProvider).then(list => {
       if (!cancelled) setModels(list)
     })
@@ -241,30 +244,46 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     }
   }
 
-  const handleNewTopic = async () => {
-    setError("")
-    try {
-      const res = await startAssistantNewTopic(csrfToken)
-      setItems(prev => [...prev, res.item])
-      requestAnimationFrame(() => {
-        const viewport = panel.current?.querySelector('[data-slot="aui_thread-viewport"]')
-        if (viewport) viewport.scrollTop = viewport.scrollHeight
-      })
-    } catch (err) {
-      setError((err as Error).message)
+  const [pendingTopic,setPendingTopic]=useState(false)
+  const visibleItems=useMemo(()=>{
+    const list:TimelineItem[]=[]
+    let divider:TimelineItem|undefined
+    for(const item of items){
+      if(item.kind==="topic_divider"){divider=item;continue}
+      if(divider && list.length)list.push(divider)
+      divider=undefined
+      list.push(item)
     }
+    return list
+  },[items])
+  const focusEditor=()=>panel.current?.querySelector("textarea")?.focus({preventScroll:true})
+  const handleNewTopic=()=>{
+    if(visibleItems.length)setPendingTopic(true)
+    focusEditor()
   }
+  const updateMemoryCount = useCallback((count:number)=>{
+    setProfile(prev=>prev && prev.memory_count!==count ? {...prev,memory_count:count}:prev)
+  },[])
+  const memoryButton=useRef<HTMLButtonElement>(null)
+  const closeMemory=useCallback(()=>{setMemoryOpen(false);memoryButton.current?.focus({preventScroll:true})},[])
+  useEffect(()=>{
+    if(!memoryOpen || !active)return
+    const handleEscape=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!event.defaultPrevented)closeMemory()}
+    window.addEventListener("keydown",handleEscape)
+    return ()=>window.removeEventListener("keydown",handleEscape)
+  },[memoryOpen,closeMemory,active])
 
   const handleSend = async (text: string) => {
     if (!text.trim() || submitting || live?.busy) throw new MessageNotSentError()
     setSubmitting(true)
     setError("")
     try {
-      const res = await sendAssistantMessage(csrfToken, text)
+      const res = await sendAssistantMessage(csrfToken, text,pendingTopic)
+      setPendingTopic(false)
       setItems(prev => [...prev, res.user_item, res.reply_item])
       setLive(res.live)
       prevBusyRef.current = res.live.busy
-      if (!res.live.busy) void loadState()
+      if (pendingTopic || !res.live.busy) void loadState()
     } catch (err) {
       const reason = (err as Error).message || uiText("发送失败")
       setError(reason)
@@ -304,7 +323,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   )
 
   const busy = !!live?.busy
-  const messageRepository = useMemo(() => ExportedMessageRepository.fromArray(items.map(item => {
+  const messageRepository = useMemo(() => ExportedMessageRepository.fromArray(visibleItems.map(item => {
     const streaming = live?.busy && live.active_item_id === item.id
     return {
       id: String(item.id),
@@ -314,7 +333,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       metadata: {custom: {item}},
       ...(streaming ? {status: {type: "running" as const}} : {}),
     }
-  })), [items, live])
+  })), [visibleItems, live])
   const runtime = useExternalStoreRuntime<ThreadMessage>({
     adapters: {dictation: voice.adapter},
     messageRepository,
@@ -346,8 +365,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={busy || submitting}
-                  onClick={() => void handleNewTopic()}
+                  disabled={loading || busy || submitting}
+                  onClick={handleNewTopic}
                   title={uiText("开启新话题分段（保留个人记忆）")}
                 >
                   <MessageSquarePlus size={14} aria-hidden="true" />
@@ -356,6 +375,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
 
                 <Button
                   type="button"
+                  ref={memoryButton}
                   variant={memoryOpen ? "secondary" : "ghost"}
                   size="sm"
                   onClick={() => setMemoryOpen(v => !v)}
@@ -382,13 +402,14 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
             }}
             thread={{
               autoFocus: active,
-              dockComposer: true,
+              dockComposer: loading || !!visibleItems.length,
+              composerStatus:pendingTopic && <div className="topic-pending">{uiText("下一条消息将开启新话题")} <Button size="sm" variant="ghost" disabled={submitting} onClick={()=>{setPendingTopic(false);focusEditor()}}>{uiText("取消")}</Button></div>,
               components: {AssistantMessage: BotMessage, Text: BotText},
               composerLeadingControls: <>
                 <div className="nitra-assistant-select-wrap">
-                  <NativeSelect
-                    value={currentProvider}
-                    disabled={busy}
+                  <span hidden>{PROVIDERS.map(p=><span key={p.value} data-icon-for={p.value}><AgentIcon agent={p.value} decorative/></span>)}</span><AgentIcon agent={currentProvider} decorative/><NativeSelect
+                    data-agent-picker="" value={currentProvider}
+                    disabled={busy || submitting || loading}
                     onChange={event => void handleProviderChange(event.target.value as AssistantProvider)}
                     aria-label={uiText("Bot 引擎")}
                   >
@@ -403,7 +424,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                 <div className="nitra-assistant-select-wrap">
                   <NativeSelect
                     value={profile?.model || ""}
-                    disabled={busy}
+                    disabled={busy || submitting || loading}
                     onChange={event => void handleModelChange(event.target.value)}
                     aria-label={uiText("模型")}
                   >
@@ -417,30 +438,17 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                 </div>
               </>,
               emptyState: (
-                <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Bot")}>
-                  <div className="nitra-assistant-welcome-mark">
-                    <img src="/nitra.svg" alt="" width={36} height={36} />
-                  </div>
-                  <h2>{uiText("你的常驻个人开发助理")}</h2>
-                  <p>
-                    {uiText(
-                      "跨越所有项目、Worktree、对话与任务。你可以随时切换底层引擎，聊到的偏好和目标会自动沉淀到个人记忆中。",
-                    )}
-                  </p>
+                loading ? <span aria-busy="true" /> : <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Bot")}>
                   <div className="nitra-assistant-starters">
-                    {STARTERS.map(prompt => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        className="nitra-assistant-starter-chip"
-                        disabled={busy || submitting}
-                        onClick={() => void handleSend(prompt).catch(() => {})}
-                      >
-                        <Sparkles size={13} aria-hidden="true" />
-                        <span>{uiText(prompt)}</span>
-                      </button>
-                    ))}
+                    {STARTERS.map(([label,prompt,Icon])=><button key={label} type="button" disabled={busy||submitting}
+                      onClick={()=>{
+                        const composer=runtime.thread.composer
+                        if(!composer.getState().text)composer.setText(uiText(prompt))
+                        focusEditor()
+                      }}><Icon size={14}/>{uiText(label)}</button>)}
                   </div>
+                  <div className="nitra-assistant-welcome-mark"><img src="/nitra.svg" alt="" width={24} height={24}/>Nitra Bot</div>
+                  <h2>{uiText("今天想了解什么？")}</h2>
                 </section>
               ),
             }}
@@ -452,8 +460,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
         open={memoryOpen}
         csrfToken={csrfToken}
         refreshTick={memoryRefreshTick}
-        onClose={() => setMemoryOpen(false)}
-        onChanged={count => setProfile(prev => (prev ? {...prev, memory_count: count} : prev))}
+        onClose={closeMemory}
+        onChanged={updateMemoryCount}
       />
     </div>
   )
@@ -484,6 +492,7 @@ function BotMessage() {
   const bot = useContext(BotContext)
   const item = useAuiState(state => state.message.metadata.custom.item as TimelineItem)
   if (!bot) return null
+  if (!item) return <AssistantMessage />
   const {live, currentProvider, openMemory} = bot
   const busy = !!live?.busy
   if (item.kind === "topic_divider") {

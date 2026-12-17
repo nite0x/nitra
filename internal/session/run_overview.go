@@ -2,7 +2,6 @@ package session
 
 import (
 	"context"
-	"sort"
 	"strings"
 	"time"
 
@@ -10,14 +9,18 @@ import (
 )
 
 type RunChild struct {
-	StepID string `json:"step_id,omitempty"`
-	ID     string `json:"id"`
-	Path   string `json:"path,omitempty"`
-	Model  string `json:"model,omitempty"`
-	Status string `json:"status"`
+	Duration int64  `json:"duration,omitempty"`
+	StepID   string `json:"step_id,omitempty"`
+	ID       string `json:"id"`
+	Path     string `json:"path,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Status   string `json:"status"`
 }
 
 func (run *ChatRun) observeChildren(item codexHistoryItem) {
+	if item.SenderID != "" && item.SenderID != run.session {
+		return
+	}
 	if run.children == nil {
 		run.children = make(map[string]RunChild)
 	}
@@ -25,22 +28,35 @@ func (run *ChatRun) observeChildren(item codexHistoryItem) {
 		if id == "" || id == run.session {
 			return
 		}
-		child := run.children[id]
+		child, known := run.children[id]
+		if !known {
+			// Activity notifications include peers and ancestors. They can
+			// update a known child but cannot establish parentage alone.
+			if item.Type == "subAgentActivity" && (item.ParentID == "" || item.ParentID != run.session) {
+				return
+			}
+			if item.Type == "collabAgentToolCall" && item.Tool != "" && item.Tool != "spawnAgent" && item.Tool != "spawn_agent" {
+				return
+			}
+		}
 		child.ID = id
-		if item.Type == "collabAgentToolCall" && item.ID != "" {
+		if item.Type == "collabAgentToolCall" && item.ID != "" && child.StepID == "" {
 			child.StepID = run.state.TurnID + "|" + item.ID
 		}
-		if status != "" {
+		if status != "" && (!terminalStep(child.Status) || terminalStep(status)) {
 			child.Status = status
 		}
 		if child.Status == "" {
 			child.Status = "unknown"
 		}
 		if item.AgentPath != "" {
-			child.Path = item.AgentPath
+			child.Path = redactExecutionText(item.AgentPath)
+		}
+		if item.DurationMs != nil && *item.DurationMs > 0 && item.Type == "subAgentActivity" {
+			child.Duration = *item.DurationMs
 		}
 		if item.AgentModel != "" {
-			child.Model = item.AgentModel
+			child.Model = redactExecutionText(item.AgentModel)
 		}
 		run.children[id] = child
 	}
@@ -61,6 +77,7 @@ func (run *ChatRun) observeChildren(item codexHistoryItem) {
 }
 
 type RunStep struct {
+	ActionCount   int    `json:"action_count,omitempty"`
 	Action        string `json:"action,omitempty"`
 	StartedAtMs   *int64 `json:"started_at_ms,omitempty"`
 	CompletedAtMs *int64 `json:"completed_at_ms,omitempty"`
@@ -72,46 +89,54 @@ type RunStep struct {
 }
 
 type RunOverview struct {
-	BackgroundID     string `json:"background_id,omitempty"`
-	admitted         int64
-	cardText         string
-	HasLog           bool                `json:"has_log,omitempty"`
-	Revision         uint64              `json:"revision,omitempty"`
-	TurnID           string              `json:"turn_id,omitempty"`
-	Project          string              `json:"project,omitempty"`
-	ProjectID        string              `json:"project_id,omitempty"`
-	Branch           string              `json:"branch,omitempty"`
-	CloudEnvironment string              `json:"cloud_environment,omitempty"`
-	Ended            int64               `json:"ended,omitempty"`
-	Updated          int64               `json:"updated,omitempty"`
-	WaitingSince     int64               `json:"waiting_since,omitempty"`
-	RequestKind      string              `json:"request_kind,omitempty"`
-	RequestID        string              `json:"request_id,omitempty"`
-	Review           string              `json:"review,omitempty"`
-	CanStop          bool                `json:"can_stop,omitempty"`
-	CanRetry         bool                `json:"can_retry,omitempty"`
-	ReadOnly         bool                `json:"read_only,omitempty"`
-	Historical       bool                `json:"historical,omitempty"`
-	Error            string              `json:"error,omitempty"`
-	Summary          string              `json:"summary,omitempty"`
-	Plan             string              `json:"plan,omitempty"`
-	Entries          []HistoryEntry      `json:"entries,omitempty"`
-	Approvals        []ChatApproval      `json:"approvals,omitempty"`
-	ID               string              `json:"id"`
-	Session          string              `json:"session"`
-	Cwd              string              `json:"cwd"`
-	Provider         string              `json:"provider"`
-	Title            string              `json:"title"`
-	Status           string              `json:"status"`
-	Started          int64               `json:"started"`
-	Pulse            []int64             `json:"pulse,omitempty"`
-	Attention        []string            `json:"attention,omitempty"`
-	Steps            []RunStep           `json:"steps,omitempty"`
-	Children         []RunChild          `json:"children,omitempty"`
-	Files            []HistoryFileChange `json:"files,omitempty"`
-	Commands         int                 `json:"commands"`
-	Failures         int                 `json:"failures"`
-	Output           string              `json:"output,omitempty"`
+	roots              []runRoot
+	StepCount          int    `json:"step_count,omitempty"`
+	WaitMs             int64  `json:"wait_ms,omitempty"`
+	DurationMs         int64  `json:"duration_ms,omitempty"`
+	Tokens             int64  `json:"tokens,omitempty"`
+	Superseded         bool   `json:"superseded,omitempty"`
+	ChangeScopeUnknown bool   `json:"change_scope_unknown,omitempty"`
+	ApprovalNote       string `json:"approval_note,omitempty"`
+	BackgroundID       string `json:"background_id,omitempty"`
+	admitted           int64
+	cardText           string
+	HasLog             bool                `json:"has_log,omitempty"`
+	Revision           uint64              `json:"revision,omitempty"`
+	TurnID             string              `json:"turn_id,omitempty"`
+	Project            string              `json:"project,omitempty"`
+	ProjectID          string              `json:"project_id,omitempty"`
+	Branch             string              `json:"branch,omitempty"`
+	CloudEnvironment   string              `json:"cloud_environment,omitempty"`
+	Ended              int64               `json:"ended,omitempty"`
+	Updated            int64               `json:"updated,omitempty"`
+	WaitingSince       int64               `json:"waiting_since,omitempty"`
+	RequestKind        string              `json:"request_kind,omitempty"`
+	RequestID          string              `json:"request_id,omitempty"`
+	Review             string              `json:"review,omitempty"`
+	CanStop            bool                `json:"can_stop,omitempty"`
+	CanRetry           bool                `json:"can_retry,omitempty"`
+	ReadOnly           bool                `json:"read_only,omitempty"`
+	Historical         bool                `json:"historical,omitempty"`
+	Error              string              `json:"error,omitempty"`
+	Summary            string              `json:"summary,omitempty"`
+	Plan               string              `json:"plan,omitempty"`
+	Entries            []HistoryEntry      `json:"entries,omitempty"`
+	Approvals          []ChatApproval      `json:"approvals,omitempty"`
+	ID                 string              `json:"id"`
+	Session            string              `json:"session"`
+	Cwd                string              `json:"cwd"`
+	Provider           string              `json:"provider"`
+	Title              string              `json:"title"`
+	Status             string              `json:"status"`
+	Started            int64               `json:"started"`
+	Pulse              []int64             `json:"pulse,omitempty"`
+	Attention          []string            `json:"attention,omitempty"`
+	Steps              []RunStep           `json:"steps,omitempty"`
+	Children           []RunChild          `json:"children,omitempty"`
+	Files              []HistoryFileChange `json:"files,omitempty"`
+	Commands           int                 `json:"commands"`
+	Failures           int                 `json:"failures"`
+	Output             string              `json:"output,omitempty"`
 }
 
 // Local in-memory view used by the original /api/runs client.
@@ -139,9 +164,21 @@ func (a *Service) runList() []*ChatRun {
 
 func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (RunOverview, error) {
 	r.mu.Lock()
+	// The final event wakes subscribers before the directory scan returns.
+	// Wait for net changes before offering review, including in a second tab.
+	if done := r.monitor.finalizing; done != nil && !r.state.Busy && r.state.Status == "completed" {
+		r.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return RunOverview{}, ctx.Err()
+		case <-done:
+		}
+		r.mu.Lock()
+	}
 	state := r.snapshotLocked()
 	row := RunOverview{
 		ID: state.ID, TurnID: state.TurnID, Revision: state.Revision,
+		DurationMs: r.monitor.durationMs, WaitMs: r.monitor.waitingMs, Tokens: r.monitor.tokens,
 		Session: r.session, Cwd: r.cwd, Provider: model.NormalizeProvider(r.provider),
 		Title: state.SessionName, Status: state.Status, Started: r.admittedAt,
 		Pulse: append([]int64(nil), r.activityTimes...), Updated: r.monitor.updated,
@@ -157,37 +194,36 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 	if row.Cwd == "" && state.Context != nil {
 		row.Cwd = state.Context.Cwd
 	}
-	for _, child := range r.children {
-		row.Children = append(row.Children, child)
-	}
+	row.roots = r.runRootsLocked(row.Cwd)
+	row.Children = state.turn.Children
 	row.ReadOnly = a.Execution != nil && a.Execution.ReadOnlySessions
 	row.CanRetry = !row.ReadOnly && !strings.HasPrefix(row.ID, "task-") && r.canRetryLocked()
 	row.CanStop = !row.ReadOnly && state.Busy && !r.stopRequested && !r.handoff && (row.Provider != model.ProviderCodexCloud || state.TurnID != "")
 	if state.Busy && !r.stopRequested {
 		for _, approval := range state.Approvals {
-			row.Attention = append(row.Attention, approval.Title)
+			row.Attention = append(row.Attention, redactExecutionText(approval.Title))
 			if row.RequestID != "" {
 				continue
 			}
 			row.RequestID = approval.ID
 			row.RequestKind = "approval"
+			row.ApprovalNote = approvalPurpose(publicApproval(approval))
 			if len(approval.Questions) > 0 || approval.method == "cursor/ask_question" || approval.method == "pi/input" || approval.method == "pi/editor" || approval.method == "pi/select" || (approval.Elicitation != nil && len(approval.Elicitation.Fields) > 0) {
 				row.RequestKind = "question"
 			}
 			row.WaitingSince = r.monitor.waiting[approval.ID]
 		}
 		if detail && len(state.Approvals) > 0 {
-			row.Approvals = state.Approvals[:1]
+			row.Approvals = []ChatApproval{publicApproval(state.Approvals[0])}
 		}
 	}
 	r.mu.Unlock()
-	sort.Slice(row.Children, func(i, j int) bool { return row.Children[i].ID < row.Children[j].ID })
 	if err := a.decorateAsyncQuestions(ctx, row.Session, state.Entries); err != nil {
 		return row, err
 	}
 	if detail {
-		row.Error = state.Error
-		row.Entries = runEntries(state.Entries)
+		row.Error = redactExecutionText(state.Error)
+		row.Entries = runEntries(state.Entries, state.turn)
 		for _, approval := range row.Approvals {
 			if approval.method == "cursor/create_plan" {
 				row.Plan = approval.Details
@@ -195,10 +231,11 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 		}
 	}
 	row.collectSteps(state.Entries, log, detail)
+	row.roots = nil
 	row.HasLog = row.Commands > 0
-	if row.Status != "stopping" && row.Status != "interrupted" && row.Status != "stopped" && row.Status != "canceled" && row.Status != "failed" {
+	if row.Status == "completed" || state.Busy && row.Status != "stopping" && !terminalStep(row.Status) {
 		if q := pendingQuestion(state.Entries); q != nil {
-			row.Attention = append(row.Attention, q.Questions[0].Header)
+			row.Attention = append(row.Attention, redactExecutionText(q.Questions[0].Header))
 			if row.RequestID == "" {
 				row.RequestKind = "question"
 				row.RequestID = q.ID
@@ -208,11 +245,16 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 			}
 		}
 	}
-	if !state.Busy && state.Status == "completed" && row.RequestID == "" && (len(row.Files) > 0 || lastResult(state.Entries) != "") {
-		row.Review = "pending"
-		row.cardText = cardExcerpt(lastResult(state.Entries))
+	if row.Status == "unknown" {
+		row.Error = "连接中断，状态待确认"
+	}
+	if !state.Busy && state.Status == "completed" {
+		if row.RequestID == "" && len(row.Files) > 0 {
+			row.Review = "pending"
+		}
+		row.cardText = cardExcerpt(redactExecutionText(lastResult(state.Entries)))
 	} else if row.Status == "failed" || row.Status == "errored" {
-		row.cardText = cardExcerpt(state.Error)
+		row.cardText = cardExcerpt(redactExecutionText(state.Error))
 	}
 	return row, nil
 }
@@ -220,13 +262,13 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 // Explicitly project the fields used by records, review and async answers.
 // Native entries may also contain private reasoning, tool arguments, media
 // and original user prompts. Never serialize the raw stream for Run center.
-func runEntries(entries []HistoryEntry) []HistoryEntry {
+func runEntries(entries []HistoryEntry, scope RunOverview) []HistoryEntry {
 	var out []HistoryEntry
-	for _, e := range entries {
-		part := HistoryEntry{ID: e.ID, TurnID: e.TurnID, Kind: e.Kind, Status: e.Status, StartedAtMs: e.StartedAtMs, CompletedAtMs: e.CompletedAtMs, DurationMs: e.DurationMs}
+	for _, e := range displayEntries(entries, scope) {
+		part := HistoryEntry{Step: e.Step, ID: e.ID, TurnID: e.TurnID, Kind: e.Kind, Status: e.Status, StartedAtMs: e.StartedAtMs, CompletedAtMs: e.CompletedAtMs, DurationMs: e.DurationMs}
 		switch e.Kind {
 		case "command":
-			part.Command, part.Output, part.Cwd, part.ExitCode = displayCommand(e.Command), e.Output, e.Cwd, e.ExitCode
+			part.Command, part.Output, part.Cwd, part.ExitCode = e.Command, e.Output, e.Cwd, e.ExitCode
 		case "activity":
 			part.Tool = e.Tool
 			if e.ActivityType == "plan" || e.Tool == "计划" {
@@ -277,69 +319,4 @@ func lastResult(entries []HistoryEntry) string {
 		}
 	}
 	return ""
-}
-
-func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
-	if detail {
-		row.Summary = lastResult(entries)
-	}
-	files := map[string]HistoryFileChange{}
-	for _, e := range entries {
-		step := RunStep{ID: e.TurnID + "|" + e.ID, Kind: e.Kind, Status: e.Status, Duration: e.DurationMs, StartedAtMs: e.StartedAtMs, CompletedAtMs: e.CompletedAtMs}
-		switch e.Kind {
-		case "command":
-			row.Commands++
-			if step.Status == "" && (e.ExitCode != nil || e.CompletedAtMs != nil) {
-				step.Status = "completed"
-			}
-			if e.ExitCode != nil && *e.ExitCode != 0 || e.Status == "failed" {
-				row.Failures++
-				step.Status = "failed"
-			}
-			step.Action, step.Label = runAction(e)
-			if log && e.Output != nil {
-				text := *e.Output
-				text = text[max(0, len(text)-(32<<10)):]
-				text = row.Output + "\n" + text
-				row.Output = text[max(0, len(text)-(32<<10)):]
-			}
-		case "tool":
-			step.Kind = "activity"
-			step.Action, step.Label = runAction(e)
-			if len(e.FileChanges) == 0 {
-				break
-			}
-			step.Kind = "change"
-			fallthrough
-		case "change":
-			step.Action, step.Label = changeAction(e)
-			for _, f := range e.FileChanges {
-				// Empty status is used by older completed history entries. A
-				// proposed patch can arrive before the user grants permission.
-				if (e.Status != "" && e.Status != "completed" && e.Status != "succeeded") || f.Path == "" {
-					continue
-				}
-				sum := files[f.Path]
-				sum.Path = f.Path
-				sum.Additions += f.Additions
-				sum.Deletions += f.Deletions
-				files[f.Path] = sum
-			}
-		case "activity":
-			step.Action, step.Label = runAction(e)
-			if detail && (e.ActivityType == "plan" || e.Tool == "计划") {
-				row.Plan = e.Text
-			}
-		default:
-			continue
-		}
-		row.Steps = append(row.Steps, step)
-	}
-	if len(row.Steps) > 100 {
-		row.Steps = row.Steps[len(row.Steps)-100:]
-	}
-	for _, file := range files {
-		row.Files = append(row.Files, file)
-	}
-	sort.Slice(row.Files, func(i, j int) bool { return row.Files[i].Path < row.Files[j].Path })
 }

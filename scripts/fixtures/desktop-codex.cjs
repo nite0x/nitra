@@ -1,6 +1,7 @@
 // Deterministic Codex boundary fixture. The desktop workflow uses real Git,
 // SQLite, HTTP and UI without touching the user's Codex data or making a model request.
 const fs = require('node:fs');
+const path = require('node:path');
 const readline = require('node:readline');
 
 let snapshotSequence = 0;
@@ -88,7 +89,9 @@ function protocol(fixtureFile) {
         result = {};
         break;
       case 'thread/turns/list': {
-        result = { data: data.turns?.[params.threadId] || [], nextCursor: null };
+        const turns = [...(data.turns?.[params.threadId] || [])];
+        if (params.sortDirection === 'desc') turns.reverse();
+        result = { data: turns, nextCursor: null };
         break;
       }
       case 'turn/start': {
@@ -100,16 +103,17 @@ function protocol(fixtureFile) {
         const title = titleRequest ? String(JSON.parse(text.split('\n').at(-1)).user).split(/\s+/).slice(0, 4).join(' ').slice(0, 28) : '';
         const statusReply = text.includes('[assistant-status]') && data.assistantLink;
         const reply = { id: id + '-reply', type: 'agentMessage', text: titleRequest ? JSON.stringify({ title })
-          : text.includes("[preview-report]") ? "[Report](./bin/qa/index.html)"
+          : text.includes("[preview-report]") ? `[Report](./bin/qa/index.html) · [Verification](<${path.join(path.dirname(fixtureFile),'verification.txt')}>)`
           : statusReply ? `[Open fixture worktree](${data.assistantLink})` : 'Reviewed the selected directory.' };
         result = { turn };
+        const recordedItems = [];
         const complete = () => {
           const user = { id: id + '-user', type: 'userMessage', content: params.input || [] };
           if (!titleRequest) {
             const snapshot = read();
             snapshot.turns ??= {};
             snapshot.turns[threadId] ??= [];
-            snapshot.turns[threadId].push({ ...turn, status: 'completed', items: [user, reply] });
+            snapshot.turns[threadId].push({ ...turn, status: 'completed', items: [user, ...recordedItems, reply] });
             writeSnapshot(fixtureFile, snapshot);
           }
           send({ method: 'item/completed', params: { threadId, turnId: id, item: reply } });
@@ -118,10 +122,30 @@ function protocol(fixtureFile) {
         setTimeout(() => {
           send({ method: 'turn/started', params: { threadId, turn } });
           if (!titleRequest && text.includes('[run-center]')) {
-            for (const item of [
+            // Only the isolated browser checkout can be edited by this fixture.
+            // A real write distinguishes a delivered result from a reverted one.
+            const checkout = path.join(path.dirname(fixtureFile), 'repository');
+            if (session()?.cwd === checkout) {
+              const file = path.join(checkout, 'README.md');
+              const previous = fs.readFileSync(file, 'utf8').trimEnd();
+              const next = 'new ' + id;
+              fs.writeFileSync(file, next + '\n');
+              recordedItems.push({id:'file', type:'fileChange', status:'completed', changes:[
+                {path:'README.md', diff:'@@ -1 +1 @@\n-' + previous + '\n+' + next},
+              ]});
+            }
+
+            if (text.includes('[run-blocks]')) recordedItems.unshift(
+              {id:'check',type:'commandExecution',command:'git diff --stat HEAD',status:'completed',exitCode:0,aggregatedOutput:text.includes('[long-output]')
+                ? ['Authorization: Bearer DEMO_SECRET', ...Array.from({length:34}, (_,n)=>'sample line '+(n+1))].join('\n')
+                : 'One changed file',durationMs:321},
+              {id:'interim',type:'agentMessage',text:'I found one changed file.'},
+            );
+            recordedItems.unshift(
+              { id: 'spawn', type: 'collabAgentToolCall', senderThreadId:threadId, receiverThreadIds:['child1'], tool:'spawnAgent', status:'completed' },
               { id: 'worker', type: 'subAgentActivity', kind: 'completed', agentThreadId: 'child1', agentPath: 'reviewer', model: 'fixture' },
-              { id: 'file', type: 'fileChange', status: 'completed', changes: [{ path: 'README.md', diff: '@@ -1 +1 @@\n-old\n+new' }] },
-            ]) send({ method: 'item/completed', params: { threadId, turnId: id, item } });
+            );
+            for (const item of recordedItems) send({ method: 'item/completed', params: { threadId, turnId: id, item } });
           }
           const background = text.match(/^\[background-pid:(\d+)\]$/);
           if (!titleRequest && background && params.additionalContext?.['nitra-background']?.value?.includes('NITRA_BACKGROUND_PID=$!')) {

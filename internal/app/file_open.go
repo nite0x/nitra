@@ -57,16 +57,21 @@ func (a *App) openWorkspaceFileHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		root = tree.Path
 	}
-	relative := input.File
-	if filepath.IsAbs(relative) {
-		var err error
-		relative, err = filepath.Rel(root, relative)
-		if err != nil {
-			httpx.WriteError(w, http.StatusUnprocessableEntity, "文件超出当前工作目录")
-			return
+	var target string
+	var err error
+	if input.Session != "" && filepath.IsAbs(input.File) {
+		target, err = execution.ResolvePreviewPath(input.File, nil)
+	} else {
+		relative := input.File
+		if filepath.IsAbs(relative) {
+			relative, err = filepath.Rel(root, relative)
+			if err != nil {
+				httpx.WriteError(w, http.StatusUnprocessableEntity, "文件超出当前工作目录")
+				return
+			}
 		}
+		target, err = execution.BrowserPath(root, filepath.ToSlash(relative))
 	}
-	target, err := execution.BrowserPath(root, filepath.ToSlash(relative))
 	if err != nil {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, err.Error())
 		return

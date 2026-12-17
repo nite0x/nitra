@@ -12,7 +12,7 @@ before(async () => {
     builder.onLoad({filter:/code-source\.tsx$/},args=>({
       loader:'tsx', contents:readFileSync(args.path,'utf8').replace('import(highlighterURL)', 'window.__testHighlighter || import(highlighterURL)')
     }));
-    builder.onLoad({filter:/frontend[\\/]features[\\/]conversations[\\/]ui[\\/]controls\.tsx$/},args=>{let contents=readFileSync(args.path,'utf8');for(const name of ['ChatStatusView','ChatControlsView']){const start=contents.indexOf('function '+name+'(');const brace=contents.indexOf(') {',start)+3;contents=contents.slice(0,brace)+' window.__widgetRenders ||= {}; window.__widgetRenders["'+name+'"] = (window.__widgetRenders["'+name+'"] || 0) + 1;'+contents.slice(brace);}return {loader:'tsx',contents};});builder.onLoad({filter:/frontend[\\/]features[\\/]conversations[\\/]ui[\\/]panel\.tsx$/},args=>({loader:'tsx',contents:readFileSync(args.path,'utf8').replace('export function ChatPanel({controller}: {controller: ChatController}) {','export function ChatPanel({controller}: {controller: ChatController}) { window.__panelRenders = (window.__panelRenders || 0) + 1;')}));builder.onLoad({filter:/\.css$/},()=>({contents:"",loader:"css"}));}}]});
+    builder.onLoad({filter:/frontend[\\/]features[\\/]conversations[\\/]ui[\\/]controls\.tsx$/},args=>{let contents=readFileSync(args.path,'utf8');for(const name of ['ChatStatusView','ChatControlsView']){const start=contents.indexOf('function '+name+'(');const brace=contents.indexOf(') {',start)+3;contents=contents.slice(0,brace)+' window.__widgetRenders ||= {}; window.__widgetRenders["'+name+'"] = (window.__widgetRenders["'+name+'"] || 0) + 1;'+contents.slice(brace);}return {loader:'tsx',contents};});builder.onLoad({filter:/frontend[\\/]features[\\/]conversations[\\/]ui[\\/]panel\.tsx$/},args=>({loader:'tsx',contents:readFileSync(args.path,'utf8').replace(/export function ChatPanel\([^\n]+\) \{/, '$& window.__panelRenders = (window.__panelRenders || 0) + 1;')}));builder.onLoad({filter:/\.css$/},()=>({contents:"",loader:"css"}));}}]});
   bundle = output.outputFiles.find(file=>file.path.endsWith(".js"))!.text + "\nwindow.ChatTest = ChatTest;";
 });
 
@@ -1259,11 +1259,52 @@ for (const busy of [true, false]) test(`async questions render and submit in the
     assert.equal(h.w.document.querySelector<HTMLTextAreaElement>('[name="text:0"]')!.value,'保留历史数据');
     h.w.document.querySelector<HTMLFormElement>('.chat-question-composer')!.requestSubmit();
     await until(()=>!h.w.document.querySelector('.chat-question-composer'));
-    assert.deepEqual(posts[0],{item_id:'async',turn_id:'turn',decision:'accept',answers:{'0':['保留兼容（推荐）\n\n保留历史数据']}});
+    assert.deepEqual(posts[0],{run_id:'run',item_id:'async',turn_id:'turn',decision:'accept',answers:{'0':['保留兼容（推荐）\n\n保留历史数据']}});
     assert.deepEqual(posts[0],posts[1]);assert(h.input());assert.deepEqual(h.errors,[]);
     h.bridge.close();await tick();h.bridge.open(h.options);
     await until(()=>h.input());assert.equal(h.w.document.querySelector('.chat-question-composer'),null);
   }finally{h.dispose();}
+});
+
+test("redacted questions cannot be approved by keyboard but can still be declined", async () => {
+  const h = mount(true);
+  h.setChat(waiting({...questionApproval([{id:"hidden",header:"请求",question:"[redacted]"}]),redacted:true}));
+  try {
+    await until(()=>h.w.document.querySelector(".chat-question-composer"));
+    const form = h.w.document.querySelector<HTMLFormElement>(".chat-question-composer")!;
+    assert.match(form.textContent!,/授权范围无法安全显示/);
+    assert(form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled);
+    questionType(h,"hidden","input");
+    await tick();
+    form.dispatchEvent(new h.w.KeyboardEvent("keydown",{bubbles:true,ctrlKey:true,key:"Enter"}));
+    form.requestSubmit();
+    await tick();
+    assert(!h.calls.some(c=>c.path.endsWith("/chat/approval")));
+    [...form.querySelectorAll("button")].find(b=>b.textContent==="跳过问询")!.click();
+    await until(()=>h.calls.some(c=>c.path.endsWith("/chat/approval")));
+    assert.deepEqual(h.calls.find(c=>c.path.endsWith("/chat/approval"))!.body,{run_id:"run",approval_id:"question",decision:"decline",answers:{}});
+  } finally {h.dispose();}
+});
+
+test("offline questions keep their draft but wait for an authoritative snapshot before enabling submission", async () => {
+  const h = mount(true);
+  h.setChat(waiting(questionApproval([{id:"scope",header:"请求",question:"范围"}])));
+  try {
+    await until(()=>h.w.document.querySelector(".chat-question-composer"));
+    const form = h.w.document.querySelector<HTMLFormElement>(".chat-question-composer")!;
+    questionType(h,"scope","selected");
+    await tick();
+    h.w.dispatchEvent(new h.w.Event("offline"));
+    await until(()=>form.querySelector("fieldset")?.disabled);
+    form.requestSubmit();
+    assert(!h.calls.some(c=>c.path.endsWith("/chat/approval")));
+    h.w.dispatchEvent(new h.w.Event("online"));
+    await until(()=>!form.querySelector("fieldset")?.disabled);
+    assert.equal(form.querySelector("textarea")!.value,"selected");
+    form.requestSubmit();
+    await until(()=>h.calls.some(c=>c.path.endsWith("/chat/approval")));
+    assert.equal(h.calls.filter(c=>c.path.endsWith("/chat/approval")).length,1);
+  } finally {h.dispose();}
 });
 
 test("structured questions occupy the composer, retain all answers across navigation and submit exactly once", async () => {
@@ -2000,6 +2041,18 @@ for (const readOnly of [false, true]) test(`history loads automatically near the
     await until(() => viewport().textContent?.includes('更早的回复'));
     await until(() => viewport().scrollTop === 1000);
     assert.equal(anchor.getBoundingClientRect().top, 0, 'the original text stays at the same viewport offset');
+    // The browser replaces an offscreen estimated height before delivering
+    // the scroll event from restoration. Its new layout must keep the anchor.
+    const relayout = () => h.w.dispatchEvent(new h.w.CustomEvent("workhub:chat-layout",{detail:{visible:true}}));
+    let measured = 1170;
+    anchor.getBoundingClientRect = () => ({top:measured - viewport().scrollTop, bottom:measured + 300 - viewport().scrollTop}) as DOMRect;
+    relayout();
+    await until(() => viewport().scrollTop === 1170);
+    measured = 1000;
+    viewport().dispatchEvent(new h.w.Event('scroll'));
+    relayout();
+    await until(() => viewport().scrollTop === 1000);
+    assert.equal(anchor.getBoundingClientRect().top, 0);
     viewport().scrollTop = 0;
     viewport().dispatchEvent(new h.w.Event('scroll'));
     await tick();
@@ -2724,4 +2777,114 @@ test("assistant-ui queues text separately from steering and releases only after 
     assert.equal(h.calls.filter(c=>c.body?.text==="first").length,1);
     assert.deepEqual(h.errors,[]);
   } finally {h.dispose();}
+});
+
+test("execution blocks retain their original tool calls and have a single turn overview after the reply", async () => {
+  const action = (id:string,path:string):Entry => ({id,turn_id:'t',run_id:"r",kind:"command",status:"completed",command_actions:[{type:"read",path}],step:{id,kind:"command",action:"read",status:"completed",label:path,duration:1250},command:"cat "+path});
+  const entries:Entry[] = [action('1','a.ts'),action('2','b.ts'),action('3','a.ts'),{kind:'assistant',id:'m',turn_id:'t',text:'已定位'}, {...action('4','z.ts'),output:Array.from({length:25},(_,i)=>'line '+i).join('\n')+'\nAuthorization: Bearer sampleSecret'}, {kind:'assistant',id:'answer',turn_id:'t',text:'完成'}];
+  const h=mount(true,entries);
+  try {
+    const doc=h.w.document;
+    await until(()=>doc.querySelector('.aui-tool-group-trigger'));
+    const blocks=[...doc.querySelectorAll<HTMLElement>('[data-execution-block][data-turn-id="t"]')];
+    assert.equal(blocks.length,2);
+    assert.equal(doc.querySelectorAll('[data-turn-summary][data-turn-id="t"]').length,1);
+    assert.equal(doc.querySelector('[data-summary-toggle]')?.getAttribute('aria-expanded'),'false');
+    assert.match(doc.querySelector('[data-summary-toggle]')?.textContent||'',/4 步/);
+    blocks[0].querySelector<HTMLButtonElement>('.aui-tool-group-trigger')!.click();
+    await until(()=>blocks[0].querySelector('[data-merged-actions]'));
+    assert.match(blocks[0].textContent||'', /2 个文件.*3 次/);
+    blocks[0].querySelector<HTMLButtonElement>('[data-merged-actions]')!.click();
+    await until(()=>blocks[0].querySelectorAll('.aui-tool-fallback-trigger').length===3);
+    blocks[1].querySelector<HTMLButtonElement>('.aui-tool-group-trigger')!.click();
+    await until(()=>blocks[1].querySelector('.aui-tool-fallback-trigger'));
+    assert.ok(!doc.querySelector('.aui-tool-fallback-result'));
+    blocks[1].querySelector<HTMLButtonElement>('.aui-tool-fallback-trigger')!.click();
+    await until(()=>blocks[1].querySelector('.aui-tool-fallback-result'));
+    assert.doesNotMatch(doc.body.innerHTML,/sampleSecret|line 24/);
+    blocks[1].querySelector<HTMLButtonElement>('[data-full-output]')!.click();
+    await until(()=>doc.body.textContent?.includes('line 24'));
+    assert.doesNotMatch(doc.body.innerHTML,/sampleSecret/);
+    assert.deepEqual(h.errors,[]);
+  } finally {h.dispose();}
+});
+
+test("a receipt with no final changes keeps the edit step without restoring a reverted file", async () => {
+  const edit:Entry={id:"edit",kind:"change",turn_id:"turn",run_id:"reverted",status:"completed",text:"app.ts\n+old edit",file_changes:[{path:"app.ts",additions:1,deletions:0}]};
+  let reads=0;
+  const h=mount(true,[],{request:async path=>{
+    if(path.startsWith("/api/runs?")){
+      reads++;
+      return [{kind:"agent",session:session.id,id:"reverted",turn_id:"turn",status:"completed",historical:true,duration_ms:4000}] as any;
+    }
+    if(path.endsWith("/chat"))return {...idleChat(),id:"reverted",turn_id:"turn",status:"completed",entries:[edit]} as any;
+    if(path.includes("/history"))return {session,entries:[edit]} as any;
+    if(path.endsWith("/bindings"))return {bindings:[]} as any;
+    return {} as any;
+  }});
+  try {
+    const doc=h.w.document;
+    await until(()=>reads && doc.querySelector("[data-turn-summary] time"));
+    assert.equal(doc.querySelectorAll("[data-execution-block]").length,1);
+    assert.equal(doc.querySelectorAll(".chat-change-file,.rc-review-bar").length,0);
+    assert.deepEqual(h.errors,[]);
+  }finally{h.dispose()}
+});
+
+test("the same file path in different bindings expands and opens independently", async () => {
+  const changed=(binding_id:string):Entry=>({id:binding_id,kind:"change",turn_id:"t",run_id:"r",cwd:"/primary",status:"completed",
+    text:"src/a.ts\n@@ -1 +1 @@\n-old\n+"+binding_id,file_changes:[{binding_id,path:"src/a.ts",additions:1,deletions:1}]});
+  const h=mount(true,[changed("primary"),changed("extra")],{readOnly:true});
+  const opened:{binding_id:string;path:string}[]=[];
+  h.w.addEventListener("workhub:open-file",(event:any)=>{opened.push(event.detail);event.preventDefault()});
+  try {
+    const doc=h.w.document;
+    await until(()=>doc.querySelectorAll(".chat-change-file").length===2);
+    doc.querySelector<HTMLButtonElement>(".chat-change-toggle")!.click();
+    await until(()=>!doc.querySelector<HTMLUListElement>(".chat-change-files")?.hidden);
+    doc.querySelectorAll<HTMLButtonElement>(".chat-change-file")[1].click();
+    await until(()=>doc.querySelector(".chat-change-preview"));
+    assert.equal(doc.querySelectorAll(".chat-change-preview").length,1);
+    assert.match(doc.querySelector(".chat-change-preview pre")?.textContent||"",/extra/);
+    doc.querySelector<HTMLButtonElement>(".chat-change-preview .chat-file-reference")!.click();
+    assert.equal(opened[0].binding_id,"extra");
+    assert.equal(opened[0].path,"src/a.ts");
+    assert.deepEqual(h.errors,[]);
+  } finally {h.dispose()}
+});
+
+test("an interrupted transport cannot keep a wave running or settle an unfinished command", async () => {
+  const entry:Entry={id:"unfinished",turn_id:"t",run_id:"r",status:"inProgress",kind:"command",step:{kind:"command",id:"step",action:"test",label:"",status:"inProgress"}};
+  const h=mount(true,[],{request:async path=>path.endsWith("/history")?{session,entries:[]} as any:path.endsWith("/bindings")?{bindings:[]} as any:
+    {...idleChat(),id:"r",turn_id:"t",status:"unknown",entries:[entry]} as any});
+  try {
+    const doc=h.w.document;
+    await until(()=>doc.querySelector("[data-execution-block]"));
+    assert.equal(doc.querySelectorAll(".chat-execution-wave").length,0);
+    assert.equal(doc.querySelectorAll("[data-turn-summary]").length,0);
+    doc.querySelector<HTMLButtonElement>(".aui-tool-group-trigger")!.click();
+    await until(()=>doc.querySelector(".chat-tool-activity"));
+    assert.equal(doc.querySelector(".chat-tool-activity")?.getAttribute("data-state"),"unknown");
+    assert.deepEqual(h.errors,[]);
+  } finally {h.dispose()}
+});
+
+test("a blocking terminal failure opens once, keeps a manual collapse and hides fully redacted copy controls", async () => {
+  const entries:Entry[]=[{kind:"command",id:"f",turn_id:"t",run_id:"r",status:"failed",turn_status:"failed",exit_code:1,
+    output:"[redacted]",command:"Authorization: Bearer testSecret",step:{kind:"command",id:"f",action:"command",label:"",status:"failed"}}];
+  const h=mount(true,entries);
+  try {
+    const doc=h.w.document;
+    await until(()=>doc.querySelector(".aui-tool-fallback-result"));
+    assert.doesNotMatch(doc.body.innerHTML,/testSecret/);
+    assert.equal(doc.querySelectorAll(".aui-tool-fallback-content button").length,0);
+    const block=()=>doc.querySelector<HTMLButtonElement>(".aui-tool-group-trigger")!;
+    assert.equal(block().getAttribute("aria-expanded"),"true");
+    block().click();
+    await until(()=>block().getAttribute("aria-expanded")==="false");
+    h.bridge.close();await tick();h.bridge.open(h.options);
+    await until(()=>h.input() && block());
+    assert.equal(block().getAttribute("aria-expanded"),"false");
+    assert.deepEqual(h.errors,[]);
+  } finally {h.dispose()}
 });

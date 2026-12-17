@@ -28,25 +28,9 @@ func ReadFilePreview(ctx context.Context, path string, roots []string) (FilePrev
 		err := c.Call(ctx, Request{Op: "read-file-preview", Path: path, Args: roots}, &result)
 		return result, err
 	}
-	if path == "" || len(path) > 4096 || strings.ContainsRune(path, 0) {
-		return FilePreview{}, fmt.Errorf("文件路径无效")
-	}
-	var err error
-	if !filepath.IsAbs(path) {
-		if len(roots) == 0 {
-			return FilePreview{}, fmt.Errorf("文件路径无效")
-		}
-		path, err = BrowserPath(roots[0], filepath.ToSlash(path))
-	} else {
-		path, err = filepath.EvalSymlinks(path)
-	}
+	path, err := ResolvePreviewPath(path, roots)
 	if err != nil {
-		return FilePreview{}, fmt.Errorf("文件不存在、已移动或不可读取")
-	}
-	for _, part := range strings.Split(filepath.ToSlash(path), "/") {
-		if strings.EqualFold(part, ".git") {
-			return FilePreview{}, fmt.Errorf("不能预览 Git 内部文件")
-		}
+		return FilePreview{}, err
 	}
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
@@ -92,4 +76,29 @@ func ReadFilePreview(ctx context.Context, path string, roots []string) (FilePrev
 		return FilePreview{}, fmt.Errorf("此文件不是 UTF-8 文本或支持的图片，无法预览")
 	}
 	return FilePreview{Path: path, Format: "file", Text: strings.TrimPrefix(string(raw), "\ufeff")}, nil
+}
+
+// ResolvePreviewPath resolves an explicit file without granting directory access.
+func ResolvePreviewPath(path string, roots []string) (string, error) {
+	if path == "" || len(path) > 4096 || strings.ContainsRune(path, 0) {
+		return "", fmt.Errorf("文件路径无效")
+	}
+	var err error
+	if !filepath.IsAbs(path) {
+		if len(roots) == 0 {
+			return "", fmt.Errorf("文件路径无效")
+		}
+		path, err = BrowserPath(roots[0], filepath.ToSlash(path))
+	} else {
+		path, err = filepath.EvalSymlinks(path)
+	}
+	if err != nil {
+		return "", fmt.Errorf("文件不存在、已移动或不可读取")
+	}
+	for _, part := range strings.Split(filepath.ToSlash(path), "/") {
+		if strings.EqualFold(part, ".git") {
+			return "", fmt.Errorf("不能预览 Git 内部文件")
+		}
+	}
+	return path, nil
 }

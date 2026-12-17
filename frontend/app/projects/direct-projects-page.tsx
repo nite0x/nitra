@@ -22,6 +22,7 @@ import {
   type ProjectConversations,
 } from "@/features/projects/ui/working-directories"
 import {uiText} from "@/shared/i18n"
+import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {createResourceIcons} from "@/shared/lib/resource-icons"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
@@ -30,7 +31,6 @@ import {ModalFooter, ModalHeader} from "@/shared/ui/layout/dialog"
 import {Button} from "@/shared/ui/primitives/button"
 import {ResourceListHeader} from "@/shared/ui/layout/resource-list"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
-import {ShortcutBadge} from "@/shared/ui/resource-icons"
 
 export interface DirectProjectsPageContext {
   active: boolean
@@ -316,7 +316,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const [filesExpanded, setFilesExpanded] = useState(false)
   const [filesMode, setFilesMode] = useState<"all" | "working" | "index" | undefined>(undefined)
   const [cards] = useState<Map<string, DirectoryCardState>>(() => new Map())
-  const [iconsTick, setIconsTick] = useState(0)
   const [switcherFilter, setSwitcherFilter] = useState("")
 
   // Tool dialog states
@@ -335,7 +334,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     () =>
       createResourceIcons({
         request: (path, options) => request(path, options),
-        changed: () => setIconsTick((n) => n + 1),
+        changed: () => {},
         failed: (msg) => notify(msg, true),
       }),
     [request],
@@ -469,30 +468,9 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     )
   }, [active, parsed.detailOpen, selectedProject])
 
-  // Sync resource icons inside rendered project cards/header
-  const iconsRenderKey = `${iconsTick}:${parsed.detailOpen ? 1 : 0}:${listMode}:${projectFilter}:${search}`
-  useEffect(() => {
-    const container = rootRef.current
-    if (!container || !iconsRenderKey) return
-    const icons = resourceIcons.icons(environment)
-    for (const node of container.querySelectorAll<HTMLElement>("[data-resource-icon]")) {
-      const id = node.dataset.resourceIcon || ""
-      const proj = id.startsWith("project:")
-        ? projects.find((p) => `project:${p.id}` === id)
-        : undefined
-      const appearance =
-        icons[id] || (proj?.path ? icons[`directory:${conversationPathKey(proj.path)}`] : undefined)
-      const markup = renderToStaticMarkup(
-        <ShortcutBadge
-          name={node.dataset.resourceName || ""}
-          identity={id}
-          appearance={appearance}
-        />,
-      )
-      if (node.innerHTML !== markup) node.innerHTML = markup
-      node.dataset.environment = environment
-    }
-  }, [environment, iconsRenderKey, projects, resourceIcons])
+  useEffect(()=>{
+    void resourceIcons.initialize(environment,projects).catch(()=>{})
+  },[environment,projects,resourceIcons])
 
   // Compute active worktree for inline FileBrowser
   const selectedWorktree = useMemo<Worktree | undefined>(() => {
@@ -1261,7 +1239,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       )}
 
       <div id="content" className="direct-projects-content">
-        <Projects
+        <Projects environment={environment}
           projects={filteredProjects}
           selectedID={parsed.projectId}
           openTool={openTool}
@@ -1488,6 +1466,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
                     latest.current.onNavigate(`/projects/${encodeURIComponent(p.id)}`, environment)
                   }}
                 >
+                  <ProjectIcon identity={"project:"+p.id} environment={environment} name={p.name} size={20}/>
                   <strong>{p.name}</strong>
                   <span>{p.path}</span>
                 </button>
