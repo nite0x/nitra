@@ -599,8 +599,67 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await page.setViewportSize({width:1440,height:1000});
   // Assistant now has a persistent primary page. A round trip keeps the active split intact.
   await page.locator('.window-nav-item[data-view="assistant"]').click();
-  await expect(page.locator('#workspaceMainView .nitra-assistant-composer textarea')).toBeVisible();
+  await expect(page.locator('#workspaceMainView .nitra-assistant-shell textarea.aui-composer-input')).toBeVisible();
   await row(second).click();
   await expect((await pane(second)).locator('textarea.aui-composer-input')).toHaveValue('Draft kept while offline');
+  assert.deepEqual(errors, []);
+});
+
+for (const entry of ['browser', 'desktop-chrome']) test(`${entry} Bot uses shared conversation controls`, {timeout:120000}, async t => {
+  const binary = process.env.NITRA_TEST_BINARY;
+  assert(binary, 'Build Go after npm run build and set NITRA_TEST_BINARY to the executable.');
+  const app = await startBrowserApp(path.resolve(binary));
+  t.after(() => app.close());
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const context = await browser.newContext({viewport:{width:1440,height:1000},locale:'zh-CN'});
+  if (entry === 'desktop-chrome') {
+    const chrome = await readFile(new URL('../../src-tauri/src/window-chrome.js', import.meta.url), 'utf8');
+    await context.addInitScript({content:chrome + '("windows");'});
+  }
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const screenshot = async size => {
+    if (!process.env.NITRA_TEST_ARTIFACT_DIR) return;
+    await mkdir(process.env.NITRA_TEST_ARTIFACT_DIR, {recursive:true});
+    await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR, `${entry}-${size}.png`)});
+  };
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const nav = page.locator('#workspaceSharedList');
+  const row = id => nav.locator(`[data-collection="project"] [data-conversation-session="${id}"]`);
+  await page.goto(app.url);
+  await row(app.sessions[0].id).click();
+  await expect(page.locator('.workspace-page:visible .aui-composer-input')).toBeVisible();
+  await page.locator('.window-nav-item[data-view="assistant"]').click();
+  const bot = page.locator('#workspaceMainView .nitra-assistant-shell');
+  const editor = bot.locator('.aui-composer-input');
+  await expect(editor).toBeVisible();
+  await bot.locator('.conversation-surface-header').getByText('新话题').click();
+  await expect(bot.locator('.nitra-assistant-divider').last()).toBeVisible();
+  await page.route('**/api/assistant/messages', route => route.fulfill({status:409,json:{error:'Bot unavailable'}}));
+  await editor.fill('Test draft');
+  await editor.press('Shift+Enter');
+  await editor.pressSequentially('second line');
+  await editor.press('Enter');
+  await expect(bot.getByRole('alert')).toContainText('Bot unavailable');
+  await expect(editor).toHaveValue('Test draft\nsecond line');
+  await page.route('**/api/assistant/messages', route => route.fulfill({status:202,json:{
+    user_item:{id:9001,kind:'user_message',content:route.request().postDataJSON().text,payload:{}},
+    reply_item:{id:9002,kind:'assistant_reply',content:'',payload:{}},
+    live:{busy:true,active_item_id:9002,stream_text:'**Working** on [project](#/projects/fixture)'},
+  }}));
+  await bot.locator('.aui-composer-send').click();
+  await expect(bot.locator('.aui-user-message-content')).toContainText('second line');
+  await expect(bot.locator('.nitra-assistant-deep-link')).toHaveText('project');
+  await expect(bot.locator('.aui-composer-cancel')).toBeVisible();
+  for (const width of [1440,760]) {
+    await page.setViewportSize({width,height:850});
+    await expect(bot.locator('.aui-composer-cancel')).toBeInViewport();
+    await expect(bot.locator('.aui-composer-root select')).toHaveCount(2);
+    await screenshot('bot-'+width);
+  }
+  await row(app.sessions[0].id).click();
+  await expect(page.locator('.workspace-page:visible .aui-composer-input')).toBeVisible();
   assert.deepEqual(errors, []);
 });

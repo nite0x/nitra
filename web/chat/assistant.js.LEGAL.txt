@@ -79,6 +79,7 @@ lucide-react/dist/esm/icons/archive-restore.mjs:
 lucide-react/dist/esm/icons/archive.mjs:
 lucide-react/dist/esm/icons/arrow-down.mjs:
 lucide-react/dist/esm/icons/arrow-right.mjs:
+lucide-react/dist/esm/icons/arrow-up-right.mjs:
 lucide-react/dist/esm/icons/arrow-up.mjs:
 lucide-react/dist/esm/icons/atom.mjs:
 lucide-react/dist/esm/icons/audio-lines.mjs:

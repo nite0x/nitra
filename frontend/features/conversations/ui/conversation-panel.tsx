@@ -140,7 +140,7 @@ interface ConversationPanelProps {
   runtime: AssistantRuntime;
   panelRef: RefObject<HTMLElement | null>;
   header: ReactElement<ComponentProps<typeof ConversationHeader>>;
-  reading: Reading;
+  reading?: Reading;
   thread: Omit<ThreadProps, "managedScroll">;
   composerRunning?: boolean;
   composerInput?: ComponentProps<typeof Composer>["input"];
@@ -181,13 +181,13 @@ export function ConversationPanel({
         {header}
         {beforeThread}
         <div
-          ref={reading.container}
+          ref={reading?.container}
           className="chat-reading relative min-h-0 flex-1"
           onChange={onChange}
         >
           <Thread
             {...thread}
-            managedScroll
+            managedScroll={!!reading}
             composer={
               thread.composer === undefined && composerInput ? (
                 <Composer
@@ -209,3 +209,7 @@ export function ConversationPanel({
     </AssistantRuntimeProvider>
   );
 }
+
+export {AssistantMessage} from "../components/assistant-ui/elements/thread.aui"
+export {MarkdownText} from "../components/assistant-ui/elements/markdown-text"
+export {VoiceContext, useCodexDictation} from "../voice/use-voice-input"

@@ -10,7 +10,7 @@
     "dev": ["dev", "shared"]
   },
   "features": {
-    "assistant": {},
+    "assistant": {"conversations": ["ui/conversation-panel.tsx"]},
     "conversations": {"files": ["ui/browser.tsx", "model/changes.ts"]},
     "files": {},
     "git": {},

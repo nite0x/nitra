@@ -194,7 +194,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
         </SelectionToolbarPrimitive.Quote>
       </SelectionToolbarPrimitive.Root>}
       <ThreadPrimitive.Viewport
-        turnAnchor={managedScroll ? "bottom" : "top"}
+        turnAnchor="bottom"
         {...(managedScroll ? {autoScroll: false, scrollToBottomOnInitialize: false, scrollToBottomOnRunStart: false, scrollToBottomOnThreadSwitch: false} : {})}
         data-slot="aui_thread-viewport"
         className={cn("relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll", !managedScroll && "scroll-smooth")}
@@ -620,7 +620,7 @@ const MessageError: FC = () => {
   );
 };
 
-const AssistantMessage: FC = () => {
+export const AssistantMessage: FC = () => {
   const messageID = useAuiState(s => s.message.id);
   const toolsOnly = useAuiState(s => s.thread.isRunning && s.message.isLast && s.message.content.some(p => p.type === "tool-call") &&
     !s.message.content.some(p => (p.type === "text" && p.text.trim()) || p.type === "image" || p.type === "file"));

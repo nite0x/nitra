@@ -14,7 +14,7 @@ export const useVoiceInput = () => useContext(VoiceContext)
 
 export function useCodexDictation(
   root: RefObject<HTMLElement | null>,
-  controller: ChatController,
+  controller?: ChatController,
   maxLength = 32000,
 ) {
   const session = useRef<CodexVoiceInput | undefined>(undefined)
@@ -54,7 +54,7 @@ export function useCodexDictation(
           },
         }
         setError("")
-        const baseline = controller.getSnapshot().draft
+        const baseline = controller?.getSnapshot().draft ?? root.current?.querySelector<HTMLTextAreaElement>(".aui-composer-input")?.value ?? ""
         const separator = baseline && !baseline.endsWith(" ") ? " " : ""
         let transcript = ""
         const current = new CodexVoiceInput({
