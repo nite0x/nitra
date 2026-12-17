@@ -167,7 +167,7 @@ function WindowChrome(props: WindowChromeProps) {
   },[props.sidebarExpanded,props.compactSidebar,props.toolbarPosition])
   const dismiss = () => props.changeConversationPopover?.(false)
   const unread = props.assistantUnreadCount ?? 0
-  const assistant = uiText("Bot")
+  const assistant = "Nitra Bot"
   const assistantLabel = unread > 0 ? `${assistant} · ${uiText("{0} 条未读", unread)}` : assistant
   const settingsActive = props.activeView === "settings"
   const settingsLabel = uiText("设置")
@@ -259,10 +259,12 @@ function WindowChrome(props: WindowChromeProps) {
         {!minimal && <div className="floating-toolbar-group rail-modes">{floatButton}</div>}
       </div>
     </div> : <div role="group" aria-label={uiText("主导航")} className="window-header-row">
-      <div className="window-header-leading">{functions}{run}{actions}
+      <div className="window-header-leading">{actions}
         <nav className="window-destinations" aria-label={uiText("主导航")}>
-          {assistantButton}
+          <div className="sidebar-bot-row">{assistantButton}
           {props.canCollapseGroups && props.collapseAllGroups && <Tooltip><TooltipTrigger asChild><button type="button" className="window-utility-button" aria-label={uiText("全部收起")} onClick={props.collapseAllGroups}><ChevronsDownUp aria-hidden="true" /></button></TooltipTrigger><TooltipContent side="bottom" className="window-header-tooltip">{uiText("全部收起")}</TooltipContent></Tooltip>}
+          </div>
+          {run}{functions}
         </nav>
       </div>
       <div className="window-sidebar-footer">{settingsButton}{companionButton}{usage}{floatButton}</div>

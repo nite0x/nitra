@@ -78,7 +78,7 @@ body[data-right-panel-open]:not([data-right-panel-overlay]) .workspace-pages > [
 }
 html[data-workhub-desktop] body #workspaceSharedList {
   inset: var(--sidebar-edge) auto var(--sidebar-edge) var(--sidebar-edge);
-  padding-top: calc(var(--sidebar-row) + 36px + var(--local-padding));
+  padding-top: calc(var(--sidebar-row) + 108px + var(--local-padding));
   padding-bottom: calc(40px + var(--local-padding));
 }
 #workspaceSharedList[data-modal] { width: calc(100% - 2 * var(--sidebar-edge)); }
@@ -92,7 +92,7 @@ body[data-sidebar-mode=docked] .window-sidebar-footer {
 }
 html[data-workspace-sidebar-chrome] body[data-sidebar-mode=docked] .workhub-window-drag {
   top: calc(var(--sidebar-edge) + var(--sidebar-panel-border-width, var(--panel-border-width)));
-  height: calc(var(--sidebar-row) + 36px);
+  height: calc(var(--sidebar-row) + 108px);
 }
 body[data-sidebar-mode=docked] .window-header-leading {
   height: var(--sidebar-row);

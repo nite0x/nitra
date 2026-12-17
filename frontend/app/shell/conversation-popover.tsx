@@ -1,3 +1,4 @@
+import {useNavigationOverlay} from "@/shared/lib/navigation-overlay"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {useLayoutEffect, useRef} from "react"
 import {Popover} from "radix-ui"
@@ -36,6 +37,7 @@ function ConversationPopover({filter,dock,create,status,waiting,list, open, chan
   const cancel = () => clearTimeout(timer.current)
   const nested = () => document.querySelector('dialog[open],[role=menu][data-state=open],[role=listbox],.sidebar-conversation-popover details[open]')
   const close = () => { cancel(); temporary.current = false; change(false) }
+  useNavigationOverlay("conversations",open,close)
   useLayoutEffect(() => () => cancel(),[])
   useLayoutEffect(() => {
     if (!open) return

@@ -1,3 +1,4 @@
+import {useNavigationOverlay} from "@/shared/lib/navigation-overlay"
 import {setupToolbarOrder} from "./toolbar-order"
 import {createPortal} from "react-dom"
 import {AgentUsage} from "@/features/conversations/usage/agent-usage"
@@ -7,7 +8,7 @@ import type {ProjectRailState} from "@/features/conversations/list/sidebar-contr
 import type {SidebarMode} from "./sidebar-layout"
 import {useEffect, useRef, useState} from "react"
 import {DropdownMenu} from "radix-ui"
-import {FolderGit2, LayoutGrid, ListTodo, Ticket} from "lucide-react"
+import {ChevronRight, FolderGit2, LayoutGrid, ListTodo, Ticket} from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 
@@ -109,10 +110,11 @@ function FunctionsMenu(props: FunctionsMenuProps) {
     setOpen(next)
   }
 
+  useNavigationOverlay("apps",open,() => changeOpen(false))
   function leave() {
     cancelTimer()
     // Allow the pointer to cross the gap to the portaled menu.
-    if (hovering.current) timer.current = window.setTimeout(() => setOpen(false), 200)
+    if (hovering.current) timer.current = window.setTimeout(() => setOpen(false), 250)
   }
 
   // Radix forwards the mount focus hook but omits it from DropdownMenu.Content types.
@@ -131,14 +133,14 @@ function FunctionsMenu(props: FunctionsMenuProps) {
         {view==="tasks" && !!props.activeTaskCount && <span className="window-nav-badge">{props.activeTaskCount}</span>}
       </button>)}
     </>, destinationSlot) : <DropdownMenu.Root modal={false} open={open} onOpenChange={changeOpen}>
-      <DropdownMenu.Trigger ref={trigger} className="window-utility-button window-functions" disabled={!props.ready} aria-label={uiText("全部功能")}
+      <DropdownMenu.Trigger ref={trigger} className="window-utility-button window-functions" disabled={!props.ready} aria-label={uiText("更多应用")} aria-current={destinations.some(item => item.view === props.activeView) ? "page" : undefined}
         onPointerEnter={event => {
           if (event.pointerType !== "mouse" || event.buttons || !props.ready) return
           cancelTimer()
           if (!open) timer.current = window.setTimeout(() => {
             hovering.current = true
             setOpen(true)
-          }, 120)
+          }, 200)
         }}
         onPointerLeave={leave}
         onClick={() => {
@@ -154,9 +156,10 @@ function FunctionsMenu(props: FunctionsMenuProps) {
           }
         }}>
         <LayoutGrid aria-hidden="true" />
+        {props.sidebarMode === "docked" && <><span className="window-nav-label">{uiText("更多应用")}</span><ChevronRight aria-hidden="true"/></>}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="shadcn-scope ui-menu-content window-functions-menu" side={props.side} align={props.align} sideOffset={props.side === "bottom" ? 5 : 10} collisionPadding={6} loop
+        <DropdownMenu.Content className="shadcn-scope ui-menu-content window-functions-menu" side="right" align={props.align} sideOffset={props.side === "bottom" ? 5 : 10} collisionPadding={6} loop
           onPointerEnter={cancelTimer} onPointerLeave={leave}
           {...focusHandlers}>
           {destinations.map(({view, label, Icon}) => {

@@ -1142,7 +1142,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     document.body.dataset.sidebarMode = sidebarMode();
     document.body.style.setProperty('--workspace-navigation-width', navigationSize);
     document.body.style.setProperty('--workspace-sidebar-toolbar-width', expanded ? width : '0px');
-    document.body.style.setProperty('--workspace-sidebar-toolbar-height', expanded ? '72px' : '0px');
+    document.body.style.setProperty('--workspace-sidebar-toolbar-height', expanded ? '144px' : '0px');
     document.body.style.setProperty('--workspace-sidebar-footer-height', expanded ? '40px' : '0px');
     document.body.style.setProperty('--workspace-conversation-list-width', width);
     document.documentElement.style.setProperty('--workspace-shared-list-width', width);

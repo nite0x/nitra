@@ -206,7 +206,8 @@ export function RunCenter({navigate,target,side}: Props) {
             data-view="runs" data-status={failures ? "failed" : waiting ? "waiting" : undefined}
             aria-current={open ? "page" : undefined} onClick={() => navigate({route:"/runs",environment:"local"})}>
             <Activity aria-hidden="true"/>
-            {running > 0 && <span aria-hidden="true">{running > 99 ? "99+" : running}</span>}
+            {side === "bottom" && <span className="window-nav-label">{title}</span>}
+            {running > 0 && <span aria-hidden="true">{running}</span>}
           </button>
         </TooltipTrigger>
         <TooltipContent side={side} className="window-header-tooltip">{dockLabel}</TooltipContent>
