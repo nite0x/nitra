@@ -2,15 +2,10 @@ package session
 
 import (
 	"bytes"
-	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"strconv"
-	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -89,19 +84,4 @@ func darwinProcessArgs(raw []byte) ([]string, error) {
 		data = data[end+1:]
 	}
 	return args, nil
-}
-
-func darwinProcessCwd(pid int) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	// Fixed executable and separate arguments; paths never enter shell code.
-	raw, err := exec.CommandContext(ctx, "/usr/sbin/lsof", "-a", "-p", strconv.Itoa(pid), "-d", "cwd", "-Fn0").Output()
-	if err == nil {
-		for _, field := range bytes.Split(raw, []byte{0}) {
-			if len(field) > 1 && field[0] == 'n' && filepath.IsAbs(string(field[1:])) {
-				return string(field[1:]), nil
-			}
-		}
-	}
-	return "", fmt.Errorf("无法核实 Codex 终端的工作目录")
 }

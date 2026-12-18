@@ -17,7 +17,7 @@ import {Textarea} from "@/shared/ui/primitives/textarea"
 import type {SettingsHost} from "../model/contracts"
 
 const empty: UserInstructions = {enabled: false, text: "", revision: 0}
-export function AgentPromptSettings({host}: {host: SettingsHost}) {
+function AgentPromptSettings({host}: {host: SettingsHost}) {
   const [saved, setSaved] = useState<UserInstructions>()
   const [draft, setDraft] = useState(empty)
   const [catalog, setCatalog] = useState<PromptCatalog>()

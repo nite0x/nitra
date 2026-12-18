@@ -1,7 +1,6 @@
 package task
 
 import (
-	"context"
 	"errors"
 	"net/http"
 
@@ -189,12 +188,4 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 			writeResult(w, out, err)
 		})
 	}
-}
-
-// ConversationAuthorizedTask checks a live invocation's existing relationship;
-// callers still need an unforgeable runtime grant before exposing it to agents.
-func (s *Service) ConversationAuthorizedTask(ctx context.Context, conversationID, taskID string) (bool, error) {
-	var count int
-	err := s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM task_conversation_links WHERE conversation_id=? AND task_id=?`, conversationID, taskID).Scan(&count)
-	return count > 0, err
 }

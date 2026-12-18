@@ -890,7 +890,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       }
       if (action === "project-conversation-new" && id) {
         if (readOnly) return
-        const cwd = itemPath || selectedProject?.path || ""
+        const cwd = itemPath
         latest.current.onPageOpen({
           type: "workhub:page-open",
           create: true,
@@ -1078,7 +1078,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     runGitAction,
     search,
     selectedProject?.id,
-    selectedProject?.path,
     surface,
   ])
 

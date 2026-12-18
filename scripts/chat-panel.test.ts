@@ -937,7 +937,7 @@ test("working details contains Files and the project link", async () => {
     assert(context.querySelector("#toggleConversationFiles"));
     const trigger = context.querySelector(":scope > summary")!;
     assert.equal(trigger.getAttribute("aria-label"), "工作详情");
-    assert.equal(trigger.textContent, "");
+    assert.match(trigger.textContent || "", /项目.*feature\/current/);
     assert(trigger.querySelector('svg[aria-hidden="true"]'));
     context.open = true;
     assert.match(context.querySelector(".chat-context-facts")?.textContent || "", /feature\/current/);
@@ -1486,7 +1486,7 @@ test("the shared panel opens a project directory without any workspace object", 
   assert.equal(path?.textContent, "/workspace/project");
   assert.equal(h.w.document.querySelector(".chat-panel-header .chat-workspace-branch")?.textContent, "feature/current");
   assert(setup.closest(".chat-creation-setup"));
-  assert(footer?.classList.contains("sticky"));
+  assert(!footer?.classList.contains("sticky"));
   h.type("从项目页开始"); await tick();
   h.w.document.querySelector<HTMLButtonElement>(".aui-composer-send")!.click();
   await until(()=>h.calls.some(call=>call.path.endsWith("/sessions/new")));
@@ -2666,7 +2666,7 @@ test("failed history refresh preserves visible messages and draft until retry su
   } finally {h.dispose();}
 });
 
-test("new conversation exposes a horizontal provider bar above the composer with keyboard cycling", async () => {
+test("new conversation exposes an inline provider menu with keyboard cycling", async () => {
   const optionsCalls: string[] = [];
   const h = mount(false, [], {request: async (path, init) => {
     if (path.includes('/chat-options')) {
@@ -2681,43 +2681,44 @@ test("new conversation exposes a horizontal provider bar above the composer with
     return idleChat() as any;
   }});
   try {
-    await until(() => h.input() && h.w.document.querySelector('fieldset[aria-label="对话引擎"]'));
+    await until(() => h.input() && h.w.document.querySelector('button[aria-label="对话引擎"]'));
     const bar = h.w.document.querySelector<HTMLElement>('.chat-provider-bar')!;
     const composer = h.w.document.querySelector<HTMLElement>('.aui-composer-root')!;
     assert(bar.closest('.aui-thread-viewport-footer'));
-    assert.equal(Boolean(bar.compareDocumentPosition(composer) & h.w.Node.DOCUMENT_POSITION_FOLLOWING), true, 'provider bar appears above the composer');
-    assert.deepEqual([...bar.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map(input => input.value), ['codex', 'agy', 'cursor', 'opencode', 'pi']);
-    assert.equal(bar.querySelector<HTMLInputElement>('input[value="codex"]')!.checked, true);
+    assert(composer.contains(bar));
+    assert.equal(bar.dataset.provider, 'codex');
 
     // Settings popover no longer duplicates the provider selector.
     h.w.document.querySelector<HTMLButtonElement>('[aria-label="上下文与设置"]')!.click();
     await until(() => h.w.document.querySelector('.chat-settings-popover'));
-    assert.equal(h.w.document.querySelectorAll('fieldset[aria-label="对话引擎"]').length, 1);
+    assert.equal(h.w.document.querySelectorAll('button[aria-label="对话引擎"]').length, 1);
     h.w.document.querySelector<HTMLButtonElement>('[aria-label="关闭设置"]')!.click();
     await until(() => !h.w.document.querySelector('.chat-settings-popover'));
 
     // Pointer click switches provider, keeps the draft, and returns focus to the composer.
     h.type('Compare agents');
-    const cursorLabel = bar.querySelector<HTMLLabelElement>('label:has(input[value="cursor"])')!;
-    cursorLabel.dispatchEvent(new h.w.MouseEvent('pointerdown', {bubbles: true}));
-    cursorLabel.click();
-    await until(() => bar.querySelector<HTMLInputElement>('input[value="cursor"]')!.checked && optionsCalls.some(p => p.includes('provider=cursor')));
+    bar.querySelector('button')!.dispatchEvent(new h.w.MouseEvent('pointerdown',{bubbles:true,button:0}));
+    await until(()=>h.w.document.querySelector('.draft-agent-option'));
+    const items = [...h.w.document.querySelectorAll<HTMLElement>('.draft-agent-option')];
+    assert.deepEqual(items.map(item=>item.dataset.provider),['codex','agy','cursor','opencode','pi']);
+    items[2].click();
+    await until(() => bar.dataset.provider === 'cursor' && optionsCalls.some(p => p.includes('provider=cursor')));
     assert.equal(h.input().value, 'Compare agents');
     await until(() => h.w.document.activeElement === h.input());
 
     // Cmd/Ctrl+Shift+A cycles providers unless a modal dialog is open.
     const shortcut = () => h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown', {code: 'KeyA', key: 'A', metaKey: true, shiftKey: true, bubbles: true, cancelable: true}));
     shortcut();
-    await until(() => bar.querySelector<HTMLInputElement>('input[value="opencode"]')!.checked);
+    await until(() => bar.dataset.provider === 'opencode');
     shortcut();
-    await until(() => bar.querySelector<HTMLInputElement>('input[value="pi"]')!.checked);
+    await until(() => bar.dataset.provider === 'pi');
     shortcut();
-    await until(() => bar.querySelector<HTMLInputElement>('input[value="codex"]')!.checked);
+    await until(() => bar.dataset.provider === 'codex');
     shortcut();
-    await until(() => bar.querySelector<HTMLInputElement>('input[value="agy"]')!.checked);
+    await until(() => bar.dataset.provider === 'agy');
     const dialog = h.w.document.createElement('dialog'); dialog.open = true; h.w.document.body.append(dialog);
     shortcut(); await tick();
-    assert.equal(bar.querySelector<HTMLInputElement>('input[value="agy"]')!.checked, true, 'shortcut is ignored while a modal dialog is open');
+    assert.equal(bar.dataset.provider === 'agy', true, 'shortcut is ignored while a modal dialog is open');
     dialog.remove();
     assert.equal(h.input().value, 'Compare agents');
 

@@ -40,7 +40,7 @@ export function PaneCreation({
   useLayoutEffect(() => {
     const source = select.current,
       container = choices.current
-    if (!source || !container || !pane) return
+    if (!terminal || !source || !container || !pane) return
     renderCreationChoices(source, container, undefined, {
       addDirectory: () => pane.host.dispatchEvent(new Event("workhub:creation-add-directory")),
       chooseFolder:
@@ -60,7 +60,7 @@ export function PaneCreation({
           : undefined,
     })
     return () => resetCreationChoices(container)
-  }, [controller, pane, overview, target?.cwd, disabled, environment])
+  }, [controller, pane, overview, target?.cwd, disabled, environment, terminal])
   return (
     <div className="conversation-creation-setup" data-inline-terminal-launcher="true">
       <ConversationCreationIntro
@@ -74,7 +74,7 @@ export function PaneCreation({
       />
       <div
         className="session-browser-new-directory"
-        hidden={(cloud && !terminal) || controller.isNitraAssistant()}
+        hidden={!terminal || controller.isNitraAssistant()}
       >
         <span>{uiText("工作目录")}</span>
         <div className="creation-choices" ref={choices} />

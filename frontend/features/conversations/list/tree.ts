@@ -20,6 +20,7 @@ export interface ConversationGroup {
   collection?: CollectionKind
   projectID?: string
   projectPath?: string
+  rootBranch?: string
   containsSelection?: boolean
   running?: boolean
   waiting?: boolean
@@ -33,7 +34,7 @@ export interface ConversationGroup {
 export type ConversationTreeRow = { key: string; group: ConversationGroup } & (
   { kind: "group" } | { kind: "session"; session: Session; projectName?: string } | { kind: "more"; showLess: boolean }
 )
-type NavigatorDirectory = {cwd: string; key: string; environment: string; environmentName?: string; name: string; projectID?: string; projectName?: string; projectRoot?: boolean; appearance?: ShortcutIcon}
+type NavigatorDirectory = {cwd: string; key: string; environment: string; environmentName?: string; name: string; projectID?: string; projectName?: string; projectRoot?: boolean; rootBranch?: string; appearance?: ShortcutIcon}
 export interface RailProject {
   group: ConversationGroup
   sessions: Session[]
@@ -104,7 +105,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     const name = projectName || directory.name
     const href = projectID ? `#/projects/${encodeURIComponent(projectID)}` : undefined
     projectGroups.set(key, {group: {key, name, environment, environmentName:directory.environmentName, collapsed:options.collapsed.includes(key), total:0, shown:0, showContext:false,
-      collection:"project", projectID, projectPath:cwd, href, icon:directory.appearance, identity:projectID ? `project:${projectID}` : directory.key, iconName:directory.name,
+      collection:"project", projectID, projectPath:cwd, rootBranch:directory.rootBranch, href, icon:directory.appearance, identity:projectID ? `project:${projectID}` : directory.key, iconName:directory.name,
       containsSelection:(options.selectedSession ? matchesDirectory(options.selectedSession) : false) || matching.some(isHighlighted)}, sessions:matching})
   }
   const appendCloudGroups = (checkHighlighted: (session: Session) => boolean) => {

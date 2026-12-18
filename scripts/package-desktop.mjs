@@ -53,8 +53,8 @@ if (plan.dryRun) {
   }
   if (plan.platform === 'win32') {
     for (const [source, name] of [
-      ['scripts/upgrade-windows.ps1', 'Upgrade-Nitra.ps1'],
-      ['scripts/upgrade-windows.cmd', 'Upgrade.cmd'],
+      ['scripts/legacy/upgrade-windows.ps1', 'Upgrade-Nitra.ps1'],
+      ['scripts/legacy/upgrade-windows.cmd', 'Upgrade.cmd'],
       [`src-tauri/binaries/nitra-backend-${plan.target}.exe`, 'nitra-upgrade.exe'],
     ]) {
       cpSync(path.join(root, source), path.join(output, name)); names.push(name);

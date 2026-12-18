@@ -214,6 +214,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
       const CollapsedIcon = collapsedStatus?.icon
       const description = [
         group.collapsed && group.containsSelection && group.collection === "project" && uiText("当前对话所在项目"),
+        group.rootBranch && uiText("分支 · {0}", group.rootBranch),
         collapsedStatus?.label,
         collection && countLabel,
         reorderHint,
@@ -231,7 +232,12 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
           {collection && (group.collection === "cloud"
             ? <AgentIcon agent="codex-cloud" className="session-collection-fallback-icon" decorative />
             : group.collection==="project" && group.identity ? <ProjectIcon name={group.iconName || group.name} identity={group.identity} environment={group.environment} appearance={group.icon} size={20}/> : <Folder className="session-collection-fallback-icon" aria-hidden="true" />)}
-          <span className="session-workspace-name">{group.name}</span>
+          {group.rootBranch ? <span className="session-project-label">
+            <span className="session-workspace-name">{group.name}</span>
+            <span className="session-project-branch" title={group.rootBranch}>
+              <GitBranch aria-hidden="true" /><span>{group.rootBranch}</span>
+            </span>
+          </span> : <span className="session-workspace-name">{group.name}</span>}
           {environmentName && <small>{environmentName}</small>}
           <span className="session-collection-trailing">
             {collapsedStatus && (collapsedStatus.state === "unread"

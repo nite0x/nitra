@@ -75,7 +75,7 @@ The browser-mode process runs in the foreground. Stop the test process and use i
 | `frontend/shared/` | Generic controls, hooks, localization, utilities and theme tokens |
 | `web/` | Embedded HTML, controllers, styles and generated UI/chat bundles |
 | `desktop/`, `src-tauri/` | Startup page, Rust host and native bundle configuration |
-| `scripts/`, `.github/workflows/` | Build, packaging, verification and CI entry points |
+| `scripts/`, `.github/workflows/` | Build, packaging, verification and CI entry points (`scripts/browser/` regression suites, `scripts/smoke/` release checks, `scripts/legacy/` old WebView2 host) |
 
 The application composes project, session, terminal and execution services. Each execution environment has its own SQLite store, path resolution and lock coordination. Sessions bind to actual directories through `session_project_bindings`. Git remains the worktree inventory.
 
@@ -124,11 +124,13 @@ The critical sum covers workspace, conversation and host-layout scripts across
 their independent entry points, rather than claiming they all transfer on the
 first page. Adjust a budget deliberately with measured output and a reason.
 The conversation entry includes assistant-ui completion adapters, input history,
-quote selection, queued prompts and speech controls. It measures about 1,326 kB
-raw and 407 kB gzip, with limits of 1,335 kB and 408 kB respectively.
+quote selection, queued prompts, speech controls and the searchable project and
+Worktree picker. With the picker and agent menu it measures about 1,333 kB
+raw and 409 kB gzip, with limits of 1,335 kB and 409.5 kB respectively.
+The conversation stylesheet uses about 47.3 kB raw and 8.9 kB gzip.
 The workspace and host layout both render project identities and include the
 shared registry of selected Lucide icons. Their compressed sizes are about
-294 kB and 154 kB. The three critical scripts total 854 kB gzip against 855 kB.
+294 kB and 154 kB. The three critical scripts total 855 kB gzip against 856 kB.
 The host layout reuses the file browser for
 generic resource panes. Syntax highlighting and diff rendering remain lazy.
 Mermaid keeps `/chat/mermaid.js` as its stable lazy entry and loads graph modules
@@ -152,7 +154,7 @@ Core CI also runs the isolated conversation workflow and race checks:
 
 ```bash
 go build -o bin/nitra-backend .
-node scripts/desktop-workflow-smoke.mjs bin/nitra-backend
+node scripts/smoke/desktop-workflow-smoke.mjs bin/nitra-backend
 go test -race ./internal/acp ./internal/codex ./internal/store ./internal/project \
   ./internal/session ./internal/terminal ./internal/execution ./internal/app \
   ./internal/issue ./internal/task
@@ -200,7 +202,7 @@ Preparation builds the Go sidecar and dependency notices. `desktop:test` prepare
 A Linux x64 lifecycle example after preparing/building the corresponding artifacts:
 
 ```bash
-node scripts/desktop-smoke.mjs \
+node scripts/smoke/desktop-smoke.mjs \
   src-tauri/binaries/nitra-backend-x86_64-unknown-linux-gnu \
   src-tauri/target/debug/nitra
 ```
@@ -297,7 +299,7 @@ Use the [release checklist](open-source-release.md) to record the actual target 
 
 ## Legacy Windows Go host
 
-`scripts/build-desktop.sh` and `scripts/install-desktop.ps1` are retained compatibility tools for the earlier Go/WebView2 host. They are not the current Tauri release pipeline. The script builds `bin/windows-amd64/Nitra.exe`, its Linux WSL helper and `Install.cmd`/`Install.ps1`.
+`scripts/legacy/build-desktop.sh` and `scripts/legacy/install-desktop.ps1` are retained compatibility tools for the earlier Go/WebView2 host. They are not the current Tauri release pipeline. The script builds `bin/windows-amd64/Nitra.exe`, its Linux WSL helper and `Install.cmd`/`Install.ps1`.
 
 The legacy installation directory remains `%LOCALAPPDATA%\Programs\Nitra`; business data remains `%LOCALAPPDATA%\nitra-data`. Do not confuse that layout with the current NSIS default `%LOCALAPPDATA%\Nitra`. See the [migration guide](brand/nitra/migration.md) before mixing an older script installation with a Tauri installation.
 

@@ -5,7 +5,7 @@ import {uiText} from "@/shared/i18n"
 import {PaneCreation} from "./pane-creation"
 import {ConversationHeader, ConversationPaneButtons, ConversationWorkingContext} from "@/shared/ui/conversation-surface"
 import {useChatState} from "../runtime/use-chat-state"
-import {memo, useId, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from "react"
+import {memo, useContext, useId, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from "react"
 import {WebSpeechSynthesisAdapter, makeAssistantToolUI, ExportedMessageRepository, MessageNotSentError, type ThreadMessage} from "@assistant-ui/react"
 import type {RunFocus} from "@/core/page-protocol"
 import {useRunFocus} from "./run-focus"
@@ -23,7 +23,8 @@ import {useChatReading} from "../runtime/use-chat-reading"
 import {cleanText, convertEntries, mergeEntries, questionDraftKey, type Approval} from "../model/messages"
 import {readElicitation} from "../model/approval"
 import {ApprovalActions, ElicitationFields} from "./approval-fields"
-import {type SessionEditor, ChatControls, ChatProviderPicker, ChatSearch, ChatSessionMenu, ChatStatus} from "./controls"
+import {AgentIcon} from "@/entities/conversations/agent-icon"
+import {providerLabel, type SessionEditor, ChatControls, ChatProviderPicker, ChatSearch, ChatSessionMenu, ChatStatus} from "./controls"
 import {ChatMediaProvider, ChatMessageText, ChatUserImage} from "./media"
 import {ChatAttachmentAdapter} from "../runtime/attachments"
 import {conversationContext, isGeneralConversationDirectory} from "@/entities/conversations/context"
@@ -33,7 +34,7 @@ import {ChatUserText} from "./user-message"
 import {sendShortcut} from "@/shared/hooks/use-send-shortcut"
 import {ComposerMenu} from "./composer-menu"
 import {useSessionDirectories} from "./session-directories"
-import {ChatToolGroup, ChatExecutionProvider} from "./tool-activity"
+import {ChatExecutionContext, ChatToolGroup, ChatExecutionProvider} from "./tool-activity"
 import {ConversationTaskReference} from "./task-reference"
 import {HistoryFeedback, HistoryUnavailable} from "./history-feedback"
 import {TerminalCreationTools} from "./terminal-launcher"
@@ -91,7 +92,14 @@ function useParallelLayout(controller: ChatController) {
 
 const CommandTool = makeAssistantToolUI({toolName:uiText("执行命令"),render:ChatToolFallback});
 const ChangeTool = makeAssistantToolUI({toolName:uiText("文件修改"),render:ChatToolFallback});
-const chatComponents = {Text: ChatMessageText, UserText: ChatUserText, UserImage: ChatUserImage, ToolFallback: ChatToolFallback, ToolGroup: ChatToolGroup, AssistantMessageEnd: ChatChangeSummary};
+function AssistantLabel(){
+  const execution=useContext(ChatExecutionContext);
+  if(!execution)return null;
+  const {controller}=execution;
+  const {provider}=controller.getSnapshot();
+  return <div className="chat-agent-label"><AgentIcon decorative size={16} agent={controller.isNitraAssistant()?"nitra-assistant":provider}/>{controller.isNitraAssistant()?"Nitra Bot":controller.isCloud()?"Codex Cloud":providerLabel(provider)}</div>
+}
+const chatComponents = {AssistantLabel, Text: ChatMessageText, UserText: ChatUserText, UserImage: ChatUserImage, ToolFallback: ChatToolFallback, ToolGroup: ChatToolGroup, AssistantMessageEnd: ChatChangeSummary};
 
 // The workspace owns this stable button and its file-panel controller. Move it
 // into working details, returning it before the React slot unmounts.
@@ -388,7 +396,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
   const terminal = state.terminal;
   const showDirectoryPicker = !state.session && !!(controller.options.pane || document.getElementById("sessionBrowserDirectoryChoices"));
   const draftDirectoryName = !state.session && path && !isGeneralConversationDirectory(path) ? path.split(/[\\/]/).filter(Boolean).at(-1) : undefined;
-  const contextSummary = state.session ? undefined : (context.project || context.branch || draftDirectoryName) ? <>
+  const contextSummary = state.session && !context.project ? undefined : (context.project || context.branch || draftDirectoryName) ? <>
     <span className="chat-workspace-project" title={context.project}><span>{context.project || draftDirectoryName || uiText("工作目录")}</span></span>
     {context.branch && <span className="chat-workspace-branch" title={uiText("分支 · {0}", context.branch)}><span>{context.branch}</span></span>}
   </> : <span className="chat-workspace-project" title={uiText("默认目录（无需项目）")}><span>{uiText("默认目录")}</span></span>;
@@ -424,6 +432,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
         actions={<>
             {(state.session || state.submitting || state.chat.blocked || state.chat.status !== "idle") && <ChatStatus controller={controller} />}
             {!readOnly && state.session && controller.options.newConversation && <TooltipIconButton tooltip={uiText("新建对话")} aria-label={uiText("新建对话")} onClick={controller.options.newConversation}><PlusIcon /></TooltipIconButton>}
+            {!cloud && !readOnly && !controller.isNitraAssistant() && isGeneralConversationDirectory(path) && directories.link}
             {!cloud && !assistantDraft && !showDirectoryPicker && workingDetails}
             <ChatSessionMenu layout={layout} onTrack={trackProcess} editorRef={editorRef} controller={controller} portal={panel} onSearch={() => setSearchOpen(true)} />
             {layout?.split && <ConversationPaneButtons {...layout} />}
@@ -441,13 +450,15 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
       }}
       beforeThread={<>{run.feedback}<CommandTool/><ChangeTool/><ConversationTaskReference controller={controller} />{state.historyError && <HistoryFeedback error={state.historyError} code={state.historyErrorCode} running={state.chat.busy} provider={state.provider} loading={state.loading} hasMessages={messages.length > 0} onRetry={() => void controller.history(!!state.historyErrorOlder)} />}</>}
       thread={{
-        dockComposer: !readOnly,
+        dockComposer: !!state.session || assistantDraft,
+        composerAfter: !readOnly && !state.session && !assistantDraft && !cloud && !activeTerminalMode && controller.options.pane && <>{directories.choice}{directories.creation}</>,
         emptyState: state.historyError ? <HistoryUnavailable /> : !readOnly && !state.session && <ConversationCreationSetup controller={controller} cloud={cloud} terminalMode={activeTerminalMode} onTerminalMode={setTerminalMode} disabled={state.submitting || terminalLaunching}>
-          {!cloud && !activeTerminalMode && !assistantDraft && directories.creation}
+          {!cloud && !activeTerminalMode && !assistantDraft && !controller.options.pane && directories.creation}
           {activeTerminalMode && <TerminalCreationTools controller={controller} projectId={directories.target.project_id} cwd={directories.target.cwd} disabled={state.submitting} onBusyChange={setTerminalLaunching} />}
           {!activeTerminalMode && state.cloudEnvironment !== undefined && <CloudEnvironmentField controller={controller} selected={state.cloudEnvironment} disabled={state.submitting} />}
         </ConversationCreationSetup>,
-        composerStatus: !readOnly && !activeTerminalMode && <>{!cloud && !occupied && !question && !state.session?.archived && <ComposerMenu editorRef={editorRef} panel={panel} controller={controller} directories={directories} path={path} />}{!cloud && state.session && !state.session.archived && <><ConversationQueue controller={controller} send={directories.send}/>{controller.options.environment === "local" && <BackgroundTray setTrackProcess={setTrackProcess} key={state.session.id} session={state.session.id} controller={controller}/>}</>}<div className="chat-composer-status">{feedback}<ChatRunIndicator controller={controller} portal={panel} /></div><ChatProviderPicker controller={controller} onSelect={focusComposer} /></>, components: chatComponents,
+        composerStatus: !readOnly && !activeTerminalMode && <>{!cloud && !occupied && !question && !state.session?.archived && <ComposerMenu editorRef={editorRef} panel={panel} controller={controller} directories={directories} path={path} />}{!cloud && state.session && !state.session.archived && <><ConversationQueue controller={controller} send={directories.send}/>{controller.options.environment === "local" && <BackgroundTray setTrackProcess={setTrackProcess} key={state.session.id} session={state.session.id} controller={controller}/>}</>}<div className="chat-composer-status">{feedback}<ChatRunIndicator controller={controller} portal={panel} /></div></>,
+        composerLeadingControls: !activeTerminalMode && <ChatProviderPicker controller={controller} onSelect={focusComposer} />, components: chatComponents,
         autoFocus: !!controller.options.focusComposer && !readOnly && !activeTerminalMode && !state.session && !document.documentElement.hasAttribute("data-workspace-inactive"), readOnly,
         composer: occupied || activeTerminalMode ? null : question ? <QuestionComposer key={questionDraftKey(question, state.chat.id)} approval={question} controller={controller} /> : undefined,
         composerControls: cloud || activeTerminalMode ? undefined : <ChatControls controller={controller} portal={panel} managedDirectories={directories.managed} />,

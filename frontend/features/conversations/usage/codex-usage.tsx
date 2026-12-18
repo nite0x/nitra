@@ -18,7 +18,7 @@ function restoreAttempt(environment: string): ResetAttempt | null {
     return value && typeof value.idempotencyKey === "string" && typeof value.creditId === "string" && value.creditId ? value : null
   } catch { return null }
 }
-export function availableResetCards(data?: CodexRateLimits) {
+function availableResetCards(data?: CodexRateLimits) {
   return [...(data?.rateLimitResetCredits?.credits || [])].filter(card => card.id && card.status === "available" && card.resetType === "codexRateLimits" && (!card.expiresAt || card.expiresAt > Date.now() / 1000))
     .sort((a,b) => (a.expiresAt || Infinity) - (b.expiresAt || Infinity))
 }
@@ -26,7 +26,7 @@ const cardName = (card: ResetCard) => card.title === "Full reset" ? uiText("å®Œæ
 
 const visible = () => !document.hidden && !document.documentElement.hasAttribute("data-workspace-inactive") && !(document.documentElement.hasAttribute("data-workspace-conversation") && !document.documentElement.hasAttribute("data-workspace-navigation"))
 
-export function CodexUsage({ portal, placement = "sidebar" }: { portal: HTMLElement; placement?: "header" | "sidebar" }) {
+function CodexUsage({ portal, placement = "sidebar" }: { portal: HTMLElement; placement?: "header" | "sidebar" }) {
   const title = useId()
   const [open, setOpen] = useState(false)
   const [environment, setEnvironment] = useState("local")

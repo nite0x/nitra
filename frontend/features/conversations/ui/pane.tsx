@@ -1,3 +1,4 @@
+import {preferredTree} from "./project-choice"
 import {Activity} from "react"
 import {createRoot} from "react-dom/client"
 import {createAPIClient} from "@/core/api-client"
@@ -189,12 +190,14 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       files: () => files(),
       choose: (cwd: string, project_id?: string) => {
         if (!valid()) return
-        controller.options.target = {...controller.options.target, cwd: cwd || undefined, project_id}
+        controller.options.target = {cwd: cwd || undefined, project_id}
         controller.setProject(project_id || "")
+        const scope = project_id ? {kind:"project" as const,id:project_id,environment} : {kind:"all" as const}
+        lastScope = JSON.stringify(scope)
         props.onState({
           ...props.snapshot,
           terminal: {cwd, projectID: project_id},
-          conversation: {...props.snapshot.conversation, creationDirectory: cwd},
+          conversation: {...props.snapshot.conversation, scope, creationDirectory: cwd},
         })
         draw()
       },
@@ -264,7 +267,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       openProject: (id, path, env) =>
         openPage({
           snapshot: {
-            route: "/projects/" + id + (path ? "?" + new URLSearchParams({directory: path}) : ""),
+            route: id ? "/projects/" + id + (path ? "?" + new URLSearchParams({directory: path}) : "") : "/projects",
             environment: env || environment,
           },
         }),
@@ -298,17 +301,10 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
             (currentTarget.cwd
               ? loadedProjects.find((p) => conversationPathKey(p.path) === conversationPathKey(currentTarget.cwd || ""))
               : undefined)
-          const mainTree = matched?.worktrees.find(
-            (tree) => conversationPathKey(tree.path) === conversationPathKey(matched.path),
-          )
-          const unavailable = !!matched && (!!matched.error || !!mainTree?.missing || !!mainTree?.error || !!mainTree?.prunable)
-          if (unavailable) {
-            currentTarget.project_id = undefined
-            currentTarget.cwd = undefined
-            controller.setProject("")
-          } else if (project && !currentTarget.cwd && currentTarget.project_id === project && matched) {
-            currentTarget.cwd = matched.path
+          if (matched && !currentTarget.cwd && currentTarget.project_id) {
+            currentTarget.cwd = preferredTree(environment,matched)
           }
+
         }
         draw()
       })

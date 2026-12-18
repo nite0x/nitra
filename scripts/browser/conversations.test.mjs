@@ -1,10 +1,13 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import path from 'node:path';
-import {readFile, mkdir} from 'node:fs/promises';
-import {chromium, expect} from '@playwright/test';
-import {startBrowserApp} from '../fixtures/browser-app.mjs';
+// Browser regression suite: conversations.test.mjs, sidebar-branch.test.mjs, sidebar-indent.test.mjs, sidebar-scroll.test.mjs, composer-activity.test.mjs, composer-drop.test.mjs, composer-menu.test.mjs, reading-send.test.mjs, dom-reuse.test.mjs
+import {startBrowserApp} from "../fixtures/browser-app.mjs";
+import {splitConversation} from "../fixtures/split-conversation.mjs";
+import {chromium, expect, webkit} from "@playwright/test";
+import assert from "node:assert/strict";
+import {execFile, execFileSync} from "node:child_process";
+import {mkdir, readFile, writeFile} from "node:fs/promises";
+import path from "node:path";
+import {test} from "node:test";
+import {promisify} from "node:util";
 
 test('conversation scrollbars appear independently and fade without reserving space', {timeout:60000}, async t => {
   assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
@@ -177,38 +180,41 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} switches betwe
   const terminal = modes.getByRole('button', {name:'终端',exact:true});
   const cloud = modes.getByRole('button', {name:'Codex Cloud',exact:true});
   const environment = surface.getByLabel('云端环境', {exact:true});
-  const directory = surface.locator('.session-browser-new-directory');
-  const worktree = surface.getByRole('checkbox', {name:'创建新 Worktree'});
+  const directory = surface.locator('.draft-project-row');
   const editor = surface.locator('textarea.aui-composer-input');
   await expect(modes.getByRole('button')).toHaveText(['对话','终端','Codex Cloud']);
   await expect(chat).toHaveAttribute('aria-pressed','true');
-  await expect(directory).toBeVisible();
-  const providerBar = surface.getByRole('group', {name:'对话引擎',exact:true});
-  const composerShell = surface.locator('[data-slot="aui_composer-shell"]');
+  const providerBar = surface.locator('.aui-composer-root .chat-provider-bar');
   await expect(providerBar).toBeVisible();
-  const [barBox, composerBox] = await Promise.all([providerBar.boundingBox(), composerShell.boundingBox()]);
-  assert(barBox && composerBox && barBox.y + barBox.height <= composerBox.y + 1, 'provider bar sits directly above the composer');
-  await directory.getByRole('button', {name:/Browser fixture/}).click();
-  await worktree.check();
+  await directory.getByText('无项目').click();
+  await expect(page.locator('.draft-project-menu')).toHaveCSS('background-color', /^rgb\(/);
+  await page.locator('.draft-project-menu input').fill('Browser');
+  await page.locator('.draft-project-menu input').press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(directory).toContainText('Browser fixture');
   await editor.fill('Keep this draft across creation modes');
-  await providerBar.getByText('Cursor', {exact:true}).click();
-  await expect(providerBar.getByRole('radio', {name:'Cursor',exact:true})).toBeChecked();
+  await providerBar.locator('button').click();
+  await expect(page.locator('.chat-setting-options')).toHaveCSS('background-color', /^rgb\(/);
+  await page.getByRole('menuitem',{name:'Cursor'}).click();
+  await expect(providerBar).toHaveText('Cursor');
   await expect(editor).toBeFocused();
   await expect(editor).toHaveValue('Keep this draft across creation modes');
   for (const next of ['OpenCode','Pi']) {
     await editor.press('Control+Shift+A');
-    await expect(providerBar.getByRole('radio',{name:next,exact:true})).toBeChecked();
+    await expect(providerBar).toHaveText(next);
   }
   await editor.press('Control+Shift+A');
-  await expect(providerBar.getByRole('radio', {name:'Codex',exact:true})).toBeChecked();
+  await expect(providerBar).toHaveText('Codex');
   await editor.press('Control+Shift+A');
-  await expect(providerBar.getByRole('radio', {name:'Antigravity',exact:true})).toBeChecked();
+  await expect(providerBar).toHaveText('Antigravity');
   await cloud.focus();
   await cloud.press('Enter');
   await expect(cloud).toBeFocused();
   await expect(cloud).toHaveAttribute('aria-pressed','true');
   await expect(directory).toBeHidden();
   await expect(providerBar).toHaveCount(0);
+  await expect(editor).toHaveValue('');
+  await editor.fill('Independent cloud draft');
   await environment.selectOption('cloud-fixture');
   await terminal.click();
   await expect(terminal).toHaveAttribute('aria-pressed','true');
@@ -216,15 +222,15 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} switches betwe
   await cloud.click();
   await expect(cloud).toHaveAttribute('aria-pressed','true');
   await expect(environment).toHaveValue('cloud-fixture');
-  await expect(editor).toHaveValue('Keep this draft across creation modes');
+  await expect(editor).toHaveValue('Independent cloud draft');
   await terminal.click();
   await expect(terminal).toHaveAttribute('aria-pressed','true');
   await chat.click();
   await expect(chat).toHaveAttribute('aria-pressed','true');
   await expect(directory).toBeVisible();
-  await expect(worktree).toBeChecked();
+  await expect(directory).toContainText('Browser fixture');
   await expect(environment).toBeHidden();
-  await expect(providerBar.getByRole('radio', {name:'Antigravity',exact:true})).toBeChecked();
+  await expect(providerBar).toHaveText('Antigravity');
   await expect(editor).toHaveValue('Keep this draft across creation modes');
   await page.setViewportSize({width:375,height:780});
   const buttons = await modes.getByRole('button').all();
@@ -257,22 +263,25 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
   const openDraft = () => page.getByRole('button', {name:'新建对话',exact:true}).click();
   const draft = page.locator('.workspace-page:visible');
   const setup = draft.locator('.conversation-creation-setup');
-  const project = setup.getByRole('button', {name:/Browser fixture.*main/});
-  const defaultDirectory = setup.getByRole('button', {name:'默认目录（无需项目）'});
+  const choice = draft.locator('.draft-project-row button').first();
+  const choose = async name => {
+    await choice.click();
+    await page.locator('.draft-project-menu button').filter({hasText:name}).first().click();
+  };
   const worktree = draft.getByRole('checkbox', {name:'创建新 Worktree'});
   const notice = draft.locator('.session-creation-directory-conflict');
   const editor = draft.locator('textarea.aui-composer-input');
   const noModal = () => expect(draft.getByRole('dialog', {name:'共享工作目录'})).toHaveCount(0);
 
   await openDraft();
-  await project.click();
+  await choose('Browser fixture');
   await expect(notice).toHaveCount(0);
-  await expect(worktree).not.toBeChecked();
+  await expect(worktree).toHaveCount(0);
   await expect(notice.getByRole('checkbox')).toHaveCount(0);
   await noModal();
   for (const width of [1440, 760]) {
     await page.setViewportSize({width,height:900});
-    await expect(worktree).toBeVisible();
+    await expect(choice).toContainText('Browser fixture');
     await expect(notice).toHaveCount(0);
     const artifacts = process.env.NITRA_TEST_ARTIFACT_DIR;
     if (artifacts) {
@@ -283,12 +292,15 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
 
   const firstDraft = 'Keep editing while choosing a worktree';
   await editor.fill(firstDraft);
-  await defaultDirectory.click();
+  await choose('无项目');
   await expect(notice).toHaveCount(0);
-  await project.click();
+  await choose('Browser fixture');
   await expect(notice).toHaveCount(0);
   await expect(editor).toHaveValue(firstDraft);
-  await worktree.check();
+  await draft.locator('.draft-project-row button').last().click();
+  await expect(page.locator('.draft-project-menu')).toHaveCSS('background-color', /^rgb\(/);
+  await page.getByRole('button',{name:'创建新 Worktree',exact:true}).click();
+  await expect(worktree).toBeChecked();
   await expect(notice).toHaveCount(0);
   const creationTraffic = [];
   const relevantCreationRequest = request => /\/api\/(sessions\/new|projects\/[^/]+\/(git|worktrees))$/.test(new URL(request.url()).pathname);
@@ -312,9 +324,9 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
   await expect(draft.getByText('Reviewed the selected directory.', {exact:true})).toBeVisible();
 
   await openDraft();
-  await project.click();
+  await choose('Browser fixture');
   await expect(notice).toHaveCount(0);
-  await expect(worktree).not.toBeChecked();
+  await expect(worktree).toHaveCount(0);
   const message = 'Use the selected directory directly';
   await editor.fill(message);
   await expect(draft.locator('.aui-composer-send')).toBeEnabled();
@@ -378,7 +390,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   const header = draft.locator('.conversation-surface-header');
   const message = 'Verify the first reply [hold]';
   await expect(setup.getByRole('heading', {name:'想完成什么？'})).toBeVisible();
-  await expect(setup.getByRole("button", {name:/Browser fixture/})).toBeVisible();
+  await expect(draft.locator('.draft-project-row')).toHaveText('无项目');
   let rejectSend;
   const rejected = new Promise(resolve => {rejectSend = resolve;});
   await page.route('**/api/sessions/new', async route => {
@@ -539,7 +551,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
     await expect(workingDetails).toBeVisible();
     await expect(filesButton).toHaveCount(0);
     await expect(conversationHeader.locator(".pane-split-control")).toHaveCount(0);
-    await expect(workingDetails).toHaveText('');
+    await expect(workingDetails).toContainText('Browser fixture');
     await workingDetails.press('Enter');
     await expect(workingPopover).toBeVisible();
     assert.equal(Math.round(await rightEdge(conversationHeader) - await rightEdge(workingPopover)), 12);
@@ -713,3 +725,689 @@ test('Bot commits one topic on retry and keeps the composer while inspecting per
   await expect(bot.locator('.topic-pending')).toHaveCount(0);
   assert.equal((await app.request('/api/assistant/state')).items.filter(item=>item.kind==='topic_divider').length,1);
 });
+
+for (const entry of ['browser', 'desktop-chrome']) test(entry + ' shows the root branch beneath the project name', async t => {
+  assert(process.env.NITRA_TEST_BINARY, "Set NITRA_TEST_BINARY to the built Go executable.");
+  const app = await startBrowserApp(process.env.NITRA_TEST_BINARY);
+  t.after(() => app.close());
+  const browser = await (process.env.NITRA_WEBKIT ? webkit : chromium).launch(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {});
+  t.after(() => browser.close());
+  const page = await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:1000}});
+  if (entry === 'desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
+  const nowSec = Math.floor(Date.now() / 1000);
+  const sessions = Array.from({length:14}, (_, i) => ({
+    ...app.sessions[0], id:i ? 'indent-'+i : app.sessions[0].id,
+    name:'A long conversation name that should truncate cleanly '+i,
+    primary_project_id:app.project.id, provider:i===1?'codex-cloud':'codex', updated_at:nowSec-i,
+  }));
+  sessions.push({id:'independent-entry',name:'Unbound session',provider:'codex',cwd:'/tmp/independent-entry',updated_at:nowSec-20});
+  await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
+  await page.goto(app.url);
+  const nav = page.locator('#workspaceSharedList');
+  const list = nav.locator('#sessionBrowserList');
+  const project = list.locator('[data-collection="project"]').first();
+  const toggle = project.locator('.session-collection-toggle');
+  await expect(toggle).toBeVisible();
+  const branch = toggle.locator('.session-project-branch');
+  await expect(branch).toHaveText('main');
+  const fontSize = locator => locator.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  assert(await fontSize(branch) < await fontSize(project.locator('.session-browser-item-title').first()));
+  await toggle.click();
+  await expect(branch).toBeVisible();
+  await toggle.click();
+  const rows = project.locator('.session-browser-item');
+  await expect(rows).toHaveCount(5);
+  await project.locator('[data-conversation-group-more]').click();
+  await expect(rows).toHaveCount(10);
+  await rows.first().click();
+  await expect(rows.first()).toHaveAttribute('aria-pressed','true');
+  await expect(branch).toHaveText('main');
+  await page.locator('.workspace-shared-list-resize').dblclick();
+  await page.locator('.window-conversations-trigger').click();
+  await expect(page.locator('.sidebar-conversation-popover .session-project-branch')).toHaveText('main');
+});
+
+for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only child conversations', async t => {
+  assert(process.env.NITRA_TEST_BINARY, "Set NITRA_TEST_BINARY to the built Go executable.");
+  const app = await startBrowserApp(process.env.NITRA_TEST_BINARY);
+  t.after(() => app.close());
+  const browser = await (process.env.NITRA_WEBKIT ? webkit : chromium).launch(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {});
+  t.after(() => browser.close());
+  const page = await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:1000}});
+  if (entry === 'desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
+  const nowSec = Math.floor(Date.now() / 1000);
+  const sessions = Array.from({length:14}, (_, i) => ({
+    ...app.sessions[0], id:i ? 'indent-'+i : app.sessions[0].id,
+    name:'A long conversation name that should truncate cleanly '+i,
+    primary_project_id:app.project.id, provider:i===1?'codex-cloud':'codex', updated_at:nowSec-i,
+  }));
+  sessions.push({id:'independent-entry',name:'Unbound session',provider:'codex',cwd:'/tmp/independent-entry',updated_at:nowSec-20});
+  await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
+  let statuses = ['running','running','waiting','failed'];
+  await page.route('**/api/runs', route => route.fulfill({json:statuses.map((status,index) => ({
+    kind:'task', id:String(index), session:app.sessions[0].id, title:'Build', status, started:nowSec,
+  }))}));
+  await page.goto(app.url);
+  const nav = page.locator('#workspaceSharedList');
+  const list = nav.locator('#sessionBrowserList');
+  const project = list.locator('[data-collection="project"]').first();
+  const toggle = project.locator('.session-collection-toggle');
+  await expect(toggle).toBeVisible();
+  const grid = page.locator('.window-functions');
+  const menu = page.locator('.window-functions-menu');
+  const dock = page.locator('.window-functions-slot + .run-dock .rc-dock');
+  const compose = page.locator('.window-conversation-actions [aria-label="新建对话"]');
+  await expect(dock).toHaveText('2');
+  await expect(dock).toHaveAttribute('data-status','failed');
+  await expect(dock).toHaveAttribute('aria-label',/运行中心.*2.*待处理 1.*失败 1/);
+  const composeBox = await compose.boundingBox();
+  assert.equal((await grid.boundingBox()).y, composeBox.y);
+  await expect(page.locator('.window-sidebar-toggle')).toHaveCount(0);
+  assert.equal((await page.locator('[aria-label="全部收起"]').boundingBox()).x, composeBox.x);
+  const transparent = 'rgba(0, 0, 0, 0)';
+  const heading = project.locator('.session-collection-heading');
+  for (const target of [compose, heading, heading.locator('.session-collection-actions button').first(), project.locator('.session-browser-item:not([aria-pressed="true"])').first()]) {
+    await target.hover();
+    await expect(target).toHaveCSS('background-color', transparent);
+  }
+  const before = await nav.boundingBox();
+  await grid.focus();
+  await grid.hover();
+  await expect(menu).toBeVisible();
+  await expect(grid).toBeFocused();
+  await menu.locator('[data-view="projects"]').hover();
+  await page.mouse.move(425,175);
+  await expect(menu).toBeHidden();
+  await grid.click();
+  await expect(menu.getByRole('menuitem')).toHaveCount(3);
+  assert.deepEqual(await nav.boundingBox(), before);
+  await page.mouse.click(425,175);
+  await expect(menu).toBeHidden();
+  await grid.press('ArrowDown');
+  await expect(menu.locator('[data-view="projects"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.locator('[data-view="issues"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(grid).toBeFocused();
+  for (const [next, status] of [[['waiting'],'waiting'],[[],null]]) {
+    statuses = next;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => dock.getAttribute('data-status')).toBe(status);
+    await expect(dock).toHaveText('');
+    assert.deepEqual(await compose.boundingBox(), composeBox);
+  }
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  const recent = list.locator('[data-collection="recent"]');
+  await expect(list.locator('[data-sidebar-section]')).toHaveCount(0);
+  await expect(recent).toHaveCount(0);
+  await toggle.click();
+  await expect(project.locator('.session-browser-item').first()).toBeVisible();
+  if (process.env.NITRA_TEST_ARTIFACT_DIR) {
+    await page.mouse.move(500,300);
+    await nav.screenshot({path:process.env.NITRA_TEST_ARTIFACT_DIR+'/sidebar-'+entry+'.png'});
+  }
+  const left = locator => locator.first().evaluate(el => el.getBoundingClientRect().left);
+  const start = await left(toggle.locator('.project-icon'));
+  const titleStart = start + 4 + 12 + 6;
+  assert.equal(await left(list.locator('.session-collection-fallback-icon')), start);
+  for (const group of ['project','cloud']) {
+    const section = list.locator(`[data-collection="${group}"]`).first();
+    assert.equal(await left(section.locator('.session-browser-item-heading')), start + 4);
+    assert.equal(await left(section.locator('.session-browser-item-title')), titleStart);
+    if (group === 'project') {
+      const more = section.locator('.session-workspace-preview button').first();
+      assert.equal(await more.evaluate(el => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)), titleStart);
+    }
+  }
+  await page.setViewportSize({width:1100,height:500});
+  const projectRow = project.locator('.session-browser-item').first();
+  await expect(list.locator('[data-conversation-session="'+app.sessions[0].id+'"]')).toHaveCount(1);
+  await projectRow.evaluate(row => row.scrollIntoView({block:'center'}));
+  const top = await list.evaluate(node => node.scrollTop);
+  await projectRow.click();
+  await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
+  await expect(projectRow).toBeInViewport();
+  await expect(projectRow).not.toHaveCSS('background-color', transparent);
+  const title = projectRow.locator('.session-browser-item-title');
+  await expect(title).toHaveAttribute('title', sessions[0].name);
+  await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+  assert.equal(await projectRow.evaluate(row => getComputedStyle(row).paddingRight), '4px');
+  assert.equal(await list.evaluate(node => node.scrollTop), top);
+  await page.setViewportSize({width:1440,height:1000});
+  const assistant = page.locator('.window-destinations [data-view="assistant"]');
+  await assistant.click();
+  await page.mouse.move(500,300);
+  await expect(assistant).toHaveAttribute('aria-current','page');
+  await expect(assistant).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await page.getByRole('button', {name:'新建对话',exact:true}).click();
+  await expect(page.locator('.workspace-page:visible').locator('.conversation-creation-setup')).toBeVisible();
+  await projectRow.click();
+  await expect(project.locator('.session-browser-item').first()).toHaveAttribute('aria-pressed','true');
+  await page.locator('.workspace-shared-list-resize').dblclick();
+  const checkList=async mode=>{
+    await expect(page.locator('.rail-project')).toHaveCount(0);
+    const trigger=page.locator('.window-conversations-trigger');
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    const groups=page.locator('.sidebar-conversation-popover .session-browser-group');
+    await expect(groups).toHaveCount(3);
+    assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(n=>n.dataset.collection)),['project','cloud','independent']);
+    await expect(groups.first().locator('.project-icon')).toBeVisible();
+    await page.mouse.move(900,500);
+    if(process.env.NITRA_TEST_ARTIFACT_DIR) await page.screenshot({animations:'disabled',path:process.env.NITRA_TEST_ARTIFACT_DIR+'/'+mode+'-'+entry+'.png'});
+    await page.keyboard.press('Escape');
+    await expect(groups).toHaveCount(0);
+  };
+  await checkList('compact');
+  const bar=page.locator('.floating-toolbar');
+  const bot=bar.locator('[data-view=assistant]');
+  const conversations=bar.locator('.window-conversations-trigger');
+  const moveFirst=async (from,to,cancel=false)=>{
+    const a=await from.boundingBox(), b=await to.boundingBox();
+    await page.mouse.move(a.x+18,a.y+18);
+    await page.mouse.down();
+    await page.mouse.move(b.x+18,b.y+3,{steps:8});
+    await expect(page.locator('.toolbar-drop-line')).toBeVisible();
+    if(cancel) await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(page.locator('.toolbar-drop-line')).toHaveCount(0);
+    await expect(page.locator('.sidebar-conversation-popover')).toHaveCount(0);
+  };
+  const first=async()=>bar.locator('.window-utility-button').evaluateAll(nodes=>
+    nodes.sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top)[0].getAttribute('aria-label'));
+  await moveFirst(conversations,bot,true);
+  assert.equal(await first(),await bot.getAttribute('aria-label'));
+  await moveFirst(conversations,bot);
+  await expect.poll(first).toBe('对话列表');
+  await page.locator('.sidebar-float-button').click();
+  await expect.poll(first).toBe('对话列表');
+  await checkList('floating');
+  await moveFirst(bot,conversations);
+  await page.reload();
+  await expect(bot).toBeVisible();
+  await expect.poll(first).toBe(await bot.getAttribute('aria-label'));
+  assert.ok((await conversations.boundingBox()).y < (await bar.locator('.rc-dock').boundingBox()).y);
+  await page.setViewportSize({width:1100,height:620});
+  await checkList('short');
+});
+
+// Layout and scroll clamping are browser behavior; fixed-height jsdom fixtures
+// cannot catch visible rows being evicted or windows oscillating in tall views.
+test('sidebar scrolling retains visible rows through batch loading and window shifts', {timeout:90000}, async t => {
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(() => app.close());
+  const browser = await (process.env.NITRA_WEBKIT ? webkit : chromium).launch({headless:true, ...(!process.env.NITRA_WEBKIT && process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const state = await app.request('/api/state');
+  for (const scenario of [
+    {mode:'grouped', height:1600, projects:1},
+    {mode:'grouped', height:900, projects:24},
+    {mode:'recent', height:900, projects:1},
+  ]) {
+    const page = await browser.newPage({viewport:{width:1440,height:scenario.height}});
+    await page.addInitScript(({projectID, mode}) => {
+      localStorage.setItem('workhub:conversation-list-mode:v1', mode);
+      localStorage.setItem('workhub:conversation-view:v1:' + JSON.stringify(['local','all','','','']), JSON.stringify({groupLimits:{[JSON.stringify(['local','project',projectID])]:1000}}));
+    }, {projectID:app.project.id, mode:scenario.mode});
+    const projects = Array.from({length:scenario.projects}, (_, index) => index === 0 ? state.projects[0] : {
+      ...state.projects[0], id:`project-${index}`, name:`Project ${index}`, path:`${app.repository}-${index}`,
+      worktrees:[{path:`${app.repository}-${index}`, branch:'main', dirty:0}],
+    });
+    const sessions = Array.from({length:180}, (_, index) => {
+      const project = projects[index % projects.length];
+      return {...app.sessions[0], id:index ? `scroll-${index}` : app.sessions[0].id, name:`Scroll conversation ${index}`, primary_project_id:project.id,
+        cwd:scenario.projects === 1 || index % 3 ? project.path : `${project.path}/worktree`, updated_at:1795900000 - index, chat_status:'idle'};
+    });
+    await page.route('**/api/state', route => route.fulfill({json:{...state, projects}}));
+    await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
+    await page.goto(app.url);
+    const nav = page.locator('#workspaceSharedList');
+    const list = nav.locator('#sessionBrowserList');
+    await expect(list.locator('[data-conversation-session]').first()).toBeVisible();
+    const samples = await list.evaluate(async list => {
+      const frames = async count => {for(let i=0;i<count;i++) await new Promise(requestAnimationFrame);};
+      const problems = [];
+      for (const direction of [1, -1]) for (let step=0;step<130;step++) {
+        list.scrollTop += direction * 55;
+        const bounds = list.getBoundingClientRect();
+        const visible = [...list.querySelectorAll('[data-conversation-list-row]')].filter(row => {const rect=row.getBoundingClientRect(); return rect.bottom > bounds.top && rect.top < bounds.bottom;});
+        const anchors = [visible[0], visible.at(-1)].filter(Boolean).map(row => ({key:row.dataset.conversationListRow, top:row.getBoundingClientRect().top}));
+        const start = list.dataset.windowStart;
+        await frames(2);
+        for (const {key, top} of anchors) {
+          const next = [...list.querySelectorAll('[data-conversation-list-row]')].find(row => row.dataset.conversationListRow === key);
+          if (!next || Math.abs(next.getBoundingClientRect().top - top) > 1) problems.push({direction,step,key,start,end:list.dataset.windowStart,shift:next ? next.getBoundingClientRect().top-top : 'removed'});
+        }
+      }
+      return problems;
+    });
+    assert(Number(await list.getAttribute('data-loaded-count')) > 100, 'exercise multiple window shifts');
+    assert.deepEqual(samples, [], `${JSON.stringify(scenario)}: batch changes must retain visible anchors`);
+    await expect(list.locator('[data-conversation-session]').first()).toBeVisible();
+    await expect.poll(() => list.evaluate(node => node.scrollTop)).toBe(0);
+    await page.close();
+  }
+});
+
+for (const entry of ['browser','desktop-chrome']) test(`${entry} composer activity follows pane focus and saved appearance`, {timeout:90000}, async t => {
+  const app = await startBrowserApp(process.env.NITRA_TEST_BINARY);
+  t.after(()=>app.close());
+  const browser = await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
+  t.after(()=>browser.close());
+  const context = await browser.newContext({viewport:{width:1680,height:1050},locale:'zh-CN'});
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  if (entry==='desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
+  await page.goto(app.url);
+  const open = async()=> {
+    await page.locator('.window-sidebar-footer [data-view="settings"]').click();
+    await page.locator('[data-settings-section="settings-general"]').click();
+  };
+  await open();
+  const settings = page.locator('.settings-activity');
+  const previews = settings.locator('canvas');
+  await expect(previews).toHaveCount(1);
+  await expect.poll(()=>previews.evaluateAll(nodes=>nodes.every(el=>el.getContext('2d').getImageData(0,0,el.width,el.height).data.some(x=>x)))).toBe(true);
+  await page.locator('#colorThemeGroup label:has([value=dark])').click();
+  await expect(page.locator('html')).toHaveAttribute('data-color-scheme','dark');
+  await expect(page.locator('#appearanceStatus')).toHaveText('已保存');
+  await settings.locator('.activity-options label').last().click();
+  await settings.locator('#activity-speed').press('ArrowRight');
+  await settings.locator('#activity-brightness').press('ArrowLeft');
+  const toggle = settings.getByRole('switch');
+  await toggle.click();
+  await expect(previews).toHaveCount(0);
+  await toggle.click();
+  await expect(settings.locator('[role=status]').first()).toHaveText('已保存');
+  await page.goto(app.url);
+  await open();
+  await expect(settings.locator('input[value=wave]')).toBeChecked();
+  await expect(settings.locator('#activity-speed')).toHaveValue('0.8');
+  await expect(settings.locator('#activity-brightness')).toHaveValue('60');
+  await settings.getByRole('button',{name:'恢复默认设置'}).click();
+  await expect(settings.locator('[role=status]').first()).toHaveText('已保存');
+  await page.goto(app.url);
+  await page.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
+  const panes = page.locator('.workspace-conversation-pane:visible');
+  const active = page.locator('.workspace-conversation-pane[data-workspace-focused]:visible');
+  for (let i=1;i<=3;i++) {
+    if (i>1) await splitConversation(panes.first(),i===2?'向右分屏':'向下分屏');
+    await expect(panes).toHaveCount(i);
+    if(i>1) {
+      await active.locator(".draft-project-row button").first().click();
+      await page.locator(".draft-project-menu").getByText("无项目").click();
+    }
+    const editor = active.locator('textarea.aui-composer-input');
+    await editor.fill('[hold] '+i);
+    await active.locator(".aui-composer-send").click();
+    await expect(active.locator(".chat-run-status[data-running]")).toHaveCount(1);
+    await expect(panes.locator('.composer-activity')).toHaveCount(i);
+    await expect(active.locator('.composer-activity > span')).toHaveCSS('opacity','1');
+    await expect.poll(()=>panes.locator('.composer-activity > span').evaluateAll(nodes=>nodes.filter(el=>getComputedStyle(el).opacity==='0.5').length)).toBe(i-1);
+  }
+  await panes.first().locator('[data-role=user]').first().click();
+  await expect(panes.first().locator('.composer-activity > span')).toHaveCSS('opacity','1');
+  const canvas = await panes.first().locator('.composer-activity canvas').elementHandle();
+  await panes.first().locator('textarea.aui-composer-input').fill('first\nsecond\nthird\nfourth');
+  await expect.poll(()=>canvas.evaluate(el=>el.isConnected && el.height>130)).toBe(true);
+  const other = await page.context().newPage();
+  await other.goto(app.url);
+  await other.locator('.window-sidebar-footer [data-view="settings"]').click();
+  await other.locator('[data-settings-section="settings-general"]').click();
+  const live = other.locator('.settings-activity');
+  await live.locator('.activity-options label').nth(1).click();
+  await expect(page.locator('.workspace-conversation-pane .composer-activity[data-effect=breathe]')).toHaveCount(3);
+  await live.getByRole('switch').click();
+  await expect(page.locator('.composer-activity')).toHaveCount(0);
+});
+
+for (const entry of ['browser', 'desktop-chrome']) test(`${entry} composer accepts file drops and keeps draft text out of titles`, {timeout:60000}, async t => {
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(() => app.close());
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const context = await browser.newContext({viewport:{width:1440,height:900}, locale:'zh-CN'});
+  if (entry === 'desktop-chrome') {
+    const chrome = await readFile(new URL('../../src-tauri/src/window-chrome.js', import.meta.url), 'utf8');
+    await context.addInitScript({content:chrome + '("macos");'});
+  }
+  const page = await context.newPage();
+  await page.goto(app.url);
+  const reader = page.locator('.workspace-page:visible');
+  const editor = reader.locator('textarea.aui-composer-input');
+  await expect(editor).toBeVisible();
+  await editor.fill('Draft text must stay in the editor');
+  await expect(reader.locator('.chat-panel-title')).toHaveText('新建对话');
+  await expect(page).toHaveTitle('新建对话 · Nitra');
+  const transfer = await editor.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(['dropped text'], 'dropped.txt', {type:'text/plain'}));
+    data.items.add(new File(['archive bytes'], 'archive.zip', {type:'application/zip'}));
+    return data;
+  });
+  await editor.dispatchEvent('dragenter', {dataTransfer:transfer});
+  await expect(reader.locator('[data-slot="aui_composer-shell"]')).toHaveAttribute('data-dragging', 'true');
+  await editor.dispatchEvent('drop', {dataTransfer:transfer});
+  await transfer.dispose();
+  await expect(reader.locator('.aui-attachment-tile-remove')).toHaveCount(2);
+  await expect(reader.locator('.aui-attachment-tile-uploading')).toHaveCount(0);
+  await expect(editor).toHaveValue('Draft text must stay in the editor');
+  await page.setViewportSize({width:900,height:700});
+  await expect(editor).toBeVisible();
+  await page.locator('.window-sidebar-settings').click();
+  await expect(page.locator('#workspaceMainView')).toBeVisible(); await page.locator('.window-sidebar-settings').click();
+  await expect(editor).toHaveValue('Draft text must stay in the editor');
+  await expect(reader.locator('.aui-attachment-tile-remove')).toHaveCount(2);
+  await expect(page.locator('#workspaceMainView')).toBeHidden();
+  await reader.locator('.aui-composer-send').click();
+  await expect(reader.locator('.aui-user-message-content').last()).toContainText('Draft text must stay in the editor');
+  await expect(reader.locator('.aui-user-message-content').last()).toContainText('dropped.txt');
+  await expect(reader.locator('.aui-user-message-content').last()).toContainText('archive.zip');
+  await expect(editor).toHaveValue('');
+  await expect(reader.locator('.chat-panel-title')).toHaveText('Draft text must stay');
+  await editor.fill('A follow-up draft');
+  const before = await reader.locator('.chat-panel-title').textContent();
+  await editor.fill('Changed follow-up draft');
+  await expect(reader.locator('.chat-panel-title')).toHaveText(before);
+});
+
+test('composer discovery follows agent selection and keeps pane menus independent', {timeout:90000}, async t=>{
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
+  t.after(()=>app.close())
+  const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE})
+  t.after(()=>browser.close())
+  for(const desktop of [false,true]){
+    const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}})
+    page.setDefaultTimeout(8000)
+    page.on("pageerror",error=>t.diagnostic(error.message))
+    if(desktop) await page.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("macos");'})
+    await page.route(/\/api\/(agents|codex)\/chat-options/,route=>{
+      const provider=new URL(route.request().url()).searchParams.get("provider")||"codex"
+      return route.fulfill({json:{provider,models:[],composer:{skills:provider==="codex",modes:["default","inspect-"+provider],commands:[{name:"sample-"+provider,description:"Fixture"}]}}})
+    })
+    await page.route(/\/api\/codex\/composer-skills/,route=>route.fulfill({json:[{name:"fixture-skill",description:"Fixture"}]}))
+    await page.goto(app.url)
+    await page.getByRole("button",{name:"新建对话",exact:true}).click()
+    const frame=page.locator(".workspace-page:visible")
+    const input=frame.locator("textarea.aui-composer-input")
+    const menu=frame.locator(".session-context-suggestion")
+    await frame.locator('label:has(input[value="codex"]):visible').click()
+    await input.fill("/inspect")
+    await expect(menu).toContainText("/inspect-codex")
+    await expect(menu).toHaveCSS("background-color",/^rgb\(/)
+    await input.press("Escape")
+    await expect(menu).toHaveCount(0)
+    await input.fill("/inspect-codex")
+    await input.press("Enter")
+    await expect(input).toHaveValue("")
+    await expect(frame.locator(".chat-settings-trigger")).toContainText("inspect-codex")
+    await input.fill("mail@example.org")
+    await expect(menu).toHaveCount(0)
+    await input.fill("@fixture-skill")
+    await expect(menu).toContainText("$fixture-skill")
+    await expect(menu).toHaveCSS("background-color",/^rgb\(/)
+    await input.press("Enter")
+    await expect(input).toHaveValue("$fixture-skill ")
+    await frame.getByText("Antigravity",{exact:true}).first().click()
+    await input.fill("/sample")
+    await expect(menu).toContainText("/sample-agy")
+    await expect(menu).not.toContainText("codex")
+    await input.press("Tab")
+    await expect(input).toHaveValue("/sample-agy ")
+    await input.fill("@")
+    await expect(menu).toContainText("项目与目录")
+    const labelOffset=await menu.getByRole("option").first().evaluate(row=>row.querySelector("span").getBoundingClientRect().left-row.getBoundingClientRect().left)
+    expect(labelOffset).toBeLessThan(48)
+    expect(await menu.getByRole("option").count()).toBeLessThanOrEqual(7)
+    expect((await menu.boundingBox()).width).toBeLessThanOrEqual(440)
+    await expect(menu).not.toContainText("$fixture-skill")
+    await expect(input).toHaveAttribute("aria-controls",await menu.getAttribute("id"))
+    await input.press("ArrowDown")
+    const second=menu.getByRole("option").nth(1)
+    await expect(second).toHaveAttribute("aria-selected","true")
+    await expect(input).toHaveAttribute("aria-activedescendant",await second.getAttribute("id"))
+    await input.press("ArrowUp")
+    await input.press("Tab")
+    await expect(menu).toContainText("@Browser fixture")
+    await input.press("Tab")
+    await expect(input).toHaveValue("@Browser fixture ")
+    await frame.locator('label:has(input[value="cursor"]):visible').click()
+    await input.fill("/sample")
+    await expect(menu).toContainText("/sample-cursor")
+    await expect(menu).not.toContainText("/sample-agy")
+    await input.fill("/settings")
+    await expect(menu).toBeVisible()
+    const nav=await page.locator("#workspaceSharedList").count()?page.locator("#workspaceSharedList"):page
+    await nav.locator('[data-conversation-session="'+app.sessions[0].id+'"]').first().click({modifiers:["Meta"]})
+    await expect(page.locator('.workspace-page:visible')).toHaveCount(2)
+    for(const pane of await page.locator('.workspace-page:visible').all()){
+      await expect(pane.locator(".session-context-suggestion")).toHaveCount(0)
+    }
+    await page.close()
+  }
+})
+
+test('saved Codex composer routes supported commands to RPCs and discovers references', {timeout:90000},async t=>{
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
+  t.after(()=>app.close())
+  const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE})
+  t.after(()=>browser.close())
+  for(let i=0;i<5;i++) await writeFile(path.join(app.repository,`changed-${i}.ts`),"export {}")
+  const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}})
+  await page.goto(app.url)
+  const nav=await page.locator("#workspaceSharedList").count()?page.locator("#workspaceSharedList"):page
+  const id=app.sessions[0].id
+  await nav.locator('[data-conversation-session="'+id+'"]').first().click()
+  const frame=page.locator('.workspace-page:visible')
+  const input=frame.locator('textarea.aui-composer-input')
+  const menu=frame.locator('.session-context-suggestion')
+  await input.fill("@")
+  await expect(menu).toContainText("输入关键词搜索更多引用")
+  await menu.getByText("最近使用",{exact:true}).click()
+  await expect(menu.getByRole("option").filter({hasText:"改动文件"})).toHaveCount(3)
+  await expect(menu).not.toContainText(/DemoPlugin|DemoResource|README.md/)
+  await menu.getByText("返回",{exact:true}).click()
+  await expect(menu).toContainText("文件与改动")
+  await input.fill("@changed-4.ts")
+  await expect(menu.getByRole("option").first()).toContainText("changed-4.ts")
+  await input.press("Tab")
+  await expect(input).toHaveValue("`changed-4.ts` ")
+  for(const [name,reference] of [['DemoPlugin','[@DemoPlugin](plugin://demo@local) '],['DemoResource','MCP `docs` · `docs://guide` ']]){
+    await input.fill('@'+name)
+    await expect(menu).toContainText(name)
+    await menu.getByText(name,{exact:true}).click()
+    if(name==='DemoResource') await frame.getByRole('button',{name:'仅插入引用'}).click()
+    await expect(input).toHaveValue(reference)
+  }
+  const calls=async()=> (await app.providerLog()).trim().split('\n').map(line=>JSON.parse(line)).filter(c=>c.params?.threadId===id)
+  expect((await calls()).some(c=>c.rpc==='mcpServer/resource/read')).toBe(false)
+  await input.fill('Use @DemoTemplate')
+  await menu.getByText('DemoTemplate',{exact:true}).click()
+  const modal=frame.getByRole('dialog',{name:'DemoTemplate'})
+  const read=modal.getByRole('button',{name:'读取并预览'})
+  await modal.getByLabel('page').fill('fail')
+  await read.click()
+  await expect(modal.getByRole('alert')).toBeVisible()
+  await modal.getByLabel('page').fill('a/b')
+  await modal.getByLabel('lang').fill('zh CN')
+  await read.click()
+  await expect(modal.locator('pre')).toContainText('<script>example</script>')
+  await expect(modal.locator('script')).toHaveCount(0)
+  await expect(modal.locator('code')).toContainText('docs://guide/a%2Fb?lang=zh%20CN')
+  await modal.getByLabel('page').fill('intro')
+  await expect(modal.locator('pre')).toHaveCount(0)
+  await read.click()
+  await modal.getByRole('button',{name:'插入预览文字'}).click()
+  await expect(input).toHaveValue(/docs:\/\/guide\/intro.*\n> Example content\n> <script>/)
+  await input.fill('@DemoResource')
+  await menu.getByText('DemoResource',{exact:true}).click()
+  await frame.getByRole('button',{name:'读取并预览'}).click()
+  await expect(frame.getByRole('dialog',{name:'DemoResource'}).locator('pre')).toContainText('Example content')
+  await page.keyboard.press('Escape')
+  await expect(input).toHaveValue('@DemoResource')
+  const starts=async()=> (await calls()).filter(c=>c.rpc==='turn/start').length
+  const before=await starts()
+  for(const [name,method] of [['goal','thread/goal/get'],['compact','thread/compact/start'],['review','review/start']]){
+    await input.fill('/'+name)
+    await expect(menu).toContainText('/'+name)
+    await input.press('Tab')
+    await expect(input).toHaveValue('/'+name+' ')
+    await input.press('Enter')
+    await expect.poll(async()=> (await calls()).some(c=>c.rpc===method)).toBe(true)
+    await expect.poll(async()=> (await app.request('/api/sessions/'+id+'/chat')).status).toBe('completed')
+    await expect(input).toHaveValue('')
+  }
+  expect(await starts()).toBe(before)
+})
+
+test('assistant-ui recalls prompts and sends the selected quote as literal context', {timeout:60000},async t=>{
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
+  t.after(()=>app.close())
+  const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE})
+  t.after(()=>browser.close())
+  const page=await browser.newPage({viewport:{width:1440,height:900}})
+  page.setDefaultTimeout(8000)
+  await page.goto(app.url)
+  const id=app.sessions[0].id
+  await page.locator('[data-conversation-session="'+id+'"]').first().click()
+  const frame=page.locator('.workspace-page:visible')
+  const input=frame.locator('textarea.aui-composer-input')
+  const message=frame.locator(".aui-user-message-content").first()
+  await expect(message).toContainText("First conversation")
+  await input.press("ArrowUp")
+  await expect(input).toHaveValue("First conversation")
+  await input.press("ArrowDown")
+  await expect(input).toHaveValue("")
+  await message.evaluate(element=>{
+    const range=document.createRange()
+    range.selectNodeContents(element)
+    window.getSelection().removeAllRanges()
+    window.getSelection().addRange(range)
+  })
+  await page.locator(".nitra-quote-toolbar button").click()
+  await expect(frame.locator(".nitra-composer-quote")).toContainText("First conversation")
+  await input.fill("Explain")
+  const sent=page.waitForRequest(r=>r.method()==="POST"&&new URL(r.url()).pathname.endsWith("/chat"))
+  await input.press("Enter")
+  expect((await sent).postDataJSON().text).toBe("> First conversation\n\nExplain")
+  await expect(frame.locator(".nitra-message-quote").first()).toHaveText("First conversation")
+})
+
+for (const entry of ['browser','desktop-chrome']) test(entry+' follows new turns in a long conversation', async t => {
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(() => app.close());
+  const id = app.sessions[0].id;
+  const chat = '/api/sessions/'+id+'/chat';
+  const idle = () => expect.poll(async () => (await app.request(chat)).busy).toBe(false);
+  await idle();
+  await app.request(chat,'POST',{text:'Long saved message\n'.repeat(80),request_id:'long',allow_shared:true});
+  await idle();
+  const browser = await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1240,height:680}});
+  if (entry==='desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
+  await page.goto(app.url);
+  await page.locator('#workspaceSharedList [data-conversation-session="'+id+'"]').first().click();
+  const viewport = page.locator('[data-slot="aui_thread-viewport"]:visible');
+  const editor = viewport.locator('textarea.aui-composer-input');
+  await editor.waitFor();
+  await expect.poll(()=>viewport.evaluate(v=>v.scrollTop)).toBeGreaterThan(100);
+  const atBottom = () => expect.poll(() => viewport.evaluate(v => v.scrollHeight - v.clientHeight - v.scrollTop)).toBeLessThan(2);
+  await atBottom();
+  // Send before the expanded draft's scroll event has necessarily arrived.
+  await editor.fill('line\n'.repeat(14)+'first follow-up');
+  await editor.press('Enter');
+  await expect(viewport.getByText('first follow-up',{exact:false})).toBeVisible();
+  await idle();
+  await expect(viewport.locator('[data-chat-message-id]').last()).toContainText('Reviewed the selected directory.');
+  await atBottom();
+
+  await viewport.evaluate(v => { v.scrollTop -= 360; });
+  await expect(viewport.locator('.aui-thread-scroll-to-bottom')).toBeVisible();
+  await editor.fill('[hold]');
+  await editor.press('Enter');
+  await expect(viewport.getByText('[hold]',{exact:true})).toBeVisible();
+  await atBottom();
+  const top = await viewport.evaluate(v => v.scrollTop -= 360);
+  await expect(viewport.locator('.aui-thread-scroll-to-bottom')).toBeVisible();
+  await app.release();
+  await idle();
+  await expect(viewport.locator('[data-chat-message-id]').last()).toContainText('Reviewed the selected directory.');
+  await expect.poll(() => viewport.evaluate(v => v.scrollTop)).toBeCloseTo(top,0);
+});
+
+for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reuses unchanged project DOM and resource renders`, {timeout:60000}, async t => {
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend and Go before running this test.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(() => app.close());
+  const worktree = path.join(path.dirname(app.repository), 'retained-worktree');
+  await promisify(execFile)('git', ['-C',app.repository,'worktree','add','-b','feature/retention',worktree]);
+  await expect.poll(async () => (await app.request('/api/state?refresh=1')).projects.find(project => project.id === app.project.id)?.worktrees.length).toBe(2);
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const context = await browser.newContext({viewport:{width:1440,height:900}, locale:'zh-CN'});
+  if (entry === 'desktop-chrome') {
+    const chrome = await readFile(new URL('../../src-tauri/src/window-chrome.js', import.meta.url), 'utf8');
+    await context.addInitScript({content:chrome + '("macos");'});
+  }
+  const page = await context.newPage();
+  await page.goto(app.url);
+  const nav = page.locator('#workspaceSharedList');
+  await nav.locator(`[data-collection="project"] [data-conversation-session="${app.sessions[0].id}"]`).click();
+  const conversation = page.locator('.workspace-conversation-pane').first();
+  const editor = conversation.locator('textarea.aui-composer-input');
+  await editor.fill('Retain this draft during project refreshes');
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="projects"]').click();
+  const resource = page.locator('#workspaceMainView');
+  const project = resource.locator(`[data-action="select-project"][data-id="${app.project.id}"]`);
+  await expect(project).toBeVisible();
+  await project.focus();
+  const original = await project.elementHandle();
+  const filters = await resource.locator('.project-filters').elementHandle();
+  for (let index=0; index<5; index++) await page.evaluate(()=>new Promise(resolve=>{
+    window.dispatchEvent(new Event("resize"));
+    requestAnimationFrame(()=>requestAnimationFrame(resolve));
+  }));
+  assert(await original.evaluate(row=>row.isConnected && row.ownerDocument.activeElement===row));
+  assert(await filters.evaluate(node=>node.isConnected));
+  await project.click();
+  await expect(resource.locator('#projectDetail')).toBeVisible();
+  await expect(editor).toHaveValue('Retain this draft during project refreshes');
+  const heading=await resource.locator('.project-detail-heading').elementHandle();
+  const filePane=await resource.locator('#projectFilesPane').elementHandle();
+  await writeFile(path.join(app.repository, 'README.md'), 'Changed primary checkout\n');
+  await resource.locator('[data-action="project-refresh"]:visible').first().click();
+  await expect(resource.locator('.directory-changes-row')).toContainText('1');
+  for (const node of [heading,filePane]) assert(await node.evaluate(el=>el.isConnected));
+  await resource.locator('[data-action="project-directory-select"]').filter({hasText:'feature/retention'}).click();
+  await expect(resource.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',worktree);
+  await nav.locator(`[data-collection="project"] [data-conversation-session="${app.sessions[0].id}"]`).click();
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue('Retain this draft during project refreshes');
+  await conversation.locator('.chat-workspace-context > summary').click();
+  await conversation.locator('.session-dir-quick-action').first().click();
+  await expect(page.locator('#workspaceRightPanel')).toBeVisible();
+  const resourceRenders = await page.evaluate(async () => {
+    window.dispatchEvent(new Event('resize'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const engine = window.WorkHubLayout.rightPanel, render = engine.render;
+    let renders = 0;
+    engine.render = (...args) => {renders++; return render(...args);};
+    try {
+      for (let index = 0; index < 5; index++) {
+        window.dispatchEvent(new Event('resize'));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+      return renders;
+    } finally {engine.render = render;}
+  });
+  assert.equal(resourceRenders, 0, 'unchanged layout messages must not rerender the resource subtree');
+  t.diagnostic(JSON.stringify({resourceRenders}));
+});
+
+

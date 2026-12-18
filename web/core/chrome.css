@@ -238,6 +238,10 @@ html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0;
 }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) [data-collection] .session-workspace-preview {
   margin-inline-start: calc(var(--navigator-start) + var(--navigator-child-indent, 0px) + var(--navigator-agent-size) + var(--navigator-gap) - 8px);
+  margin-top: 0;
+}
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-workspace-preview button {
+  font-size: calc(var(--nitra-font-size-label) - 1px);
 }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-workspace-name { font-size: var(--nitra-font-size-compact); font-weight: 500; }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item { min-height: 30px; padding: var(--session-row-block-inset, 6px) var(--session-row-inset, 8px); border-radius: 7px; }

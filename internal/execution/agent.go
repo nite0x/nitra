@@ -136,12 +136,6 @@ func RunAgent(input io.Reader, output io.Writer, hooks AgentHooks) error {
 	return scan.Err()
 }
 
-func executeRequest(ctx context.Context, r Request) (any, error) {
-	var installer codex.Installer
-	defer installer.Close()
-	return executeRequestWithSessions(ctx, r, codex.OpenSessionClient, &installer)
-}
-
 func executeRequestWithSessions(ctx context.Context, r Request, openSessions func(context.Context) (codex.SessionClient, error), installer *codex.Installer) (any, error) {
 	switch r.Op {
 	case "codex-diagnostics":

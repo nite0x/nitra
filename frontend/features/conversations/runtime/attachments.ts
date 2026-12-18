@@ -1,9 +1,9 @@
 import {uiText} from "@/shared/i18n"
 import {SimpleImageAttachmentAdapter, type AttachmentAdapter, type PendingAttachment, type CompleteAttachment} from "@assistant-ui/react"
 
-export const imageTypes = "image/png,image/jpeg,image/gif,image/webp";
-export const maxImageSize = 4 * 1024 * 1024;
-export const maxFileSize = 8 * 1024 * 1024;
+const imageTypes = "image/png,image/jpeg,image/gif,image/webp";
+const maxImageSize = 4 * 1024 * 1024;
+const maxFileSize = 8 * 1024 * 1024;
 
 type UploadFile = (name: string, data: string) => Promise<{path: string; text: string}>;
 
@@ -40,7 +40,7 @@ export class ChatAttachmentAdapter implements AttachmentAdapter {
   async remove() { /* Uploaded files remain available to persisted drafts and history. */ }
 }
 
-export class ChatImageAttachmentAdapter extends SimpleImageAttachmentAdapter {
+class ChatImageAttachmentAdapter extends SimpleImageAttachmentAdapter {
   override accept = imageTypes;
 
   override async add({file}: {file: File}): Promise<PendingAttachment> {

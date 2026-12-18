@@ -34,6 +34,7 @@
     "api:check": "go run ./cmd/contracts --check",
     "check": "npm run api:check && npm run web:check && npm run chat:check && npm run bundle:test",
     "browser:test": "node --test --test-concurrency=2 scripts/browser/*.test.mjs",
+    "browser:benchmark": "node --test scripts/browser/benchmark/*.test.mjs",
     "web:architecture": "node scripts/frontend-architecture.mjs && node --test scripts/frontend-architecture.test.mjs",
     "ui:dev": "vite --config vite.ui.config.mts",
     "ui:build": "vite build --config vite.ui.config.mts",
@@ -43,7 +44,12 @@
     "ui:test:browser": "node --test scripts/ui-browser.test.mjs",
     "ui:check": "npm run ui:lint && npm run ui:test",
     "bundle:check": "node scripts/bundle-budget.mjs",
-    "bundle:test": "node --test scripts/bundle-budget.test.mjs"
+    "bundle:test": "node --test scripts/bundle-budget.test.mjs",
+    "go:fix:scan": "node scripts/go-fix/scan.mjs",
+    "go:fix:batch": "node scripts/go-fix/batch.mjs",
+    "go:fix:verify": "node scripts/go-fix/verify.mjs",
+    "go:fix:done": "node scripts/go-fix/done.mjs",
+    "go:fix:cycle": "node scripts/go-fix/cycle.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -52,7 +58,6 @@
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "2.12.4",
     "@types/hast": "^3.0.5",
-    "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

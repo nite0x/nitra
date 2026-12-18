@@ -46,21 +46,6 @@ func ParseWorktrees(raw string) []model.Worktree {
 	}
 	return out
 }
-func DirtyCount(raw string) int {
-	fields := strings.Split(raw, "\x00")
-	count := 0
-	for i := 0; i < len(fields); i++ {
-		v := fields[i]
-		if len(v) < 3 {
-			continue
-		}
-		count++
-		if v[0] == 'R' || v[0] == 'C' || v[1] == 'R' || v[1] == 'C' {
-			i++
-		}
-	}
-	return count
-}
 func ScanWorktrees(ctx context.Context, dir string) ([]model.Worktree, error) {
 	raw, err := execution.Git(ctx, dir, "worktree", "list", "--porcelain", "-z")
 	if err != nil {

@@ -18,7 +18,7 @@ import {Skeleton} from "@/shared/ui/primitives/skeleton"
 import {cn} from "@/shared/lib/utils"
 import {SelectionToolbarPrimitive, unstable_useComposerInputHistory as useInputHistory, ActionBarMorePrimitive, ActionBarPrimitive, AuiIf, type AssistantState, BranchPickerPrimitive, ComposerPrimitive, ErrorPrimitive, groupPartByType, MessagePrimitive, SuggestionPrimitive, ThreadPrimitive, type FileMessagePartComponent, type ImageMessagePartComponent, type TextMessagePartComponent, type ToolCallMessagePartComponent, useAuiState, useAui} from "@assistant-ui/react"
 import {Volume2Icon, XIcon, ArrowDownIcon, ArrowRightIcon, AudioLinesIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, MicIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PhoneIcon, RefreshCwIcon, SquareIcon, PlayIcon, ThumbsDownIcon, ThumbsUpIcon} from "lucide-react"
-import {useId, createContext, useContext, useRef, type ComponentType, type FC, type PropsWithChildren, type ReactNode} from "react"
+import {useLayoutEffect, useId, createContext, useContext, useRef, type ComponentType, type FC, type PropsWithChildren, type ReactNode} from "react"
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 
@@ -37,6 +37,7 @@ export type ThreadComponents = {
   UserText?: TextMessagePartComponent;
   UserImage?: ImageMessagePartComponent;
   AssistantMessage?: ComponentType | undefined;
+  AssistantLabel?: ComponentType;
   AssistantMessageEnd?: ComponentType | undefined;
   Welcome?: ComponentType | undefined;
   ToolFallback?: ToolCallMessagePartComponent | undefined;
@@ -53,6 +54,7 @@ const messageGroupBy = groupPartByType({
 export type ThreadProps = {
   /** Use null to hide the composer while keeping its status visible. */
   composer?: ReactNode;
+  composerAfter?: ReactNode;
   composerStatus?: ReactNode;
   composerControls?: ReactNode;
   composerLeadingControls?: ReactNode;
@@ -105,6 +107,7 @@ const ThreadHistorySkeleton: FC<{className?: string}> = ({className}) => (
 export const Thread: FC<ThreadProps> = ({
   components = EMPTY_COMPONENTS,
   composer,
+  composerAfter,
   composerStatus,
   composerControls,
   composerLeadingControls,
@@ -118,13 +121,14 @@ export const Thread: FC<ThreadProps> = ({
 
   return (
     <ThreadComponentsContext.Provider value={components}>
-      <ThreadRoot composer={composer} composerStatus={composerStatus} composerControls={composerControls} composerLeadingControls={composerLeadingControls} isEmpty={isEmpty} autoFocus={autoFocus} managedScroll={managedScroll} readOnly={readOnly} dockComposer={dockComposer} emptyState={emptyState} />
+      <ThreadRoot composerAfter={composerAfter} composer={composer} composerStatus={composerStatus} composerControls={composerControls} composerLeadingControls={composerLeadingControls} isEmpty={isEmpty} autoFocus={autoFocus} managedScroll={managedScroll} readOnly={readOnly} dockComposer={dockComposer} emptyState={emptyState} />
     </ThreadComponentsContext.Provider>
   );
 };
 
 const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
   composer,
+  composerAfter,
   composerStatus,
   composerControls,
   composerLeadingControls,
@@ -138,6 +142,19 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
   const { Welcome = ThreadWelcome } = useContext(ThreadComponentsContext);
   const quoteTarget=useId();
   const docked = !isEmpty || dockComposer;
+  const footer = useRef<HTMLDivElement>(null)
+  const previous = useRef<number | undefined>(undefined)
+  useLayoutEffect(()=>{
+    const node=footer.current
+    if(!node)return
+    const top=node.getBoundingClientRect().top
+    if(!docked) previous.current=top
+    else if(previous.current!==undefined){
+      const dy=previous.current-top
+      previous.current=undefined
+      if(dy<0&&node.animate&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches)node.animate([{transform:"translateY("+dy+"px)"},{transform:"translateY(0)"}],{duration:240,easing:"ease-out"})
+    }
+  },[docked])
   const showComposer = !readOnly && composer !== null;
 
   return (
@@ -189,7 +206,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
           </div>
 
           <ThreadPrimitive.ViewportFooter
-            id={quoteTarget}
+            ref={footer} id={quoteTarget}
             className={cn(
               "aui-thread-viewport-footer relative flex flex-col gap-2 overflow-visible pb-6",
               docked &&
@@ -202,6 +219,7 @@ const ThreadRoot: FC<ThreadProps & {isEmpty: boolean; autoFocus: boolean}> = ({
               {showComposer && !composer && <ThreadFollowupSuggestions />}
               {showComposer && (composer ?? <Composer autoFocus={autoFocus} controls={composerControls} leadingControls={composerLeadingControls} />)}
             </ComposerPrimitive.TriggerPopoverRoot>
+            {isEmpty && composerAfter}
             {/* An empty suggestions wrapper still adds a footer gap and shifts
                 the centered composer when the first character removes it. */}
             <AuiIf condition={(s) => showComposer && !composer && isNewChatView(s) && s.composer.isEmpty && s.thread.suggestions.length > 0}>
@@ -452,7 +470,7 @@ export const Composer: FC<{
             title={shortcut === "enter" ? uiText("Enter 发送；Shift+Enter 换行") : uiText("Ctrl+Enter 或 ⌘+Enter 发送；Enter 换行")}
             maxLength={input?.maxLength ?? 32000}
             addAttachmentOnPaste
-            className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
+            className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
             rows={1}
             autoFocus={autoFocus}
             enterKeyHint="send"
@@ -594,6 +612,7 @@ export const AssistantMessage: FC = () => {
     ToolFallback: ToolFallbackComponent = ToolFallback,
     ToolGroup,
     Text = MarkdownText,
+    AssistantLabel,
     AssistantMessageEnd,
   } = useContext(ThreadComponentsContext);
 
@@ -614,6 +633,7 @@ export const AssistantMessage: FC = () => {
         data-slot="aui_assistant-message-content"
         className="text-foreground px-2 leading-relaxed wrap-break-word"
       >
+        {AssistantLabel && <AssistantLabel />}
         <MessagePrimitive.GroupedParts groupBy={messageGroupBy}>
           {({ part, children }) => {
             switch (part.type) {
@@ -743,7 +763,7 @@ const AssistantActionBar: FC = () => {
           side="bottom"
           align="start"
           sideOffset={6}
-          className="aui-action-bar-more-content bg-popover text-popover-foreground data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:animate-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] overflow-hidden rounded-xl border p-1.5"
+          className="shadcn-scope aui-action-bar-more-content bg-popover text-popover-foreground data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:animate-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] overflow-hidden rounded-xl border p-1.5"
         >
           <ActionBarPrimitive.ExportMarkdown asChild>
             <ActionBarMorePrimitive.Item className="aui-action-bar-more-item hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none">
@@ -792,7 +812,7 @@ const UserMessage: FC = () => {
     <RetainedMessageRoot
       data-slot="aui_user-message-root"
       data-chat-message-id={messageID}
-      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
+      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(18%,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
       data-role="user"
     >
       <UserMessageAttachments />

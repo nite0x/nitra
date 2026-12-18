@@ -1,3 +1,4 @@
+import {ProjectChoice, availableTrees} from "./project-choice"
 import {useEffect, useId, useRef, useState, type FormEvent} from "react"
 import {ChevronDown, CircleAlert, FileDiff, Folder, FolderOpen, GitBranch, Plus, Terminal, X} from "lucide-react"
 import {Button} from "@/shared/ui/primitives/button"
@@ -111,6 +112,13 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   })
   const bindings = data?.bindings || emptyBindings
   const target = {...controller.options.target}
+  useEffect(()=>{
+    if(!session && controller.options.pane && controller.options.target?.cwd===target.cwd && controller.options.target?.project_id===target.project_id){
+      setCreateWorktree(false)
+      worktreeRequest.current=undefined
+      if(!controller.options.target?.bindings){plannedRef.current=[];setPlanned([])}
+    }
+  },[session,controller,target.project_id,target.cwd])
   const sessionID = session?.id
   const bindingVersion = JSON.stringify(bindings.map(binding => [binding.id,binding.directory,binding.project_id,!!binding.git,binding.role]))
   useEffect(() => {
@@ -206,6 +214,10 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   }
   async function send(text: string, images: string[], queued=false) {
     if(controller.nativeCommand(text)) return controller.send(text,images,false)
+    if (!session && !controller.isCloud() && target.project_id && overview) {
+      const selected=projects.find(p=>p.id===target.project_id)
+      if(!selected || (target.cwd && !availableTrees(selected).some(t=>conversationPathKey(t.path)===conversationPathKey(target.cwd||"")))) throw new Error(uiText("请重新选择工作目录"))
+    }
     let runtimeTarget = target
     if (!session && createWorktree && target.project_id) {
       if (preparing) throw new Error(uiText("正在准备工作目录…"))
@@ -357,6 +369,8 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   </section>
   return {
     send, target, header,
+    link: session && data && !session.archived && !session.primary_project_id && !bindings.some(b=>b.role==="primary") && <ProjectChoice controller={controller} disabled={busy} recent={recentProjects(environment)} remember={()=>{}} onLink={(project,directory)=>setPrompt({purpose:uiText("关联项目"),initial:{project_id:project.id,directory,role:"primary",access:"read"}})}/>,
+    choice: <ProjectChoice onCreate={()=>setCreateWorktree(true)} controller={controller} disabled={busy||preparing} recent={recentProjects(environment)} remember={id=>rememberProject(environment,id)}/> ,
     context: <>
       {directoryList}
       {error && <p className="session-context-error" role="alert">{error}</p>}
@@ -375,11 +389,11 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
     },
     preparing,
     creation: !session && !readOnly && <>
-      {target.project_id && <label className="session-worktree-choice">
+      {target.project_id && (createWorktree || !controller.options.pane) && <label className="session-worktree-choice">
         <input type="checkbox" checked={createWorktree} disabled={busy || preparing} onChange={event => setCreateWorktree(event.target.checked)} />
         <span>{uiText("创建新 Worktree")}</span>
       </label>}
-      {controller.options.updateDraftBindings && <div className="session-creation-bindings">
+      {controller.options.updateDraftBindings && (!controller.options.pane || planned.length>0) && <div className="session-creation-bindings">
         <Button type="button" size="sm" variant="ghost" disabled={busy || preparing} onClick={addDirectory}><Plus aria-hidden="true" />{uiText("添加附加目录")}</Button>
         {plannedRows}
       </div>}
@@ -439,7 +453,7 @@ function BindingDialog({prompt, request, environment, provider, session, project
   const [project, setProject] = useState(prompt.initial?.project_id || "")
   const [directory, setDirectory] = useState(prompt.initial?.directory || "")
   const [access, setAccess] = useState<BindingInput["access"]>(prompt.initial?.access || "read")
-  const [role, setRole] = useState<BindingInput["role"]>(prompt.binding?.role || "additional")
+  const [role, setRole] = useState<BindingInput["role"]>(prompt.binding?.role || prompt.initial?.role || "additional")
   const [query, setQuery] = useState("")
   const [preview, setPreview] = useState<Binding>()
   const [busy, setBusy] = useState(false)
@@ -476,6 +490,7 @@ function BindingDialog({prompt, request, environment, provider, session, project
         <Button type="button" variant="ghost" size="icon-sm" onClick={cancel} disabled={busy} aria-label={uiText("关闭")}><X aria-hidden="true" /></Button></header>
       <p>{prompt.purpose}</p>
       <fieldset disabled={busy}>
+        {prompt.initial?.role==="primary"&&!prompt.binding?<p>{selected?.name} · {directory}</p>:<>
         <label htmlFor={`${formID}-query`}>{uiText("搜索项目名称或路径")}<Input id={`${formID}-query`} type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
         <label htmlFor={`${formID}-project`}>{uiText("项目")}<NativeSelect id={`${formID}-project`} value={project} onChange={event => {setProject(event.target.value); setDirectory(""); invalidate()}}>
           <Option value="">{uiText("本地目录")}</Option>{matching.map(item => <Option key={item.id} value={item.id}>{item.name}{recent.includes(item.id) ? " · " + uiText("最近使用") : ""}</Option>)}
@@ -487,6 +502,7 @@ function BindingDialog({prompt, request, environment, provider, session, project
         {(!hasPrimary || prompt.binding?.role === "primary") && <label htmlFor={`${formID}-role`}>{uiText("对话中的角色")}<NativeSelect id={`${formID}-role`} value={role} onChange={event => {setRole(event.target.value === "primary" ? "primary" : "additional"); invalidate()}}>
           <Option value="additional">{uiText("附加目录")}</Option><Option value="primary">{uiText("主项目")}</Option>
         </NativeSelect></label>}
+        </>}
         <label htmlFor={`${formID}-access`}>{uiText("Agent 访问用途")}<NativeSelect id={`${formID}-access`} value={access} onChange={event => {setAccess(event.target.value === "write" ? "write" : "read"); invalidate()}}>
           <Option value="read">{uiText("仅作为参考（只读）")}</Option><Option value="write">{uiText("允许修改")}</Option>
         </NativeSelect></label>

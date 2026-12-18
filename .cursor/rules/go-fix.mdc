@@ -1,0 +1,17 @@
+---
+description: Automated Go lint fix batches from reports/go-fix/batch-current.md
+globs: reports/go-fix/**,internal/**/*.go
+alwaysApply: false
+---
+
+# Go lint fix batch protocol
+
+When the user runs `npm run go:fix:batch` or references `reports/go-fix/batch-current.md`:
+
+1. Read `reports/go-fix/batch-current.json` for the file whitelist and fingerprints.
+2. Fix **only** issues listed in that batch for the listed file.
+3. Do not expand scope, reformat unrelated files, or chase the full golangci backlog.
+4. Run `npm run go:fix:verify` and fix failures before stopping.
+5. Do not run `npm run go:fix:done` unless the user asks — that advances the queue.
+
+Architecture: prefer moving SQL out of `internal/app` into `store` / domain services when the batch touches raw `QueryContext` / `ExecContext`.

@@ -4,7 +4,7 @@ import {renderToStaticMarkup} from "react-dom/server"
 import {createAPIClient} from "@/core/api-client"
 import type {PageSnapshot, ProjectDragContext} from "@/core/page-protocol"
 import type {Session} from "@/entities/conversations/catalog"
-import {conversationContext} from "@/entities/conversations/context"
+import {conversationContext, projectRootBranch} from "@/entities/conversations/context"
 import {conversationStatusMatches} from "@/entities/conversations/status"
 import type {Project} from "@/entities/projects/model"
 import {uiText} from "@/shared/i18n"
@@ -445,6 +445,7 @@ export function mountSidebarNavigation(
         projectID: project.id,
         projectName: project.name,
         projectRoot: true,
+        rootBranch: projectRootBranch(project),
         appearance: resourceAppearance(entry.id, `project:${project.id}`, project.path),
       })),
     )
@@ -664,14 +665,20 @@ export function mountSidebarNavigation(
     }
     await Promise.allSettled(
       candidates.map(async ({id: env}) => {
-        void request<{projects?: Project[]}>("/api/state", {environment: env})
-          .then((data) => {
-            if (!current() || disposed) return
-            void resourceIcons.initialize(env,data.projects||[]).catch(()=>{})
-            state.rememberOverview(env, {projects: Array.isArray(data?.projects) ? data.projects : []})
-            renderList()
-          })
-          .catch(() => {})
+        const loadOverview = async (retries: number) => {
+          if (!current() || disposed) return
+          const data = await request<{projects?: Project[]}>("/api/state", {environment: env})
+          if (!current() || disposed) return
+          const projects = Array.isArray(data?.projects) ? data.projects : []
+          void resourceIcons.initialize(env, projects).catch(() => {})
+          state.rememberOverview(env, {projects})
+          renderList()
+          // The first snapshot can arrive before Git has discovered the root worktree.
+          if (retries && projects.some(project => project.refreshing && !project.worktrees.length)) {
+            setTimeout(() => void loadOverview(retries - 1).catch(() => {}), 1000)
+          }
+        }
+        void loadOverview(3).catch(() => {})
         if (query.needsCached(env)) {
           void sessionRequests
             .load((path, opts) => request(path, opts), env, "cached=1")

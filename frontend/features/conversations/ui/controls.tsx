@@ -143,7 +143,7 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
   return <Popover.Root onOpenChange={open => {if (open) void controller.loadDetailedOptions();}}>
     <Popover.Trigger asChild><Button type="button" variant="ghost" size="sm" className="chat-context-trigger chat-settings-trigger" aria-label={uiText("上下文与设置")}
       aria-description={summary} title={summary}>
-      <AgentIcon agent={assistant ? "nitra-assistant" : s.provider} size={13} decorative />
+      {(s.session || assistant || readOnly) && <AgentIcon agent={assistant ? "nitra-assistant" : s.provider} size={13} decorative />}
       <span className="chat-settings-model-brief"><span className="chat-settings-model-prefix">{summaryModel.slice(0, -9)}</span><span className="chat-settings-model-suffix">{summaryModel.slice(-9)}</span></span>
       {summaryEffort && <span className="chat-settings-effort-brief">{summaryEffort}</span>}
       {!readOnly && <span className="chat-settings-state-icons" aria-hidden="true">
@@ -310,8 +310,7 @@ function ChatProviderPickerView({controller, onSelect}: {controller: ChatControl
     cloud: s.cloudEnvironment !== undefined,
   }));
   const bar = useRef<HTMLDivElement>(null);
-  const pointerSelect = useRef(false);
-  const name = useId();
+  const selected = useRef(false);
   const visible = !controller.options.readOnly && !s.session && !controller.isNitraAssistant() && !s.cloud;
   useEffect(() => {
     if (!visible || typeof document === "undefined") return;
@@ -331,28 +330,22 @@ function ChatProviderPickerView({controller, onSelect}: {controller: ChatControl
   }, [controller, onSelect, visible]);
   if (!visible) return null;
   const disabled = s.submitting;
-  const focusAfterPointer = () => {
-    if (!pointerSelect.current) return;
-    pointerSelect.current = false;
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => onSelect?.());
-    else onSelect?.();
-  };
   const applePlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
   const shortcutLabel = applePlatform ? "⌘⇧A" : "Ctrl+Shift+A";
-  return <div ref={bar} className="chat-provider-bar">
-    <fieldset className="chat-provider-choices" disabled={disabled} aria-label={uiText("对话引擎")}>
-      {creationProviders.map(provider => (
-        <label key={provider} title={`${providerLabel(provider)} (${shortcutLabel})`}
-          onPointerDown={() => { if (!disabled) pointerSelect.current = true; }}>
-          <input type="radio" className="sr-only" name={name} value={provider} checked={s.provider === provider}
-            onClick={() => { if (!disabled && s.provider === provider) focusAfterPointer(); }}
-            onChange={() => { controller.setProvider(provider); focusAfterPointer(); }} />
-          <AgentIcon agent={provider} size={13} decorative />
-          <span>{providerLabel(provider)}</span>
-        </label>
-      ))}
-    </fieldset>
-    <kbd className="chat-provider-shortcut">{shortcutLabel}</kbd>
+  return <div ref={bar} className="chat-provider-bar" data-provider={s.provider}>
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger type="button" disabled={disabled} aria-label={uiText("对话引擎")} title={providerLabel(s.provider)+" ("+shortcutLabel+")"}>
+        <AgentIcon agent={s.provider} size={15} decorative/><span>{providerLabel(s.provider)}</span><ChevronDownIcon/>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal container={controller.options.pane?.host}>
+        <DropdownMenu.Content className="shadcn-scope chat-control-overlay chat-setting-options" align="start" sideOffset={6} collisionPadding={12}
+          onCloseAutoFocus={event=>{if(selected.current){event.preventDefault();selected.current=false;onSelect?.()}}}>
+          {creationProviders.map(provider=><DropdownMenu.Item key={provider} className="draft-agent-option" data-provider={provider} data-active={provider===s.provider} onSelect={()=>{selected.current=true;controller.setProvider(provider)}}>
+            <AgentIcon agent={provider} size={15} decorative/>{providerLabel(provider)}
+          </DropdownMenu.Item>)}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   </div>;
 }
 

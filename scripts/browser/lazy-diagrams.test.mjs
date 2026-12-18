@@ -1,8 +1,8 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import path from 'node:path';
-import {chromium, expect} from '@playwright/test';
-import {startBrowserApp} from '../fixtures/browser-app.mjs';
+import {startBrowserApp} from "../fixtures/browser-app.mjs";
+import {chromium, expect} from "@playwright/test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import {test} from "node:test";
 
 test('diagrams load their renderer and graph modules only when requested under the application CSP', {timeout:60000}, async t => {
   assert(process.env.NITRA_TEST_BINARY, 'Build Go after npm run build and set NITRA_TEST_BINARY.');
@@ -27,3 +27,4 @@ test('diagrams load their renderer and graph modules only when requested under t
   assert.equal(requests.filter(url => /(?:classDiagram|ganttDiagram|sequenceDiagram)-/.test(url)).length, 0, 'unused graph families stay deferred');
   assert.deepEqual(failures, []);
 });
+

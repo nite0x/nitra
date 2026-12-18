@@ -71,6 +71,7 @@ export class ChatController {
   private providerChosen = false;
   private draftExecution?: ChatOptions["draftExecution"];
   private lastCloudEnvironment = "";
+  private inactiveDraft = "";
   private draftPersistence: ReturnType<typeof createDraftPersistence>;
  private forkRequest?: {id:string;turn:string};
  private pageHide = () => this.persist();
@@ -227,7 +228,10 @@ export class ChatController {
     this.draftExecution = cloudEnvironment === undefined ? "local" : "cloud";
     if (cloudEnvironment !== undefined) this.lastCloudEnvironment = cloudEnvironment;
     if (this.snapshot.cloudEnvironment === cloudEnvironment) return;
-    this.update({cloudEnvironment, error: ""});
+    const switching = (cloudEnvironment === undefined) !== (this.snapshot.cloudEnvironment === undefined);
+    const draft = switching ? this.inactiveDraft : this.snapshot.draft;
+    if (switching) this.inactiveDraft = this.snapshot.draft;
+    this.update({cloudEnvironment, draft, error: ""});
     if (persist) this.draftChanged();
   };
   isCloud = () => isCloudSession(this.snapshot.session) || this.snapshot.cloudEnvironment !== undefined;

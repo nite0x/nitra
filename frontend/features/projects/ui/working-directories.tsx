@@ -1,12 +1,10 @@
-import {ChevronRight, CircleAlert, CodeXml, Copy, Folder, FolderOpen, GitBranch, Layers, Maximize2, MessageSquare, MoreHorizontal, Plus, RefreshCw, Terminal} from "lucide-react"
+import {ChevronRight, CircleAlert, CodeXml, Copy, Folder, FolderOpen, GitBranch, Layers, Maximize2, MoreHorizontal, Plus, RefreshCw, Terminal} from "lucide-react"
 import {uiLocale, uiText} from "@/shared/i18n"
 import {Action} from "@/shared/ui/actions/button"
 import {Feedback} from "@/shared/ui/feedback/message"
 import {StatusBadge} from "@/shared/ui/data-display/status-badge"
 import {Branch, projectOpenLabels, TreeStatus, type ProjectOpenTool} from "@/entities/projects/presentation"
 import {conversationPathKey} from "@/shared/lib/workspace-identity"
-import {conversationStatusMatches} from "@/entities/conversations/status"
-import {sessionTime} from "@/entities/conversations/presentation"
 import type {Session} from "@/entities/conversations/catalog"
 import type {Worktree} from "@/entities/projects/model"
 import {compactWorkspacePath} from "@/shared/lib/workspace-path"
@@ -19,7 +17,7 @@ export const directoryHasIssue = (tree: Worktree) => !!(tree.missing || tree.pru
 export const directoryUsable = (tree?: Worktree) => !!tree && !tree.bare && !directoryHasIssue(tree) && !!tree.status_updated_at
 export const directoryNeedsAttention = (tree: Worktree) => directoryHasIssue(tree) || !!(tree.dirty || tree.operation || tree.conflicts?.length ||
   (tree.upstream && !tree.detached && tree.sync_available && (tree.sync_ahead || tree.sync_behind)))
-export function directoryName(tree: Worktree, primary: boolean, projectFolder?: string) {
+function directoryName(tree: Worktree, primary: boolean, projectFolder?: string) {
   if (primary) return uiText("主工作目录")
   const segments = tree.path.split(/[\\/]/).filter(Boolean)
   const folder = segments.at(-1)
@@ -49,36 +47,12 @@ export function directoryNames(trees: Worktree[], mainKey: string, projectFolder
   return new Map(entries.map(entry => [entry.key, entry.name]))
 }
 export const directoryBranch = (tree: Worktree) => tree.branch || (tree.detached ? (tree.head ? `detached @ ${tree.head.slice(0, 7)}` : "detached HEAD") : tree.bare ? uiText("裸仓库") : uiText("尚未读取分支"))
-const updatedAt = (session: Session) => session.updated_at || session.updatedAt || 0
 
-export function DirectoryPath({path, project}: {path: string; project?: boolean}) {
+function DirectoryPath({path, project}: {path: string; project?: boolean}) {
   return <button type="button" className="directory-path" data-action="copy-path" data-path={path} data-detail-focus="copy-path"
     title={path} aria-label={project ? uiText("复制项目路径 {0}", path) : uiText("复制目录路径 {0}", path)}>
     <span>{compactWorkspacePath(path)}</span><Copy aria-hidden="true" />
   </button>
-}
-
-export function ProjectConversationRows({project, sessions, directoryLabels}: {
-  project: string; sessions: Session[]; directoryLabels?: Map<string, string[]>
-}) {
-  return <ul className="project-conversation-rows">{sessions.map(session => {
-    const timestamp = updatedAt(session)
-    const context = directoryLabels?.get(session.id)?.join(", ")
-    const waiting = conversationStatusMatches(session, "waiting")
-    const running = conversationStatusMatches(session, "running")
-    return <li key={session.id}>
-      <Action action="project-conversations" id={project} variant="ghost" className="project-conversation-row" data-session={session.id} data-detail-focus={`session:${session.id}`}>
-        <span className="project-conversation-icon"><MessageSquare aria-hidden="true" /></span>
-        <span className="project-conversation-info">
-          <strong>{session.name || uiText("未命名对话")}</strong>
-          <span>{session.provider === "cursor" ? "Cursor" : session.provider === "agy" ? "Antigravity" : session.provider === "opencode" ? "OpenCode" : session.provider === "pi" ? "Pi" : "Codex"}{context ? ` · ${context}` : ""}</span>
-        </span>
-        {waiting || running ? <StatusBadge tone={waiting ? "warning" : "accent"}>{waiting ? uiText("待确认") : uiText("运行中")}</StatusBadge> : null}
-        {timestamp ? <time dateTime={new Date(timestamp * 1000).toISOString()}>{sessionTime(timestamp)}</time> : null}
-        <ChevronRight className="project-conversation-enter" aria-hidden="true" />
-      </Action>
-    </li>
-  })}</ul>
 }
 
 export function ProjectConversationFeedback({conversations, project, empty}: {conversations: ProjectConversations; project: string; empty?: string}) {

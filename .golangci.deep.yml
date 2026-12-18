@@ -1,0 +1,50 @@
+# Opt-in deep analysis (noisy; best for reviews and refactors).
+#
+#   golangci-lint run --config .golangci.deep.yml ./internal/app/...
+#
+version: "2"
+
+run:
+  timeout: 10m
+  tests: true
+
+linters:
+  enable:
+    - bodyclose
+    - contextcheck
+    - dupl
+    - errcheck
+    - errorlint
+    - gocognit
+    - gocritic
+    - gocyclo
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - unconvert
+    - unused
+  settings:
+    gocognit:
+      min-complexity: 30
+    gocyclo:
+      min-complexity: 30
+    gosec:
+      severity: medium
+      confidence: medium
+    dupl:
+      threshold: 120
+
+issues:
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - gosec
+        - dupl
+    - text: "Error return value of .*Close` is not checked"
+      path: _test\.go
+      linters:
+        - errcheck

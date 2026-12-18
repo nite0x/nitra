@@ -10,7 +10,4 @@ func TestNulParsingAndRenameCounts(t *testing.T) {
 	if len(trees) != 2 || trees[0].Path != "/tmp/with space" || !trees[1].Detached || !trees[1].Locked || trees[1].Path != "/tmp/line\nbreak" {
 		t.Fatalf("parse failure %+v", trees)
 	}
-	if n := DirtyCount("R  new name\x00old name\x00?? untracked\x00"); n != 2 {
-		t.Fatalf("rename counted incorrectly: %d", n)
-	}
 }

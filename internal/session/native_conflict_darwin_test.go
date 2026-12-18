@@ -48,14 +48,6 @@ func TestDarwinNativeProcessInspection(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(args, os.Args) {
 		t.Fatalf("cannot recover own argv: %v", err)
 	}
-	cwd, err := darwinProcessCwd(os.Getpid())
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, _ := os.Getwd()
-	if cwd != want {
-		t.Fatal("cannot recover own working directory")
-	}
 	if _, err := unix.SysctlKinfoProcSlice("kern.proc.uid", os.Getuid()); err != nil {
 		t.Fatal(err)
 	}

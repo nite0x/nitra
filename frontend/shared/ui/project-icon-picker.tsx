@@ -50,7 +50,7 @@ function persist({key, environment}: Entry, value: ShortcutIcon) {
   )
 }
 
-export function ProjectIconPicker({entry, close, menu}: {entry: Entry; close: () => void; menu: boolean}) {
+function ProjectIconPicker({entry, close, menu}: {entry: Entry; close: () => void; menu: boolean}) {
   const {key, environment, name, anchor} = entry
   const used = iconState.saved.get(environment)
   const [original] = useState(() => assignIcon(key, name, used, iconState.saved.get(environment)?.[key]))

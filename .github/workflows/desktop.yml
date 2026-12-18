@@ -161,16 +161,16 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          node scripts/desktop-macos-install-smoke.mjs dist/desktop/*/${{ matrix.target }}/release/*.dmg
+          node scripts/smoke/desktop-macos-install-smoke.mjs dist/desktop/*/${{ matrix.target }}/release/*.dmg
       - name: Windows install, upgrade and uninstall
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $installer = (Get-ChildItem -Path 'dist/desktop/*/${{ matrix.target }}/release/*-setup.exe').FullName
-          ./scripts/desktop-windows-install-smoke.ps1 -Installer $installer
+          ./scripts/smoke/desktop-windows-install-smoke.ps1 -Installer $installer
       - name: Linux install, upgrade and uninstall
         if: runner.os == 'Linux'
-        run: node scripts/desktop-linux-install-smoke.mjs dist/desktop/*/${{ matrix.target }}/release/*.deb
+        run: node scripts/smoke/desktop-linux-install-smoke.mjs dist/desktop/*/${{ matrix.target }}/release/*.deb
       - name: AppImage launcher lifecycle
         if: runner.os == 'Linux'
         shell: bash
@@ -180,7 +180,7 @@ jobs:
           staging=$(mktemp -d)
           (cd "$staging" && "$image" --appimage-extract >/dev/null)
           [[ "$("$staging/squashfs-root/usr/bin/engram-core" --version)" == "engram-core protocol 1 (Engram "* ]]
-          node scripts/desktop-smoke.mjs "$staging/squashfs-root/usr/bin/nitra-backend" "$image"
+          node scripts/smoke/desktop-smoke.mjs "$staging/squashfs-root/usr/bin/nitra-backend" "$image"
       - name: Split Linux downloads by installer format
         if: runner.os == 'Linux'
         shell: bash

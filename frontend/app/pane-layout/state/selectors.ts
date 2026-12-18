@@ -43,11 +43,7 @@ export interface ComputedLayoutView {
   dividers: DividerRect[]
 }
 
-export function isSplitLayout(layout: PaneLayout): boolean {
-  return layout.root.type === "split"
-}
-
-export function getActivePane(layout: PaneLayout): PaneNode {
+function getActivePane(layout: PaneLayout): PaneNode {
   if (layout.activePaneId) {
     const found = findPane(layout.root, layout.activePaneId)
     if (found) return found
@@ -59,7 +55,7 @@ export function getActivePane(layout: PaneLayout): PaneNode {
  * Determines whether the viewport is too narrow/short to render multiple split
  * panes simultaneously. Preserves the underlying tree without mutating it.
  */
-export function isCompactFocusViewport(
+function isCompactFocusViewport(
   layout: PaneLayout,
   viewport: ViewportSize,
   constraints: LayoutConstraints = DEFAULT_LAYOUT_CONSTRAINTS,

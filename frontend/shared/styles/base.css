@@ -45,6 +45,8 @@ pre, .changes-text, .changes-text *, .file-preview-path,
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -71,6 +73,8 @@ pre, .changes-text, .changes-text *, .file-preview-path,
   --foreground: var(--nitra-foreground,#334155);
   --card: var(--nitra-surface,#fff);
   --card-foreground: var(--nitra-foreground,#334155);
+  --popover: var(--nitra-surface,#fff);
+  --popover-foreground: var(--nitra-foreground,#334155);
   --primary: var(--nitra-primary,#5964cf);
   --primary-foreground: var(--nitra-surface,#fff);
   --secondary: var(--nitra-sidebar,#f1f4fc);

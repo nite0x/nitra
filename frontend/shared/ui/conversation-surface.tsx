@@ -1,6 +1,6 @@
 import {uiText} from "../i18n"
 import {useEffect, useRef, useState, type ComponentProps, type ReactNode} from "react"
-import {ChevronDown, Columns2, FolderGit2, Maximize2, Minimize2, X} from "lucide-react"
+import {MessageSquare, Terminal, Cloud, ChevronDown, Columns2, FolderGit2, Maximize2, Minimize2, X} from "lucide-react"
 
 interface CreationModeProps {
   kind: "ui" | "terminal" | "cloud"
@@ -14,9 +14,9 @@ interface CreationModeProps {
 export function ConversationKindSwitch({kind, id, uiID, terminalID, cloudID, cloudHidden, disabled, onKindChange}: CreationModeProps & {id?: string; terminalID?: string}) {
   // biome-ignore lint/a11y/useSemanticElements: Mode actions navigate between conversation entry points; they are not form fields.
   return <div id={id} className="conversation-kind-switch" role="group" aria-label={uiText("对话形式")}>
-    <button id={uiID} type="button" disabled={disabled} onClick={() => onKindChange?.("ui")} aria-pressed={kind === "ui"}>{uiText("对话")}</button>
-    <button id={terminalID} type="button" disabled={disabled} onClick={() => onKindChange?.("terminal")} data-conversation-kind={kind !== "terminal" ? "terminal" : undefined} aria-pressed={kind === "terminal"}>{uiText("终端")}</button>
-    {(cloudID || onKindChange) && <button id={cloudID} type="button" disabled={disabled} onClick={() => onKindChange?.("cloud")} aria-pressed={kind === "cloud"} hidden={cloudHidden}>Codex Cloud</button>}
+    <button id={uiID} type="button" disabled={disabled} onClick={() => onKindChange?.("ui")} aria-pressed={kind === "ui"}><MessageSquare aria-hidden="true" size={15}/>{uiText("对话")}</button>
+    <button id={terminalID} type="button" disabled={disabled} onClick={() => onKindChange?.("terminal")} data-conversation-kind={kind !== "terminal" ? "terminal" : undefined} aria-pressed={kind === "terminal"}><Terminal aria-hidden="true" size={15}/>{uiText("终端")}</button>
+    {(cloudID || onKindChange) && <button id={cloudID} type="button" disabled={disabled} onClick={() => onKindChange?.("cloud")} aria-pressed={kind === "cloud"} hidden={cloudHidden}><Cloud aria-hidden="true" size={15}/>Codex Cloud</button>}
   </div>
 }
 

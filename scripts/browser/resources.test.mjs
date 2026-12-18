@@ -1,9 +1,13 @@
-import assert from 'node:assert/strict';
-import path from 'node:path';
-import {test} from 'node:test';
-import {mkdir,writeFile,readFile} from 'node:fs/promises';
-import {chromium,expect as playwrightExpect} from '@playwright/test';
-import {startBrowserApp} from '../fixtures/browser-app.mjs';
+// Browser regression suite: resources.test.mjs, resource-workspace.test.mjs, project-hub.test.mjs, project-icons.test.mjs, file-report.test.mjs, tasks.test.mjs, terminal.test.mjs
+import {startBrowserApp} from "../fixtures/browser-app.mjs";
+import {chromium, expect as playwrightExpect} from "@playwright/test";
+import assert from "node:assert/strict";
+import {execFile, execFileSync} from "node:child_process";
+import {mkdir, readFile, rm, truncate, writeFile} from "node:fs/promises";
+import path from "node:path";
+import {test} from "node:test";
+import {promisify} from "node:util";
+
 const expect = playwrightExpect.configure({timeout:15000});
 for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file rendering, Git selection and worktree creation`, {timeout:90000}, async t => {
  assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go, then set NITRA_TEST_BINARY.');
@@ -126,3 +130,625 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
   assert.deepEqual(errors,[]);
  }
 });
+
+for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retain conversation drafts, independent tabs and restored views`, {timeout:120000}, async t => {
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend and Go before running this test.');
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
+  t.after(()=>app.close());
+  await writeFile(path.join(app.repository,'README.md'),'# Resource workspace\n\nChanged fixture content.\n');
+  const browser=await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
+  if(entry==='desktop-chrome') await context.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("windows");'});
+  const page=await context.newPage();page.setDefaultTimeout(15000);
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(app.url);
+  const nav=page.locator('#workspaceSharedList');
+  await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
+  const conversation=page.locator('.workspace-page:visible');
+  const editor=conversation.locator('textarea.aui-composer-input');
+  await editor.fill('Keep this unsent resource workspace draft');
+  const original=await page.locator('.workspace-page:visible').elementHandle();
+  const openCompanionFiles = async () => {
+    const details = conversation.locator('.chat-workspace-context');
+    if ((await details.getAttribute('open')) === null) {
+      await details.locator('> summary').click();
+    }
+    await conversation.locator('.session-dir-quick-action').first().click();
+  };
+  const pages=page.locator('#workspacePages');
+  const canvasWidth=async()=>Math.round((await pages.boundingBox()).width);
+  const fullWidth=await canvasWidth();
+  const resource=page.locator('#workspaceRightPanel');
+  const body=page.locator('body');
+  await openCompanionFiles();
+  await expect(body).toHaveAttribute('data-right-panel-overlay','');
+  assert.equal(await canvasWidth(),fullWidth);
+  await resource.getByRole('tab').press('Escape');
+  await expect(resource).toBeHidden();
+  await openCompanionFiles();
+  await page.locator('.workspace-drawer-backdrop').click({position:{x:10,y:120}});
+  await expect(resource).toBeHidden();
+  await openCompanionFiles();
+  await resource.getByRole('button',{name:'固定在右侧',exact:true}).click();
+  await expect(body).not.toHaveAttribute('data-right-panel-overlay','');
+  assert.equal(await canvasWidth(),fullWidth-Math.round((await resource.boundingBox()).width));
+  await page.setViewportSize({width:760,height:900});
+  await expect(body).toHaveAttribute('data-right-panel-overlay','');
+  await page.setViewportSize({width:1440,height:900});
+  await expect(body).not.toHaveAttribute('data-right-panel-overlay','');
+  const tabs=page.locator('.right-panel-tab');
+  await expect(tabs).toHaveCount(1);
+  await expect(editor).toHaveValue('Keep this unsent resource workspace draft');
+  assert(await original.evaluate(node=>node.isConnected&&!node.hidden));
+  await resource.getByLabel('查看',{exact:true}).selectOption('all');
+  await resource.getByRole('button',{name:'README.md',exact:true}).click();
+  await expect(resource.getByRole('heading',{name:'Resource workspace'})).toBeVisible();
+  await resource.getByLabel('查看',{exact:true}).selectOption('working');
+  await resource.locator('[data-change-file="README.md"]').click();
+  await expect(resource.locator('diffs-container')).toContainText('Changed fixture content.');
+  await resource.locator('summary[aria-label="标签页与最近访问"]').click();
+  await resource.getByRole('button',{name:'固定标签页',exact:true}).click();
+  await resource.locator('summary[aria-label="标签页与最近访问"]').press('Escape');
+  // Open a companion task draft from the conversation menu alongside the pinned file tab.
+  await conversation.locator('[data-chat-menu-trigger]').click();
+  await conversation.getByRole('menuitem',{name:'从对话创建任务',exact:true}).click();
+  await expect(tabs).toHaveCount(2);
+  const resize=page.locator('.workspace-right-panel-resize');
+  const handle=await resize.boundingBox();
+  const initialWidth=(await resource.boundingBox()).width;
+  const x=handle.x+handle.width/2, y=handle.y+handle.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-48,y);
+  const measuredWidth=async()=> (await resource.boundingBox()).width;
+  await expect.poll(measuredWidth).toBe(initialWidth+48);
+  // Let an unrelated host layout pass finish while the pointer stays down.
+  await page.evaluate(async()=>{
+    window.dispatchEvent(new Event('resize'));
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+  assert.equal(await measuredWidth(),initialWidth+48);
+  await page.mouse.up();
+  await expect.poll(measuredWidth).toBe(initialWidth+48);
+  await expect.poll(async()=> (await app.request('/api/settings/pane-layout')).rightPanel?.width).toBe(initialWidth+48);
+  await resize.focus();await resize.press('ArrowLeft');
+  await resource.getByRole('button',{name:'扩展资源工作区',exact:true}).click();
+  const width=await resource.boundingBox();
+  await resource.getByRole('button',{name:'专注资源工作区',exact:true}).click();
+  await expect(page.locator('body')).toHaveAttribute('data-resource-focus','');
+  await resource.getByRole('button',{name:'退出专注模式',exact:true}).click();
+  await expect(resource.getByRole('button',{name:'扩展资源工作区',exact:true})).toHaveAttribute('aria-pressed','true');
+  assert.equal((await resource.boundingBox()).width,width.width);
+  await resize.press('ArrowRight');
+  await expect.poll(measuredWidth).toBe(width.width-10);
+  await expect(resource.getByRole('button',{name:'扩展资源工作区',exact:true})).toHaveAttribute('aria-pressed','false');
+  await expect(editor).toHaveValue('Keep this unsent resource workspace draft');
+  await nav.locator(`[data-conversation-session="${app.sessions[1].id}"]`).first().click();
+  await expect(tabs).toHaveCount(2);
+  await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
+  await expect(page.locator('.workspace-page:visible').locator('textarea.aui-composer-input')).toHaveValue('Keep this unsent resource workspace draft');
+  await expect.poll(async()=> (await app.request('/api/settings/pane-layout')).rightPanel?.tabs.length).toBe(2);
+  // Switching to primary Projects hides the companion panel without discarding tabs; returning to Conversations restores it.
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="projects"]').click();
+  await expect(resource).toBeHidden();
+  await expect(page.locator('#workspaceMainView').locator(`[data-action="select-project"][data-id="${app.project.id}"]`)).toBeVisible();
+  await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
+  await expect(resource).toBeVisible();
+  await expect(tabs).toHaveCount(2);
+  await page.reload();
+  await expect(tabs).toHaveCount(2);
+  for(const viewport of [{width:1440,height:900},{width:760,height:900}]) {
+    await page.setViewportSize(viewport);
+    await resource.getByRole('tab',{name:/README.md/}).click();
+    await expect(resource.locator('diffs-container')).toContainText('Changed fixture content.');
+    await page.screenshot({path:path.resolve(`bin/resource-${entry}-${viewport.width}.png`)});
+    const box=await resource.boundingBox();assert(box.x>=0&&box.width<=viewport.width);
+  }
+  await resource.getByRole('button',{name:'关闭全部标签页',exact:true}).click();
+  await expect(resource).toBeHidden();
+  await page.locator('.window-sidebar-footer [data-view="settings"]').click();
+  const settings=page.locator('#workspaceMainView');
+  await expect(settings.getByRole('radio',{name:'固定在右侧',exact:true})).toBeChecked();
+  await settings.getByText('抽屉',{exact:true}).click();
+  await expect.poll(async()=> (await app.request('/api/settings/pane-layout')).rightPanel?.docked ?? false).toBe(false);
+  await page.setViewportSize({width:1440,height:900});
+  await page.reload();
+  await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
+  await openCompanionFiles();
+  await expect(body).toHaveAttribute('data-right-panel-overlay','');
+  await expect(resource.getByRole('button',{name:'固定在右侧',exact:true})).toBeVisible();
+  const projects=await app.request('/api/state');
+  assert(projects.projects.some(project=>project.id===app.project.id),'closing tabs preserves the registered project');
+  assert.deepEqual(errors,[]);
+});
+
+const execute=promisify(execFile);
+for (const entry of ['browser','desktop-chrome']) test(`${entry} project hub filters, selection and missing-directory navigation`,{timeout:90000},async t=>{
+ assert(process.env.NITRA_TEST_BINARY);
+ const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+ t.after(()=>app.close());
+ const missing=app.repository+'-missing';
+ await execute('/usr/bin/git',['-C',app.repository,'worktree','add','-b','missing-hub',missing]);
+ await rm(missing,{recursive:true});
+ const browser=await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE?{executablePath:process.env.NITRA_BROWSER_EXECUTABLE}:{})});
+ t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
+ if(entry==='desktop-chrome') await context.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("windows");'});
+ const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(app.url+'#/projects');
+ const f=page.locator('#workspaceMainView');
+ await expect(f.getByRole('button',{name:'轻卡片',exact:true})).toBeVisible();
+ await f.getByRole('button',{name:'轻卡片',exact:true}).click();
+ await expect(f.locator('.project-list-group')).toHaveAttribute('data-view-mode','card');
+ await f.locator('[data-action="project-filter"][data-filter="dirty"]').click();
+ await expect(f.locator('.project-list-item')).toHaveCount(0);
+ await f.locator('.project-filters [data-action="project-filter"][data-filter="all"]').click();
+ await expect(f.locator('[data-action="project-missing-open"]')).toBeVisible({timeout:20000});
+ await f.locator('[data-action="project-missing-open"]').click();
+ await expect(f.locator('#projectMissingDirectories')).toBeVisible();
+ await expect(f.getByRole('button',{name:'一键清理',exact:true})).toBeDisabled();
+ await f.locator('[data-action="project-directory-select"]').filter({hasText:'目录丢失'}).click();
+ await expect(f.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',missing);
+ await expect(f.getByRole('button',{name:'在此目录新建对话',exact:true}).first()).toBeDisabled();
+ await f.locator('[data-action="project-directory-select"]').filter({hasText:'主工作目录'}).click();
+ await expect(f.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',app.repository);
+ for(const width of [1440,760]){
+  await page.setViewportSize({width,height:900});
+  await expect(f.locator('.directory-git-row')).toContainText('Git 状态');
+  await expect(f.locator('.directory-changes-row')).toContainText('工作目录干净');
+  const more=f.locator('.project-more > summary');
+  await more.click();
+  const menu=f.locator('.workspace-project-details-body');
+  await expect(menu).toBeInViewport({ratio:1});
+  const items=await menu.locator('button').evaluateAll(buttons=>buttons.map(b=>b.getBoundingClientRect()));
+  assert(items.length>1 && items.every((item,i)=>!i || item.top>=items[i-1].bottom));
+  await more.click();
+  assert(await f.locator('#projectDetail').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+ }
+ await f.getByRole('link',{name:'返回项目列表',exact:true}).click();
+ await expect(f.locator('.project-list-group')).toHaveAttribute('data-view-mode','card');
+ await f.locator('[data-action="select-project"]').first().click();
+ const dialog=f.getByRole('dialog',{name:'移除项目登记'});
+ for(const label of ['取消','移除登记']){
+  await f.locator('.project-more > summary').click();
+  await f.locator('[data-action="remove-project"]').click();
+  await dialog.getByRole('button',{name:label,exact:true}).click();
+  await expect(dialog).toBeHidden();
+ }
+ await expect(f.locator('.project-list-empty')).toBeVisible();
+ await expect(f.locator('[data-action="select-project"]')).toHaveCount(0);
+ assert.deepEqual(errors,[]);
+});
+
+for (const platform of ["browser", "macos"])
+  test(platform + " project icons preview, persist and cancel", async (t) => {
+    const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY), path.resolve("bin"))
+    t.after(() => app.close())
+    for (const name of [
+      "gateway",
+      "web",
+      "backend",
+      "mobile",
+      "agent",
+      "docs",
+      "finance",
+      "database",
+      "cli",
+    ]) {
+      const dir = path.join(path.dirname(app.repository), name)
+      execFileSync("/usr/bin/git", ["clone", "--quiet", app.repository, dir])
+      await app.request("/api/projects", "POST", {name, path: dir})
+    }
+    const browser = await chromium.launch({executablePath: process.env.NITRA_BROWSER_EXECUTABLE})
+    t.after(() => browser.close())
+    const page = await browser.newPage({viewport: {width: 1120, height: 760}, locale: "zh-CN"})
+    if (platform === "macos") {
+      const script = await readFile("src-tauri/src/window-chrome.js", "utf8")
+      await page.addInitScript({
+        content: `window.__TAURI_INTERNALS__={invoke:()=>Promise.resolve(false)};${script}("macos");`,
+      })
+    }
+    page.setDefaultTimeout(4500)
+    page.on("pageerror", (e) => console.error(e.message))
+    const shot = async (name) => {
+      if (process.env.NITRA_TEST_ARTIFACT_DIR)
+        await page.screenshot({
+          path: path.join(process.env.NITRA_TEST_ARTIFACT_DIR, platform + "-" + name + ".png"),
+        })
+    }
+    try {
+      await page.goto(app.url)
+      await page.locator(".window-functions").hover()
+      await page.locator(".window-functions-menu [data-view=projects]").click()
+      const edit = page.locator(`.project-list-item[data-id="${app.project.id}"] .project-list-avatar button`)
+      await expect(edit).toBeVisible()
+      const expanded = page.locator('[data-collection="project"] .project-icon').first()
+      await expect(page.locator(".project-list-item")).toHaveCount(10)
+      await expect(expanded).toBeVisible()
+      const wideProjects = page.locator('#workspaceSharedList [data-collection="project"]')
+      await expect(wideProjects).toHaveCount(1)
+      const wideKey = await wideProjects.getAttribute("data-conversation-group")
+      await edit.click()
+      await page.locator('.pi-grid [aria-label="火箭"]').click()
+      await expect(expanded).toHaveAttribute("data-icon", "rocket")
+      await page.keyboard.press("Escape")
+      await page.locator(".workspace-shared-list-resize").dblclick()
+      await expect(page.locator(".rail-project")).toHaveCount(0)
+      await page.locator(".window-conversations-trigger").click()
+      await expect(wideProjects).toBeVisible()
+      await expect(wideProjects).toHaveAttribute("data-conversation-group", wideKey)
+      await expect(expanded).toBeVisible()
+      await page.keyboard.press("Escape")
+      await page.mouse.move(690, 31)
+      await shot("list")
+      await edit.click()
+      const picker = page.locator(".project-icon-picker")
+      await expect(picker).toBeVisible()
+      await picker.locator(".pi-colors button").nth(9).click()
+      await picker
+        .locator('[aria-label="机器人"],[aria-label="智能体机器人"],[aria-label="Bot"]')
+        .first()
+        .click()
+      await expect(edit.locator(".project-icon")).toHaveAttribute("data-icon", "bot")
+      await shot("picker")
+      await picker.locator("input[type=search]").fill("gateway")
+      await expect(picker.locator(".pi-grid button")).toHaveCount(1)
+      await picker.locator("input[type=search]").fill("网关")
+      await expect(picker.locator(".pi-grid button")).toHaveCount(1)
+      await page.keyboard.press("Escape")
+      await expect(picker).toBeHidden()
+      const bottom = page.locator(".project-list-avatar button").last()
+      await bottom.click()
+      await expect(picker).toBeVisible()
+      await expect
+        .poll(async () => picker.evaluate((el) => el.getBoundingClientRect().bottom))
+        .toBeLessThanOrEqual(760)
+      await picker.locator(".pi-footer button").nth(1).click()
+      await edit.click()
+      await picker.locator(".pi-tabs button").last().click()
+      await picker.locator("input[type=file]").setInputFiles("web/nitra.svg")
+      await expect(picker.locator(".pi-upload img")).toBeVisible()
+      await shot("logo")
+      await picker.locator(".pi-footer button").last().click()
+      await expect(picker).toBeHidden()
+      await expect(edit.locator("img")).toHaveAttribute("src", /^data:image/)
+      await page.reload()
+      await expect(edit.locator("img")).toBeVisible()
+      await page.evaluate(() => window.NitraTheme.apply("dark"))
+      await edit.click()
+      await picker.locator(".pi-upload button").last().click()
+      await picker.locator(".pi-tabs button").first().click()
+      await shot("dark")
+      await page.mouse.click(900, 650)
+      await expect(picker).toBeHidden()
+      await expect(edit.locator("img")).toBeVisible()
+      await edit.click()
+      await picker.locator(".pi-footer button").first().click()
+      await picker.locator(".pi-footer button").last().click()
+      await expect(edit.locator("img")).toHaveCount(0)
+      await page.getByRole("button", {name: "撤销", exact: true}).click()
+      await expect(edit.locator("img")).toBeVisible()
+      await page.locator(`.project-list-item[data-id="${app.project.id}"] .project-list-open`).click()
+      await expect(page.locator(".project-detail-identity .project-icon img")).toBeVisible()
+      await page.setViewportSize({width: 385, height: 485})
+      await page.locator(".project-detail-identity .resource-icon-edit").click()
+      await expect(picker).toBeVisible()
+      await expect
+        .poll(() =>
+          picker.evaluate((el) => {
+            const r = el.getBoundingClientRect()
+            return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+          }),
+        )
+        .toBe(true)
+    } catch (e) {
+      await shot("error")
+      throw e
+    }
+  })
+
+for (const entry of ['browser','desktop-chrome']) test(`${entry} opens relative reports and external files from conversation links`, {timeout:60000}, async t => {
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),entry === 'browser' ? path.resolve('bin') : process.platform === 'darwin' ? '/tmp' : undefined);
+  t.after(() => app.close());
+  const file = 'bin/qa/index.html';
+  const external = path.resolve(app.repository,'..','verification.txt');
+  await writeFile(external,'External verification passed');
+  const target = path.join(app.repository,file);
+  await mkdir(path.dirname(target),{recursive:true});
+  await writeFile(target,'<!doctype html><style>h1{color:red}</style><h1>Report content</h1><script>document.body.remove()</script><!--'+'x'.repeat(750*1024)+'-->');
+  const {session} = await app.request('/api/sessions/new','POST',{project_id:app.project.id,cwd:app.repository,text:'[preview-report]',request_id:'report',allow_shared:true});
+  const browser = await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
+  if(entry==='desktop-chrome') await page.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("windows");'});
+  page.setDefaultTimeout(5000);
+  const actions = [];
+  await page.route('**/api/files/open',async route => {
+    actions.push(route.request().postDataJSON());
+    await route.fulfill({json:{ok:true}});
+  });
+  await page.goto(app.url);
+  await page.locator('meta[name="host-file-actions"]').evaluate(meta => {meta.content='finder';});
+  await page.locator(`[data-conversation-session="${session.id}"]`).first().click();
+  const panel = page.locator('#workspaceRightPanel');
+  await page.getByText('Report',{exact:true}).first().click();
+  await expect(panel.locator(`[data-change-file="${file}"]`)).toHaveAttribute('aria-pressed','true');
+  await expect(panel.frameLocator('iframe').locator('h1')).toHaveCSS('color','rgb(255, 0, 0)');
+  await panel.getByRole('button',{name:'源码'}).click();
+  await expect(panel.locator('.changes-text')).toContainText('<h1>Report content</h1>');
+  await page.setViewportSize({width:760,height:900});
+  await panel.getByRole('button',{name:'预览',exact:true}).click();
+  await expect(panel.frameLocator('iframe').locator('h1')).toBeVisible();
+  await truncate(target,10*1024*1024+1);
+  await panel.locator('.changes-control-actions').getByRole('button',{name:'刷新'}).click();
+  await expect(panel.getByRole('alert')).toContainText('10 MiB');
+  await expect(panel.locator(`[data-change-file="${file}"]`)).toHaveAttribute('aria-pressed','true');
+  await panel.getByRole('button',{name:'在访达中显示'}).click();
+  await expect.poll(()=>actions.length).toBe(1);
+  await panel.getByRole('button',{name:'用默认应用打开'}).click();
+  await expect.poll(()=>actions.map(a=>[a.file,a.action])).toEqual([[file,'reveal'],[file,'open']]);
+  await page.locator(".workspace-drawer-backdrop:visible").click({position:{x:2,y:2}});
+  await page.setViewportSize({width:1440,height:900});
+  await page.getByText('Verification',{exact:true}).first().click();
+  await expect(panel.locator('.changes-text:visible')).toContainText('External verification passed');
+  await expect(panel.locator(`[data-change-file="${external}"]`)).toHaveAttribute('aria-pressed','true');
+});
+
+// This uses the real application, SQLite, Git worktrees and local stdio provider.
+// Codex is the existing deterministic protocol fixture; no model service is used.
+for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a task with immutable requirements and retained conversations`, {timeout:150000}, async t => {
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go before running this test.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(() => app.close());
+  const sourcePath = path.join(app.repository, 'fixture-issues.json');
+  const source = JSON.parse(await readFile(new URL('../../examples/issue-provider/issues.json', import.meta.url), 'utf8'));
+  await writeFile(sourcePath, JSON.stringify(source));
+  await app.request('/api/issue-plugins', 'POST', {manifest_path:path.resolve('examples/issue-provider/manifest.json'), trusted:true});
+  const connection = await app.request('/api/issue-connections', 'POST', {provider_id:'community.json-file', name:'Browser JSON source', enabled:true, allow_write:false, sync_interval_seconds:0, config:{path:sourcePath, page_size:1}});
+  await app.request('/api/issue-scopes', 'POST', {connection_id:connection.id, external_id:'all', name:'All fixture issues', kind:'file', enabled:true});
+  await app.request(`/api/issue-connections/${connection.id}/sync`, 'POST');
+  await expect.poll(async () => (await app.request('/api/issues')).issues.length).toBe(1);
+  const issue = (await app.request('/api/issues')).issues[0];
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const context = await browser.newContext({viewport:{width:1440,height:950},locale:'zh-CN'});
+  if (entry === 'desktop-chrome') await context.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8') + '("windows");'});
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(app.url);
+  const nav = page.locator('#workspaceSharedList');
+  await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
+  const originalFrame = page.locator('.workspace-page:visible');
+  const retained = await originalFrame.elementHandle();
+  const editor = originalFrame.locator('textarea.aui-composer-input');
+  const draft = 'Preserve this independent conversation while working on a task';
+  await editor.fill(draft);
+  await page.locator('.window-functions').click();
+  await page.locator('.window-functions-menu [data-view="tasks"]').click();
+  const resource = page.locator('#workspaceRightPanel');
+  const mainPage = () => page.locator('#workspaceMainView');
+  const sidePage = () => page.locator('.resource-view:not([hidden])');
+  await expect(mainPage().getByRole('heading',{name:'任务',exact:true})).toBeVisible();
+  await mainPage().getByRole('button',{name:'创建任务',exact:true}).first().click();
+  const title = `Review fixture directory (${entry})`;
+  await mainPage().locator('#taskCreateTitle').fill(title);
+  await mainPage().locator('#taskCreateObjective').fill('Review the selected fixture directory and report completion.');
+  await mainPage().locator('#taskCreateCriteria').fill('The agent reported the selected directory.\nThe existing conversation draft is preserved.');
+  await mainPage().locator('#taskCreateProject').selectOption(app.project.id);
+  const createdResponse = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/tasks'));
+  await mainPage().locator('#taskCreateTitle').locator('xpath=ancestor::form').getByRole('button',{name:'创建任务',exact:true}).click();
+  const created = await createdResponse;
+  assert(created.ok(), await created.text());
+  const task = await created.json();
+  await expect(mainPage().getByRole('heading',{name:title,exact:true})).toBeVisible();
+  assert.equal((await app.request(`/api/tasks/${task.id}/context`)).issues.length, 0, 'a standalone task requires no issue');
+  assert(await retained.evaluate(node => node.isConnected));
+
+  await mainPage().getByRole('tab',{name:'上下文',exact:true}).click();
+  await mainPage().getByRole('textbox',{name:'本地 Issue ID',exact:true}).fill(issue.id);
+  await mainPage().getByRole('button',{name:'关联 Issue',exact:true}).click();
+  await expect.poll(async () => (await app.request(`/api/tasks/${task.id}/context`)).requirements.length).toBe(1);
+  await expect(mainPage().locator('.task-snapshot')).toContainText(source.issues[0].description);
+  const originalSnapshot = (await app.request(`/api/tasks/${task.id}/context`)).requirements[0];
+  await mainPage().getByRole('tab',{name:'计划',exact:true}).click();
+  await mainPage().locator('summary').filter({hasText:'创建独立 Worktree'}).click();
+  await mainPage().locator('#taskWorktreeBranch').fill('task/browser-review');
+  const worktreeResponse = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith(`/api/tasks/${task.id}/worktree`));
+  await mainPage().getByRole('button',{name:'创建独立 Worktree',exact:true}).click();
+  const worktreeResult = await worktreeResponse;
+  assert(worktreeResult.ok(), await worktreeResult.text());
+  const worktree = await worktreeResult.json();
+  assert.notEqual(worktree.path, app.repository);
+  await expect(mainPage().locator('#taskAgentDirectory')).toHaveValue(worktree.path);
+  await mainPage().getByRole('button',{name:'保存 Agent 分配',exact:true}).click();
+  await expect.poll(async () => (await app.request(`/api/tasks/${task.id}/context`)).assignment?.worktree_path).toBe(worktree.path);
+  await mainPage().getByRole('button',{name:'启动执行',exact:true}).click();
+  await expect.poll(async () => ['succeeded','failed','interrupted','uncertain'].includes((await app.request(`/api/tasks/${task.id}/context`)).runs[0]?.status), {timeout:30000}).toBe(true);
+  const executed = await app.request(`/api/tasks/${task.id}/context`);
+  assert.equal(executed.runs[0].status, 'succeeded', JSON.stringify({status:executed.runs[0].status,error:executed.runs[0].error}));
+  assert.equal(executed.task.status, 'waiting', 'a successful run does not complete the task');
+  assert(executed.runs[0].requirements.includes(originalSnapshot.id), 'execution retains the requirement version it used');
+  assert.equal(executed.runs[0].cwd, worktree.path);
+  assert(await retained.evaluate(node => node.isConnected));
+
+  // A source refresh does not silently replace the task's accepted requirement.
+  source.issues[0].title = 'Updated provider requirement';
+  source.issues[0].description = 'The issue changed after the agent execution.';
+  source.issues[0].updated_at = new Date().toISOString();
+  await writeFile(sourcePath, JSON.stringify(source));
+  await app.request(`/api/issue-connections/${connection.id}/sync`, 'POST');
+  await expect.poll(async () => (await app.request(`/api/issues/${issue.id}`)).title).toBe(source.issues[0].title);
+  await mainPage().getByRole('tab',{name:'上下文',exact:true}).click();
+  await mainPage().getByRole('button',{name:'刷新任务',exact:true}).click();
+  await expect(mainPage().getByText('来源需求已更新。现有执行仍使用原快照。',{exact:true})).toBeVisible();
+  await mainPage().getByText('查看当前需求变化',{exact:true}).click();
+  await expect(mainPage().getByText(source.issues[0].description,{exact:true})).toBeVisible();
+  const unchanged = await app.request(`/api/tasks/${task.id}/context`);
+  assert.equal(unchanged.requirements[0].content_hash, originalSnapshot.content_hash);
+  await mainPage().getByRole('button',{name:'明确更新需求快照',exact:true}).click();
+  await expect.poll(async () => (await app.request(`/api/tasks/${task.id}/context`)).requirements[0]?.content_hash).not.toBe(originalSnapshot.content_hash);
+  assert((await app.request(`/api/tasks/${task.id}/context`)).runs[0].requirements.includes(originalSnapshot.id));
+
+  await mainPage().getByRole('tab',{name:'成果',exact:true}).click();
+  await mainPage().getByText('添加成果引用',{exact:true}).click();
+  await mainPage().locator('#taskArtifactKind').selectOption('file');
+  await mainPage().locator('#taskArtifactTitle').fill('Reviewed fixture README');
+  await mainPage().locator('#taskArtifactURI').fill(path.join(worktree.path, 'README.md'));
+  await mainPage().locator('#taskArtifactSummary').fill('Reference to the file present in the selected Git worktree.');
+  await mainPage().getByRole('button',{name:'保存成果',exact:true}).click();
+  await expect.poll(async () => (await app.request(`/api/tasks/${task.id}/context`)).artifacts.length).toBe(1);
+  assert.equal((await app.request(`/api/tasks/${task.id}/context`)).artifacts[0].verified, false, 'recording a reference does not claim verified tests');
+  await mainPage().getByRole('tab',{name:'概览',exact:true}).click();
+  await mainPage().locator('#taskAcceptanceSummary').fill('The deterministic agent reported the selected directory and the original draft is still present.');
+  const accept = mainPage().getByRole('button',{name:'确认验收',exact:true});
+  await expect(accept).toBeDisabled();
+  await mainPage().getByRole('checkbox',{name:'我已核实验收条件及成果，确认完成此任务。',exact:true}).check();
+  await expect(accept).toBeEnabled();
+  await accept.click();
+  await expect.poll(async () => (await app.request(`/api/tasks/${task.id}`)).status).toBe('completed');
+  await mainPage().getByRole('tab',{name:'成果',exact:true}).click();
+  await expect(mainPage().locator('.task-compact-list').filter({hasText:'已验收'})).toContainText('The deterministic agent');
+  await expect(mainPage().locator('.task-delivery-issues input')).toBeDisabled();
+
+  // Opening a task conversation from main workspace switches to conversations and docks the task as a companion monitor.
+  await mainPage().getByRole('tab',{name:'概览',exact:true}).click();
+  await mainPage().locator('.task-conversation-card').getByRole('button',{name:'打开',exact:true}).first().click();
+  await expect(page.locator('.workspace-page:visible').getByText('Reviewed the selected directory.',{exact:true}).first()).toBeVisible();
+  const tabs = page.locator('.right-panel-tab');
+  await expect(tabs).toHaveCount(1);
+  await expect(page.locator('[data-resource-kind="task"] [role="tab"]')).toContainText(title);
+  await expect(sidePage().getByRole('heading',{name:title,exact:true})).toBeVisible();
+  const conversationTask = page.locator('.workspace-page:visible').getByRole('navigation',{name:'关联任务',exact:true}).getByRole('button',{name:title,exact:true});
+  await expect(conversationTask).toBeVisible();
+  await conversationTask.click();
+  await expect(sidePage().getByRole('heading',{name:title,exact:true})).toBeVisible();
+  await expect(tabs).toHaveCount(1);
+  assert(await retained.evaluate(node => node.isConnected));
+  await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
+  await expect(page.locator('.workspace-page:visible').locator('textarea.aui-composer-input')).toHaveValue(draft);
+  await resource.locator('[data-resource-kind="task"] [role="tab"]').click();
+
+  // Read errors retain the already loaded task and provide explicit recovery.
+  const failingContext = `**/api/tasks/${task.id}/context`;
+  await page.route(failingContext, route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Fixture task context unavailable'})}));
+  await sidePage().getByRole('button',{name:'刷新任务',exact:true}).click();
+  await expect(sidePage().getByRole('alert').filter({hasText:'Fixture task context unavailable'})).toBeVisible();
+  await expect(sidePage().getByRole('heading',{name:title,exact:true})).toBeVisible();
+  await page.unroute(failingContext);
+  await sidePage().getByRole('button',{name:'刷新任务',exact:true}).click();
+  await expect(sidePage().getByRole('alert').filter({hasText:'Fixture task context unavailable'})).toHaveCount(0);
+
+  const artifactDirectory = process.env.NITRA_TEST_ARTIFACT_DIR || path.resolve('bin');
+  await mkdir(artifactDirectory, {recursive:true});
+  for (const theme of ['light','dark']) for (const width of [1440,760]) {
+    await page.setViewportSize({width,height:950});
+    await page.evaluate(value => window.NitraTheme.apply(value), theme);
+    await expect(sidePage().getByRole('heading',{name:title,exact:true})).toBeVisible();
+    await expect.poll(async () => {
+      const box = await resource.boundingBox();
+      return !!box && box.x >= 0 && box.x + box.width <= width + 1;
+    }, {message:'the resource console fits the viewport'}).toBe(true);
+    assert(await sidePage().locator('.resource-direct-host').evaluate(host => host.scrollWidth <= host.clientWidth + 1), 'task forms do not create horizontal page overflow');
+    await page.screenshot({path:path.join(artifactDirectory, `tasks-${entry}-${theme}-${width}.png`)});
+  }
+  await page.setViewportSize({width:1440,height:950});
+  await expect(editor).toHaveValue(draft);
+  // Dual-mode toggle promotes the companion task back to full-width main workspace.
+  await sidePage().getByRole('button',{name:'全屏打开',exact:true}).click();
+  await expect(mainPage().getByRole('heading',{name:title,exact:true})).toBeVisible();
+  await expect(resource).toBeHidden();
+  await page.screenshot({path:path.join(artifactDirectory, `tasks-main-${entry}-1440.png`)});
+  const providerLog = await app.providerLog();
+  assert(providerLog.includes(originalSnapshot.content_hash) || providerLog.includes(originalSnapshot.id), 'the provider received traceable task context');
+  assert.deepEqual(errors, []);
+});
+
+for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends real PTY input before and after reconnect`, {timeout:90000}, async t => {
+  assert(process.env.NITRA_TEST_BINARY, 'Build frontend assets and Go, then set NITRA_TEST_BINARY.');
+  // System temp directories are intentionally absent from creation inventories.
+  const fixtureRoot = path.resolve('bin');
+  await mkdir(fixtureRoot, {recursive:true});
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY), fixtureRoot);
+  t.after(() => app.close());
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const context = await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN'});
+  if (entry === 'desktop-chrome') {
+    const chrome = await readFile(new URL('../../src-tauri/src/window-chrome.js', import.meta.url), 'utf8');
+    await context.addInitScript({content:chrome + '("windows");'});
+  }
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let output = '';
+  const sizes = [];
+  page.on('websocket', socket => {
+    socket.on('framereceived', ({payload}) => {
+      const message = JSON.parse(String(payload));
+      if (message.type === 'output') output += Buffer.from(message.data, 'base64').toString();
+    });
+    socket.on('framesent', ({payload}) => {
+      const message = JSON.parse(String(payload));
+      if (message.type === 'resize') sizes.push(message);
+    });
+  });
+  await page.goto(app.url);
+  await page.getByRole('button', {name:'新建对话',exact:true}).click();
+  const frame = page.locator('.workspace-page:visible');
+  await frame.getByRole('button', {name:'终端',exact:true}).click();
+  await frame.locator('[data-terminal-profile="shell"]').click();
+  const terminalPane = page.locator('.workspace-terminal-pane:visible');
+  await expect(terminalPane.locator('.xterm')).toBeVisible();
+  await expect(terminalPane.getByText('已连接', {exact:true})).toBeVisible();
+  const input = terminalPane.locator('.xterm-helper-textarea');
+  async function expectRendered(marker) {
+    await terminalPane.getByRole('button', {name:'查找终端输出',exact:true}).click();
+    const searchInput = terminalPane.getByRole('searchbox', {name:'搜索终端输出',exact:true});
+    await searchInput.fill(marker);
+    // Use the real search + copy integration to read the selected display
+    // content. Received WS bytes alone cannot prove xterm parsed the output.
+    // WebSocket receipt precedes xterm's queued parser. Search again on each
+    // attempt so an initial miss does not leave us polling an empty selection.
+    await expect.poll(async () => {
+      await searchInput.press('Enter');
+      return terminalPane.locator('.xterm').evaluate(node => {
+        const clipboard = new DataTransfer();
+        node.dispatchEvent(new ClipboardEvent('copy', {bubbles:true,clipboardData:clipboard}));
+        return clipboard.getData('text/plain');
+      });
+    }).toBe(marker);
+    await terminalPane.getByRole('button', {name:'关闭终端搜索',exact:true}).click();
+  }
+  // Octal input ensures observing the command echo cannot satisfy the output
+  // assertion; only the shell executing printf produces the literal marker.
+  const printMarker = marker => input.pressSequentially("printf '" +
+    Array.from(Buffer.from(marker + "\n"), byte => "\\" + byte.toString(8).padStart(3, "0")).join("") + "'");
+  await printMarker('NITRA_OK');
+  await input.press('Enter');
+  await expect.poll(() => output).toContain('NITRA_OK');
+  await expectRendered('NITRA_OK');
+  const reconnected = page.waitForEvent('websocket', {predicate:socket => socket.url().includes('/terminal-stream/')});
+  await terminalPane.getByRole('button', {name:'重连终端',exact:true}).click();
+  await reconnected;
+  await expect(terminalPane.getByText('已连接', {exact:true})).toBeVisible();
+  await printMarker('NITRA_AFTER');
+  await input.press('Enter');
+  await expect.poll(() => output).toContain('NITRA_AFTER');
+  await expectRendered('NITRA_AFTER');
+  await expect.poll(() => sizes.length).toBeGreaterThan(0);
+  const wideColumns = sizes.at(-1).cols;
+  for (const width of [1440, 760]) {
+    await page.setViewportSize({width,height:900});
+    await expect(terminalPane.locator('.xterm')).toBeVisible();
+    if (process.env.NITRA_TEST_ARTIFACT_DIR) {
+      await mkdir(process.env.NITRA_TEST_ARTIFACT_DIR, {recursive:true});
+      await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR, `${entry}-terminal-${width}.png`)});
+    }
+  }
+  await expect.poll(() => sizes.at(-1)?.cols).toBeLessThan(wideColumns);
+  assert.deepEqual(errors, []);
+});
+
+

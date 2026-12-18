@@ -901,7 +901,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const hasProject = canInherit && !!context?.projectId;
     const env = context?.environment || 'local';
     const scope = hasProject ? {kind: 'project', id: context.projectId, environment: env} : {kind: 'all'};
-    const cwd = canInherit ? (context?.cwd || '') : '';
+    const cwd = hasProject ? (context?.cwd || '') : '';
     return normalize({
       route: '/sessions',
       environment: env,

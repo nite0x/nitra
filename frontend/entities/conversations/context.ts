@@ -11,13 +11,18 @@ export interface ConversationOverview {
   }[]
 }
 
+export function projectRootBranch(project: ConversationOverview["projects"][number]) {
+  const path = conversationPathKey(project.path)
+  const root = project.worktrees.find(tree => conversationPathKey(tree.path) === path)
+  return root?.detached ? "detached HEAD" : root?.branch
+}
+
 export function conversationContext(cwd: string, overview?: ConversationOverview, primaryProjectID?: string) {
   const matches = (path: string) => !!cwd && conversationPathKey(path) === conversationPathKey(cwd)
   const project = overview?.projects.find(p => p.id === primaryProjectID)
     || overview?.projects.find(p => matches(p.path) || p.worktrees.some(t => matches(t.path)))
   const tree = project?.worktrees.find(t => matches(t.path))
-  const mainTree = project?.worktrees.find(t => conversationPathKey(t.path) === conversationPathKey(project.path))
-  const mainBranch = mainTree?.detached ? "detached HEAD" : mainTree?.branch
+  const mainBranch = project && projectRootBranch(project)
   const kind = project ? matches(project.path) ? uiText("项目目录") : "Worktree" : uiText("工作目录")
   return {project: project?.name, projectID: project?.id, branch: tree?.detached ? "detached HEAD" : tree?.branch, kind, cwd, ...(mainBranch !== undefined ? {mainBranch} : {})}
 }
