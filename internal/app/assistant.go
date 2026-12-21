@@ -14,6 +14,7 @@ import (
 	"github.com/nite0x/nitra/internal/assistant"
 	"github.com/nite0x/nitra/internal/httpx"
 	"github.com/nite0x/nitra/internal/issue"
+	"github.com/nite0x/nitra/internal/session"
 	"github.com/nite0x/nitra/internal/task"
 )
 
@@ -23,6 +24,10 @@ func (a *App) setupAssistant() {
 	}
 	deps := assistant.ToolDeps{
 		Delegation: func(ctx context.Context, item int64, tool string, input json.RawMessage) (any, error) {
+			switch tool {
+			case "agent_runs", "agent_stop", "agent_link", "agent_links":
+				return a.assistantAccessTool(ctx, item, tool, input)
+			}
 			return a.delegations.call(ctx, item, "", tool, input)
 		},
 		ListProjects: func(ctx context.Context, query string) (any, error) {
@@ -38,10 +43,20 @@ func (a *App) setupAssistant() {
 			type candidate struct {
 				projectSummary
 				Path      string     `json:"path"`
+				Preferred string     `json:"preferred_agent,omitempty"`
+				Bound     bool       `json:"bound,omitempty"`
+				Feedback  bool       `json:"feedback,omitempty"`
 				Worktrees []checkout `json:"worktrees"`
+			}
+			pcy, err := a.Assistant.Access(ctx)
+			if err != nil {
+				return nil, err
 			}
 			projects := []candidate{}
 			for _, p := range inv.Projects {
+				if !pcy.Allows(p.EnvironmentID, p.ID) {
+					continue
+				}
 				if q != "" && !strings.Contains(strings.ToLower(p.Name), q) {
 					continue
 				}
@@ -53,12 +68,26 @@ func (a *App) setupAssistant() {
 				}
 				projects = append(projects, candidate{
 					projectSummary: projectSummary{ID: p.ID, Name: p.Name, EnvironmentID: p.EnvironmentID, Connected: p.Connected},
-					Path:           p.Path, Worktrees: trees,
+					Path:           p.Path, Worktrees: trees, Preferred: a.delegations.preferredAgent(ctx, assistant.DispatchState{ProjectID: p.ID, EnvironmentID: p.EnvironmentID}),
+					Bound: pcy.Bound == p.EnvironmentID+"/"+p.ID, Feedback: pcy.Feedback == p.EnvironmentID+"/"+p.ID,
 				})
 			}
-			return map[string]any{"projects": projects, "environments": inv.Environments}, nil
+			environments := inv.Environments[:0]
+			for _, env := range inv.Environments {
+				for _, p := range projects {
+					if p.EnvironmentID == env.ID {
+						environments = append(environments, env)
+						break
+					}
+				}
+			}
+			return map[string]any{"projects": projects, "environments": environments}, nil
 		},
 		GetProject: func(ctx context.Context, projectID, environmentID string, refresh bool) (any, error) {
+			pcy, err := a.Assistant.Access(ctx)
+			if err != nil || !pcy.Allows(environmentID, projectID) {
+				return nil, errBotScope
+			}
 			inv, err := a.collectProjectInventory(refresh)
 			if err != nil {
 				return nil, err
@@ -84,30 +113,66 @@ func (a *App) setupAssistant() {
 			return nil, errors.New("未找到指定项目，请先调用 list_projects 查询 project_id 和 environment_id")
 		},
 		ListSessions: func(ctx context.Context, status, query string, limit int) (any, error) {
+			pcy, err := a.Assistant.Access(ctx)
+			if err != nil || !pcy.History {
+				return nil, errBotScope
+			}
 			items, err := a.Sessions.AssistantListSessions(ctx, "local", status, query, limit)
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"sessions": items}, nil
-		},
-		GetSessionSummary: func(ctx context.Context, sessionID, environmentID string) (any, error) {
-			target := a
-			if environmentID != "" && environmentID != "local" && a.environments != nil {
-				a.environments.mu.Lock()
-				envApp := a.environments.apps[environmentID]
-				a.environments.mu.Unlock()
-				if envApp != nil {
-					target = envApp
+			visible := items[:0]
+			for _, item := range items {
+				if _, e := a.readableSession(ctx, pcy, "local", item.ID); e == nil {
+					item.Name = session.SafeExecutionLog(item.Name)
+					visible = append(visible, item)
 				}
 			}
-			return target.Sessions.AssistantGetSessionSummary(ctx, environmentID, sessionID)
+			return map[string]any{"sessions": visible}, nil
+		},
+		GetSessionSummary: func(ctx context.Context, sessionID, environmentID string) (any, error) {
+			if environmentID == "" {
+				environmentID = "local"
+			}
+			target, err := a.delegations.target(environmentID)
+			if err != nil {
+				return nil, err
+			}
+			pcy, err := a.Assistant.Access(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if _, err = target.readableSession(ctx, pcy, environmentID, sessionID); err != nil {
+				return nil, err
+			}
+			detail, err := target.Sessions.AssistantGetSessionSummary(ctx, environmentID, sessionID)
+			detail.Name = session.SafeExecutionLog(detail.Name)
+			detail.Error = session.SafeExecutionLog(detail.Error)
+			for _, entry := range detail.RecentEntries {
+				for key, text := range entry {
+					entry[key] = session.SafeExecutionLog(text)
+				}
+			}
+			return detail, err
 		},
 		SearchConversations: func(ctx context.Context, query string, limit int) (any, error) {
+			pcy, err := a.Assistant.Access(ctx)
+			if err != nil || !pcy.History {
+				return nil, errBotScope
+			}
 			matches, err := a.Sessions.AssistantSearchConversations(ctx, "local", query, limit)
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"matches": matches}, nil
+			visible := matches[:0]
+			for _, item := range matches {
+				if _, e := a.readableSession(ctx, pcy, "local", item.SessionID); e == nil {
+					item.SessionName = session.SafeExecutionLog(item.SessionName)
+					item.Snippet = session.SafeExecutionLog(item.Snippet)
+					visible = append(visible, item)
+				}
+			}
+			return map[string]any{"matches": visible}, nil
 		},
 		ListTasks: func(ctx context.Context, query, status, projectID string) (any, error) {
 			if a.Tasks == nil {
@@ -161,6 +226,10 @@ func (a *App) registerAssistantRoutes(mux *http.ServeMux) {
 	if a.Assistant == nil {
 		return
 	}
+	mux.HandleFunc("GET /api/assistant/access", a.assistantAccessHandler)
+	mux.HandleFunc("PUT /api/assistant/access", a.assistantAccessHandler)
+	mux.HandleFunc("POST /api/assistant/links", a.assistantLinkHandler)
+	mux.HandleFunc("DELETE /api/assistant/links/{id}", a.assistantLinkHandler)
 	mux.HandleFunc("POST /api/assistant/delegation", a.manualDelegation)
 	mux.HandleFunc("GET /api/assistant/state", a.assistantStateHandler)
 	mux.HandleFunc("PUT /api/assistant/profile", a.assistantProfileHandler)
@@ -172,6 +241,7 @@ func (a *App) registerAssistantRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/assistant/stream", a.assistantStreamHandler)
 	mux.HandleFunc("GET /api/assistant/memories", a.assistantListMemoriesHandler)
 	mux.HandleFunc("POST /api/assistant/memories", a.assistantUpsertMemoryHandler)
+	mux.HandleFunc("POST /api/assistant/memories/exclude", a.excludeDispatchMemory)
 	mux.HandleFunc("PUT /api/assistant/memories/{id}", a.assistantUpdateMemoryHandler)
 	mux.HandleFunc("DELETE /api/assistant/memories/{id}", a.assistantDeleteMemoryHandler)
 	mux.HandleFunc("POST "+assistant.CallPath, a.assistantToolCallHandler)

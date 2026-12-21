@@ -316,6 +316,9 @@ func (s *Service) SendRequest(ctx context.Context, text string, newTopic bool, r
 	if err != nil {
 		return TimelineItem{}, TimelineItem{}, err
 	}
+	if _, err = tx.ExecContext(ctx, "UPDATE assistant_once SET source=? WHERE source IS NULL", userItem.ID); err != nil {
+		return TimelineItem{}, TimelineItem{}, err
+	}
 	replyPayload := TimelinePayload{
 		Provider: profile.Provider,
 		Model:    profile.Model,
@@ -420,8 +423,26 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 		return nil, 403, errors.New("Bot 工具授权已失效")
 	}
 
+	ctx = WithSource(ctx, grant.itemID-1)
+	// Legacy task and issue queries cannot constrain every related record by environment.
 	switch req.Tool {
-	case "agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue":
+	case "list_tasks", "list_issues", "get_task":
+		policy, err := s.Access(ctx)
+		if err != nil || !policy.AllProjects || !policy.History {
+			return nil, 403, errors.New("请先核对项目与历史访问范围")
+		}
+	}
+	if strings.HasPrefix(req.Tool, "personal_memory_") {
+		p, err := s.Access(ctx)
+		if err != nil || !p.Memory {
+			return nil, 403, errors.New("Bot 记忆已关闭")
+		}
+		if (req.Tool == "personal_memory_upsert" || req.Tool == "personal_memory_delete") && !s.ExplicitMemory(ctx, grant.itemID) {
+			return nil, 403, errors.New("请明确指定记忆操作")
+		}
+	}
+	switch req.Tool {
+	case "agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_runs", "agent_stop", "agent_link", "agent_links", "project_preference":
 		if s.Deps.Delegation == nil {
 			return nil, 503, errors.New("Bot 委派服务不可用")
 		}
@@ -554,14 +575,29 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 		if err != nil {
 			return nil, 500, err
 		}
-		return map[string]any{"memories": items}, 200, nil
+		visible := items[:0]
+		for _, m := range items {
+			if !m.Excluded && !strings.HasPrefix(m.TopicKey, "bot-project/") {
+				visible = append(visible, m)
+			}
+		}
+		return map[string]any{"memories": visible}, 200, nil
 
 	case "personal_memory_upsert":
 		var in MemoryUpsertInput
 		if err := json.Unmarshal(req.Input, &in); err != nil {
 			return nil, 400, errors.New("记忆参数无效")
 		}
-		in.Source = "auto"
+		if in.Excluded != nil || strings.HasPrefix(strings.ToLower(strings.TrimSpace(in.TopicKey)), "bot-project/") {
+			return nil, 403, errors.New("请使用项目偏好工具")
+		}
+		if in.ID != 0 {
+			existing, e := s.GetMemory(ctx, in.ID)
+			if e != nil || existing.Excluded || strings.HasPrefix(existing.TopicKey, "bot-project/") {
+				return nil, 403, errors.New("未授权的记忆")
+			}
+		}
+		in.Source = "manual"
 		in.SourceItemID = grant.itemID
 		mem, action, err := s.UpsertMemory(ctx, in)
 		if err != nil {
@@ -578,6 +614,12 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 		}
 		if err := json.Unmarshal(req.Input, &in); err != nil || in.ID <= 0 {
 			return nil, 400, errors.New("请提供有效的记忆 ID")
+		}
+		if in.ID != 0 {
+			existing, e := s.GetMemory(ctx, in.ID)
+			if e != nil || existing.Excluded || strings.HasPrefix(existing.TopicKey, "bot-project/") {
+				return nil, 403, errors.New("未授权的记忆")
+			}
 		}
 		mem, err := s.DeleteMemory(ctx, in.ID)
 		if err != nil {

@@ -600,7 +600,7 @@ func botToolOption(sessionID string, params json.RawMessage) string {
 	switch input.ToolName {
 	case "list_projects", "get_project", "list_sessions", "get_session_summary", "search_conversations",
 		"list_tasks", "get_task", "list_issues", "personal_memory_search", "personal_memory_list",
-		"agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue":
+		"agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_runs", "agent_stop", "agent_link", "agent_links", "project_preference", "personal_memory_upsert":
 		for _, option := range req.Options {
 			if option.Kind == "allow_once" {
 				return option.OptionID
