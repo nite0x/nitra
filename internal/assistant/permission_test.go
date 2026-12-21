@@ -78,7 +78,8 @@ func TestDelegationRequiresLiveTurnGrant(t *testing.T) {
 		calls++
 		return map[string]string{"tool": tool}, nil
 	}
-	for _, name := range []string{"agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue"} {
+	tools := []string{"agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_links", "agent_link", "agent_runs", "agent_stop", "project_preference"}
+	for _, name := range tools {
 		req := ToolRequest{Tool: name, Input: json.RawMessage(`{"item_id":99}`)}
 		if _, status, err := svc.ExecuteTool(t.Context(), "unknown", req); err == nil || status != 403 {
 			t.Fatalf("untrusted %s grant: %d %v", name, status, err)
@@ -88,7 +89,7 @@ func TestDelegationRequiresLiveTurnGrant(t *testing.T) {
 		}
 	}
 	cancel()
-	if _, status, err := svc.ExecuteTool(t.Context(), token, ToolRequest{Tool: "agent_delegate"}); err == nil || status != 403 || calls != 5 {
+	if _, status, err := svc.ExecuteTool(t.Context(), token, ToolRequest{Tool: "agent_delegate"}); err == nil || status != 403 || calls != len(tools) {
 		t.Fatalf("cancelled grant: %d %v (%d calls)", status, err, calls)
 	}
 }

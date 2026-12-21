@@ -191,10 +191,13 @@ func (s *delegationService) call(ctx context.Context, reply int64, manual, tool 
 			}
 			return rows[0].State, nil
 		}
-		states := make([]assistant.DispatchState, 0, len(rows))
+		states := make([]assistant.DispatchState, 0, min(24, len(rows)))
 		for _, r := range rows {
 			if s.authorizeRead(ctx, r.State) == nil {
-				states = append(states, r.State)
+				states = append(states, compactStatus(r.State))
+				if len(states) == 24 {
+					break
+				}
 			}
 		}
 		groups, err := s.groupViews(ctx, src.Topic)
@@ -314,4 +317,12 @@ func (s *delegationService) call(ctx context.Context, reply int64, manual, tool 
 	}
 	s.wg.Go(func() { s.executeRound(src, r, in.Instruction, "") })
 	return d, nil
+}
+
+// Status is a discovery tool. Full command evidence stays on the card and
+// is returned on demand by agent_result.
+func compactStatus(d assistant.DispatchState) assistant.DispatchState {
+	d.Summary = clipContext(d.Summary, 480)
+	d.References, d.Evidence, d.Acceptance, d.Baseline = "", "", "", ""
+	return d
 }

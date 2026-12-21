@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -175,5 +176,127 @@ func TestPlanRestoreAndCancel(t *testing.T) {
 	s.wg.Wait()
 	if f.created.Load() != 0 || readGroup(t, s).view().Status != "stopped" {
 		t.Fatal("canceled group restarted")
+	}
+}
+
+func TestPlanRestartDeletedSourceAndUnread(t *testing.T) {
+	a := testApp(t)
+	ctx := t.Context()
+	root := a.Execution.DataDir
+	src, err := a.Assistant.DispatchOrigin(ctx, dispatchReply(t, a, "check"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &agentGroup{Title: "restart", Record: assistant.GroupRecord{ID: "restart", Operation: "restart", Origin: src}, Steps: []*groupStep{{stepInput: planStep("a", "investigate", "/a"), Status: "starting", Attempt: 1}}}
+	if err := a.delegations.persist(g); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Assistant.MarkRead(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	a.Close()
+	b, err := openApp(root, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	s := b.delegations
+	f := &simulatedDelegation{App: b}
+	s.runtime = f
+	s.observe = func(ctx context.Context, r assistant.DispatchRound, emit func(session.ChatState) error) error {
+		return emit(session.ChatState{ID: r.Request, Status: "completed"})
+	}
+	for range 2 {
+		if err := s.restoreGroups(); err != nil {
+			t.Fatal(err)
+		}
+		s.wg.Wait()
+	}
+	if f.created.Load() != 1 || readGroup(t, s).view().Status != "completed" {
+		t.Fatal("duplicate or lost execution")
+	}
+	profile, err := s.bot.GetProfile(ctx)
+	if err != nil || profile.UnreadCount != 1 {
+		t.Fatal("completion unread", profile.UnreadCount, err)
+	}
+	rows, err := s.bot.Dispatches(ctx, 0, "", 0, "")
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	if _, err := s.bot.Store.DB.ExecContext(ctx, "DELETE FROM yolu_assistant_timeline WHERE id=?", src.ID); err != nil {
+		t.Fatal(err)
+	}
+	s.save(rows[0], true)
+	items, _, err := s.bot.ListTimeline(ctx, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		if item.Kind == assistant.KindDispatchCard {
+			t.Fatal("orphan after deletion")
+		}
+	}
+}
+
+func TestPlanControlDedup(t *testing.T) {
+	a := testApp(t)
+	s := a.delegations
+	f := &simulatedDelegation{App: a}
+	s.runtime = f
+	s.observe = func(ctx context.Context, r assistant.DispatchRound, emit func(session.ChatState) error) error {
+		return emit(session.ChatState{ID: r.Request, Status: "failed"})
+	}
+	raw, _ := json.Marshal(planInput{Title: "retry", Steps: []stepInput{planStep("a", "investigate", "/probe")}})
+	if _, err := s.call(t.Context(), 0, "submit", "agent_plan", raw); err != nil {
+		t.Fatal(err)
+	}
+	s.wg.Wait()
+	g := readGroup(t, s)
+	first := *g.step("a").Dispatch
+	raw, _ = json.Marshal(controlInput{Group: g.Record.ID, Action: "retry", Step: "a"})
+	for range 2 {
+		if _, err := s.call(t.Context(), 0, "retry-once", "agent_control", raw); err != nil {
+			t.Fatal(err)
+		}
+		s.wg.Wait()
+	}
+	first.Status = "completed"
+	s.groupEvent(assistant.DispatchRound{State: first}, true)
+	if f.created.Load() != 2 || readGroup(t, s).step("a").Status != "failed" {
+		t.Fatal("late delivery or duplicate retry")
+	}
+}
+
+type interruptedDiscovery struct {
+	*simulatedDelegation
+	attempts int
+	failure  error
+}
+
+func (f *interruptedDiscovery) ResolveDelegation(context.Context, *assistant.DispatchState, string) error {
+	f.attempts++
+	return f.failure
+}
+func TestPlanTransientDiscoveryOnly(t *testing.T) {
+	s := testApp(t).delegations
+	for _, tc := range []struct {
+		cause    error
+		attempts int
+	}{{syscall.ECONNRESET, 3}, {errBotScope, 1}} {
+		f := &interruptedDiscovery{failure: tc.cause}
+		s.runtime = f
+		if err := s.resolveAgent(t.Context(), &assistant.DispatchState{}, "investigate"); err != tc.cause || f.attempts != tc.attempts {
+			t.Fatal(f.attempts, err)
+		}
+	}
+}
+
+func TestPlanVerificationEnvironment(t *testing.T) {
+	code := 1
+	text := "xcode-select: error: No developer tools were found"
+	state := session.ChatState{TurnID: "turn", Entries: []session.HistoryEntry{{Kind: "command", Command: "make test", ExitCode: &code, Output: &text, TurnID: "turn"}}}
+	status, _, _ := verificationEvidence(assistant.DispatchState{}, state)
+	if status != "unavailable" {
+		t.Fatal(status)
 	}
 }

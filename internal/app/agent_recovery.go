@@ -21,6 +21,12 @@ func (s *delegationService) groupViews(ctx context.Context, topic int64) ([]grou
 			return nil, e
 		}
 		if v, e := s.visibleGroup(ctx, g); e == nil {
+			for i, step := range v.Steps {
+				if step.Dispatch != nil {
+					d := compactStatus(*step.Dispatch)
+					v.Steps[i].Dispatch = &d
+				}
+			}
 			out = append(out, v)
 		}
 		if len(out) == 12 {
@@ -109,7 +115,13 @@ func (g *agentGroup) result(v *groupStep, d assistant.DispatchState) {
 	if v.Stage == "verify" {
 		if d.Verification != "passed" {
 			v.Status = "verification_failed"
-			v.Error = "验证未通过 " + d.Verification
+			v.Error = "测试失败"
+			switch d.Verification {
+			case "unavailable":
+				v.Error = "验证环境不可用"
+			case "not_run", "":
+				v.Error = "未发现可核实的验证命令"
+			}
 			if d.Verification == "failed" {
 				g.repair(v, d.Evidence)
 			}
@@ -215,11 +227,20 @@ func (s *delegationService) updateGroup(ctx context.Context, src assistant.Dispa
 	if err != nil {
 		return empty, nil, err
 	}
-	if _, err = s.visibleGroup(ctx, g); err != nil {
+	if _, err = s.visibleGroup(ctx, g); err != nil && !(src.ID == 0 && in.Action == "stop") {
 		return empty, nil, err
 	}
 	if in.Step != "" && g.step(in.Step) == nil {
 		return empty, nil, errors.New("步骤不存在")
+	}
+	if in.operation != "" {
+		if g.Controls[in.operation] {
+			return g.view(), nil, nil
+		}
+		if g.Controls == nil {
+			g.Controls = map[string]bool{}
+		}
+		g.Controls[in.operation] = true
 	}
 	var stops []assistant.DispatchState
 	switch in.Action {

@@ -37,9 +37,10 @@ type stepInput struct {
 	Isolate     bool     `json:"isolate,omitempty"`
 }
 type controlInput struct {
-	Group  string `json:"group_id"`
-	Step   string `json:"step_id,omitempty"`
-	Action string `json:"action"`
+	operation string
+	Group     string `json:"group_id"`
+	Step      string `json:"step_id,omitempty"`
+	Action    string `json:"action"`
 }
 
 type groupStep struct {
@@ -54,6 +55,7 @@ type groupStep struct {
 	Expected string
 }
 type agentGroup struct {
+	Controls                       map[string]bool
 	Record                         assistant.GroupRecord `json:"-"`
 	Title                          string
 	Steps                          []*groupStep
@@ -165,7 +167,14 @@ func (g *agentGroup) view() groupView {
 	completed, waiting := 0, 0
 	var issues []string
 	for _, v := range g.Steps {
-		out.Steps = append(out.Steps, groupStepView{v.ID, v.Stage, v.Title, v.Agent, v.Attempt, v.Status, v.Error, v.Depends, v.Dispatch})
+		status, agent := v.Status, v.Agent
+		if v.Dispatch != nil {
+			if v.Dispatch.Status == "queued" && activeStep(v) {
+				status = "queued"
+			}
+			agent = v.Dispatch.Provider
+		}
+		out.Steps = append(out.Steps, groupStepView{v.ID, v.Stage, v.Title, agent, v.Attempt, status, v.Error, v.Depends, v.Dispatch})
 		switch v.Status {
 		case "completed":
 			completed++
@@ -225,6 +234,13 @@ func (s *delegationService) groupTool(ctx context.Context, src assistant.Dispatc
 		var input controlInput
 		if err := dec.Decode(&input); err != nil {
 			return nil, err
+		}
+		if src.ID != 0 {
+			input.operation = fmt.Sprintf("bot/%d/%s/%s", src.ID, input.Action, input.Step)
+		} else if manual != "" && len(manual) <= 128 {
+			input.operation = "manual/" + manual
+		} else {
+			return nil, errors.New("request_id required")
 		}
 		return s.control(ctx, src, input)
 	}

@@ -160,6 +160,10 @@ func (s *delegationService) executeRound(src assistant.DispatchSource, r assista
 		fail(err)
 		return
 	}
+	if d.Mode == "edit" && d.PreviousMode == "investigate" && !model.CapabilitiesForProvider(d.Provider).DynamicDirectoryAccess {
+		fail(errors.New("PERMISSION_DENIED: 原会话不能升级权限，请选择引用到新对话并确认修改范围"))
+		return
+	}
 	if err := s.resolveAgent(ctx, d, d.Mode); err != nil {
 		fail(err)
 		return

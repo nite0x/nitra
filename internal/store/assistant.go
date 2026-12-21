@@ -101,6 +101,13 @@ CREATE TABLE IF NOT EXISTS assistant_dispatch_rounds (
  notification INTEGER UNIQUE REFERENCES yolu_assistant_timeline(id),
  PRIMARY KEY(delegation_id,round));
 CREATE INDEX IF NOT EXISTS assistant_dispatch_topic ON assistant_dispatch_rounds(topic,card);
+CREATE TRIGGER IF NOT EXISTS assistant_delete_dispatch_cards
+ BEFORE DELETE ON yolu_assistant_timeline WHEN OLD.kind='user_message'
+ BEGIN
+ DELETE FROM yolu_assistant_timeline WHERE id IN (
+ SELECT card FROM assistant_groups WHERE source=OLD.id
+ UNION SELECT card FROM assistant_dispatch_rounds WHERE source=OLD.id AND operation LIKE 'group/%');
+ END;
 
 CREATE TABLE IF NOT EXISTS yolu_assistant_memories (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
