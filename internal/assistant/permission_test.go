@@ -18,10 +18,15 @@ const projectPermission = `{
  "options":[{"optionId":"always","kind":"allow_always"},{"optionId":"allow","kind":"allow_once"}]
 }`
 
-func TestBotReadOption(t *testing.T) {
+func TestBotToolOption(t *testing.T) {
 	for _, test := range []struct{ from, to, want string }{
 		{"list_projects", "list_projects", "allow"},
 		{"list_projects", "list_sessions", "allow"},
+		{"list_projects", "agent_list", "allow"},
+		{"list_projects", "agent_status", "allow"},
+		{"list_projects", "agent_result", "allow"},
+		{"list_projects", "agent_delegate", "allow"},
+		{"list_projects", "agent_continue", "allow"},
 		{"acp-sess-1", "another", ""},
 		{"nitra_assistant", "external", ""},
 		{"call_mcp_tool", "run_command", ""},
@@ -30,7 +35,7 @@ func TestBotReadOption(t *testing.T) {
 		{"allow_once", "allow_always", ""},
 	} {
 		raw := strings.ReplaceAll(projectPermission, test.from, test.to)
-		if got := botReadOption("acp-sess-1", json.RawMessage(raw)); got != test.want {
+		if got := botToolOption("acp-sess-1", json.RawMessage(raw)); got != test.want {
 			t.Errorf("%s -> %s: got %q want %q", test.from, test.to, got, test.want)
 		}
 	}
@@ -56,5 +61,35 @@ func TestBotEmptyACPReplyFails(t *testing.T) {
 	}
 	if st := svc.LiveSnapshot(); st.Status != "failed" || st.Error == "" {
 		t.Fatalf("empty reply: %+v", st)
+	}
+}
+
+func TestDelegationRequiresLiveTurnGrant(t *testing.T) {
+	svc := newTestService(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	token, revoke := svc.issueGrant(ctx, 42)
+	defer revoke()
+	var calls int
+	svc.Deps.Delegation = func(_ context.Context, itemID int64, tool string, raw json.RawMessage) (any, error) {
+		if itemID != 42 {
+			t.Fatalf("unexpected source %d", itemID)
+		}
+		calls++
+		return map[string]string{"tool": tool}, nil
+	}
+	tools := []string{"agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_links", "agent_link", "agent_runs", "agent_stop", "project_preference"}
+	for _, name := range tools {
+		req := ToolRequest{Tool: name, Input: json.RawMessage(`{"item_id":99}`)}
+		if _, status, err := svc.ExecuteTool(t.Context(), "unknown", req); err == nil || status != 403 {
+			t.Fatalf("untrusted %s grant: %d %v", name, status, err)
+		}
+		if _, status, err := svc.ExecuteTool(t.Context(), token, req); err != nil || status != 200 {
+			t.Fatalf("live %s grant: %d %v", name, status, err)
+		}
+	}
+	cancel()
+	if _, status, err := svc.ExecuteTool(t.Context(), token, ToolRequest{Tool: "agent_delegate"}); err == nil || status != 403 || calls != len(tools) {
+		t.Fatalf("cancelled grant: %d %v (%d calls)", status, err, calls)
 	}
 }

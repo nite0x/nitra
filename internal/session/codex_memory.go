@@ -14,6 +14,11 @@ import (
 const memoryMCPName = "nitra_project_memory"
 
 func (a *Service) configureCodexMemory(ctx context.Context, params map[string]any, plan model.LaunchPlan, settings TurnSettings, text string) *memory.Grant {
+	// The Bot host already injected the bounded, permission-filtered context.
+	// A native MCP grant would bypass exclusions or treat quoted text as authorization.
+	if _, delegated := ctx.Value(delegationKey{}).(DelegationScope); delegated {
+		return nil
+	}
 	if a.Memory == nil || !a.Memory.Available() || len(a.AssistantMCP) == 0 || a.Execution.Remote != nil || a.Execution.ReadOnlySessions || !plan.ManagedBindings || settings.Permission == "full" {
 		return nil
 	}

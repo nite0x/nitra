@@ -143,6 +143,11 @@ func (a *Service) startTurnLocked(ctx context.Context, session string, input Sta
 		return ChatState{}, 0, err
 	}
 	defer releaseDirectories()
+	if scope, ok := ctx.Value(delegationKey{}).(DelegationScope); ok {
+		if err := a.applyDelegationScope(planCtx, record, &plan, scope); err != nil {
+			return ChatState{}, 0, conversationFailure(409, "", err.Error())
+		}
+	}
 	if retry != nil && !retry.matchesRetryPlan(planCtx, plan) {
 		return ChatState{}, 0, conversationFailure(409, "retry_context_changed", "对话目录、分支或权限已变化，请打开原对话后重试")
 	}

@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,7 +22,7 @@ import (
 const maxSegmentTurns = 24
 
 type grantEntry struct {
-	token  string
+	ctx    context.Context
 	itemID int64
 	cancel context.CancelFunc
 }
@@ -89,6 +90,10 @@ func (s *Service) Close() {
 	}
 	s.closed = true
 	run := s.run
+	var stop func()
+	if run != nil {
+		stop = run.stopFn
+	}
 	for token, g := range s.grants {
 		if g.cancel != nil {
 			g.cancel()
@@ -102,8 +107,8 @@ func (s *Service) Close() {
 	}
 	s.mu.Unlock()
 	if run != nil {
-		if run.stopFn != nil {
-			run.stopFn()
+		if stop != nil {
+			stop()
 		}
 		run.cancel()
 		<-run.finished
@@ -165,10 +170,10 @@ func (s *Service) WaitChange(ctx context.Context, lastRevision uint64) (LiveStat
 
 func (s *Service) issueGrant(ctx context.Context, itemID int64) (string, func()) {
 	gCtx, cancel := context.WithCancel(ctx)
-	_ = gCtx
+
 	token := model.NewID() + model.NewID()
 	s.mu.Lock()
-	s.grants[token] = &grantEntry{token: token, itemID: itemID, cancel: cancel}
+	s.grants[token] = &grantEntry{ctx: gCtx, itemID: itemID, cancel: cancel}
 	s.mu.Unlock()
 	return token, func() {
 		cancel()
@@ -211,12 +216,14 @@ func (s *Service) NewTopic(ctx context.Context) (TimelineItem, error) {
 func (s *Service) Stop(ctx context.Context) error {
 	s.mu.Lock()
 	run := s.run
-	s.mu.Unlock()
 	if run == nil {
+		s.mu.Unlock()
 		return nil
 	}
-	if run.stopFn != nil {
-		run.stopFn()
+	stop := run.stopFn
+	s.mu.Unlock()
+	if stop != nil {
+		stop()
 	}
 	run.cancel()
 	select {
@@ -232,7 +239,33 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 }
 
 func (s *Service) SendTurn(ctx context.Context, text string, newTopic bool) (TimelineItem, TimelineItem, error) {
+	return s.SendRequest(ctx, text, newTopic, "")
+}
+
+// SendRequest deduplicates lost HTTP responses before issuing a new grant.
+func (s *Service) SendRequest(ctx context.Context, text string, newTopic bool, request string) (TimelineItem, TimelineItem, error) {
 	text = strings.TrimSpace(text)
+	if len(request) > 128 {
+		return TimelineItem{}, TimelineItem{}, errors.New("invalid request_id")
+	}
+	if request != "" {
+		var reply int64
+		var topic bool
+		err := s.Store.DB.QueryRowContext(ctx, "SELECT reply,new_topic FROM assistant_send_requests WHERE request_id=?", request).Scan(&reply, &topic)
+		if err == nil {
+			items, _, err := s.ListTimeline(ctx, reply+1, 2)
+			if err != nil {
+				return TimelineItem{}, TimelineItem{}, err
+			}
+			if len(items) != 2 || items[0].Kind != KindUserMessage || items[0].ID != reply-1 || items[0].Content != text || topic != newTopic {
+				return TimelineItem{}, TimelineItem{}, errors.New("request_id conflict")
+			}
+			return items[0], items[1], nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return TimelineItem{}, TimelineItem{}, err
+		}
+	}
 	if text == "" || len(text) > 64000 {
 		return TimelineItem{}, TimelineItem{}, errors.New("请输入消息内容（最多 64000 字节）")
 	}
@@ -283,6 +316,9 @@ func (s *Service) SendTurn(ctx context.Context, text string, newTopic bool) (Tim
 	if err != nil {
 		return TimelineItem{}, TimelineItem{}, err
 	}
+	if _, err = tx.ExecContext(ctx, "UPDATE assistant_once SET source=? WHERE source IS NULL", userItem.ID); err != nil {
+		return TimelineItem{}, TimelineItem{}, err
+	}
 	replyPayload := TimelinePayload{
 		Provider: profile.Provider,
 		Model:    profile.Model,
@@ -293,6 +329,11 @@ func (s *Service) SendTurn(ctx context.Context, text string, newTopic bool) (Tim
 		return TimelineItem{}, TimelineItem{}, err
 	}
 
+	if request != "" {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO assistant_send_requests(request_id,reply,new_topic) VALUES(?,?,?)", request, replyItem.ID, newTopic); err != nil {
+			return TimelineItem{}, TimelineItem{}, err
+		}
+	}
 	runCtx, cancel := context.WithCancel(context.Background())
 	run := &activeRun{
 		itemID:   replyItem.ID,
@@ -378,11 +419,43 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 	grant, ok := s.grants[token]
 	closed := s.closed
 	s.mu.Unlock()
-	if closed || !ok || grant == nil {
+	if closed || !ok || grant == nil || grant.ctx.Err() != nil {
 		return nil, 403, errors.New("Bot 工具授权已失效")
 	}
 
+	ctx = WithSource(ctx, grant.itemID-1)
+	// Legacy task and issue queries cannot constrain every related record by environment.
 	switch req.Tool {
+	case "list_tasks", "list_issues", "get_task":
+		policy, err := s.Access(ctx)
+		if err != nil || !policy.AllProjects || !policy.History {
+			return nil, 403, errors.New("请先核对项目与历史访问范围")
+		}
+	}
+	if strings.HasPrefix(req.Tool, "personal_memory_") {
+		p, err := s.Access(ctx)
+		if err != nil || !p.Memory {
+			return nil, 403, errors.New("Bot 记忆已关闭")
+		}
+		if (req.Tool == "personal_memory_upsert" || req.Tool == "personal_memory_delete") && !s.ExplicitMemory(ctx, grant.itemID) {
+			return nil, 403, errors.New("请明确指定记忆操作")
+		}
+	}
+	switch req.Tool {
+	case "agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_runs", "agent_stop", "agent_link", "agent_links", "project_preference":
+		if s.Deps.Delegation == nil {
+			return nil, 503, errors.New("Bot 委派服务不可用")
+		}
+		toolCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := context.AfterFunc(grant.ctx, cancel)
+		defer stop()
+		res, err := s.Deps.Delegation(toolCtx, grant.itemID, req.Tool, req.Input)
+		if err != nil {
+			return nil, 400, err
+		}
+		return res, 200, nil
+
 	case "list_projects":
 		var in struct {
 			Query string `json:"query"`
@@ -502,14 +575,29 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 		if err != nil {
 			return nil, 500, err
 		}
-		return map[string]any{"memories": items}, 200, nil
+		visible := items[:0]
+		for _, m := range items {
+			if !m.Excluded && !strings.HasPrefix(m.TopicKey, "bot-project/") {
+				visible = append(visible, m)
+			}
+		}
+		return map[string]any{"memories": visible}, 200, nil
 
 	case "personal_memory_upsert":
 		var in MemoryUpsertInput
 		if err := json.Unmarshal(req.Input, &in); err != nil {
 			return nil, 400, errors.New("记忆参数无效")
 		}
-		in.Source = "auto"
+		if in.Excluded != nil || strings.HasPrefix(strings.ToLower(strings.TrimSpace(in.TopicKey)), "bot-project/") {
+			return nil, 403, errors.New("请使用项目偏好工具")
+		}
+		if in.ID != 0 {
+			existing, e := s.GetMemory(ctx, in.ID)
+			if e != nil || existing.Excluded || strings.HasPrefix(existing.TopicKey, "bot-project/") {
+				return nil, 403, errors.New("未授权的记忆")
+			}
+		}
+		in.Source = "manual"
 		in.SourceItemID = grant.itemID
 		mem, action, err := s.UpsertMemory(ctx, in)
 		if err != nil {
@@ -526,6 +614,12 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 		}
 		if err := json.Unmarshal(req.Input, &in); err != nil || in.ID <= 0 {
 			return nil, 400, errors.New("请提供有效的记忆 ID")
+		}
+		if in.ID != 0 {
+			existing, e := s.GetMemory(ctx, in.ID)
+			if e != nil || existing.Excluded || strings.HasPrefix(existing.TopicKey, "bot-project/") {
+				return nil, 403, errors.New("未授权的记忆")
+			}
 		}
 		mem, err := s.DeleteMemory(ctx, in.ID)
 		if err != nil {

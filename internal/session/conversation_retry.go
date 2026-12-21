@@ -37,7 +37,7 @@ func retryGrants(plan model.LaunchPlan) map[string]retryGrant {
 
 func (run *ChatRun) rememberPrompt(plan model.LaunchPlan, text string, images []string) {
 	if len(images) != 0 || strings.TrimSpace(text) == "" || len(text) > 64000 ||
-		strings.HasPrefix(run.state.ID, "task-") || plan.NitraAssistant {
+		strings.HasPrefix(run.state.ID, "task-") || strings.HasPrefix(run.state.ID, "bot-") || plan.NitraAssistant {
 		return
 	}
 	run.retryInput = &retryPrompt{

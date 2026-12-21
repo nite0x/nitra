@@ -37,6 +37,8 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 	workDir, err := s.SyncWorkspaceFiles(ctx, fresh)
 	if err != nil {
 		runErr = fmt.Errorf("无法准备工作目录：%w", err)
+	} else if profile.Provider != model.ProviderPi && len(s.MCPCommand) == 0 {
+		runErr = errors.New("Bot MCP 启动命令不可用，请手动委派")
 	} else {
 		switch profile.Provider {
 		case model.ProviderAgy, model.ProviderCursor, model.ProviderOpenCode:
@@ -107,7 +109,7 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 	s.state.MemoryUpdates = memUpdates
 	s.state.UnreadCount = p.UnreadCount
 	s.state.MemoryCount = p.MemoryCount
-	s.state.LatestItemID = run.itemID
+	s.state.LatestItemID = max(s.state.LatestItemID, run.itemID)
 	s.state.Revision++
 	if s.changed != nil {
 		close(s.changed)
@@ -194,11 +196,13 @@ func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Prof
 	}
 	turnID := turnStart.Turn.ID
 
+	s.mu.Lock()
 	run.stopFn = func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		_ = client.Call(stopCtx, "turn/interrupt", map[string]any{"threadId": nativeID, "turnId": turnID}, nil)
 	}
+	s.mu.Unlock()
 
 	var (
 		replyText strings.Builder
@@ -489,9 +493,11 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 		mCancel()
 	}
 
+	s.mu.Lock()
 	run.stopFn = func() {
 		_ = acp.CancelSession(client, nativeID)
 	}
+	s.mu.Unlock()
 
 	promptText := text
 	if isNewNative {
@@ -526,7 +532,7 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 				_ = client.ReplyError(msg.ID, -32601, "Unsupported request in Bot")
 				return
 			}
-			option := botReadOption(nativeID, msg.Params)
+			option := botToolOption(nativeID, msg.Params)
 			outcome := map[string]string{"outcome": "cancelled"}
 			if option != "" {
 				outcome = map[string]string{"outcome": "selected", "optionId": option}
@@ -580,8 +586,9 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 	return replyText.String(), nativeID, tools, nil
 }
 
-// Only grant a single read from the turn-scoped Bot server. Titles are display text.
-func botReadOption(sessionID string, params json.RawMessage) string {
+// Allow one call to the turn-scoped Bot server. The delegation service
+// separately validates intent, target and execution permissions. Never match titles.
+func botToolOption(sessionID string, params json.RawMessage) string {
 	var req acp.PermissionRequest
 	if json.Unmarshal(params, &req) != nil || req.SessionID != sessionID || req.ToolCall == nil || req.ToolCall.Name != "call_mcp_tool" {
 		return ""
@@ -592,7 +599,8 @@ func botReadOption(sessionID string, params json.RawMessage) string {
 	}
 	switch input.ToolName {
 	case "list_projects", "get_project", "list_sessions", "get_session_summary", "search_conversations",
-		"list_tasks", "get_task", "list_issues", "personal_memory_search", "personal_memory_list":
+		"list_tasks", "get_task", "list_issues", "personal_memory_search", "personal_memory_list",
+		"agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_runs", "agent_stop", "agent_link", "agent_links", "project_preference", "personal_memory_upsert":
 		for _, option := range req.Options {
 			if option.Kind == "allow_once" {
 				return option.OptionID
@@ -656,11 +664,13 @@ func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile
 		eCancel()
 	}
 
+	s.mu.Lock()
 	run.stopFn = func() {
 		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer stopCancel()
 		_ = client.Call(stopCtx, map[string]any{"type": "abort"}, nil)
 	}
+	s.mu.Unlock()
 
 	promptText := text
 	if isNewNative {

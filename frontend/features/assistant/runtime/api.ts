@@ -9,7 +9,7 @@ import type {
   TimelineItem,
 } from "../model/types"
 
-async function requestJSON<T>(csrfToken: string, path: string, options: RequestInit = {}): Promise<T> {
+export async function requestJSON<T>(csrfToken: string, path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     "X-CSRF-Token": csrfToken,
     ...(options.body ? {"Content-Type": "application/json"} : {}),
@@ -51,11 +51,16 @@ export function updateAssistantProfile(
   })
 }
 
-export function sendAssistantMessage(csrfToken: string, text: string,newTopic=false) {
+export function assistantRequestID() {
+  return crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    value => value.toString(16).padStart(2, "0")).join("")
+}
+
+export function sendAssistantMessage(csrfToken: string, text: string, newTopic: boolean, request_id: string) {
   return requestJSON<{user_item: TimelineItem; reply_item: TimelineItem; live: AssistantLiveState}>(
     csrfToken,
     "/api/assistant/messages",
-    {method: "POST", body: JSON.stringify({text,new_topic:newTopic})},
+    {method: "POST", body: JSON.stringify({text,new_topic:newTopic,request_id})},
   )
 }
 
@@ -84,7 +89,7 @@ export function fetchPersonalMemories(csrfToken: string, query = "", category = 
 
 export function savePersonalMemory(
   csrfToken: string,
-  input: {id?: number; topic_key?: string; category: MemoryCategory; title: string; content: string; pinned?: boolean},
+  input: {id?: number; topic_key?: string; category: MemoryCategory; title: string; content: string; pinned?: boolean; excluded?: boolean},
 ) {
   if (input.id) {
     return requestJSON<{memory: PersonalMemory; action: string}>(csrfToken, `/api/assistant/memories/${input.id}`, {
@@ -171,4 +176,10 @@ export function subscribeAssistantStream(
     stopped = true
     controller.abort()
   }
+}
+
+export function delegationTool<T>(csrfToken: string, tool: string, input: object, request_id?: string) {
+  return requestJSON<T>(csrfToken, "/api/assistant/delegation", {
+    method: "POST", body: JSON.stringify({tool, input, request_id}),
+  })
 }

@@ -99,7 +99,7 @@ async function respond(row: Run, approval: Approval, choice: ApprovalChoice, for
   }
 }
 
-async function command(row: Run, action: "stop" | "retry") {
+export async function command(row: Run, action: "stop" | "retry") {
   const body: RunCommandRequest = {run_id: row.id}
   const state = await post<ChatState>(row, chatPath(row) + action, body)
   if (!state?.id || (action === "retry" ? state.id === row.id : state.id !== row.id)) throw unconfirmed()

@@ -1,3 +1,4 @@
+import {LinkBot} from "@/entities/conversations/link-bot"
 import {uiText} from "@/shared/i18n"
 import {memo, useEffect, useImperativeHandle, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject} from "react"
 import {Activity, ArchiveIcon, ArchiveRestoreIcon, ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, ChevronRight, Columns2, GaugeIcon, ListTodo, GitForkIcon, LoaderCircleIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, RefreshCwIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldIcon, ShieldQuestionMarkIcon, XIcon, ZapIcon} from "lucide-react"
@@ -242,6 +243,8 @@ export function ChatSessionMenu({controller, portal, onSearch, onTrack, editorRe
             </DropdownMenu.SubContent>
           </DropdownMenu.Portal>
         </DropdownMenu.Sub>}
+        {s.session && !readOnly && !s.session.archived && !controller.isNitraAssistant() &&
+          <LinkBot className="chat-menu-item" session={s.session.id} environment={controller.options.environment} request={controller.options.request}/>}
         {s.session && !readOnly && controller.options.openTask && <DropdownMenu.Item className="chat-menu-item" onSelect={() => controller.options.openTask?.()}><ListTodo />{uiText("从对话创建任务")}</DropdownMenu.Item>}
         {s.session && !readOnly && <>
         <DropdownMenu.Separator className="my-1 border-t" />

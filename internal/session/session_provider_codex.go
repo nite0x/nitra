@@ -356,7 +356,10 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 			params["permissions"] = profile
 			params["approvalPolicy"] = "on-request"
 			params["approvalsReviewer"] = reviewer
-			resumed.ChatContext.ApprovalPolicy = "on-request"
+			if investigation(ctx) {
+				params["approvalPolicy"] = "never"
+			}
+			resumed.ChatContext.ApprovalPolicy = params["approvalPolicy"]
 			resumed.ChatContext.ApprovalsReviewer = reviewer
 		}
 	} else {

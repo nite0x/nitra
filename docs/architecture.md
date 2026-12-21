@@ -74,6 +74,7 @@ remain in sandboxed frames.
 | `store` | SQLite queries, durable receipts, transaction boundaries and historical recovery |
 | `issue` | External tracker contracts, credentials, cached issues, synchronization and local provider processes |
 | `task` | Goals, plans, dependencies, requirement versions and task-owned relational persistence |
+| `app.delegationService` | Bot grant and target checks, normal session admission, observation and receipt recovery |
 | `app.taskExecutionCoordinator` | Task preparation, existing conversation commands, run observation and explicitly approved delivery |
 
 HTTP handlers translate inputs and outcomes for the command methods. Provider
@@ -184,3 +185,19 @@ Binding lookup uses a context-aware query, including the wait for the metadata
 store's single connection. Revoking a grant cancels both authorization and provider
 work. Terminal manager shutdown signals its bounded set of sessions concurrently
 under one three-second deadline; concurrent close calls share the same shutdown.
+
+## Bot delegation
+
+The personal Bot has one continuous timeline. Explicit topic dividers scope delegation lookup independently of native engine rotation. The turn grant identifies a persisted reply and its paired user message. The private MCP server exposes `list_projects`, `agent_list`, `agent_delegate`, `agent_status`, `agent_result` and `agent_continue`. It also exposes topic-scoped `agent_links`, `agent_link`, `agent_runs`, `agent_stop`, `agent_plan`, `agent_control` and `project_preference`. The authenticated manual dialog shares the same admission service. External project MCP clients and target conversations receive no Bot grant.
+
+SQLite records message retry keys in `assistant_send_requests`. Each row of `assistant_dispatch_rounds` links a source item and operation key to one card and one session admission request. The first round establishes the delegation identity. A message can address distinct provider and checkout combinations in parallel. Repeated calls for the same combination reuse that round. The card payload holds the destination snapshot and bounded result. Appending the terminal notification and marking the round delivered share one transaction.
+
+The session service owns the execution. Observers follow the exact request ID and publish card changes through the existing Bot stream. Restart recovery reads creation, input and run receipts, including offline environment stores, without contacting providers. The optional live test uses a disposable project and authenticated Antigravity and Codex installations. Run `TEST_NITRA_AGY=1 go test ./internal/app -run '^TestProbeAgy$' -v -count=1 -timeout 6m` only when real model calls are intended. Review any requested permission in the isolated test service.
+
+The host validates up to eight steps before accepting a dependency graph. Each group in `assistant_groups` stores a versioned private snapshot with the source, operation key, dependency edges, retry history, cancellation intent, control keys and repair budget. A compare-and-swap transaction updates the projection on one timeline card. Group child rounds retain ordinary request and run receipts but stay out of the timeline list. The group becomes unread once when execution ends.
+
+The coordinator admits at most two Bot operations, sharing read leases and serializing overlapping writes. It checks scope again after waiting. A queued group step without an admission can resume after receipt reconciliation. A provider call with an uncertain result is never replayed. Only side-effect-free discovery receives transient connection retries. Stopping a group freezes pending starts and addresses each running turn by session and run ID.
+
+`assistant_access`, `assistant_once`, `assistant_links` and `assistant_selections` store the Bot scope, source-specific grants, topic associations and pending choices. These policies are independent of native provider permissions. The existing memory service combines explicit preferences, project-scoped records and available Engram previews, respecting `assistant_memory_exclusions`. References passed between steps carry bounded evidence and workspace versions. Verification and review require a stable checkout. A single explicitly authorized repair can resume the original edit conversation and invalidate dependent results.
+
+For an opt-in three-stage provider check, run `TEST_NITRA_PLAN=1 go test ./internal/app -run '^TestProbePlan$' -v -count=1 -timeout 6m`. The disposable repository includes a shell regression test. An authenticated Antigravity Bot assigns separate Codex edit, verification and review conversations.

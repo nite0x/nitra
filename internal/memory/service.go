@@ -176,7 +176,7 @@ func (s *Service) Call(ctx context.Context, token string, call Call) (Result, *P
 		return Result{}, &Problem{"forbidden", "This conversation's memory authorization is inactive"}
 	}
 	// Persisted Engram namespace. Changing this would hide existing project memories.
-	project := fmt.Sprintf("yolu-%x", sha256.Sum256([]byte(g.binding.ProjectID)))
+	project := projectNamespace(g.binding.ProjectID)
 	req := coreRequest{Version: 1, Project: project}
 	var result Result
 	var target any
@@ -250,3 +250,19 @@ func (s *Service) execute(ctx context.Context, req coreRequest, result any) *Pro
 	}
 	return nil
 }
+
+// ProjectContext is used by the Bot host after authorizing a project and
+// before a session exists. It cannot grant a provider access or save data.
+func (s *Service) ProjectContext(ctx context.Context, projectID, query string) []Match {
+	if s == nil || !s.Available() || projectID == "" || query == "" || len(query) > 2048 {
+		return nil
+	}
+	req := coreRequest{Version: 1, Operation: "search", Project: projectNamespace(projectID), Query: query, Limit: 5}
+	var result SearchResult
+	if problem := s.execute(ctx, req, &result); problem != nil {
+		return nil
+	}
+	return result.Matches
+}
+
+func projectNamespace(id string) string { return fmt.Sprintf("yolu-%x", sha256.Sum256([]byte(id))) }

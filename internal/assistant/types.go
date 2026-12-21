@@ -98,6 +98,29 @@ type ActionProposal struct {
 }
 
 type DispatchState struct {
+	GroupID      string `json:"group_id,omitempty"`
+	StepID       string `json:"step_id,omitempty"`
+	Evidence     string `json:"evidence,omitempty"`
+	Baseline     string `json:"baseline,omitempty"`
+	EndVersion   string `json:"end_version,omitempty"`
+	Verification string `json:"verification,omitempty"`
+	References   string `json:"references,omitempty"`
+	Isolate      bool   `json:"isolate,omitempty"`
+	Acceptance   string `json:"acceptance,omitempty"`
+	Stage        string `json:"stage,omitempty"`
+	Attachments  string `json:"-"`
+	Linked       bool   `json:"linked,omitempty"`
+
+	StartedAt    int64  `json:"started_at,omitempty"`
+	TurnID       string `json:"turn_id,omitempty"`
+	DelegationID string `json:"delegation_id"`
+	Round        int    `json:"round"`
+	RunID        string `json:"run_id,omitempty"`
+	Title        string `json:"title"`
+	Mode         string `json:"mode"`
+	PreviousMode string `json:"-"`
+	WorktreeID   string `json:"worktree_id"`
+
 	SessionID     string `json:"session_id"`
 	EnvironmentID string `json:"environment_id,omitempty"`
 	ProjectID     string `json:"project_id,omitempty"`
@@ -118,6 +141,7 @@ type ProactiveAlert struct {
 }
 
 type TimelinePayload struct {
+	Group         json.RawMessage   `json:"group,omitempty"`
 	Provider      string            `json:"provider,omitempty"`
 	Model         string            `json:"model,omitempty"`
 	Status        string            `json:"status,omitempty"`
@@ -140,6 +164,7 @@ type TimelineItem struct {
 }
 
 type Memory struct {
+	Excluded     bool   `json:"excluded"`
 	ID           int64  `json:"id"`
 	TopicKey     string `json:"topic_key,omitempty"`
 	Category     string `json:"category"`
@@ -153,6 +178,7 @@ type Memory struct {
 }
 
 type MemoryUpsertInput struct {
+	Excluded     *bool  `json:"excluded,omitempty"`
 	ID           int64  `json:"id,omitempty"`
 	TopicKey     string `json:"topic_key,omitempty"`
 	Category     string `json:"category,omitempty"`
@@ -176,19 +202,20 @@ type Watch struct {
 }
 
 type LiveState struct {
-	Revision      uint64            `json:"revision"`
-	Busy          bool              `json:"busy"`
-	Status        string            `json:"status"`
-	Provider      string            `json:"provider"`
-	Model         string            `json:"model,omitempty"`
-	ActiveItemID  int64             `json:"active_item_id,omitempty"`
-	StreamText    string            `json:"stream_text,omitempty"`
-	Tools         []ToolActivity    `json:"tools,omitempty"`
-	MemoryUpdates []MemoryUpdateRef `json:"memory_updates,omitempty"`
-	Error         string            `json:"error,omitempty"`
-	UnreadCount   int               `json:"unread_count"`
-	MemoryCount   int               `json:"memory_count"`
-	LatestItemID  int64             `json:"latest_item_id,omitempty"`
+	DispatchRevision uint64            `json:"dispatch_revision"`
+	Revision         uint64            `json:"revision"`
+	Busy             bool              `json:"busy"`
+	Status           string            `json:"status"`
+	Provider         string            `json:"provider"`
+	Model            string            `json:"model,omitempty"`
+	ActiveItemID     int64             `json:"active_item_id,omitempty"`
+	StreamText       string            `json:"stream_text,omitempty"`
+	Tools            []ToolActivity    `json:"tools,omitempty"`
+	MemoryUpdates    []MemoryUpdateRef `json:"memory_updates,omitempty"`
+	Error            string            `json:"error,omitempty"`
+	UnreadCount      int               `json:"unread_count"`
+	MemoryCount      int               `json:"memory_count"`
+	LatestItemID     int64             `json:"latest_item_id,omitempty"`
 }
 
 type ToolRequest struct {
@@ -197,6 +224,7 @@ type ToolRequest struct {
 }
 
 type ToolDeps struct {
+	Delegation          func(ctx context.Context, itemID int64, tool string, input json.RawMessage) (any, error)
 	ListProjects        func(ctx context.Context, query string) (any, error)
 	GetProject          func(ctx context.Context, projectID, environmentID string, refresh bool) (any, error)
 	ListSessions        func(ctx context.Context, status, query string, limit int) (any, error)

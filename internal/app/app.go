@@ -28,6 +28,7 @@ type App struct {
 	Issues              *issue.Service
 	Tasks               *task.Service
 	Assistant           *assistant.Service
+	delegations         *delegationService
 	taskExecution       *taskExecutionCoordinator
 	taskTools           taskToolGrants
 	token               string
@@ -80,6 +81,12 @@ func openAppForExecution(dataDir, root string, remote *execution.Client) (*App, 
 		projects.CheckWorktreeIdle = a.checkTerminalWorktree
 		projects.ReserveWorktree = a.reserveWorktree
 		a.setupAssistant()
+		if a.Assistant != nil {
+			if err := a.setupDelegations(); err != nil {
+				a.Close()
+				return nil, err
+			}
+		}
 	}
 	if err := a.setupTaskExecution(); err != nil {
 		a.Close()
@@ -93,6 +100,9 @@ func openAppForExecution(dataDir, root string, remote *execution.Client) (*App, 
 func (a *App) Close() error {
 	a.closeOnce.Do(func() {
 		a.Execution.Closing.Store(true)
+		if a.delegations != nil {
+			a.delegations.close()
+		}
 		if a.Assistant != nil {
 			a.Assistant.Close()
 		}

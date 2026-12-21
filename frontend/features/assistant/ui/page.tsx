@@ -6,17 +6,19 @@ import {AssistantMessage, ConversationPanel, MarkdownText, VoiceContext, useCode
 import {
   AlertCircle,
   Bell,
+  SendHorizontal,
   Brain,
   CheckCircle2,
   LoaderCircle,
   MessageSquarePlus,
-  Search, Activity,
+  Search, Activity, Settings2,
   Wrench,
 } from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {Button} from "@/shared/ui/primitives/button"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {
+  assistantRequestID,
   fetchAssistantState,
   fetchAssistantTimeline,
   fetchProviderModels,
@@ -34,7 +36,11 @@ import type {
   AssistantProvider,
   ProviderModelOption,
   TimelineItem,
+  DispatchState, ActionProposal,
 } from "../model/types"
+import {ConversationPreview, DelegateDialog, DelegationCard} from "./delegation"
+import {AccessDialog} from "./access"
+import {GroupCard} from "./group"
 import {MemoryDrawer} from "./memory-drawer"
 
 const PROVIDERS: {value: AssistantProvider; label: string}[] = [
@@ -100,6 +106,14 @@ function formatTime(ms: number): string {
 
 function toolDisplayName(name: string): string {
   const labels: Record<string, string> = {
+    project_list: "读取项目列表",
+    agent_list: "选择 Agent",
+    agent_delegate: "交给 Agent",
+    agent_plan: "多步委派",
+    agent_control: "调整委派",
+    agent_status: "查看对话状态",
+    agent_result: "查看结果",
+    agent_continue: "继续对话",
     list_projects: "读取项目列表",
     get_project: "检查项目与 Worktree",
     list_sessions: "查看对话状态",
@@ -134,9 +148,21 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   const titleID = useId()
   const prevBusyRef = useRef(false)
 
+  const dispatchRevision = useRef(0)
+  const generation = useRef(0)
+  const [preview, setPreview] = useState<DispatchState>()
+  const [accessOpen,setAccessOpen]=useState(false)
+  const [delegation, setDelegation] = useState<{source?:DispatchState; draft:string; proposal?:ActionProposal; reference?:DispatchState}>()
+  const closePreview = useCallback(()=>setPreview(undefined), [])
+  useEffect(()=>{
+    if (!active) closePreview()
+  },[active,closePreview])
   const loadState = useCallback(async () => {
     try {
+      const ticket = ++generation.current
       const data = await fetchAssistantState(csrfToken)
+      if(ticket !== generation.current) return
+      dispatchRevision.current = data.live.dispatch_revision || 0
       setProfile(data.profile)
       prevBusyRef.current = !!data.live?.busy
       setLive(data.live)
@@ -174,10 +200,12 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       context.onUnreadChange?.(next.unread_count || 0)
 
       // When a run transitions from busy -> idle, reload persisted timeline items and refresh memories.
-      if (prevBusyRef.current && !next.busy) {
-        void loadState()
-        setMemoryRefreshTick(t => t + 1)
-      }
+      const changed = dispatchRevision.current !== (next.dispatch_revision || 0)
+      dispatchRevision.current = next.dispatch_revision || 0
+      const finished = prevBusyRef.current && !next.busy
+      if (changed || finished) void loadState()
+      if (finished) setMemoryRefreshTick(t => t + 1)
+      if (changed) context.onDispatch?.()
       prevBusyRef.current = next.busy
     })
     return unsubscribe
@@ -195,8 +223,10 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
         })
         .catch(() => {})
     }
-    panel.current?.querySelector("textarea")?.focus({preventScroll: true})
   }, [active, csrfToken, unreadCount, context])
+  useEffect(()=>{
+    if(active) panel.current?.querySelector("textarea")?.focus({preventScroll:true})
+  },[active])
 
   // Load model choices for the currently configured provider.
   const currentProvider = profile?.provider || "codex"
@@ -248,7 +278,14 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   const visibleItems=useMemo(()=>{
     const list:TimelineItem[]=[]
     let divider:TimelineItem|undefined
+    const latest = new Map<string,number>()
+    for(const item of items) {
+      const d = item.payload.dispatch
+      if(d?.delegation_id) latest.set(`${d.delegation_id}/${d.round}`,item.id)
+    }
     for(const item of items){
+      const d = item.payload.dispatch
+      if(d?.delegation_id && latest.get(`${d.delegation_id}/${d.round}`)!==item.id) continue
       if(item.kind==="topic_divider"){divider=item;continue}
       if(divider && list.length)list.push(divider)
       divider=undefined
@@ -273,14 +310,19 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     return ()=>window.removeEventListener("keydown",handleEscape)
   },[memoryOpen,closeMemory,active])
 
+  const pendingSend = useRef<{text:string; topic:boolean; id:string} | null>(null)
   const handleSend = async (text: string) => {
     if (!text.trim() || submitting || live?.busy) throw new MessageNotSentError()
     setSubmitting(true)
     setError("")
     try {
-      const res = await sendAssistantMessage(csrfToken, text,pendingTopic)
+      if (pendingSend.current?.text !== text || pendingSend.current.topic !== pendingTopic) {
+        pendingSend.current = {text, topic:pendingTopic, id:assistantRequestID()}
+      }
+      const res = await sendAssistantMessage(csrfToken, text, pendingTopic, pendingSend.current.id)
+      pendingSend.current = null
       setPendingTopic(false)
-      setItems(prev => [...prev, res.user_item, res.reply_item])
+      setItems(prev => [...prev, ...[res.user_item,res.reply_item].filter(next=>!prev.some(i=>i.id===next.id))])
       setLive(res.live)
       prevBusyRef.current = res.live.busy
       if (pendingTopic || !res.live.busy) void loadState()
@@ -349,9 +391,15 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       await handleSend(quote ? `${quote.text.replace(/^/gm, "> ")}\n\n${body}` : body)
     },
   })
+  const openDispatch = (d:DispatchState)=>context.previewSession ? setPreview(d) : context.openSession?.(d.session_id,d.environment_id)
+  const draft = ()=>runtime.thread.composer.getState().text
   return (
     <div className="nitra-assistant-shell" data-memory-open={memoryOpen ? "true" : undefined}>
-      <BotContext.Provider value={{live, currentProvider, openDeepLink, openMemory: () => setMemoryOpen(true)}}>
+      <BotContext.Provider value={{live, currentProvider, openDeepLink,
+        openDispatch, csrfToken, refresh:loadState,
+        pick: proposal=>setDelegation({proposal,draft:String(proposal.arguments?.instruction||proposal.summary||"")}),
+        resume: source=>setDelegation({source,draft:runtime.thread.composer.getState().text}),
+        openMemory: () => setMemoryOpen(true)}}>
         <VoiceContext.Provider value={voice}>
           <ConversationPanel
             panelRef={panel}
@@ -361,6 +409,10 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
               {uiText("Bot")}
             </span>} actions={
               <div className="nitra-assistant-controls">
+                <Button variant="ghost" size="sm" title={uiText("交给 Agent")} aria-label={uiText("交给 Agent")}
+                  onClick={()=>setDelegation({draft:runtime.thread.composer.getState().text})}>
+                  <SendHorizontal size={14} aria-hidden="true"/><span>{uiText("交给 Agent")}</span>
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -373,6 +425,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                   <span>{uiText("新话题")}</span>
                 </Button>
 
+                <Button variant="ghost" size="icon-sm" aria-label={uiText("Bot 权限与关联")} title={uiText("Bot 权限与关联")}
+                  onClick={()=>setAccessOpen(true)}><Settings2 size={14} aria-hidden="true"/></Button>
                 <Button
                   type="button"
                   ref={memoryButton}
@@ -456,6 +510,14 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
         </VoiceContext.Provider>
       </BotContext.Provider>
 
+      {active && preview && context.previewSession &&
+        <ConversationPreview dispatch={preview} mount={context.previewSession} close={closePreview}/>}
+      {active && accessOpen && <AccessDialog csrfToken={csrfToken} close={()=>setAccessOpen(false)} refresh={loadState}
+        open={link=>{setAccessOpen(false);openDispatch(link)}}
+        resume={source=>{setAccessOpen(false);setDelegation({source,draft:draft()})}}
+        reference={reference=>{setAccessOpen(false);setDelegation({reference,draft:draft()})}}/>}
+      {active && delegation && <DelegateDialog csrfToken={csrfToken} {...delegation}
+        refresh={loadState} close={()=>setDelegation(undefined)}/>}
       <MemoryDrawer
         open={memoryOpen}
         csrfToken={csrfToken}
@@ -471,6 +533,11 @@ const BotContext = createContext<{
   live: AssistantLiveState | null
   currentProvider: AssistantProvider
   openDeepLink: (href: string) => boolean
+  openDispatch: (d:DispatchState)=>void
+  csrfToken: string
+  refresh: ()=>void
+  pick: (proposal:ActionProposal)=>void
+  resume: (d:DispatchState)=>void
   openMemory: () => void
 } | null>(null)
 
@@ -503,6 +570,20 @@ function BotMessage() {
         </span>
       </div>
     )
+  }
+
+  const proposal=item.payload.proposal
+  if (proposal?.action==="select_project") {
+    return <article className="nitra-assistant-event-card">
+      <strong>{proposal.title}</strong>
+      <div>{String(proposal.arguments?.instruction||proposal.summary||"")}</div>
+      {proposal.status==="pending" && <Button variant="outline" size="sm" onClick={()=>bot.pick(proposal)}>{proposal.arguments?.delegation_id?uiText("继续对话"):uiText("请选择项目")}</Button>}
+    </article>
+  }
+  if(item.payload.group) return <GroupCard csrfToken={bot.csrfToken} refresh={bot.refresh} item={item}
+    group={item.payload.group} open={bot.openDispatch} resume={bot.resume}/>
+  if (item.kind === "dispatch_card" && item.payload.dispatch) {
+    return <DelegationCard csrfToken={bot.csrfToken} item={item} dispatch={item.payload.dispatch} open={bot.openDispatch} resume={bot.resume}/>
   }
 
   if (item.kind === "proactive_alert" || item.kind === "briefing") {

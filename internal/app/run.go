@@ -156,6 +156,11 @@ func Run() {
 		log.Fatal(err)
 	}
 	defer hub.Close()
+	if a.delegations != nil && !a.Execution.ReadOnlySessions {
+		if err := a.delegations.restoreGroups(); err != nil {
+			log.Fatal(err)
+		}
+	}
 	srv := &http.Server{Addr: *addr, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

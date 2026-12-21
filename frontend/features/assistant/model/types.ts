@@ -1,3 +1,4 @@
+import type {PageSnapshot} from "@/core/page-protocol"
 export type AssistantProvider = "codex" | "agy" | "cursor" | "opencode" | "pi"
 
 export type MemoryCategory = "preference" | "goal" | "workflow" | "fact" | "project_note"
@@ -48,6 +49,21 @@ export interface ActionProposal {
 }
 
 export interface DispatchState {
+  delegation_id?: string
+  linked?: boolean
+  title?: string
+  mode?: "investigate" | "edit"
+  evidence?: string
+  baseline?: string
+  verification?: string
+  references?: string
+  acceptance?: string
+  stage?: string
+  round?: number
+  run_id?: string
+  turn_id?: string
+  started_at?: number
+  worktree_id?: string
   session_id: string
   environment_id?: string
   project_id?: string
@@ -76,6 +92,7 @@ export interface TimelinePayload {
   memory_updates?: MemoryUpdateRef[]
   proposal?: ActionProposal
   dispatch?: DispatchState
+  group?: DispatchGroup
   alert?: ProactiveAlert
 }
 
@@ -103,6 +120,7 @@ export interface PersonalMemory {
   title: string
   content: string
   pinned: boolean
+  excluded?: boolean
   source: "auto" | "manual"
   source_item_id?: number
   created_at: number
@@ -122,6 +140,7 @@ export interface AssistantWatch {
 }
 
 export interface AssistantLiveState {
+  dispatch_revision?: number
   revision: number
   busy: boolean
   status: string
@@ -155,7 +174,47 @@ export interface AssistantPageContext {
   active: boolean
   csrfToken: string
   openProject?: (projectId: string, directory?: string, environment?: string) => void
+  openPage?: (message: {snapshot: PageSnapshot; placement?: "current" | "split"}) => void
+  previewSession?: (host: HTMLElement, dispatch: DispatchState, close: () => void) => () => void
   openSession?: (sessionId: string, environment?: string) => void
   openTask?: (taskId: string) => void
+  onDispatch?: () => void
   onUnreadChange?: (count: number) => void
+}
+
+export interface DispatchGroup {
+  id: string
+  title: string
+  status: string
+  summary?: string
+  steps: {
+    id: string
+    title: string
+    status: string
+    stage: string
+    agent: string
+    attempt: number
+    error?: string
+    dispatch?: DispatchState
+  }[]
+}
+
+export interface AssistantAccess {
+  history: boolean
+  delegate: boolean
+  edit: boolean
+  memory: boolean
+  auto_memory: boolean
+  all_projects: boolean
+  projects: string[]
+  once: string[]
+  active?: string[]
+  feedback: string
+  bound: string
+}
+
+export interface AccessResponse {
+  access: AssistantAccess
+  projects: {id: string; name: string; environment_id: string; path: string}[]
+  links: DispatchState[]
 }

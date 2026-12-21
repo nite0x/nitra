@@ -1,3 +1,4 @@
+import {LinkBot} from "@/entities/conversations/link-bot"
 import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { DropdownMenu } from "radix-ui"
 import {
@@ -8,10 +9,11 @@ import { defaults, useComposerActivity } from "@/entities/conversations/composer
 import { redactExecution } from "@/entities/conversations/execution"
 import { uiText as t } from "@/shared/i18n"
 import { IconButton } from "@/shared/ui/actions/button"
+import { ResourceIcon } from "@/shared/ui/resource-icons"
 import { RunActions } from "./actions"
 import { useCardDrag } from "./board-drag"
 import { batches, groupKey, layout } from "./board-model"
-import { Mark, RunTime, type Controls } from "./common"
+import { request, Mark, RunTime, type Controls } from "./common"
 import { activity, agentName, envKey, envName, keyOf, phase, phaseName, projectName, recentSteps, stateName, stepCountLabel, stepName, stepTime, totals, type Run } from "./model"
 import type { Preferences } from "./preferences"
 import "./board.css"
@@ -188,6 +190,7 @@ function Actions({ row, controls, handlers, pinned, previous, next }: CardProps)
           <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.select(row,"steps")}>
             <List/>{t("执行记录")}
           </DropdownMenu.Item>
+          {row.session && row.kind==="agent" && <LinkBot className="ui-menu-item" session={row.session} run={row.id} environment={row.environment} request={request}/>}
           {previous && <DropdownMenu.Item className="ui-menu-item" onSelect={() => handlers.current.reorder(row,previous)}>
             <ArrowUp/>{t("前移一位")}
           </DropdownMenu.Item>}
@@ -292,7 +295,7 @@ function Footer({ row, controls, handlers, expanded, large }: CardProps) {
   }
   const text = activity(row)
   return <div className="rc-card-activity">
-    {state === "running" && row.status !== "stopping" && <span className="rc-card-wave" aria-hidden="true"><i/><i/><i/><i/><i/></span>}
+    {state === "running" && row.status !== "stopping" && <RunWave/>}
     <span className="rc-clip">{text}</span>
   </div>
 }
@@ -314,13 +317,7 @@ const Card = memo(function Card(props: CardProps) {
       aria-label={[agentName(row), project, environment, title, branch, phaseName(row), prompt, count].filter(Boolean).join(" · ")}
       onPointerDown={e => handlers.current.drag.start(e)}
       onClick={e => { if (handlers.current.drag.clicked(e)) activate() }}>
-      <span className="rc-card-top">
-        <Mark row={row} />
-        <span className="rc-clip" title={`${project} · ${environment}`}>{project}</span>
-        {(envKey(row) !== "local" || row.provider === "codex-cloud") && <span title={environment}><Cloud/></span>}
-        <span className="rc-card-time"><RunTime row={row}/></span>
-      </span>
-      <strong className="rc-card-title rc-clip" title={title}>{title}</strong>
+      <RunIdentity row={row}/>
       {large && !decision && <Notes row={row}/>}
       <span className="sr-only">{phaseName(row)}</span>
     </button>
@@ -329,3 +326,24 @@ const Card = memo(function Card(props: CardProps) {
     <Footer {...props} />
   </article>
 })
+
+
+export function RunWave() {
+  return <span className="rc-card-wave" aria-hidden="true"><i/><i/><i/><i/><i/></span>
+}
+
+export function RunIdentity({row, detailed = false}: {row: Run; detailed?: boolean}) {
+  const project = projectName(row)
+  const environment = envName(row)
+  const title = redactExecution(row.title)
+  return <>
+      <span className="rc-card-top">
+        <Mark row={row} />
+        {detailed && row.project_id && <ResourceIcon kind="project" id={row.project_id} name={project} environment={row.environment} size={16}/>}
+        <span className="rc-clip" title={`${project} · ${environment}`}>{detailed ? [agentName(row), project, environment, redactExecution(row.branch || "")].filter(Boolean).join(" · ") : project}</span>
+        {(envKey(row) !== "local" || row.provider === "codex-cloud") && <span title={environment}><Cloud/></span>}
+        <span className="rc-card-time"><RunTime row={row}/></span>
+      </span>
+      <strong className="rc-card-title rc-clip" title={title}>{title}</strong>
+  </>
+}

@@ -67,6 +67,78 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)}
 	memWrite := &mcp.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true, OpenWorldHint: new(false)}
 
+	type agentListInput struct {
+		EnvironmentID string `json:"environment_id" jsonschema:"Exact environment ID from list_projects."`
+	}
+	type agentDelegateInput struct {
+		Reference     string `json:"reference_id,omitempty"`
+		Isolate       bool   `json:"isolate,omitempty"`
+		Acceptance    string `json:"acceptance,omitempty"`
+		Agent         string `json:"agent,omitempty" jsonschema:"Exact provider from agent_list."`
+		ProjectID     string `json:"project_id,omitempty" jsonschema:"Exact project ID from list_projects."`
+		EnvironmentID string `json:"environment_id,omitempty"`
+		WorktreeID    string `json:"worktree_id,omitempty" jsonschema:"Exact worktree path from list_projects."`
+		Title         string `json:"title"`
+		Instruction   string `json:"instruction"`
+		Mode          string `json:"mode" jsonschema:"investigate for enforced read-only or edit for explicit changes."`
+	}
+	type agentContinueInput struct {
+		DelegationID string `json:"delegation_id"`
+		Instruction  string `json:"instruction"`
+		Mode         string `json:"mode" jsonschema:"investigate for enforced read-only or edit for explicit changes."`
+	}
+	type agentStatusInput struct {
+		DelegationID string `json:"delegation_id,omitempty"`
+	}
+	type agentResultInput struct {
+		DelegationID string `json:"delegation_id"`
+		Round        int    `json:"round,omitempty"`
+	}
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_plan", Description: "Submit one dependency graph, 1-8 steps. Stage investigate, edit, verify or review. Use depends_on step IDs."}, func(ctx context.Context, _ *mcp.CallToolRequest, in planInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_plan", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_control", Description: "Stop one step or group, retry one failed step or resume the group. Actions stop, retry, resume."}, func(ctx context.Context, _ *mcp.CallToolRequest, in controlInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_control", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_runs", Description: "Inspect available runs. Request log only for a specified run when needed.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
+		Environment string `json:"environment_id,omitempty"`
+		Session     string `json:"session_id,omitempty"`
+		Run         string `json:"run_id,omitempty"`
+		Log         bool   `json:"log,omitempty"`
+	}) (*mcp.CallToolResult, assistantToolEnvelope, error) { return invoke(ctx, "agent_runs", in) })
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_stop", Description: "Stop the exact run explicitly requested by the user."}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
+		Environment string `json:"environment_id,omitempty"`
+		Session     string `json:"session_id"`
+		Run         string `json:"run_id"`
+	}) (*mcp.CallToolResult, assistantToolEnvelope, error) { return invoke(ctx, "agent_stop", in) })
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_links", Description: "List conversations linked to the current Bot topic.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct{}) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_links", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_link", Description: "Link a user-selected conversation for reference or continuation."}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
+		Environment string `json:"environment_id,omitempty"`
+		Session     string `json:"session_id"`
+		Run         string `json:"run_id,omitempty"`
+	}) (*mcp.CallToolResult, assistantToolEnvelope, error) { return invoke(ctx, "agent_link", in) })
+	mcp.AddTool(server, &mcp.Tool{Name: "project_preference", Description: "Save an explicitly requested default investigation provider for one project."}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
+		Environment string `json:"environment_id"`
+		Project     string `json:"project_id"`
+		Agent       string `json:"agent"`
+	}) (*mcp.CallToolResult, assistantToolEnvelope, error) { return invoke(ctx, "project_preference", in) })
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_list", Description: "Check provider availability, read-only and resume support.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in agentListInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_list", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_delegate", Description: "Start a new independent project conversation asynchronously for the user."}, func(ctx context.Context, _ *mcp.CallToolRequest, in agentDelegateInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_delegate", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_status", Description: "Check one or all delegations for this Bot.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in agentStatusInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_status", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_result", Description: "Read a delegated round’s result or current status.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in agentResultInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_result", in)
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_continue", Description: "Send a follow-up in the same delegated conversation."}, func(ctx context.Context, _ *mcp.CallToolRequest, in agentContinueInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_continue", in)
+	})
 	type queryLimitInput struct {
 		Query string `json:"query,omitempty" jsonschema:"Optional case-insensitive filter query."`
 		Limit int    `json:"limit,omitempty" jsonschema:"Optional maximum number of items to return."`
@@ -111,7 +183,7 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 	}
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "list_projects", Description: "List registered Nitra projects across execution environments.", Annotations: readOnly,
+		Name: "list_projects", Description: "List registered Nitra projects with environments and worktree IDs (exact paths).", Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listProjectsInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "list_projects", in)
 	})

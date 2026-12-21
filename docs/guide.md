@@ -121,8 +121,24 @@ Open **Bot** from the top of the primary sidebar navigation (or press **Alt+Shif
 
 - **Configurable engine**: Switch between **Codex**, **Antigravity** and **Cursor** (and choose a model) from the assistant header at any time. Changing engines or starting a **New topic** rolls the underlying native thread segment cleanly while preserving the timeline and personal memories.
 - **Built-in workspace MCP tools**: Nitra runs a turn-scoped `nitra_assistant` MCP server (`nitra-backend --mcp --assistant`) providing read-only workspace inspection (`list_projects`, `get_project`, `list_sessions`, `get_session_summary`, `search_conversations`, `list_tasks`, `get_task`, `list_issues`) and personal memory tools. Click project, worktree, conversation or task links in replies to open them directly in Nitra.
-- **Antigravity permissions** — Bot can grant one-time access to built-in workspace and memory queries. It declines requests for command execution, file access, memory changes and other tools. Use a project conversation for operations that need your approval.
-- **Personal memory**: Stable preferences, workflow habits, cross-project goals and decisions shared in conversation are silently distilled and updated in Nitra's local SQLite FTS5 personal memory store. Open the **Memory** drawer in the assistant header to search, pin, edit or delete saved memories at any time.
+- **Antigravity permissions** — Bot can grant one-time access to allowlisted tools on its turn-scoped MCP server. Nitra checks the user's request and access settings separately for delegation and memory changes. Bot declines direct command execution, file access and other unlisted tools. Review execution approvals in the project conversation.
+- **Personal memory**: Ask Bot explicitly to remember a stable preference. Project defaults apply only to that project and environment. Optional automatic memory saves recognized, successfully verified project checks. Open the **Memory** drawer in the assistant header to search, pin, edit or delete saved memories at any time.
+
+#### Delegate a project conversation
+
+Name an agent and a registered checkout in Bot, for example “Ask Codex to investigate the missing configuration key in Example on local main.” If the destination is ambiguous, choose the project, environment and worktree when prompted. The Bot engine stays selected. Engines without tool support can use the manual delegation control in the Bot header.
+
+Investigations require an enforceable read-only profile. Currently Codex supports this mode. For edits, explicitly request a change or select edit mode in the dialog. Nitra checks the checkout and provider again and retains the conversation's approval flow. Provider discovery checks installed executables. Login or model errors can still occur at startup. Use the manual delegation picker to attach local text or images to a single request. Remote attachments are rejected.
+
+The card and Run Center refer to the same run. Open the card to answer questions, review approvals or inspect changes in the regular conversation pane. Closing the pane keeps your Bot draft. A terminal card shows an excerpt of the actual reply. Ask Bot to fix the issue to resume the same conversation, or continue from the card if several conversations match. Each turn has its own result. Starting a **New topic** separates delegation lookups while older results remain in the timeline.
+
+Open the Bot access panel to select allowed projects, the bound project, a default project for Nitra feedback and separate history, delegation, edit and memory settings. A one-time project grant belongs to the next Bot message and its steps. Revoking access affects future retrieval and admission. Previously delivered material remains with the receiving provider. Use the conversation or Run Center menu to associate an existing session with this topic. A link alone never grants write access.
+
+For a multi-step request, specify the order and acceptance criteria. For example, “Let Codex fix the missing key in Example on local main, run the repository tests and then have Codex independently review the changes. If tests fail, allow one repair and repeat verification.” Expand the group in Bot to inspect each run, stop a step or the group, retry or resume. Independent read-only checks can run together. Request an isolated worktree explicitly for a new edit from a clean named branch. Keep or remove it yourself after reviewing the changes.
+
+A successful command requires a matching run record and exit status. An unavailable toolchain, unrecognized command or changed checkout can leave verification incomplete. A review alone cannot certify a test. Inspect the linked evidence and remaining issues before acceptance. Use the references on a card to exclude memory from later requests. Manage saved preferences in the Memory drawer.
+
+After an interruption, Nitra checks stored run receipts. If the outcome is unknown, inspect the original conversation before starting another operation. Nitra never automatically resubmits an uncertain turn.
 
 ### Codex Cloud conversations
 

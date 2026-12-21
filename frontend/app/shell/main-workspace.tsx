@@ -35,6 +35,7 @@ export interface MainWorkspaceProps {
   onConversationsOpen: (message: Extract<PageMessage, {type: "workhub:conversations-open"}>) => void
   onNavigate: (route: string, environment?: string) => void
   onTitleChange: (title: string) => void
+  onAssistantDispatch?: () => void
   onAssistantUnread: (count: number) => void
 }
 
@@ -196,6 +197,7 @@ export function MainWorkspace(props: MainWorkspaceProps) {
           target: "main",
         })
       },
+      openPage: message => latest.current.onPageOpen({type: "workhub:page-open", ...message}),
       openSession(sessionId, env = "local") {
         latest.current.onPageOpen({
           type: "workhub:page-open",
@@ -218,6 +220,7 @@ export function MainWorkspace(props: MainWorkspaceProps) {
           target: "main",
         })
       },
+      onDispatch: () => latest.current.onAssistantDispatch?.(),
       onUnreadChange(count) {
         latest.current.onAssistantUnread(count)
       },
