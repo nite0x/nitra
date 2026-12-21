@@ -703,6 +703,7 @@ test('Bot commits one topic on retry and keeps the composer while inspecting per
   await page.keyboard.press('u');
   await page.keyboard.press('Enter');
   await expect(provider).toHaveValue('cursor');
+  await expect(bot.getByRole('combobox',{name:'模型'}).locator('option[value="fixture-model"]')).toHaveCount(1);
   await composer.fill('Review progress');
   await composer.press('Enter');
   await expect(bot.getByText('Cursor fixture completed the request.')).toBeVisible();
