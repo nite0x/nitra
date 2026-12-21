@@ -136,7 +136,13 @@ export function DelegationCard({
       setPending(false)
     }
   }
-  const status = d.status === "starting" ? t("启动中") : phaseName(row)
+  const status = d.status === "queued" ? t("排队中") : d.status === "starting" ? t("启动中") : phaseName(row)
+  const verification: Record<string, string> = {
+    passed: t("验证通过"),
+    failed: t("验证失败"),
+    unavailable: t("验证环境不可用"),
+    not_run: t("无可核实的验证命令"),
+  }
   const running = d.status === "running"
   return (
     <div className="rc-board bot-delegation" data-size="small" data-motion="true">
@@ -192,7 +198,7 @@ export function DelegationCard({
         [t("验收条件"), d.acceptance],
         [t("工作区基线"), d.baseline],
         [t("变更与证据"), d.evidence],
-        [t("验证记录"), d.verification],
+        [t("验证记录"), d.verification && (verification[d.verification] || d.verification)],
       ].map(
         ([key, text]) =>
           text && (

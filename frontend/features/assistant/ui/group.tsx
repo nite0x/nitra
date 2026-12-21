@@ -71,7 +71,7 @@ export function GroupCard({
         {waiting.map((step) => " · " + step.agent + " " + stageLabel(step.dispatch?.status || ""))}
       </summary>
       <div className="bot-options">
-        {["starting", "queued", "running", "blocked"].includes(group.status) && (
+        {["starting", "queued", "running"].includes(group.status) && (
           <Button size="xs" variant="outline" disabled={pending} onClick={() => control("stop")}>
             {t("停止整组")}
           </Button>
@@ -90,6 +90,7 @@ export function GroupCard({
             <strong>
               {index + 1}. {stageLabel(step.stage)} · {step.title || step.agent}
             </strong>
+            {!step.dispatch && step.agent && <span>{step.agent}</span>}
             {stageLabel(step.status)}
             {step.attempt > 1 && " × " + step.attempt}
             {["queued", "running", "starting"].includes(step.status) && (
