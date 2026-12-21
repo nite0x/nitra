@@ -120,8 +120,18 @@ In a conversation with write access to its primary directory, start a message wi
 Open **Bot** from the top of the primary sidebar navigation (or press **Alt+Shift+Y**). Unlike ordinary project or unbound conversations, Bot is a single persistent personal development assistant with a continuous timeline across projects, worktrees, conversations, tasks and cached issues.
 
 - **Configurable engine**: Switch between **Codex**, **Antigravity** and **Cursor** (and choose a model) from the assistant header at any time. Changing engines or starting a **New topic** rolls the underlying native thread segment cleanly while preserving the timeline and personal memories.
-- **Built-in workspace MCP tools**: Nitra runs a turn-scoped `yolu_assistant` MCP server (`nitra-backend --mcp --assistant`) providing read-only workspace inspection (`list_projects`, `get_project`, `list_sessions`, `get_session_summary`, `search_conversations`, `list_tasks`, `get_task`, `list_issues`) and personal memory tools. Click project, worktree, conversation or task links in replies to open them directly in Nitra.
+- **Built-in workspace MCP tools**: Nitra runs a turn-scoped `nitra_assistant` MCP server (`nitra-backend --mcp --assistant`) providing read-only workspace inspection (`list_projects`, `get_project`, `list_sessions`, `get_session_summary`, `search_conversations`, `list_tasks`, `get_task`, `list_issues`) and personal memory tools. Click project, worktree, conversation or task links in replies to open them directly in Nitra.
 - **Personal memory**: Stable preferences, workflow habits, cross-project goals and decisions shared in conversation are silently distilled and updated in Nitra's local SQLite FTS5 personal memory store. Open the **Memory** drawer in the assistant header to search, pin, edit or delete saved memories at any time.
+
+#### Delegate a project conversation
+
+Name an agent and a registered checkout in Bot, for example “Ask Codex to investigate the missing configuration key in Example on local main.” If the destination is ambiguous, choose the project, environment and worktree when prompted. The Bot engine stays selected. Engines without tool support can use the manual delegation control in the Bot header.
+
+Investigations require an enforceable read-only profile. Currently Codex supports this mode. For edits, explicitly request a change or select edit mode in the dialog. Nitra checks the checkout and provider again and retains the conversation's approval flow. Provider discovery checks installed executables. Login or model errors can still occur at startup. Add attachments directly in the project conversation.
+
+The card and Run Center refer to the same run. Open the card to answer questions, review approvals or inspect changes in the regular conversation pane. Closing the pane keeps your Bot draft. A terminal card shows an excerpt of the actual reply. Ask Bot to fix the issue to resume the same conversation, or continue from the card if several conversations match. Each turn has its own result. Starting a **New topic** separates delegation lookups while older results remain in the timeline.
+
+After an interruption, Nitra checks stored run receipts. If the outcome is unknown, inspect the original conversation before starting another operation. Nitra never automatically resubmits an uncertain turn.
 
 ### Codex Cloud conversations
 

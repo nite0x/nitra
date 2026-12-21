@@ -74,6 +74,7 @@ remain in sandboxed frames.
 | `store` | SQLite queries, durable receipts, transaction boundaries and historical recovery |
 | `issue` | External tracker contracts, credentials, cached issues, synchronization and local provider processes |
 | `task` | Goals, plans, dependencies, requirement versions and task-owned relational persistence |
+| `app.delegationService` | Bot grant and target checks, normal session admission, observation and receipt recovery |
 | `app.taskExecutionCoordinator` | Task preparation, existing conversation commands, run observation and explicitly approved delivery |
 
 HTTP handlers translate inputs and outcomes for the command methods. Provider
@@ -184,3 +185,11 @@ Binding lookup uses a context-aware query, including the wait for the metadata
 store's single connection. Revoking a grant cancels both authorization and provider
 work. Terminal manager shutdown signals its bounded set of sessions concurrently
 under one three-second deadline; concurrent close calls share the same shutdown.
+
+## Bot delegation
+
+The personal Bot has one continuous timeline. Explicit topic dividers scope delegation lookup independently of native engine rotation. The turn grant identifies a persisted reply and its paired user message. The private MCP server exposes `list_projects`, `agent_list`, `agent_delegate`, `agent_status`, `agent_result` and `agent_continue`. The authenticated manual dialog shares the same admission service. External project MCP clients and target conversations receive no Bot grant.
+
+SQLite records message retry keys in `assistant_send_requests`. Each row of `assistant_dispatch_rounds` links a source item and operation key to one card and one session admission request. The first round establishes the delegation identity. A message can address distinct provider and checkout combinations in parallel. Repeated calls for the same combination reuse that round. The card payload holds the destination snapshot and bounded result. Appending the terminal notification and marking the round delivered share one transaction.
+
+The session service owns the execution. Observers follow the exact request ID and publish card changes through the existing Bot stream. Restart recovery reads creation, input and run receipts, including offline environment stores, without contacting providers. The optional live test uses a disposable project and authenticated Antigravity and Codex installations. Run `TEST_NITRA_AGY=1 go test ./internal/app -run '^TestProbeAgy$' -v -count=1 -timeout 6m` only when real model calls are intended. Review any requested permission in the isolated test service.
