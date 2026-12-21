@@ -544,3 +544,22 @@
 @container bot (max-width:480px) {
   .nitra-assistant-controls button:first-child span { display:none; }
 }
+.bot-delegation-dialog form,.bot-delegation-dialog>fieldset { overflow:auto; min-height:0; }
+.bot-delegation-dialog label:has(input[type=checkbox]), .bot-options {
+  display:flex;
+  gap:6px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+.bot-delegation-dialog .bot-options {gap:8px 16px}
+.bot-delegation-dialog .bot-options label:has(select) {width:100%}
+.bot-delegation-dialog details[open] summary,.bot-options {margin-block:6px}
+.bot-group,.bot-delegation details {max-width:min(100%,520px);overflow-wrap:anywhere}
+.bot-group summary,.bot-delegation summary,.bot-delegation-dialog summary {cursor:pointer;color:var(--nitra-foreground);font-weight:500}
+.bot-group section {margin-top:12px;padding-top:6px;border-top:1px solid var(--nitra-border)}
+.bot-group [role=alert] {color:var(--destructive)}
+.bot-group .bot-options,.bot-delegation details,.bot-delegation-dialog small {font-size:var(--nitra-font-size-compact);color:var(--nitra-muted-ink)}
+.bot-delegation details .bot-delegation-result {max-height:240px;overflow:auto}
+@container bot (max-width:420px) {
+  .nitra-assistant-controls button span {display:none}
+}

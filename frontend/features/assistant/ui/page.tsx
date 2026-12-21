@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   LoaderCircle,
   MessageSquarePlus,
-  Search, Activity,
+  Search, Activity, Settings2,
   Wrench,
 } from "lucide-react"
 import {uiText} from "@/shared/i18n"
@@ -36,9 +36,11 @@ import type {
   AssistantProvider,
   ProviderModelOption,
   TimelineItem,
-  DispatchState,
+  DispatchState, ActionProposal,
 } from "../model/types"
 import {ConversationPreview, DelegateDialog, DelegationCard} from "./delegation"
+import {AccessDialog} from "./access"
+import {GroupCard} from "./group"
 import {MemoryDrawer} from "./memory-drawer"
 
 const PROVIDERS: {value: AssistantProvider; label: string}[] = [
@@ -107,6 +109,8 @@ function toolDisplayName(name: string): string {
     project_list: "读取项目列表",
     agent_list: "选择 Agent",
     agent_delegate: "交给 Agent",
+    agent_plan: "多步委派",
+    agent_control: "调整委派",
     agent_status: "查看对话状态",
     agent_result: "查看结果",
     agent_continue: "继续对话",
@@ -147,7 +151,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   const dispatchRevision = useRef(0)
   const generation = useRef(0)
   const [preview, setPreview] = useState<DispatchState>()
-  const [delegation, setDelegation] = useState<{source?:DispatchState; draft:string}>()
+  const [accessOpen,setAccessOpen]=useState(false)
+  const [delegation, setDelegation] = useState<{source?:DispatchState; draft:string; proposal?:ActionProposal; reference?:DispatchState}>()
   const closePreview = useCallback(()=>setPreview(undefined), [])
   useEffect(()=>{
     if (!active) closePreview()
@@ -386,10 +391,13 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       await handleSend(quote ? `${quote.text.replace(/^/gm, "> ")}\n\n${body}` : body)
     },
   })
+  const openDispatch = (d:DispatchState)=>context.previewSession ? setPreview(d) : context.openSession?.(d.session_id,d.environment_id)
+  const draft = ()=>runtime.thread.composer.getState().text
   return (
     <div className="nitra-assistant-shell" data-memory-open={memoryOpen ? "true" : undefined}>
       <BotContext.Provider value={{live, currentProvider, openDeepLink,
-        openDispatch: d=>context.previewSession ? setPreview(d) : context.openSession?.(d.session_id,d.environment_id),
+        openDispatch, csrfToken, refresh:loadState,
+        pick: proposal=>setDelegation({proposal,draft:String(proposal.arguments?.instruction||proposal.summary||"")}),
         resume: source=>setDelegation({source,draft:runtime.thread.composer.getState().text}),
         openMemory: () => setMemoryOpen(true)}}>
         <VoiceContext.Provider value={voice}>
@@ -417,6 +425,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                   <span>{uiText("新话题")}</span>
                 </Button>
 
+                <Button variant="ghost" size="icon-sm" aria-label={uiText("Bot 权限与关联")} title={uiText("Bot 权限与关联")}
+                  onClick={()=>setAccessOpen(true)}><Settings2 size={14} aria-hidden="true"/></Button>
                 <Button
                   type="button"
                   ref={memoryButton}
@@ -502,6 +512,10 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
 
       {active && preview && context.previewSession &&
         <ConversationPreview dispatch={preview} mount={context.previewSession} close={closePreview}/>}
+      {active && accessOpen && <AccessDialog csrfToken={csrfToken} close={()=>setAccessOpen(false)} refresh={loadState}
+        open={link=>{setAccessOpen(false);openDispatch(link)}}
+        resume={source=>{setAccessOpen(false);setDelegation({source,draft:draft()})}}
+        reference={reference=>{setAccessOpen(false);setDelegation({reference,draft:draft()})}}/>}
       {active && delegation && <DelegateDialog csrfToken={csrfToken} {...delegation}
         refresh={loadState} close={()=>setDelegation(undefined)}/>}
       <MemoryDrawer
@@ -520,6 +534,9 @@ const BotContext = createContext<{
   currentProvider: AssistantProvider
   openDeepLink: (href: string) => boolean
   openDispatch: (d:DispatchState)=>void
+  csrfToken: string
+  refresh: ()=>void
+  pick: (proposal:ActionProposal)=>void
   resume: (d:DispatchState)=>void
   openMemory: () => void
 } | null>(null)
@@ -555,8 +572,18 @@ function BotMessage() {
     )
   }
 
+  const proposal=item.payload.proposal
+  if (proposal?.action==="select_project") {
+    return <article className="nitra-assistant-event-card">
+      <strong>{proposal.title}</strong>
+      <div>{String(proposal.arguments?.instruction||proposal.summary||"")}</div>
+      {proposal.status==="pending" && <Button variant="outline" size="sm" onClick={()=>bot.pick(proposal)}>{proposal.arguments?.delegation_id?uiText("继续对话"):uiText("请选择项目")}</Button>}
+    </article>
+  }
+  if(item.payload.group) return <GroupCard csrfToken={bot.csrfToken} refresh={bot.refresh} item={item}
+    group={item.payload.group} open={bot.openDispatch} resume={bot.resume}/>
   if (item.kind === "dispatch_card" && item.payload.dispatch) {
-    return <DelegationCard item={item} dispatch={item.payload.dispatch} open={bot.openDispatch} resume={bot.resume}/>
+    return <DelegationCard csrfToken={bot.csrfToken} item={item} dispatch={item.payload.dispatch} open={bot.openDispatch} resume={bot.resume}/>
   }
 
   if (item.kind === "proactive_alert" || item.kind === "briefing") {

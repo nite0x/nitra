@@ -1,3 +1,4 @@
+import {LinkBot} from "@/entities/conversations/link-bot"
 import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { DropdownMenu } from "radix-ui"
 import {
@@ -12,7 +13,7 @@ import { ResourceIcon } from "@/shared/ui/resource-icons"
 import { RunActions } from "./actions"
 import { useCardDrag } from "./board-drag"
 import { batches, groupKey, layout } from "./board-model"
-import { Mark, RunTime, type Controls } from "./common"
+import { request, Mark, RunTime, type Controls } from "./common"
 import { activity, agentName, envKey, envName, keyOf, phase, phaseName, projectName, recentSteps, stateName, stepCountLabel, stepName, stepTime, totals, type Run } from "./model"
 import type { Preferences } from "./preferences"
 import "./board.css"
@@ -189,6 +190,7 @@ function Actions({ row, controls, handlers, pinned, previous, next }: CardProps)
           <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.select(row,"steps")}>
             <List/>{t("执行记录")}
           </DropdownMenu.Item>
+          {row.session && row.kind==="agent" && <LinkBot className="ui-menu-item" session={row.session} run={row.id} environment={row.environment} request={request}/>}
           {previous && <DropdownMenu.Item className="ui-menu-item" onSelect={() => handlers.current.reorder(row,previous)}>
             <ArrowUp/>{t("前移一位")}
           </DropdownMenu.Item>}

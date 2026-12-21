@@ -9,7 +9,7 @@ import type {
   TimelineItem,
 } from "../model/types"
 
-async function requestJSON<T>(csrfToken: string, path: string, options: RequestInit = {}): Promise<T> {
+export async function requestJSON<T>(csrfToken: string, path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     "X-CSRF-Token": csrfToken,
     ...(options.body ? {"Content-Type": "application/json"} : {}),
@@ -89,7 +89,7 @@ export function fetchPersonalMemories(csrfToken: string, query = "", category = 
 
 export function savePersonalMemory(
   csrfToken: string,
-  input: {id?: number; topic_key?: string; category: MemoryCategory; title: string; content: string; pinned?: boolean},
+  input: {id?: number; topic_key?: string; category: MemoryCategory; title: string; content: string; pinned?: boolean; excluded?: boolean},
 ) {
   if (input.id) {
     return requestJSON<{memory: PersonalMemory; action: string}>(csrfToken, `/api/assistant/memories/${input.id}`, {

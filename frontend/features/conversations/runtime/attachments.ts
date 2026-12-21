@@ -1,3 +1,4 @@
+import {attachmentData} from "@/entities/conversations/attachment-data"
 import {uiText} from "@/shared/i18n"
 import {SimpleImageAttachmentAdapter, type AttachmentAdapter, type PendingAttachment, type CompleteAttachment} from "@assistant-ui/react"
 
@@ -20,12 +21,7 @@ export class ChatAttachmentAdapter implements AttachmentAdapter {
     if (file.size > maxFileSize) throw new Error(uiText("每个文件不能超过 8 MiB"));
     const attachment: PendingAttachment = {id: crypto.randomUUID(), type: "file", name: file.name, contentType: file.type || "application/octet-stream", file, status: {type: "running", reason: "uploading", progress: 0}};
     yield attachment;
-    const data = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
-      reader.onerror = () => reject(new Error(uiText("无法读取文件，请重新添加")));
-      reader.readAsDataURL(file);
-    });
+    const data = await attachmentData(file)
     const {path, text} = await this.upload(file.name, data);
     if (typeof path !== "string" || !path || typeof text !== "string" || !text) throw new Error(uiText("附件保存结果无效，请重新添加"));
     yield {...attachment, status: {type: "requires-action", reason: "composer-send"}, content: [{type: "text", text}]};

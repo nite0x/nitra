@@ -50,8 +50,15 @@ export interface ActionProposal {
 
 export interface DispatchState {
   delegation_id?: string
+  linked?: boolean
   title?: string
   mode?: "investigate" | "edit"
+  evidence?: string
+  baseline?: string
+  verification?: string
+  references?: string
+  acceptance?: string
+  stage?: string
   round?: number
   run_id?: string
   turn_id?: string
@@ -85,6 +92,7 @@ export interface TimelinePayload {
   memory_updates?: MemoryUpdateRef[]
   proposal?: ActionProposal
   dispatch?: DispatchState
+  group?: DispatchGroup
   alert?: ProactiveAlert
 }
 
@@ -112,6 +120,7 @@ export interface PersonalMemory {
   title: string
   content: string
   pinned: boolean
+  excluded?: boolean
   source: "auto" | "manual"
   source_item_id?: number
   created_at: number
@@ -171,4 +180,41 @@ export interface AssistantPageContext {
   openTask?: (taskId: string) => void
   onDispatch?: () => void
   onUnreadChange?: (count: number) => void
+}
+
+export interface DispatchGroup {
+  id: string
+  title: string
+  status: string
+  summary?: string
+  steps: {
+    id: string
+    title: string
+    status: string
+    stage: string
+    agent: string
+    attempt: number
+    error?: string
+    dispatch?: DispatchState
+  }[]
+}
+
+export interface AssistantAccess {
+  history: boolean
+  delegate: boolean
+  edit: boolean
+  memory: boolean
+  auto_memory: boolean
+  all_projects: boolean
+  projects: string[]
+  once: string[]
+  active?: string[]
+  feedback: string
+  bound: string
+}
+
+export interface AccessResponse {
+  access: AssistantAccess
+  projects: {id: string; name: string; environment_id: string; path: string}[]
+  links: DispatchState[]
 }

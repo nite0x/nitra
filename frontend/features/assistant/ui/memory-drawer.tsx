@@ -43,6 +43,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
     category: MemoryCategory
     content: string
     pinned: boolean
+    excluded?: boolean
   } | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -86,6 +87,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
       category: mem.category,
       content: mem.content,
       pinned: mem.pinned,
+      excluded: mem.excluded,
     })
   }
 
@@ -117,6 +119,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
         title: mem.title,
         content: mem.content,
         pinned: !mem.pinned,
+        excluded: mem.excluded,
       })
       await load()
     } catch (err) {
@@ -153,7 +156,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
       </div>
 
       <div className="nitra-assistant-drawer-hint">
-        {uiText("对话中提炼的偏好、目标和习惯会自动静默入库，你也可以随时查阅、置顶或删除。")}
+        {uiText("明确要求 Bot 记住偏好，或开启自动保存项目事实。可随时纠正、排除或删除。")}
       </div>
 
       <div className="nitra-assistant-drawer-filters">
@@ -227,6 +230,11 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
             />
             <span>{uiText("置顶（每次开启新上下文都会自动带上）")}</span>
           </label>
+          <label className="nitra-assistant-pin-check">
+            <input type="checkbox" checked={!!editing.excluded}
+              onChange={event => setEditing({...editing, excluded: event.target.checked})}/>
+            <span>{uiText("从后续上下文中排除")}</span>
+          </label>
           <div className="nitra-assistant-memory-editor-actions">
             <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(null)}>
               {uiText("取消")}
@@ -243,7 +251,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
           <div className="nitra-assistant-empty-muted">{uiText("加载中…")}</div>
         ) : memories.length === 0 ? (
           <div className="nitra-assistant-empty-muted">
-            {query || category ? uiText("没有匹配的记忆") : uiText("还没有个人记忆。在对话里分享你的习惯或目标，助手会自动记住。")}
+            {query || category ? uiText("没有匹配的记忆") : uiText("还没有记忆。可以直接告诉 Bot 要记住的偏好。")}
           </div>
         ) : (
           memories.map(mem => (
@@ -254,6 +262,7 @@ export function MemoryDrawer({open, csrfToken, refreshTick, onClose, onChanged}:
                   <span className="nitra-assistant-source-tag">
                     {mem.source === "auto" ? uiText("自动提炼") : uiText("手动")}
                   </span>
+                  {mem.excluded && <span className="nitra-assistant-pin-tag">{uiText("已排除")}</span>}
                   {mem.pinned && <span className="nitra-assistant-pin-tag">{uiText("已置顶")}</span>}
                 </div>
                 <div className="nitra-assistant-memory-card-actions">
