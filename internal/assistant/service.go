@@ -21,7 +21,7 @@ import (
 const maxSegmentTurns = 24
 
 type grantEntry struct {
-	token  string
+	ctx    context.Context
 	itemID int64
 	cancel context.CancelFunc
 }
@@ -89,6 +89,10 @@ func (s *Service) Close() {
 	}
 	s.closed = true
 	run := s.run
+	var stop func()
+	if run != nil {
+		stop = run.stopFn
+	}
 	for token, g := range s.grants {
 		if g.cancel != nil {
 			g.cancel()
@@ -102,8 +106,8 @@ func (s *Service) Close() {
 	}
 	s.mu.Unlock()
 	if run != nil {
-		if run.stopFn != nil {
-			run.stopFn()
+		if stop != nil {
+			stop()
 		}
 		run.cancel()
 		<-run.finished
@@ -165,10 +169,10 @@ func (s *Service) WaitChange(ctx context.Context, lastRevision uint64) (LiveStat
 
 func (s *Service) issueGrant(ctx context.Context, itemID int64) (string, func()) {
 	gCtx, cancel := context.WithCancel(ctx)
-	_ = gCtx
+
 	token := model.NewID() + model.NewID()
 	s.mu.Lock()
-	s.grants[token] = &grantEntry{token: token, itemID: itemID, cancel: cancel}
+	s.grants[token] = &grantEntry{ctx: gCtx, itemID: itemID, cancel: cancel}
 	s.mu.Unlock()
 	return token, func() {
 		cancel()
@@ -211,12 +215,14 @@ func (s *Service) NewTopic(ctx context.Context) (TimelineItem, error) {
 func (s *Service) Stop(ctx context.Context) error {
 	s.mu.Lock()
 	run := s.run
-	s.mu.Unlock()
 	if run == nil {
+		s.mu.Unlock()
 		return nil
 	}
-	if run.stopFn != nil {
-		run.stopFn()
+	stop := run.stopFn
+	s.mu.Unlock()
+	if stop != nil {
+		stop()
 	}
 	run.cancel()
 	select {
@@ -378,11 +384,25 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 	grant, ok := s.grants[token]
 	closed := s.closed
 	s.mu.Unlock()
-	if closed || !ok || grant == nil {
+	if closed || !ok || grant == nil || grant.ctx.Err() != nil {
 		return nil, 403, errors.New("Bot 工具授权已失效")
 	}
 
 	switch req.Tool {
+	case "agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue":
+		if s.Deps.Delegation == nil {
+			return nil, 503, errors.New("Bot 委派服务不可用")
+		}
+		toolCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := context.AfterFunc(grant.ctx, cancel)
+		defer stop()
+		res, err := s.Deps.Delegation(toolCtx, grant.itemID, req.Tool, req.Input)
+		if err != nil {
+			return nil, 400, err
+		}
+		return res, 200, nil
+
 	case "list_projects":
 		var in struct {
 			Query string `json:"query"`

@@ -197,6 +197,7 @@ type ToolRequest struct {
 }
 
 type ToolDeps struct {
+	Delegation          func(ctx context.Context, itemID int64, tool string, input json.RawMessage) (any, error)
 	ListProjects        func(ctx context.Context, query string) (any, error)
 	GetProject          func(ctx context.Context, projectID, environmentID string, refresh bool) (any, error)
 	ListSessions        func(ctx context.Context, status, query string, limit int) (any, error)

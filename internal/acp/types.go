@@ -267,6 +267,7 @@ type PermissionOption struct {
 }
 
 type PermissionToolCall struct {
+	Name       string             `json:"name,omitempty"`
 	ToolCallID string             `json:"toolCallId,omitempty"`
 	ID         string             `json:"id,omitempty"`
 	Title      string             `json:"title,omitempty"`
