@@ -346,6 +346,26 @@ func (s *delegationService) resolveProposal(ctx context.Context, src assistant.D
 	}
 }
 
+// Match names as identifiers, while allowing Chinese prose to touch them.
+// In particular "app" must not select a project from "apple" or "app-test".
+func mentionsTarget(text, name string) bool {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "" {
+		return false
+	}
+	ident := func(b byte) bool { return b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '-' || b == '_' }
+	for {
+		before, after, ok := strings.Cut(text, name)
+		if !ok {
+			return false
+		}
+		if (before == "" || !ident(before[len(before)-1])) && (after == "" || !ident(after[0])) {
+			return true
+		}
+		text = after
+	}
+}
+
 func (s *delegationService) resolveTarget(ctx context.Context, src assistant.DispatchSource, in *delegationInput) error {
 	ctx = assistant.WithSource(ctx, src.ID)
 	p, err := s.bot.Access(ctx)
@@ -382,13 +402,21 @@ func (s *delegationService) resolveTarget(ctx context.Context, src assistant.Dis
 	}
 	text := strings.ToLower(src.Text)
 	var choices []projectInventoryEntry
+	denied := false
 	for _, project := range inv.Projects {
-		if !p.Allows(project.EnvironmentID, project.ID) || in.Environment != "" && in.Environment != project.EnvironmentID {
+		if in.Environment != "" && in.Environment != project.EnvironmentID {
 			continue
 		}
-		if in.Project != "" && in.Project == project.ID || in.Project == "" && strings.Contains(text, strings.ToLower(project.Name)) {
+		if in.Project != "" && in.Project == project.ID || in.Project == "" && mentionsTarget(text, project.Name) {
+			if !p.Allows(project.EnvironmentID, project.ID) {
+				denied = true
+				continue
+			}
 			choices = append(choices, project)
 		}
+	}
+	if len(choices) == 0 && denied {
+		return errBotScope
 	}
 	if len(choices) == 0 && in.Project == "" {
 		key := p.Bound
@@ -412,7 +440,7 @@ func (s *delegationService) resolveTarget(ctx context.Context, src assistant.Dis
 				}
 			}
 		}
-		if key == "" && strings.Contains(text, "nitra") {
+		if key == "" && mentionsTarget(text, "nitra") {
 			key = p.Feedback
 		}
 		for _, project := range inv.Projects {
@@ -442,7 +470,7 @@ func (s *delegationService) resolveTarget(ctx context.Context, src assistant.Dis
 		return nil
 	}
 	for _, tree := range trees {
-		if tree.Branch != "" && strings.Contains(text, strings.ToLower(tree.Branch)) || strings.Contains(src.Text, tree.Path) {
+		if mentionsTarget(text, tree.Branch) || strings.Contains(src.Text, tree.Path) {
 			if in.Worktree != "" {
 				in.Worktree = ""
 				return ambiguous()
@@ -471,4 +499,43 @@ func (a *App) liveBotWorktrees(ctx context.Context, path string) ([]model.Worktr
 		}
 	}
 	return out, nil
+}
+
+// Snapshot connected environment IDs without holding the hub lock during
+// database access. Never start or reconnect remote environments for a query.
+func (a *App) visitBotHistory(ctx context.Context, visit func(*App, string, func(string) bool) error) error {
+	policy, err := a.Assistant.Access(ctx)
+	if err != nil || !policy.History {
+		return errBotScope
+	}
+	ids := []string{"local"}
+	if hub := a.environments; hub != nil {
+		hub.mu.Lock()
+		for _, env := range hub.entries {
+			if hub.apps[env.ID] != nil {
+				ids = append(ids, env.ID)
+			}
+		}
+		hub.mu.Unlock()
+	}
+	for _, id := range ids {
+		if !policy.AllowsEnvironment(id) {
+			continue
+		}
+		target, err := a.delegations.target(id)
+		if err != nil {
+			continue
+		}
+		allowed := func(sessionID string) bool {
+			if policy.AllProjects {
+				return true
+			}
+			_, err := target.readableSession(ctx, policy, id, sessionID)
+			return err == nil
+		}
+		if err = visit(target, id, allowed); err != nil {
+			return err
+		}
+	}
+	return ctx.Err()
 }

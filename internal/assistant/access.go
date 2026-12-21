@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 )
 
 type AccessPolicy struct {
@@ -26,6 +27,11 @@ type AccessPolicy struct {
 func (p AccessPolicy) Allows(environment, project string) bool {
 	key := environment + "/" + project
 	return p.AllProjects || project != "" && (slices.Contains(p.Projects, key) || slices.Contains(p.granted, key))
+}
+
+func (p AccessPolicy) AllowsEnvironment(env string) bool {
+	match := func(key string) bool { return strings.HasPrefix(key, env+"/") }
+	return p.AllProjects || slices.ContainsFunc(p.Projects, match) || slices.ContainsFunc(p.granted, match)
 }
 
 type sourceKey struct{}

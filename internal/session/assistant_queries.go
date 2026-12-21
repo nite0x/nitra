@@ -46,7 +46,7 @@ func sessionOpenURL(id, envID string) string {
 	return "#/sessions?" + q.Encode()
 }
 
-func (a *Service) AssistantListSessions(_ context.Context, envID, statusFilter, query string, limit int) ([]AssistantSessionItem, error) {
+func (a *Service) AssistantListSessions(_ context.Context, envID, statusFilter, query string, limit int, allowed func(string) bool) ([]AssistantSessionItem, error) {
 	if envID == "" {
 		envID = "local"
 	}
@@ -62,7 +62,7 @@ func (a *Service) AssistantListSessions(_ context.Context, envID, statusFilter, 
 
 	items := make([]AssistantSessionItem, 0, len(records))
 	for _, rec := range records {
-		if rec.Archived {
+		if rec.Archived || rec.NitraAssistant || !allowed(rec.ID) {
 			continue
 		}
 		status := "idle"
@@ -178,7 +178,7 @@ func (a *Service) AssistantGetSessionSummary(_ context.Context, envID, sessionID
 	return detail, nil
 }
 
-func (a *Service) AssistantSearchConversations(ctx context.Context, envID, query string, limit int) ([]AssistantSearchMatch, error) {
+func (a *Service) AssistantSearchConversations(ctx context.Context, envID, query string, limit int, allowed func(string) bool) ([]AssistantSearchMatch, error) {
 	if envID == "" {
 		envID = "local"
 	}
@@ -193,13 +193,21 @@ func (a *Service) AssistantSearchConversations(ctx context.Context, envID, query
 	if err != nil {
 		return nil, err
 	}
-	matches, _, err := index.store.Query(ctx, query, sources)
-	if err != nil {
-		return nil, err
-	}
 	byID := map[string]model.Session{}
 	for _, r := range records {
-		byID[r.ID] = r
+		if !r.Archived && !r.NitraAssistant && allowed(r.ID) {
+			byID[r.ID] = r
+		}
+	}
+	visible := sources[:0]
+	for _, source := range sources {
+		if _, ok := byID[source.ID]; ok {
+			visible = append(visible, source)
+		}
+	}
+	matches, _, err := index.store.Query(ctx, query, visible)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]AssistantSearchMatch, 0, min(len(matches), limit))
 	for _, m := range matches {

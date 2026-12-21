@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -113,22 +114,31 @@ func (a *App) setupAssistant() {
 			return nil, errors.New("未找到指定项目，请先调用 list_projects 查询 project_id 和 environment_id")
 		},
 		ListSessions: func(ctx context.Context, status, query string, limit int) (any, error) {
-			pcy, err := a.Assistant.Access(ctx)
-			if err != nil || !pcy.History {
-				return nil, errBotScope
+			if limit <= 0 || limit > 100 {
+				limit = 30
 			}
-			items, err := a.Sessions.AssistantListSessions(ctx, "local", status, query, limit)
+			items := []session.AssistantSessionItem{}
+			err := a.visitBotHistory(ctx, func(target *App, env string, allowed func(string) bool) error {
+				rows, err := target.Sessions.AssistantListSessions(ctx, env, status, query, limit, allowed)
+				if err != nil {
+					return err
+				}
+				for _, item := range rows {
+					item.Name = session.SafeExecutionLog(item.Name)
+					items = append(items, item)
+				}
+				return nil
+			})
 			if err != nil {
 				return nil, err
 			}
-			visible := items[:0]
-			for _, item := range items {
-				if _, e := a.readableSession(ctx, pcy, "local", item.ID); e == nil {
-					item.Name = session.SafeExecutionLog(item.Name)
-					visible = append(visible, item)
+			sort.SliceStable(items, func(i, j int) bool {
+				if items[i].Busy != items[j].Busy {
+					return items[i].Busy
 				}
-			}
-			return map[string]any{"sessions": visible}, nil
+				return items[i].UpdatedAt > items[j].UpdatedAt
+			})
+			return map[string]any{"sessions": items[:min(limit, len(items))]}, nil
 		},
 		GetSessionSummary: func(ctx context.Context, sessionID, environmentID string) (any, error) {
 			if environmentID == "" {
@@ -156,23 +166,26 @@ func (a *App) setupAssistant() {
 			return detail, err
 		},
 		SearchConversations: func(ctx context.Context, query string, limit int) (any, error) {
-			pcy, err := a.Assistant.Access(ctx)
-			if err != nil || !pcy.History {
-				return nil, errBotScope
+			if limit <= 0 || limit > 40 {
+				limit = 15
 			}
-			matches, err := a.Sessions.AssistantSearchConversations(ctx, "local", query, limit)
+			matches := []session.AssistantSearchMatch{}
+			err := a.visitBotHistory(ctx, func(target *App, env string, allowed func(string) bool) error {
+				rows, err := target.Sessions.AssistantSearchConversations(ctx, env, query, limit, allowed)
+				if err != nil {
+					return err
+				}
+				for _, item := range rows {
+					item.SessionName = session.SafeExecutionLog(item.SessionName)
+					item.Snippet = session.SafeExecutionLog(item.Snippet)
+					matches = append(matches, item)
+				}
+				return nil
+			})
 			if err != nil {
 				return nil, err
 			}
-			visible := matches[:0]
-			for _, item := range matches {
-				if _, e := a.readableSession(ctx, pcy, "local", item.SessionID); e == nil {
-					item.SessionName = session.SafeExecutionLog(item.SessionName)
-					item.Snippet = session.SafeExecutionLog(item.Snippet)
-					visible = append(visible, item)
-				}
-			}
-			return map[string]any{"matches": visible}, nil
+			return map[string]any{"matches": matches[:min(limit, len(matches))]}, nil
 		},
 		ListTasks: func(ctx context.Context, query, status, projectID string) (any, error) {
 			if a.Tasks == nil {

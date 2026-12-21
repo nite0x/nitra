@@ -52,6 +52,11 @@ func TestBotAccessScopeAndRevocation(t *testing.T) {
 	if err := a.delegations.authorize(ctx, src, d); err == nil {
 		t.Fatal("grant survived revocation")
 	}
+	blocked := src
+	blocked.Text = "让 Codex 看一下 Second 项目"
+	if err := a.delegations.resolveTarget(ctx, blocked, &delegationInput{}); err != errBotScope {
+		t.Fatal("denied project silently fell back to bound project", err)
+	}
 	in := delegationInput{}
 	if err := a.delegations.resolveTarget(ctx, src, &in); err != nil || in.Project != id || in.Worktree == "" {
 		t.Fatal(in, err)
@@ -118,5 +123,57 @@ func TestBotAccessAmbiguousProposal(t *testing.T) {
 	a.delegations.resolveProposal(ctx, src, id)
 	if _, err := a.delegations.acceptProposal(ctx, src, id); err == nil {
 		t.Fatal("accepted resolved proposal")
+	}
+}
+
+func TestBotAccessTargetNames(t *testing.T) {
+	for _, tc := range []struct {
+		text, name string
+		want       bool
+	}{
+		{"看看nitra的主题", "Nitra", true},
+		{"application", "app", false},
+		{"app-legacy", "app", false},
+		{"check domain", "main", false},
+		{"please check main", "main", true},
+	} {
+		if mentionsTarget(tc.text, tc.name) != tc.want {
+			t.Fatal(tc)
+		}
+	}
+}
+
+func TestBotAccessConnectedHistory(t *testing.T) {
+	ctx := t.Context()
+	a, remote := testApp(t), testApp(t)
+	dir := repo(t, "remote", "main")
+	id := register(t, remote, "Remote", dir)
+	if _, err := remote.Execution.Store.DB.Exec("INSERT INTO sessions(id,name,cwd,created_at,updated_at,source) VALUES('r','Remote entry',?,1,1,'test')", dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := remote.Execution.Store.BindSessionDirectory(model.SessionProjectBinding{SessionID: "r", ProjectID: id, Directory: dir, Role: "primary", Branch: "main", Access: "read"}); err != nil {
+		t.Fatal(err)
+	}
+	oldHub, oldTarget := a.environments, a.delegations.target
+	defer func() { a.environments = oldHub; a.delegations.target = oldTarget }()
+	a.environments = &environmentHub{entries: []Environment{{ID: "other"}}, apps: map[string]*App{"other": remote}}
+	a.delegations.target = func(env string) (*App, error) {
+		if env == "other" {
+			return remote, nil
+		}
+		return oldTarget(env)
+	}
+	for _, env := range []string{"other", "local"} {
+		if err := a.Assistant.SetAccess(ctx, assistant.AccessPolicy{History: true, Projects: []string{env + "/" + id}}); err != nil {
+			t.Fatal(err)
+		}
+		result, err := a.Assistant.Deps.ListSessions(ctx, "", "", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(result)
+		if bytes.Contains(raw, []byte("Remote entry")) != (env == "other") {
+			t.Fatalf("unexpected %s history: %s", env, raw)
+		}
 	}
 }
