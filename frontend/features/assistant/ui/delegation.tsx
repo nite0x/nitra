@@ -1,8 +1,9 @@
 import {useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode} from "react"
 import {RunIdentity, RunWave} from "@/features/runs/board"
-import {command} from "@/features/runs/actions"
+import {command, pendingRun, RunActions} from "@/features/runs/actions"
 import {phase, phaseName, type Run} from "@/features/runs/model"
 import {uiText as t} from "@/shared/i18n"
+import {MarkdownDocument, markdownElements} from "@/shared/ui/data-display/markdown-document"
 import {Button} from "@/shared/ui/primitives/button"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {attachmentData} from "@/entities/conversations/attachment-data"
@@ -74,6 +75,62 @@ export function ConversationPreview({
   )
 }
 
+const resultElements = {
+  ...markdownElements,
+  img: ({alt}: {alt?: string}) => <span>{alt}</span>,
+  a: ({href, children}: {href?: string; children?: ReactNode}) =>
+    href && /^https?:\/\//i.test(href) ? (
+      <a className="aui-md-a" href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+    ) : <span>{children}</span>,
+}
+
+export function DelegationResult({children}: {children: string}) {
+  return (
+    <div className="aui-md bot-delegation-markdown">
+      <MarkdownDocument components={resultElements}>{children}</MarkdownDocument>
+    </div>
+  )
+}
+
+function DelegationRequest({row, open, summary}: {row: Run; open: () => void; summary?: string}) {
+  const {environment, session, id, turn_id} = row
+  const [current, setCurrent] = useState<Run>()
+  const refresh = useRef<() => void>(() => {})
+  useEffect(() => {
+    const controller = new AbortController()
+    const {signal} = controller
+    let timer: number
+    let reading = false
+    async function read() {
+      if (reading || signal.aborted) return
+      reading = true
+      window.clearTimeout(timer)
+      try {
+        const live = await pendingRun({environment, session, id, turn_id}, signal)
+        if (!signal.aborted) setCurrent(live)
+      } catch {
+        if (!signal.aborted) setCurrent(undefined)
+      } finally {
+        reading = false
+        if (!signal.aborted) timer = window.setTimeout(read, 3000)
+      }
+    }
+    refresh.current = read
+    void read()
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+    }
+  }, [environment, session, id, turn_id])
+  return current ? (
+    <RunActions
+      row={current}
+      controls={{select: open, refresh: () => refresh.current()}}
+      close={() => setCurrent(undefined)}
+    />
+  ) : <div className="bot-delegation-result">{summary}</div>
+}
+
 export function DelegationCard({
   item,
   dispatch: d,
@@ -122,6 +179,7 @@ export function DelegationCard({
     started: (d.started_at || item.created_at) / 1000,
     status: waiting ? "waiting" : d.status,
     request_kind: d.status === "approval" || d.status === "question" ? d.status : undefined,
+    turn_id: d.turn_id,
     commands: 0,
     failures: 0,
   }
@@ -172,7 +230,18 @@ export function DelegationCard({
         </div>
       </article>
       {error && <div role="alert">{error}</div>}
-      {d.summary && <div className="bot-delegation-result">{d.summary}</div>}
+      {waiting && row.session && row.id ? (
+        <DelegationRequest
+          key={JSON.stringify([row.environment, row.session, row.id, row.turn_id])}
+          row={row}
+          open={() => open(d)}
+          summary={d.summary}
+        />
+      ) : d.summary && (d.status === "completed" ? (
+        <DelegationResult>{d.summary}</DelegationResult>
+      ) : (
+        <div className="bot-delegation-result">{d.summary}</div>
+      ))}
       {d.references && (
         <details>
           <summary>{t("引用与来源")}</summary>

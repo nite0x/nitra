@@ -9,13 +9,16 @@ import (
 
 func TestDelegationReadOnlyThenEditOnSameThread(t *testing.T) {
 	a, q, c, _ := chatFixture(t)
+	if code, raw := call(t, a, "PUT", "/api/settings/conversation-defaults", conversationPreferences{Permission: "full"}); code != 200 {
+		t.Fatal(code, raw)
+	}
 	tree, err := execution.ReadGitState(t.Context(), q.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	scope := DelegationScope{Branch: tree.Branch, Provider: model.ProviderCodex, ProjectID: q.ProjectID, Directory: q.Path, Access: "read"}
 	created, err := a.CreateSession(WithDelegation(t.Context(), scope), CreateSessionInput{
-		Project: q.ProjectID, Cwd: q.Path, Provider: model.ProviderCodex, Access: "read", Settings: TurnSettings{Permission: "ask"}, RequestID: "bot-first", Text: "investigate",
+		Project: q.ProjectID, Cwd: q.Path, Provider: model.ProviderCodex, Access: "read", RequestID: "bot-first", Text: "investigate",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -30,8 +33,11 @@ func TestDelegationReadOnlyThenEditOnSameThread(t *testing.T) {
 	if bindings := getBindings(t, a, created.SessionID); len(bindings) != 1 || bindings[0].Access != "read" {
 		t.Fatal(bindings)
 	}
+	if code, raw := call(t, a, "PUT", "/api/settings/conversation-defaults", conversationPreferences{Permission: "auto"}); code != 200 {
+		t.Fatal(code, raw)
+	}
 	scope.Access, scope.PreviousAccess = "write", "read"
-	input := StartTurnInput{Text: "fix it", RequestID: "bot-second", Settings: TurnSettings{Permission: "ask"}}
+	input := StartTurnInput{Text: "fix it", RequestID: "bot-second"}
 	if _, _, err := a.StartTurn(WithDelegation(t.Context(), scope), created.SessionID, input); err == nil {
 		t.Fatal("busy conversation accepted")
 	}
@@ -43,7 +49,7 @@ func TestDelegationReadOnlyThenEditOnSameThread(t *testing.T) {
 	c.mu.Lock()
 	resume, turn := c.threadParams["thread/resume"], c.startParams
 	c.mu.Unlock()
-	if resume["permissions"] == create["permissions"] || turn["permissions"] != resume["permissions"] || turn["approvalPolicy"] != "on-request" {
+	if resume["permissions"] == create["permissions"] || turn["permissions"] != resume["permissions"] || turn["approvalPolicy"] != "on-request" || turn["approvalsReviewer"] != "auto_review" {
 		t.Fatal("edit lost approval or directory profile", resume, turn)
 	}
 	finishFakeTurn(t, a, c)

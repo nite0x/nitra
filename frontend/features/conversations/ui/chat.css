@@ -471,7 +471,7 @@
 .chat-setting-options:has(.draft-agent-option){min-width:176px}
 .aui-composer-action-wrapper:has(.chat-provider-bar) .chat-composer-trailing {flex:1;margin-left:0}
 .aui-composer-action-wrapper:has(.chat-provider-bar) .chat-settings-trigger {margin-right:auto}
-.assistant-chat-scope .aui-composer-action-wrapper .aui-composer-send {border-radius:50%;background:var(--foreground);color:var(--background)}
+.assistant-chat-scope .aui-composer-action-wrapper .aui-composer-send {border-radius:50%;background:var(--primary);color:var(--primary-foreground)}
 .assistant-chat-scope .aui-composer-action-wrapper .aui-composer-send:disabled {background:var(--muted);color:var(--muted-foreground)}
 .chat-creation-setup .conversation-kind-switch svg {width:15px;height:15px}
 @container chat-panel (max-width:350px){.chat-creation-setup .conversation-kind-switch svg {display:none}}

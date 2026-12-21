@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nite0x/nitra/internal/apitypes"
+	"github.com/nite0x/nitra/internal/codex"
 	"github.com/nite0x/nitra/internal/httpx"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -422,4 +423,27 @@ func questionReply(questions []ChatQuestion, input TurnApprovalInput) (any, erro
 		answers[q.ID] = map[string]any{"answers": values}
 	}
 	return map[string]any{"answers": answers}, nil
+}
+
+// MCPToolApproval narrows the chat approval flow to tool calls on one server.
+func MCPToolApproval(event codex.Event, server string) *ChatApproval {
+	if event.Method != "mcpServer/elicitation/request" {
+		return nil
+	}
+	a, err := makeChatApproval(event)
+	if err != nil || !a.Elicitation.toolApproval || a.Elicitation.ServerName != server || a.Elicitation.Mode == "url" {
+		return nil
+	}
+	return &a
+}
+
+func (a *ChatApproval) MCPReply(decision string, content json.RawMessage) (any, error) {
+	if a.Elicitation == nil {
+		return nil, fmt.Errorf("无效的工具授权请求")
+	}
+	choice, err := approvalChoice(a, decision)
+	if err != nil {
+		return nil, err
+	}
+	return elicitationReply(a, choice, content)
 }

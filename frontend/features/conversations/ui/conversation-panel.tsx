@@ -213,3 +213,4 @@ export function ConversationPanel({
 export {AssistantMessage} from "../components/assistant-ui/elements/thread.aui"
 export {MarkdownText} from "../components/assistant-ui/elements/markdown-text"
 export {VoiceContext, useCodexDictation} from "../voice/use-voice-input"
+export {ApprovalForm} from "./approval-fields"

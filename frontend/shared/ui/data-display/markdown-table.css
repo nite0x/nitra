@@ -4,10 +4,9 @@
 .aui-md-table { table-layout: auto; overflow-wrap: break-word; word-break: normal; }
 .aui-md-table :is(th, td) { position: relative; min-inline-size: 4em; vertical-align: top; }
 .aui-md-table th { white-space: nowrap; }
-.aui-md-table td code { display: inline-block; max-inline-size: 24ch; }
+.aui-md-table td code { display: inline-block; max-inline-size: 100%; overflow-wrap: anywhere; }
 .aui-md-table[data-resized="true"] { table-layout: fixed; }
 .aui-md-table[data-resized="true"] :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
-.aui-md-table[data-resized="true"] td code { max-inline-size: min(100%, 24ch); }
 .aui-md-column-resize, .aui-md-row-resize {
   position: absolute;
   padding: 0;

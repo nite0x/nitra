@@ -172,6 +172,14 @@ func delegatedContext(ctx context.Context, d assistant.DispatchState, mode strin
 	return session.WithDelegation(ctx, scope), access
 }
 
+func delegationSettings(provider string) session.TurnSettings {
+	if provider == model.ProviderCodex {
+		// Creation inherits provider defaults. Continued edits keep session settings.
+		return session.TurnSettings{}
+	}
+	return session.TurnSettings{Permission: "ask"}
+}
+
 func (a *App) CreateDelegation(ctx context.Context, d assistant.DispatchState, instruction, mode, requestID string) (string, error) {
 	if err := a.ResolveDelegation(ctx, &d, mode); err != nil {
 		return "", err
@@ -183,7 +191,7 @@ func (a *App) CreateDelegation(ctx context.Context, d assistant.DispatchState, i
 	ctx, access := delegatedContext(ctx, d, mode)
 	result, err := target.Sessions.CreateSession(ctx, session.CreateSessionInput{
 		Text: instruction, Images: dispatchImages(d), Project: d.ProjectID, Cwd: d.Directory, Provider: d.Provider, RequestID: requestID,
-		Access: access, Settings: session.TurnSettings{Permission: "ask"},
+		Access: access, Settings: delegationSettings(d.Provider),
 	})
 	return result.SessionID, err
 }
@@ -198,7 +206,7 @@ func (a *App) StartDelegation(ctx context.Context, d assistant.DispatchState, in
 	}
 	ctx, _ = delegatedContext(ctx, d, mode)
 	state, _, err := target.Sessions.StartTurn(ctx, d.SessionID, session.StartTurnInput{
-		Text: instruction, Images: dispatchImages(d), RequestID: requestID, Settings: session.TurnSettings{Permission: "ask"},
+		Text: instruction, Images: dispatchImages(d), RequestID: requestID, Settings: delegationSettings(d.Provider),
 	})
 	return state, err
 }

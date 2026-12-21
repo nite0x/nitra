@@ -248,6 +248,7 @@ func (a *App) registerAssistantRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/assistant/profile", a.assistantProfileHandler)
 	mux.HandleFunc("GET /api/assistant/timeline", a.assistantTimelineHandler)
 	mux.HandleFunc("POST /api/assistant/messages", a.assistantSendMessageHandler)
+	mux.HandleFunc("POST /api/assistant/approval", a.assistantApprovalHandler)
 	mux.HandleFunc("POST /api/assistant/stop", a.assistantStopHandler)
 	mux.HandleFunc("POST /api/assistant/new-topic", a.assistantNewTopicHandler)
 	mux.HandleFunc("POST /api/assistant/read", a.assistantMarkReadHandler)
@@ -334,6 +335,22 @@ func (a *App) assistantSendMessageHandler(w http.ResponseWriter, r *http.Request
 		"reply_item": replyItem,
 		"live":       a.Assistant.LiveSnapshot(),
 	})
+}
+
+func (a *App) assistantApprovalHandler(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID       string          `json:"approval_id"`
+		Decision string          `json:"decision"`
+		Content  json.RawMessage `json:"content"`
+	}
+	if !httpx.DecodeLimit(w, r, &body, 128*1024) {
+		return
+	}
+	if err := a.Assistant.AnswerApproval(body.ID, body.Decision, body.Content); err != nil {
+		httpx.WriteError(w, http.StatusConflict, err.Error())
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *App) assistantStopHandler(w http.ResponseWriter, r *http.Request) {

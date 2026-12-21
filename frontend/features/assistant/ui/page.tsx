@@ -2,7 +2,7 @@ import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {useCallback, useEffect, useMemo, useRef, useState, createContext, useContext, useId} from "react"
 import {ExportedMessageRepository, MessageNotSentError, useAuiState, useExternalStoreRuntime, type ThreadMessage} from "@assistant-ui/react"
 import {ConversationHeader} from "@/shared/ui/conversation-surface"
-import {AssistantMessage, ConversationPanel, MarkdownText, VoiceContext, useCodexDictation} from "@/features/conversations/ui/conversation-panel"
+import {ApprovalForm, AssistantMessage, ConversationPanel, MarkdownText, VoiceContext, useCodexDictation} from "@/features/conversations/ui/conversation-panel"
 import {
   AlertCircle,
   Bell,
@@ -18,6 +18,7 @@ import {uiText} from "@/shared/i18n"
 import {Button} from "@/shared/ui/primitives/button"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {
+  requestJSON,
   assistantRequestID,
   fetchAssistantState,
   fetchAssistantTimeline,
@@ -392,6 +393,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     },
   })
   const openDispatch = (d:DispatchState)=>context.previewSession ? setPreview(d) : context.openSession?.(d.session_id,d.environment_id)
+  const [answering, setAnswering] = useState("")
   const draft = ()=>runtime.thread.composer.getState().text
   return (
     <div className="nitra-assistant-shell" data-memory-open={memoryOpen ? "true" : undefined}>
@@ -449,6 +451,22 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                 <span>{error}</span>
               </div>
             )}
+            afterThread={live?.approval && <div className="max-h-[40%] shrink-0 space-y-2 overflow-y-auto border-t p-4" aria-live="polite">
+              <ApprovalForm key={live.approval.id} approval={live.approval} disabled={!busy || !!answering} sending={answering === live.approval.id}
+                answer={async (approval, decision, _answers, content) => {
+                  setAnswering(approval.id)
+                  setError("")
+                  try {
+                    await requestJSON(csrfToken, "/api/assistant/approval", {
+                      method: "POST", body: JSON.stringify({approval_id: approval.id, decision, content}),
+                    })
+                  } catch (err) {
+                    setError((err as Error).message)
+                  } finally {
+                    setAnswering("")
+                  }
+                }} />
+            </div>}
             composerRunning={busy || submitting}
             composerInput={{
               placeholder: uiText("向 Bot 询问项目进度、检索历史对话，或交代你的偏好与目标…"),

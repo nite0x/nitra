@@ -17,6 +17,7 @@ import (
 	"github.com/nite0x/nitra/internal/model"
 	"github.com/nite0x/nitra/internal/opencode"
 	"github.com/nite0x/nitra/internal/pi"
+	"github.com/nite0x/nitra/internal/session"
 )
 
 const assistantMCPServerName = "nitra_assistant"
@@ -226,11 +227,40 @@ func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Prof
 		tools = append(tools, ToolActivity{ID: id, Name: name, Status: status, Summary: summary})
 	}
 
+	type pendingApproval struct {
+		id   json.RawMessage
+		card *session.ChatApproval
+	}
+	var pending []pendingApproval
+	var replies chan any
+	showNext := func() {
+		replies = nil
+		s.notifyState(func(st *LiveState) {
+			st.Approval = nil
+			if len(pending) > 0 {
+				replies = make(chan any, 1)
+				st.Approval = pending[0].card
+			}
+			run.approvalReply = replies
+		})
+	}
+	defer func() {
+		if len(pending) > 0 {
+			pending = nil
+			showNext()
+		}
+	}()
 	events := client.Events()
 	for {
 		select {
 		case <-ctx.Done():
 			return replyText.String(), nativeID, tools, ctx.Err()
+		case result := <-replies:
+			if err := client.Reply(pending[0].id, result); err != nil {
+				return replyText.String(), nativeID, tools, err
+			}
+			pending = pending[1:]
+			showNext()
 		case ev, ok := <-events:
 			if !ok {
 				if replyText.Len() > 0 {
@@ -239,16 +269,35 @@ func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Prof
 				return "", nativeID, tools, errors.New("Codex 连接意外中断")
 			}
 			if len(ev.ID) > 0 {
-				// Assistant does not grant arbitrary filesystem/command approvals.
-				_ = client.Reply(ev.ID, map[string]any{"decision": "cancel"})
+				// Only the built-in MCP tool can prompt. Never grant shell or file access.
+				var scope struct {
+					ThreadID string `json:"threadId"`
+					TurnID   string `json:"turnId"`
+				}
+				_ = json.Unmarshal(ev.Params, &scope)
+				if card := session.MCPToolApproval(ev, assistantMCPServerName); card != nil && (scope.ThreadID == "" || scope.ThreadID == nativeID) && (scope.TurnID == "" || scope.TurnID == turnID) {
+					pending = append(pending, pendingApproval{ev.ID, card})
+					if len(pending) == 1 {
+						showNext()
+					}
+					continue
+				}
+				result := map[string]any{"decision": "cancel"}
+				if ev.Method == "mcpServer/elicitation/request" {
+					result = map[string]any{"action": "decline", "content": nil}
+				}
+				if err := client.Reply(ev.ID, result); err != nil {
+					return replyText.String(), nativeID, tools, err
+				}
 				continue
 			}
 			var p struct {
-				ThreadID string `json:"threadId"`
-				TurnID   string `json:"turnId"`
-				ItemID   string `json:"itemId"`
-				Delta    string `json:"delta"`
-				Item     struct {
+				ThreadID  string          `json:"threadId"`
+				TurnID    string          `json:"turnId"`
+				RequestID json.RawMessage `json:"requestId"`
+				ItemID    string          `json:"itemId"`
+				Delta     string          `json:"delta"`
+				Item      struct {
 					ID     string `json:"id"`
 					Type   string `json:"type"`
 					Text   string `json:"text"`
@@ -274,6 +323,16 @@ func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Prof
 				continue
 			}
 			switch ev.Method {
+			case "serverRequest/resolved":
+				for i, request := range pending {
+					if string(request.id) == string(p.RequestID) {
+						pending = append(pending[:i], pending[i+1:]...)
+						if i == 0 {
+							showNext()
+						}
+						break
+					}
+				}
 			case "item/agentMessage/delta":
 				if p.Delta != "" {
 					replyText.WriteString(p.Delta)
@@ -787,4 +846,20 @@ func decodeACPTextContent(raw json.RawMessage) string {
 		return plain
 	}
 	return ""
+}
+
+func (s *Service) AnswerApproval(id, decision string, content json.RawMessage) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	card := s.state.Approval
+	if s.closed || s.run == nil || s.run.stopping || card == nil || card.ID != id || s.run.approvalReply == nil {
+		return errors.New("授权请求已失效")
+	}
+	result, err := card.MCPReply(decision, content)
+	if err != nil {
+		return err
+	}
+	s.run.approvalReply <- result
+	s.run.approvalReply = nil
+	return nil
 }

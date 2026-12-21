@@ -28,6 +28,11 @@ type grantEntry struct {
 }
 
 type activeRun struct {
+	stopping bool
+
+	// A buffered, single-use reply channel for the currently visible card.
+	approvalReply chan any
+
 	itemID   int64
 	segment  Segment
 	provider string
@@ -221,6 +226,7 @@ func (s *Service) Stop(ctx context.Context) error {
 		return nil
 	}
 	stop := run.stopFn
+	run.stopping = true
 	s.mu.Unlock()
 	if stop != nil {
 		stop()

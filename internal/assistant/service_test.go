@@ -329,3 +329,88 @@ func TestNewTopicCommitsOnlyWithAcceptedMessage(t *testing.T) {
 		t.Fatalf("unexpected timeline after retry: %v %v", items, err)
 	}
 }
+
+type approvalClient struct {
+	*fakeCodexClient
+	replies chan string
+}
+
+func (c *approvalClient) Reply(id json.RawMessage, result any) error {
+	raw, err := json.Marshal(result)
+	c.replies <- string(id) + ":" + string(raw)
+	return err
+}
+
+func TestBotMCPApproval(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	svc := newTestService(t)
+	c := &approvalClient{&fakeCodexClient{events: make(chan codex.Event, 12)}, make(chan string, 12)}
+	svc.openCodex = func(context.Context) (codex.LiveClient, error) { return c, nil }
+	if _, _, err := svc.SendMessage(ctx, "investigate"); err != nil {
+		t.Fatal(err)
+	}
+	request := func(id, method, params string) {
+		c.events <- codex.Event{ID: json.RawMessage(id), Method: method, Params: json.RawMessage(params)}
+	}
+	expect := func(want string) {
+		t.Helper()
+		select {
+		case got := <-c.replies:
+			if got != want {
+				t.Fatalf("got %s, want %s", got, want)
+			}
+		case <-ctx.Done():
+			t.Fatal("missing reply", want)
+		}
+	}
+	wait := func(previous string) string {
+		t.Helper()
+		st := svc.LiveSnapshot()
+		for st.Approval == nil || st.Approval.ID == previous {
+			var ok bool
+			st, ok = svc.WaitChange(ctx, st.Revision)
+			if !ok {
+				t.Fatalf("missing approval: %+v", st)
+			}
+		}
+		return st.Approval.ID
+	}
+	const method = "mcpServer/elicitation/request"
+	const form = `{"serverName":"nitra_assistant","mode":"form","message":"Delegate?","requestedSchema":{"type":"object","properties":{}},"_meta":{"codex_approval_kind":"mcp_tool_call"}}`
+	request("1", method, form)
+	first := wait("")
+	request("2", "item/commandExecution/requestApproval", form)
+	request("3", "item/fileChange/requestApproval", form)
+	request("4", method, `{"serverName":"other","mode":"form","_meta":{"codex_approval_kind":"mcp_tool_call"}}`)
+	expect(`2:{"decision":"cancel"}`)
+	expect(`3:{"decision":"cancel"}`)
+	expect(`4:{"action":"decline","content":null}`)
+	request("5", method, form)
+	if svc.AnswerApproval(first, "accept_always", nil) == nil || svc.AnswerApproval(first, "accept", json.RawMessage(`{"extra":true}`)) == nil {
+		t.Fatal("accepted unsupported response")
+	}
+	if err := svc.AnswerApproval(first, "accept", nil); err != nil {
+		t.Fatal(err)
+	}
+	expect(`1:{"action":"accept","content":{}}`)
+	second := wait(first)
+	if svc.AnswerApproval(first, "accept", nil) == nil {
+		t.Fatal("replayed old approval")
+	}
+	if err := svc.AnswerApproval(second, "decline", nil); err != nil {
+		t.Fatal(err)
+	}
+	expect(`5:{"action":"decline","content":null}`)
+	request("6", method, form)
+	third := wait(second)
+	request("", "serverRequest/resolved", `{"requestId":6}`)
+	request("7", method, form)
+	fourth := wait(third)
+	if err := svc.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if svc.LiveSnapshot().Approval != nil || svc.AnswerApproval(fourth, "accept", nil) == nil {
+		t.Fatal("approval survived stop")
+	}
+}

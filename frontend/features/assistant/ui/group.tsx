@@ -3,7 +3,7 @@ import {uiText as t} from "@/shared/i18n"
 import {Button} from "@/shared/ui/primitives/button"
 import type {DispatchGroup, DispatchState, TimelineItem} from "../model/types"
 import {delegationTool, assistantRequestID} from "../runtime/api"
-import {DelegationCard} from "./delegation"
+import {DelegationCard, DelegationResult} from "./delegation"
 
 const labels: Record<string, string> = {
   investigate: t("只读排查"),
@@ -83,7 +83,7 @@ export function GroupCard({
         )}
       </div>
       {error && <div role="alert">{error}</div>}
-      {group.summary && <div className="bot-delegation-result">{group.summary}</div>}
+      {group.summary && <DelegationResult>{group.summary}</DelegationResult>}
       {group.steps.map((step, index) => (
         <section key={step.id}>
           <div className="bot-options">

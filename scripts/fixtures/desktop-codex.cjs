@@ -104,6 +104,8 @@ function protocol(fixtureFile) {
         const statusReply = text.includes('[assistant-status]') && data.assistantLink;
         const reply = { id: id + '-reply', type: 'agentMessage', text: titleRequest ? JSON.stringify({ title })
           : text.includes("[preview-report]") ? `[Report](./bin/qa/index.html) · [Verification](<${path.join(path.dirname(fixtureFile),'verification.txt')}>)`
+          : text.includes('[path-table]') ? '| Project | Path |\n| --- | --- |\n| crm-user-app | `/Users/nite/project/crm-user-app` |'
+          : text.includes('[bot-markdown]') ? '**Reviewed** the selected directory.\n\n- `composer`'
           : statusReply ? `[Open fixture worktree](${data.assistantLink})` : 'Reviewed the selected directory.' };
         result = { turn };
         const recordedItems = [];
@@ -153,6 +155,13 @@ function protocol(fixtureFile) {
             send({method:'item/started',params:{threadId,turnId:id,item}});
             send({method:'item/completed',params:{threadId,turnId:id,item:{...item,status:'completed',exitCode:0,aggregatedOutput:'NITRA_BACKGROUND_PID='+background[1]+'\n'}}});
             complete();
+          } else if (!titleRequest && text.includes('[bot-tool-approval]')) {
+            const approvalID = 'mcp-' + id;
+            requests.set(approvalID, { threadId, complete });
+            send({ id: approvalID, method: 'mcpServer/elicitation/request', params: {
+              threadId, turnId: id, serverName: 'nitra_assistant', mode: 'form', message: 'Allow agent_delegate?',
+              requestedSchema: {type:'object', properties:{}}, _meta:{codex_approval_kind:'mcp_tool_call'},
+            } });
           } else if (!titleRequest && text.includes('[request-directory]')) {
             const approvalID = 'directory-' + id;
             requests.set(approvalID, { threadId, complete });

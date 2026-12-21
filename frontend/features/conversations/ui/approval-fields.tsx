@@ -1,10 +1,12 @@
+import {useState} from "react"
+import {Card, CardContent, CardFooter, CardHeader, CardTitle} from "@/shared/ui/primitives/card"
 import {uiText} from "@/shared/i18n"
 import {PendingButton} from "@/shared/ui/actions/button"
 import {Input} from "@/shared/ui/primitives/input"
 import {Textarea} from "@/shared/ui/primitives/textarea"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
-import {safeElicitationURL, type Elicitation, type ApprovalChoice} from "../model/approval"
-import {cleanText} from "../model/messages"
+import {readElicitation, safeElicitationURL, type Elicitation, type ApprovalChoice} from "../model/approval"
+import {cleanText, type Approval} from "../model/messages"
 
 export function ElicitationFields({elicitation: e, disabled = false}: {elicitation?: Elicitation; disabled?: boolean}) {
   if (!e) return null;
@@ -32,4 +34,51 @@ export function ElicitationFields({elicitation: e, disabled = false}: {elicitati
 export function ApprovalActions({approval, disabled = false, sending = false}: {approval: {choices?: ApprovalChoice[]; can_accept?: boolean; redacted?: boolean; kind?: string}; disabled?: boolean; sending?: boolean}) {
   const choices = approval.choices || [{id: "decline", label: uiText("拒绝"), accepts: false}, ...(approval.can_accept ? [{id: "accept", label: approval.kind === "questions" ? uiText("提交回答") : uiText("允许一次"), accepts: true}] : [])];
   return <div className="w-full space-y-2">{approval.redacted && <p role="alert">{uiText("授权范围无法安全显示，不能批准此请求。")}</p>}{choices.filter(c => c.description).map(choice => <div key={choice.id} className="space-y-1 text-xs"><strong>{cleanText(choice.label)}</strong><pre className="m-0 max-h-28 overflow-auto whitespace-pre-wrap break-all">{cleanText(choice.description)}</pre></div>)}<div className="flex flex-wrap justify-end gap-2">{choices.map(choice => <PendingButton pending={sending} pendingLabel={uiText("正在提交…")} key={choice.id} type={choice.accepts ? "submit" : "button"} name="decision" value={choice.id} data-chat-decision={choice.accepts ? undefined : choice.id} size="sm" variant={choice.accepts ? "default" : "outline"} disabled={disabled || !!approval.redacted && (choice.accepts || choice.id.startsWith("amendment-"))}>{cleanText(choice.label)}</PendingButton>)}</div></div>;
+}
+
+export function ApprovalForm({approval, disabled, sending, answer, openURL}: {
+  approval: Approval
+  disabled: boolean
+  sending: boolean
+  answer: (approval: Approval, decision: string, answers: Record<string, string[]>, content?: Record<string, unknown>) => Promise<void>
+  openURL?: (approval: Approval) => void
+}) {
+  const [error, setError] = useState("");
+  return <Card className="gap-3 py-4">{/* biome-ignore lint/a11y/useKeyWithClickEvents: This form delegates clicks from native buttons; those buttons already generate keyboard activation. */}
+    <form data-request-id={approval.id} onSubmit={event => {
+    event.preventDefault();
+    if (disabled) return;
+    setError("");
+    const data = new FormData(event.currentTarget);
+    const answers: Record<string, string[]> = {};
+    for (const q of approval.questions || []) answers[q.id] = [String(data.get(`text:${q.id}`) || "").trim() || String(data.get(`choice:${q.id}`) || "")];
+    const decision = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+    if (!decision || approval.redacted) return;
+    try { void answer(approval, decision, answers, readElicitation(event.currentTarget, approval.elicitation)); }
+    catch (error) { setError((error as Error).message); }
+  }} onClick={event => {
+    if ((event.target as Element).closest("[data-elicitation-open]")) {
+      event.preventDefault();
+      if (!disabled && !approval.redacted) void openURL?.(approval);
+      return;
+    }
+    const button = (event.target as Element).closest<HTMLButtonElement>("[data-chat-decision]");
+    const decision = button?.dataset.chatDecision;
+    if (decision && !disabled) { setError(""); void answer(approval, decision, {}); }
+  }}>
+    <CardHeader className="px-4"><CardTitle>{cleanText(approval.title)}</CardTitle></CardHeader>
+    <CardContent className="space-y-3 px-4 py-3">
+      {approval.details && <pre className="m-0 max-h-36 overflow-auto whitespace-pre-wrap wrap-anywhere text-xs">{cleanText(approval.details)}</pre>}
+      <ElicitationFields elicitation={approval.elicitation} disabled={disabled || approval.redacted} />
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {(approval.questions || []).map(q => <fieldset key={q.id} className="m-0 min-w-0 space-y-2 border-0 p-0" disabled={disabled}>
+        <legend className="mb-2 text-sm">{q.header} · {q.question}</legend>
+        {q.options?.length ? <NativeSelect name={`choice:${q.id}`} aria-label={q.question}><Option value="">{uiText("选择一个回答，或在下方补充")}</Option>{q.options.map(o => <Option key={o.label} value={o.label}>{o.label} · {o.description}</Option>)}</NativeSelect> : null}
+        <Input name={`text:${q.id}`} type={q.isSecret ? "password" : "text"} autoComplete="off" aria-label={q.question + uiText("（补充回答）")} placeholder={uiText("输入回答或补充说明")} />
+      </fieldset>)}
+    </CardContent>
+    <CardFooter className="justify-end gap-2 px-4">
+      <ApprovalActions approval={approval} disabled={disabled} sending={sending} />
+    </CardFooter>
+  </form></Card>;
 }

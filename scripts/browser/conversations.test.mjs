@@ -1418,3 +1418,51 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reuses unchang
 });
 
 
+
+for (const entry of ['browser', 'desktop-chrome']) test(entry + ' fits project paths and uses the theme send color', {timeout:60000}, async t => {
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(() => app.close());
+  const browser = await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1440,height:1000},locale:'zh-CN'});
+  if (entry === 'desktop-chrome') {
+    const chrome = await readFile(new URL('../../src-tauri/src/window-chrome.js', import.meta.url), 'utf8');
+    await page.addInitScript({content:chrome + '("macos");'});
+  }
+  await page.goto(app.url);
+  const open = id => page.locator(`#workspaceSharedList [data-collection="project"] [data-conversation-session="${id}"]`).click();
+  const [first, second] = app.sessions;
+  await open(first.id);
+  const pane = page.locator(`.workspace-page[data-session-id="${first.id}"]`);
+  const editor = pane.locator('textarea.aui-composer-input');
+  await editor.fill('[path-table]');
+  const send = pane.locator('.aui-composer-send');
+  await expect(send).toBeEnabled();
+  const primary = await send.evaluate(el => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--nitra-primary)';
+    el.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(send).toHaveCSS('background-color', primary);
+  await send.click();
+  const code = pane.locator('.aui-md-table td code');
+  await expect(code).toBeVisible();
+  await open(second.id);
+  await expect(editor).toBeHidden();
+  await open(first.id);
+  await expect(code).toBeVisible();
+  const lines = () => code.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getClientRects().length;
+  });
+  await expect.poll(lines).toBe(1);
+  const handle = pane.locator('.aui-md-column-resize').last();
+  for (let i = 0; i < 20; i++) await handle.press('Shift+ArrowLeft');
+  await expect.poll(lines).toBeGreaterThan(1);
+  await handle.press('Home');
+  await expect.poll(lines).toBe(1);
+});

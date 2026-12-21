@@ -1,14 +1,6 @@
 import {uiText} from "@/shared/i18n"
-export interface ApprovalChoice { id: string; label: string; description?: string; accepts: boolean }
-export interface ElicitationField {
-  name: string; title: string; description?: string; type: string; required: boolean;
-  options?: {value: string; label: string}[]; default?: unknown; format?: string;
-  minimum?: number; maximum?: number; min_length?: number; max_length?: number;
-}
-export interface Elicitation {
-  mode: string; server_name: string; url?: string; fields?: ElicitationField[];
-  json_fallback?: boolean; schema?: unknown; error?: string;
-}
+import type {Elicitation} from "@/entities/conversations/approval"
+export type {ApprovalChoice, Elicitation, ElicitationField} from "@/entities/conversations/approval"
 
 export function safeElicitationURL(value?: string) {
   try {

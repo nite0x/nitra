@@ -14,15 +14,12 @@ import {ConversationPanel, ConversationFeedback, ConversationOccupied, Conversat
 import {TooltipIconButton} from "../components/assistant-ui/elements/tooltip-icon-button"
 import {Alert, AlertDescription} from "@/shared/ui/primitives/alert"
 import {Button} from "@/shared/ui/primitives/button"
-import {Card, CardContent, CardFooter, CardHeader, CardTitle} from "@/shared/ui/primitives/card"
 import {Label} from "@/shared/ui/primitives/label"
-import {Input} from "@/shared/ui/primitives/input"
 import {NativeSelect, NativeSelectOption} from "@/shared/ui/primitives/native-select"
 import type {ChatController} from "../runtime/controller"
 import {useChatReading} from "../runtime/use-chat-reading"
 import {cleanText, convertEntries, mergeEntries, questionDraftKey, type Approval} from "../model/messages"
-import {readElicitation} from "../model/approval"
-import {ApprovalActions, ElicitationFields} from "./approval-fields"
+import {ApprovalForm} from "./approval-fields"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {providerLabel, type SessionEditor, ChatControls, ChatProviderPicker, ChatSearch, ChatSessionMenu, ChatStatus} from "./controls"
 import {ChatMediaProvider, ChatMessageText, ChatUserImage} from "./media"
@@ -237,45 +234,9 @@ function runStatus(state: {stopping:boolean; chat:{status:string;busy:boolean}})
 
 function ApprovalCard({approval, controller}: {approval: Approval; controller: ChatController}) {
   const state = useSyncExternalStore(controller.subscribe, controller.getViewSnapshot);
-  const [error, setError] = useState("");
   const disabled = !!state.connectionFailure || !!state.answering || state.stopping || !state.chat.busy || state.chat.status === "stopping";
-  return <Card className="gap-3 py-4">{/* biome-ignore lint/a11y/useKeyWithClickEvents: This form delegates clicks from native buttons; those buttons already generate keyboard activation. */}
-    <form data-request-id={approval.id} onSubmit={event => {
-    event.preventDefault();
-    if (disabled) return;
-    setError("");
-    const data = new FormData(event.currentTarget);
-    const answers: Record<string, string[]> = {};
-    for (const q of approval.questions || []) answers[q.id] = [String(data.get(`text:${q.id}`) || "").trim() || String(data.get(`choice:${q.id}`) || "")];
-    const decision = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
-    if (!decision || approval.redacted) return;
-    try { void controller.answer(approval, decision, answers, readElicitation(event.currentTarget, approval.elicitation)); }
-    catch (error) { setError((error as Error).message); }
-  }} onClick={event => {
-    if ((event.target as Element).closest("[data-elicitation-open]")) {
-      event.preventDefault();
-      if (!disabled && !approval.redacted) void controller.openApprovalURL(approval);
-      return;
-    }
-    const button = (event.target as Element).closest<HTMLButtonElement>("[data-chat-decision]");
-    const decision = button?.dataset.chatDecision;
-    if (decision && !disabled) { setError(""); void controller.answer(approval, decision, {}); }
-  }}>
-    <CardHeader className="px-4"><CardTitle>{cleanText(approval.title)}</CardTitle></CardHeader>
-    <CardContent className="space-y-3 px-4 py-3">
-      {approval.details && <pre className="m-0 max-h-36 overflow-auto whitespace-pre-wrap wrap-anywhere text-xs">{cleanText(approval.details)}</pre>}
-      <ElicitationFields elicitation={approval.elicitation} disabled={disabled || approval.redacted} />
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {(approval.questions || []).map(q => <fieldset key={q.id} className="m-0 min-w-0 space-y-2 border-0 p-0" disabled={disabled}>
-        <legend className="mb-2 text-sm">{q.header} · {q.question}</legend>
-        {q.options?.length ? <NativeSelect name={`choice:${q.id}`} aria-label={q.question}><NativeSelectOption value="">{uiText("选择一个回答，或在下方补充")}</NativeSelectOption>{q.options.map(o => <NativeSelectOption key={o.label} value={o.label}>{o.label} · {o.description}</NativeSelectOption>)}</NativeSelect> : null}
-        <Input name={`text:${q.id}`} type={q.isSecret ? "password" : "text"} autoComplete="off" aria-label={q.question + uiText("（补充回答）")} placeholder={uiText("输入回答或补充说明")} />
-      </fieldset>)}
-    </CardContent>
-    <CardFooter className="justify-end gap-2 px-4">
-      <ApprovalActions approval={approval} disabled={disabled} sending={state.answering === approval.id} />
-    </CardFooter>
-  </form></Card>;
+  return <ApprovalForm approval={approval} disabled={disabled} sending={state.answering === approval.id}
+    answer={controller.answer} openURL={a => controller.openApprovalURL(a)} />
 }
 
 export function ChatPanel({controller, runFocus, openChild}: {controller: ChatController; runFocus?: RunFocus; openChild?: (id:string) => void}) {

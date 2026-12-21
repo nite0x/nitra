@@ -140,6 +140,7 @@ export interface AssistantWatch {
 }
 
 export interface AssistantLiveState {
+  approval?: import("@/entities/conversations/approval").Approval
   dispatch_revision?: number
   revision: number
   busy: boolean

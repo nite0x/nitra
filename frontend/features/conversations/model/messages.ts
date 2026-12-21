@@ -1,7 +1,8 @@
 import {cleanExecutionText, redactExecution, type Step, type Child} from "@/entities/conversations/execution"
 import {uiText} from "@/shared/i18n"
 import type {ThreadMessageLike} from "@assistant-ui/react"
-import type {ApprovalChoice, Elicitation} from "./approval"
+import type {Approval, Question} from "@/entities/conversations/approval"
+export type {Approval, Question} from "@/entities/conversations/approval"
 import {toolPresentation, type ToolRecord} from "./tool-presentation"
 import {readQuestionReplies} from "./question-replies"
 import {userInputText} from "./user-input"
@@ -18,9 +19,7 @@ export interface Entry {
   visualizations?: Record<string, string>;
   delivery?: string; questions?: Question[]; question_status?: string;
 }
-export interface Question { id: string; header: string; question: string; isOther?: boolean; isSecret?: boolean; options?: {label: string; description: string}[] }
 export interface QuestionDraft { choice?: string; text: string }
-export interface Approval { redacted?: boolean; id: string; title: string; details: string; kind: string; can_accept: boolean; questions?: Question[]; choices?: ApprovalChoice[]; elicitation?: Elicitation; delivery?: "async"; turn_id?: string; question_status?: string }
 export const questionDraftKey = (approval: Approval, run?: string) => JSON.stringify(approval.delivery === "async" ? ["async", approval.turn_id, approval.id] : [run, approval.id]);
 export function pendingAsyncQuestion(entries: Entry[], resolved: ReadonlySet<string> = new Set()): Approval | undefined {
   let after = entries.length - 1;

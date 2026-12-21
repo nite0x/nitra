@@ -518,6 +518,8 @@
 .bot-delegation .rc-card-activity strong { color:var(--rc-tint); white-space:nowrap; }
 .bot-delegation .rc-card-activity span.rc-clip { flex:1; }
 .bot-delegation .rc-card-activity button { position:relative; }
+.bot-delegation-markdown { min-width:0; overflow-wrap:anywhere; user-select:text; }
+.bot-delegation-markdown pre { overflow:auto; }
 .bot-delegation-result { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; line-height:1.6; }
 .bot-delegation-dialog[open] {
   display:flex;

@@ -184,6 +184,8 @@ On a local macOS connection, a file row's context menu offers **Show in Finder**
 
 Grouped navigation shares one scrolling list across projects, cloud environments and unbound conversations. Omit empty groups and keep recent history available through search. Adjacent collapsed groups stack tightly (`2px` gap) while expanded groups keep extra breathing room before the next group. Each project group previews its five most recent conversations, with priority for the current conversation and any running conversations. When those conversations exceed five, show them all. **More conversations** reveals five at a time. **Show fewer conversations** returns to the preview and anchors the list at the group header. Closing a group also resets its preview. Group rows use a neutral hover background without a leading disclosure arrow. Collapsed groups aggregate and display the highest-priority status signal on the trailing edge (awaiting input, running, failed, or unread dot). Within project groups, conversations in the main checkout stay on one compact line; differing branches, linked worktrees, remote environments, and search matches show context on a second line. Compare conversation branches with the main directory's observed branch, rather than assuming `main` or `master`: omit matching branch names and show differing names. When the main branch is unavailable, retain the observed conversation branch. Explicit branch search matches remain visible as search context. Unbound conversations use a type label for general conversations and a folder icon for directory names. Overly long branch and directory subtitles truncate in the middle while keeping the full value in hover text.
 
+Bot and regular conversations render MCP tool confirmations with the same `ApprovalForm` below the thread. Keep pending approvals available across navigation. Bot only presents tool calls from its built-in MCP server and cannot approve shell or filesystem access.
+
 Open **Bot** in the shared sidebar (or **Alt+Shift+Y**) as a single persistent personal assistant timeline with configurable engine/model controls, a cancellable **New topic** action that commits the divider with the next accepted message, and a **Memory** drawer. Project, worktree, conversation and task links in assistant replies navigate directly inside Nitra. Bot uses the shared ConversationHeader, ConversationPanel, message components and Composer. Keep engine and model selectors in the composer and topic and memory actions in the header. Omit the panel's reading controller to use assistant-ui scrolling for the Bot timeline.
 
 Click a project title to expand or collapse its group. Drag the same title to move the group to the insertion line. The list accepts drops between project groups and below the last project. Escape cancels a drag. Alt+Up and Alt+Down reorder the focused project without a pointer. A filtered move preserves the slots of hidden projects.
@@ -264,7 +266,7 @@ Use the controlled `kind`, `disabled` and `onKindChange` props on `ConversationC
 
 New coding conversations center the shared composer slightly above the midpoint, with project and Worktree selectors below it. Global drafts start without a project. Dock the composer at the bottom after the first send. Chat and terminal creation share a compact introduction with the mode switch above the heading. Once the first message appears, keep the thread layout through the wait for the first reply. If submission fails and restores the draft, show the creation controls again. Keep agent settings with the chat composer. In terminal creation, show the project and actual working path above the available tools. Each available tool launches from its own row. Put missing commands and the custom profile editor in separate disclosures. The console retains the conversation header and exposes its working directory there.
 
-The composer shell retains its elevation and uses a subtle border change on focus. The send and in-turn supplement controls share a line arrow on a transparent button and retain their individual keyboard focus indicators.
+The composer shell retains its elevation and uses a subtle border change on focus. The send and in-turn supplement controls use a line arrow and retain their individual keyboard focus indicators. Enabled buttons use `--primary` for the background and `--primary-foreground` for the arrow.
 
 Use assistant-ui’s `ComposerPrimitive.TriggerPopoverRoot` and `TriggerPopover` for both `@` and `/` completions. Let the composer handle trigger detection, keyboard navigation and active option accessibility. Keep the `@` menu left-aligned with the composer and no wider than 440px. Open the category list first. The recent category contains up to three changed files and three eligible projects, favoring recent projects. Load files, skills, plugins and MCP resources only for the selected source or a typed search. Show up to ten global search results with exact names and prefixes first.
 
@@ -347,9 +349,12 @@ cleanup controls remain disabled until the backend supports metadata cleanup;
 the existing safe worktree removal API rejects missing paths.
 
 Bot delegation messages reuse the small Run center card identity, timer, activity
-wave and stop command. Use the dispatch environment, session and run IDs to mount
+wave and stop command. Waiting cards load the live request for the exact run
+and reuse Run center approval and question controls. Keep the bounded summary
+as a fallback when details are unavailable. Use the dispatch environment, session and run IDs to mount
 the shared conversation pane in a temporary dialog. Keep the Bot thread mounted
-and display result excerpts as plain text. The manual delegation dialog starts
+and render completed results with the shared Markdown document renderer. Keep
+command details, errors and workspace evidence as literal text. The manual delegation dialog starts
 with read-only access and identifies the project, environment and existing checkout
 before submission. Continuing a completed investigation requires an explicit
 edit action before sending a write request.

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/session"
 )
 
 const (
@@ -202,20 +203,21 @@ type Watch struct {
 }
 
 type LiveState struct {
-	DispatchRevision uint64            `json:"dispatch_revision"`
-	Revision         uint64            `json:"revision"`
-	Busy             bool              `json:"busy"`
-	Status           string            `json:"status"`
-	Provider         string            `json:"provider"`
-	Model            string            `json:"model,omitempty"`
-	ActiveItemID     int64             `json:"active_item_id,omitempty"`
-	StreamText       string            `json:"stream_text,omitempty"`
-	Tools            []ToolActivity    `json:"tools,omitempty"`
-	MemoryUpdates    []MemoryUpdateRef `json:"memory_updates,omitempty"`
-	Error            string            `json:"error,omitempty"`
-	UnreadCount      int               `json:"unread_count"`
-	MemoryCount      int               `json:"memory_count"`
-	LatestItemID     int64             `json:"latest_item_id,omitempty"`
+	Approval         *session.ChatApproval `json:"approval,omitempty"`
+	DispatchRevision uint64                `json:"dispatch_revision"`
+	Revision         uint64                `json:"revision"`
+	Busy             bool                  `json:"busy"`
+	Status           string                `json:"status"`
+	Provider         string                `json:"provider"`
+	Model            string                `json:"model,omitempty"`
+	ActiveItemID     int64                 `json:"active_item_id,omitempty"`
+	StreamText       string                `json:"stream_text,omitempty"`
+	Tools            []ToolActivity        `json:"tools,omitempty"`
+	MemoryUpdates    []MemoryUpdateRef     `json:"memory_updates,omitempty"`
+	Error            string                `json:"error,omitempty"`
+	UnreadCount      int                   `json:"unread_count"`
+	MemoryCount      int                   `json:"memory_count"`
+	LatestItemID     int64                 `json:"latest_item_id,omitempty"`
 }
 
 type ToolRequest struct {

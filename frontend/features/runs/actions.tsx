@@ -17,7 +17,7 @@ import {request, type Controls, type Panel} from "./common"
 import {keyOf, phase, type Run} from "./model"
 import "./actions.css"
 
-type Props = {row: Run; controls: Controls; compact?: boolean; close: () => void; panel?: Panel; onDetachedSuccess?: () => void}
+type Props = {row: Run; controls: Pick<Controls, "refresh" | "select">; compact?: boolean; close: () => void; panel?: Panel; onDetachedSuccess?: () => void}
 
 function questionsFrom(form: HTMLFormElement, questions: Question[]) {
   const fields = new FormData(form)
@@ -193,6 +193,17 @@ function Decision({row, approval, busy, submit}: {row: Run; approval: Approval; 
       </div>
     </form>
   )
+}
+
+export async function pendingRun(
+  {environment, session, id, turn_id}: Pick<Run, "environment" | "session" | "id" | "turn_id">,
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({agent: session, run: id})
+  const rows = await request<Run[]>("/api/runs?" + query, {environment, signal})
+  const live = rows.find(r => r.kind === "agent" && r.session === session && r.id === id &&
+    (!turn_id || r.turn_id === turn_id) && r.request_id && ["approval", "question"].includes(phase(r)))
+  return live && {...live, environment}
 }
 
 export function RunActions(props: Props) {

@@ -144,6 +144,17 @@ func (a *Service) startTurnLocked(ctx context.Context, session string, input Sta
 	}
 	defer releaseDirectories()
 	if scope, ok := ctx.Value(delegationKey{}).(DelegationScope); ok {
+		if scope.Provider == model.ProviderCodex && scope.Access == model.SessionBindingRead && plan.Permission == "full" {
+			input.Settings.Permission = "ask"
+		}
+		// A read-only investigation may have capped the original default.
+		if scope.Provider == model.ProviderCodex && scope.PreviousAccess == model.SessionBindingRead && scope.Access == model.SessionBindingWrite {
+			defaults, err := a.conversationPreferences(ctx)
+			if err != nil {
+				return ChatState{}, 0, conversationStorageFailure(err)
+			}
+			input.Settings.Permission = defaults.Permission
+		}
 		if err := a.applyDelegationScope(planCtx, record, &plan, scope); err != nil {
 			return ChatState{}, 0, conversationFailure(409, "", err.Error())
 		}

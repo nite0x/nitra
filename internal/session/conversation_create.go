@@ -93,7 +93,7 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 		return CreationResult{}, conversationStorageFailure(err)
 	}
 	input.Settings = newConversationSettings(input.Settings, defaults)
-	if input.NitraAssistant && input.Settings.Permission == "full" {
+	if (input.NitraAssistant || investigation(ctx)) && input.Settings.Permission == "full" {
 		input.Settings.Permission = "ask"
 	}
 	ctx = execution.WithClient(ctx, a.Execution.Remote)
