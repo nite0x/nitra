@@ -1,3 +1,4 @@
+import type {PageSnapshot} from "@/core/page-protocol"
 export type AssistantProvider = "codex" | "agy" | "cursor" | "opencode" | "pi"
 
 export type MemoryCategory = "preference" | "goal" | "workflow" | "fact" | "project_note"
@@ -164,6 +165,7 @@ export interface AssistantPageContext {
   active: boolean
   csrfToken: string
   openProject?: (projectId: string, directory?: string, environment?: string) => void
+  openPage?: (message: {snapshot: PageSnapshot; placement?: "current" | "split"}) => void
   previewSession?: (host: HTMLElement, dispatch: DispatchState, close: () => void) => () => void
   openSession?: (sessionId: string, environment?: string) => void
   openTask?: (taskId: string) => void
