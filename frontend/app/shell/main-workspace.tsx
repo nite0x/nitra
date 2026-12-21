@@ -1,3 +1,4 @@
+import {conversationPane} from "@/app/bridge/conversation-pane"
 import {useEffect, useMemo, useRef, useState} from "react"
 import {assistantPageUI} from "@/app/bridge/assistant-page"
 import {projectsPageUI} from "@/app/bridge/projects-page"
@@ -35,6 +36,7 @@ export interface MainWorkspaceProps {
   onConversationsOpen: (message: Extract<PageMessage, {type: "workhub:conversations-open"}>) => void
   onNavigate: (route: string, environment?: string) => void
   onTitleChange: (title: string) => void
+  onAssistantDispatch?: () => void
   onAssistantUnread: (count: number) => void
 }
 
@@ -196,6 +198,24 @@ export function MainWorkspace(props: MainWorkspaceProps) {
           target: "main",
         })
       },
+      previewSession(host, dispatch, close) {
+        const {session_id: session, environment_id: environment = "local", run_id: run, turn_id: turn} = dispatch
+        conversationPane.render(host, {
+          snapshot: {
+            route: "/sessions", environment, title: dispatch.title,
+            conversation: {selected: conversationEnvironmentKey(environment, session), pane: "detail"},
+          },
+          runFocus: run ? {preview: true, session, environment, run, turn, intent: "active"} : undefined,
+          active: true, read: (path, options) => fetch(path, options), layout: {},
+          onOpenPage(message) {
+            close()
+            latest.current.onPageOpen({type: "workhub:page-open", ...message})
+          },
+          onPaneCommand(command) { if (command === "close") close() },
+          onMissing: close, onActivity() {}, onFocus() {}, onState() {}, onRefresh: () => latest.current.onAssistantDispatch?.(), onRestored() {}, onPaneDrag() {},
+        })
+        return () => queueMicrotask(() => conversationPane.unmount(host))
+      },
       openSession(sessionId, env = "local") {
         latest.current.onPageOpen({
           type: "workhub:page-open",
@@ -218,6 +238,7 @@ export function MainWorkspace(props: MainWorkspaceProps) {
           target: "main",
         })
       },
+      onDispatch: () => latest.current.onAssistantDispatch?.(),
       onUnreadChange(count) {
         latest.current.onAssistantUnread(count)
       },

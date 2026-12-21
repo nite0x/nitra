@@ -504,3 +504,43 @@
   .nitra-assistant-shell [data-slot=aui_message-group]:not(:empty) {margin-top:12px!important}
   .nitra-assistant-shell [data-slot=aui_message-group]:not(:empty)+.aui-thread-viewport-footer {margin-top:auto!important}
 }
+
+.bot-delegation.rc-board {
+  --rc-period: 1s;
+  max-width: min(100%, 520px);
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px;
+}
+.bot-delegation .rc-card[data-status=completed] { --rc-tint: var(--rc-success); }
+.bot-delegation .rc-card:is([data-status=starting],[data-status=stopped],[data-status=unknown]) { --rc-tint: var(--rc-ink); }
+.bot-delegation.rc-board .rc-card .rc-row { cursor:pointer; }
+.bot-delegation .rc-card-top { padding-right:0; }
+.bot-delegation .rc-card-activity strong { color:var(--rc-tint); white-space:nowrap; }
+.bot-delegation .rc-card-activity span.rc-clip { flex:1; }
+.bot-delegation .rc-card-activity button { position:relative; }
+.bot-delegation-result { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; line-height:1.6; }
+.bot-delegation-dialog[open] {
+  display:flex;
+  flex-direction:column;
+  width:min(480px,96vw);
+  max-width:96vw;
+  max-height:92dvh;
+  padding:16px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  color:var(--foreground);
+  background:var(--background);
+  box-shadow:var(--nitra-elevation-float);
+  font:var(--nitra-font-size-compact)/1.5 var(--font-sans);
+  overflow-wrap:anywhere;
+}
+.bot-delegation-dialog[open][data-preview=true] { width:min(950px,96vw); height:90dvh; padding:8px; }
+.bot-delegation-dialog .dialog-header { margin:0 0 8px; padding:0; }
+.bot-delegation-dialog .dialog-header h2 { font-size:var(--nitra-font-size-row); }
+.bot-delegation-dialog fieldset, .bot-delegation-dialog label { display:grid; gap:6px; min-width:0; padding:0; border:0; }
+.bot-delegation-dialog fieldset { gap:12px; margin:0 0 12px; }
+.bot-delegation-dialog [role=alert], .bot-delegation [role=alert] { color:var(--destructive); }
+.bot-conversation-pane { flex:1; min-height:0; }
+@container bot (max-width:480px) {
+  .nitra-assistant-controls button:first-child span { display:none; }
+}

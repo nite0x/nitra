@@ -345,3 +345,11 @@ existing `directory` route parameter. Conversations, local changes and Git statu
 share the selected checkout canvas and existing file reader. Missing-directory
 cleanup controls remain disabled until the backend supports metadata cleanup;
 the existing safe worktree removal API rejects missing paths.
+
+Bot delegation messages reuse the small Run center card identity, timer, activity
+wave and stop command. Use the dispatch environment, session and run IDs to mount
+the shared conversation pane in a temporary dialog. Keep the Bot thread mounted
+and display result excerpts as plain text. The manual delegation dialog starts
+with read-only access and identifies the project, environment and existing checkout
+before submission. Continuing a completed investigation requires an explicit
+edit action before sending a write request.

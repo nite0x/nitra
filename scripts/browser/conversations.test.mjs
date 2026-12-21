@@ -715,6 +715,10 @@ test('Bot commits one topic on retry and keeps the composer while inspecting per
   await topic.click();
   await topic.click();
   await expect(bot.locator('.topic-pending')).toHaveCount(1);
+  const requestIds = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/api/assistant/messages')) requestIds.push(request.postDataJSON().request_id);
+  });
   await page.route('**/api/assistant/messages',r=>r.fulfill({status:409,json:{error:'busy'}}),{times:1});
   await composer.press('Enter');
   await expect(bot.getByRole('alert')).toContainText('busy');
@@ -723,6 +727,8 @@ test('Bot commits one topic on retry and keeps the composer while inspecting per
   await composer.press('Enter');
   await expect(bot.locator('.nitra-assistant-divider')).toHaveCount(1);
   await expect(bot.locator('.topic-pending')).toHaveCount(0);
+  assert.ok(requestIds[0]);
+  assert.deepEqual(requestIds, [requestIds[0], requestIds[0]]);
   assert.equal((await app.request('/api/assistant/state')).items.filter(item=>item.kind==='topic_divider').length,1);
 });
 

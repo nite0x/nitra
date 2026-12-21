@@ -1673,6 +1673,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
             search.remember(directMain.snapshot);
           }
         },
+        onAssistantDispatch: () => navigation?.handle?.refresh(true),
         onAssistantUnread: count => {
           const next = Math.max(0, count);
           if (next !== assistantUnreadCount) {

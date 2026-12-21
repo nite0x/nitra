@@ -48,6 +48,14 @@ export interface ActionProposal {
 }
 
 export interface DispatchState {
+  delegation_id?: string
+  title?: string
+  mode?: "investigate" | "edit"
+  round?: number
+  run_id?: string
+  turn_id?: string
+  started_at?: number
+  worktree_id?: string
   session_id: string
   environment_id?: string
   project_id?: string
@@ -122,6 +130,7 @@ export interface AssistantWatch {
 }
 
 export interface AssistantLiveState {
+  dispatch_revision?: number
   revision: number
   busy: boolean
   status: string
@@ -155,7 +164,9 @@ export interface AssistantPageContext {
   active: boolean
   csrfToken: string
   openProject?: (projectId: string, directory?: string, environment?: string) => void
+  previewSession?: (host: HTMLElement, dispatch: DispatchState, close: () => void) => () => void
   openSession?: (sessionId: string, environment?: string) => void
   openTask?: (taskId: string) => void
+  onDispatch?: () => void
   onUnreadChange?: (count: number) => void
 }
