@@ -182,7 +182,7 @@ func (a *App) CreateDelegation(ctx context.Context, d assistant.DispatchState, i
 	}
 	ctx, access := delegatedContext(ctx, d, mode)
 	result, err := target.Sessions.CreateSession(ctx, session.CreateSessionInput{
-		Text: instruction, Project: d.ProjectID, Cwd: d.Directory, Provider: d.Provider, RequestID: requestID,
+		Text: instruction, Images: dispatchImages(d), Project: d.ProjectID, Cwd: d.Directory, Provider: d.Provider, RequestID: requestID,
 		Access: access, Settings: session.TurnSettings{Permission: "ask"},
 	})
 	return result.SessionID, err
@@ -198,7 +198,7 @@ func (a *App) StartDelegation(ctx context.Context, d assistant.DispatchState, in
 	}
 	ctx, _ = delegatedContext(ctx, d, mode)
 	state, _, err := target.Sessions.StartTurn(ctx, d.SessionID, session.StartTurnInput{
-		Text: instruction, RequestID: requestID, Settings: session.TurnSettings{Permission: "ask"},
+		Text: instruction, Images: dispatchImages(d), RequestID: requestID, Settings: session.TurnSettings{Permission: "ask"},
 	})
 	return state, err
 }

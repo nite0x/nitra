@@ -18,6 +18,7 @@ func (s *Service) unreadTimeline(ctx context.Context) (int, error) {
 	var count int
 	err := s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM yolu_assistant_timeline t
  WHERE t.id>(SELECT last_read_item_id FROM yolu_assistant_profile WHERE id=1)
+ AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=t.id AND g.operation LIKE 'group/%')
  AND t.kind NOT IN ('user_message','topic_divider')
  AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds r WHERE r.card=t.id AND r.notification IS NOT NULL)`).Scan(&count)
 	return count, err
@@ -233,11 +234,11 @@ func (s *Service) ListTimeline(ctx context.Context, beforeID int64, limit int) (
 	if beforeID > 0 {
 		rows, err = s.Store.DB.QueryContext(ctx, `
 SELECT id, segment_id, kind, content, payload, created_at, updated_at
-FROM yolu_assistant_timeline WHERE id < ? ORDER BY id DESC LIMIT ?`, beforeID, limit+1)
+FROM yolu_assistant_timeline WHERE id < ? AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=yolu_assistant_timeline.id AND g.operation LIKE 'group/%') ORDER BY id DESC LIMIT ?`, beforeID, limit+1)
 	} else {
 		rows, err = s.Store.DB.QueryContext(ctx, `
 SELECT id, segment_id, kind, content, payload, created_at, updated_at
-FROM yolu_assistant_timeline ORDER BY id DESC LIMIT ?`, limit+1)
+FROM yolu_assistant_timeline WHERE NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=yolu_assistant_timeline.id AND g.operation LIKE 'group/%') ORDER BY id DESC LIMIT ?`, limit+1)
 	}
 	if err != nil {
 		return nil, false, err
@@ -280,7 +281,7 @@ func (s *Service) ListMemories(ctx context.Context, query, category string, limi
 	var err error
 	if query == "" {
 		sqlText := `
-SELECT id, topic_key, category, title, content, pinned, source, source_item_id, created_at, updated_at
+SELECT id, topic_key, category, title, content, pinned, source, source_item_id, created_at, updated_at, EXISTS(SELECT 1 FROM assistant_memory_exclusions x WHERE x.id=yolu_assistant_memories.id)
 FROM yolu_assistant_memories WHERE deleted_at = 0`
 		args := []any{}
 		if category != "" {
@@ -294,7 +295,7 @@ FROM yolu_assistant_memories WHERE deleted_at = 0`
 		// Use FTS5 trigram index for 3+ character queries (Chinese and English).
 		ftsQuery := `"` + strings.ReplaceAll(query, `"`, `""`) + `"`
 		sqlText := `
-SELECT m.id, m.topic_key, m.category, m.title, m.content, m.pinned, m.source, m.source_item_id, m.created_at, m.updated_at
+SELECT m.id, m.topic_key, m.category, m.title, m.content, m.pinned, m.source, m.source_item_id, m.created_at, m.updated_at, EXISTS(SELECT 1 FROM assistant_memory_exclusions x WHERE x.id=m.id)
 FROM yolu_assistant_memories m
 JOIN yolu_assistant_memories_fts f ON f.rowid = m.id
 WHERE m.deleted_at = 0 AND yolu_assistant_memories_fts MATCH ?`
@@ -309,7 +310,7 @@ WHERE m.deleted_at = 0 AND yolu_assistant_memories_fts MATCH ?`
 	} else {
 		// Short 1-2 char queries or punctuation-rich terms: direct substring search.
 		sqlText := `
-SELECT id, topic_key, category, title, content, pinned, source, source_item_id, created_at, updated_at
+SELECT id, topic_key, category, title, content, pinned, source, source_item_id, created_at, updated_at, EXISTS(SELECT 1 FROM assistant_memory_exclusions x WHERE x.id=yolu_assistant_memories.id)
 FROM yolu_assistant_memories
 WHERE deleted_at = 0 AND (instr(lower(title), lower(?)) > 0 OR instr(lower(content), lower(?)) > 0 OR instr(lower(topic_key), lower(?)) > 0)`
 		args := []any{query, query, query}
@@ -329,7 +330,7 @@ WHERE deleted_at = 0 AND (instr(lower(title), lower(?)) > 0 OR instr(lower(conte
 	for rows.Next() {
 		var m Memory
 		var pinned int
-		if err := rows.Scan(&m.ID, &m.TopicKey, &m.Category, &m.Title, &m.Content, &pinned, &m.Source, &m.SourceItemID, &m.CreatedAt, &m.UpdatedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.TopicKey, &m.Category, &m.Title, &m.Content, &pinned, &m.Source, &m.SourceItemID, &m.CreatedAt, &m.UpdatedAt, &m.Excluded); err != nil {
 			return nil, err
 		}
 		m.Pinned = pinned != 0
@@ -342,9 +343,9 @@ func (s *Service) GetMemory(ctx context.Context, id int64) (Memory, error) {
 	var m Memory
 	var pinned int
 	err := s.Store.DB.QueryRowContext(ctx, `
-SELECT id, topic_key, category, title, content, pinned, source, source_item_id, created_at, updated_at
+SELECT id, topic_key, category, title, content, pinned, source, source_item_id, created_at, updated_at, EXISTS(SELECT 1 FROM assistant_memory_exclusions x WHERE x.id=yolu_assistant_memories.id)
 FROM yolu_assistant_memories WHERE id = ? AND deleted_at = 0`, id).Scan(
-		&m.ID, &m.TopicKey, &m.Category, &m.Title, &m.Content, &pinned, &m.Source, &m.SourceItemID, &m.CreatedAt, &m.UpdatedAt,
+		&m.ID, &m.TopicKey, &m.Category, &m.Title, &m.Content, &pinned, &m.Source, &m.SourceItemID, &m.CreatedAt, &m.UpdatedAt, &m.Excluded,
 	)
 	m.Pinned = pinned != 0
 	return m, err
@@ -373,17 +374,20 @@ func (s *Service) UpsertMemory(ctx context.Context, input MemoryUpsertInput) (Me
 	// Locate existing active memory by explicit ID or matching topic_key.
 	var existingID int64
 	var existingPinned bool
+	tx, err := s.Store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Memory{}, "", err
+	}
+	defer tx.Rollback()
 	if input.ID > 0 {
-		if m, err := s.GetMemory(ctx, input.ID); err == nil {
-			existingID = m.ID
-			existingPinned = m.Pinned
-		} else if !errors.Is(err, sql.ErrNoRows) {
+		err = tx.QueryRowContext(ctx, "SELECT id,pinned FROM yolu_assistant_memories WHERE id=? AND deleted_at=0", input.ID).Scan(&existingID, &existingPinned)
+		if err != nil {
 			return Memory{}, "", err
 		}
 	}
 	if existingID == 0 && topicKey != "" {
 		var pinned int
-		err := s.Store.DB.QueryRowContext(ctx, `
+		err := tx.QueryRowContext(ctx, `
 SELECT id, pinned FROM yolu_assistant_memories WHERE topic_key = ? AND deleted_at = 0`, topicKey).Scan(&existingID, &pinned)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return Memory{}, "", err
@@ -400,8 +404,9 @@ SELECT id, pinned FROM yolu_assistant_memories WHERE topic_key = ? AND deleted_a
 		pinnedVal = 1
 	}
 
+	action := "updated"
 	if existingID > 0 {
-		_, err := s.Store.DB.ExecContext(ctx, `
+		_, err := tx.ExecContext(ctx, `
 UPDATE yolu_assistant_memories
 SET topic_key = CASE WHEN ? <> '' THEN ? ELSE topic_key END,
     category = ?, title = ?, content = ?, pinned = ?,
@@ -414,30 +419,39 @@ WHERE id = ? AND deleted_at = 0`,
 		if err != nil {
 			return Memory{}, "", err
 		}
-		m, err := s.GetMemory(ctx, existingID)
-		if err == nil {
-			s.refreshMemoryCount(ctx)
-		}
-		return m, "updated", err
-	}
-
-	res, err := s.Store.DB.ExecContext(ctx, `
+	} else {
+		action = "created"
+		res, err := tx.ExecContext(ctx, `
 INSERT INTO yolu_assistant_memories(topic_key, category, title, content, pinned, source, source_item_id, created_at, updated_at, deleted_at)
 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-		topicKey, category, title, content, pinnedVal, source, input.SourceItemID, now, now,
-	)
-	if err != nil {
-		return Memory{}, "", fmt.Errorf("保存个人记忆失败：%w", err)
+			topicKey, category, title, content, pinnedVal, source, input.SourceItemID, now, now,
+		)
+		if err != nil {
+			return Memory{}, "", fmt.Errorf("保存个人记忆失败：%w", err)
+		}
+		existingID, err = res.LastInsertId()
+		if err != nil {
+			return Memory{}, "", err
+		}
 	}
-	id, err := res.LastInsertId()
-	if err != nil {
+	if input.Excluded != nil {
+		if *input.Excluded {
+			_, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO assistant_memory_exclusions(id) VALUES(?)", existingID)
+		} else {
+			_, err = tx.ExecContext(ctx, "DELETE FROM assistant_memory_exclusions WHERE id=?", existingID)
+		}
+		if err != nil {
+			return Memory{}, "", err
+		}
+	}
+	if err = tx.Commit(); err != nil {
 		return Memory{}, "", err
 	}
-	m, err := s.GetMemory(ctx, id)
+	m, err := s.GetMemory(ctx, existingID)
 	if err == nil {
 		s.refreshMemoryCount(ctx)
 	}
-	return m, "created", err
+	return m, action, err
 }
 
 func (s *Service) DeleteMemory(ctx context.Context, id int64) (Memory, error) {
