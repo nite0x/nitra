@@ -13,6 +13,16 @@ import (
 
 func nowUnixMilli() int64 { return time.Now().UnixMilli() }
 
+// A terminal notification supersedes the original live card in the UI.
+func (s *Service) unreadTimeline(ctx context.Context) (int, error) {
+	var count int
+	err := s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM yolu_assistant_timeline t
+ WHERE t.id>(SELECT last_read_item_id FROM yolu_assistant_profile WHERE id=1)
+ AND t.kind NOT IN ('user_message','topic_divider')
+ AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds r WHERE r.card=t.id AND r.notification IS NOT NULL)`).Scan(&count)
+	return count, err
+}
+
 func (s *Service) GetProfile(ctx context.Context) (Profile, error) {
 	var p Profile
 	var proactiveRaw string
@@ -27,8 +37,7 @@ FROM yolu_assistant_profile WHERE id = 1`).Scan(
 	if proactiveRaw != "" {
 		_ = json.Unmarshal([]byte(proactiveRaw), &p.Proactive)
 	}
-	_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM yolu_assistant_timeline WHERE id > ? AND kind <> ? AND kind <> ?`,
-		p.LastReadItemID, KindUserMessage, KindTopicDivider).Scan(&p.UnreadCount)
+	p.UnreadCount, _ = s.unreadTimeline(ctx)
 	_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM yolu_assistant_memories WHERE deleted_at = 0`).Scan(&p.MemoryCount)
 	return p, nil
 }

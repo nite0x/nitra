@@ -162,8 +162,7 @@ func (s *Service) SaveDispatch(ctx context.Context, r DispatchRound, done bool) 
 }
 
 func (s *Service) dispatchChanged(id int64) {
-	var unread int
-	err := s.Store.DB.QueryRow(`SELECT count(*) FROM yolu_assistant_timeline WHERE id>(SELECT last_read_item_id FROM yolu_assistant_profile WHERE id=1) AND kind NOT IN ('topic_divider','user_message')`).Scan(&unread)
+	unread, err := s.unreadTimeline(context.Background())
 	s.notifyState(func(st *LiveState) {
 		st.DispatchRevision++
 		st.LatestItemID = max(id, st.LatestItemID)

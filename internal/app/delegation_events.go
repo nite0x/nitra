@@ -36,10 +36,28 @@ func projectDispatch(d *assistant.DispatchState, state session.ChatState) {
 			req := state.Approvals[0]
 			d.Status = "approval"
 			d.Summary = dispatchSummary(req.Title)
+			if req.Details != "" && !req.Redacted && len(req.Questions) == 0 && req.Elicitation == nil {
+				d.Summary = dispatchSummary(req.Title + " " + strings.SplitN(req.Details, "\n", 2)[0])
+			}
 			if len(req.Questions) > 0 || req.Elicitation != nil {
 				d.Status = "question"
 				if len(req.Questions) > 0 && !req.Questions[0].IsSecret {
 					d.Summary = dispatchSummary(req.Questions[0].Question)
+				}
+			}
+		} else {
+			// Async questions may arrive while the provider continues working.
+			for i := len(state.Entries) - 1; i >= 0; i-- {
+				e := state.Entries[i]
+				if e.Kind == "user" {
+					break
+				}
+				if e.Delivery == "async" && len(e.Questions) > 0 && e.QuestionStatus != "accepted" && e.QuestionStatus != "skipped" {
+					d.Status = "question"
+					if !e.Questions[0].IsSecret {
+						d.Summary = dispatchSummary(e.Questions[0].Question)
+					}
+					break
 				}
 			}
 		}

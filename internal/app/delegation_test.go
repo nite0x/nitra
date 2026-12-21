@@ -174,3 +174,50 @@ func TestDelegationRecovery(t *testing.T) {
 		}
 	}
 }
+
+func TestDispatchStatusProjection(t *testing.T) {
+	q := []session.ChatQuestion{{Question: "Which file?"}}
+	for _, tc := range []struct {
+		state           session.ChatState
+		status, summary string
+	}{
+		{session.ChatState{Busy: true, Status: "starting"}, "starting", ""},
+		{session.ChatState{Busy: true, Approvals: []session.ChatApproval{{Title: "Allow?"}}}, "approval", "Allow?"},
+		{session.ChatState{Busy: true, Approvals: []session.ChatApproval{{Questions: q}}}, "question", "Which file?"},
+		{session.ChatState{Busy: true, Entries: []session.HistoryEntry{{Delivery: "async", Questions: q}}}, "question", "Which file?"},
+		{session.ChatState{Busy: true, Entries: []session.HistoryEntry{{Delivery: "async", Questions: q, QuestionStatus: "accepted"}}}, "running", ""},
+		{session.ChatState{Status: "interrupted"}, "stopped", ""},
+		{session.ChatState{Status: "failed", Error: "denied"}, "failed", "denied"},
+		{session.ChatState{Status: "completed", TurnID: "new", Entries: []session.HistoryEntry{{Kind: "assistant", Text: "old", TurnID: "previous"}}}, "completed", ""},
+	} {
+		d := assistant.DispatchState{}
+		projectDispatch(&d, tc.state)
+		if d.Status != tc.status || d.Summary != tc.summary {
+			t.Errorf("%+v: got %+v", tc, d)
+		}
+	}
+}
+
+func TestDispatchDeletedSourceCannotDeliver(t *testing.T) {
+	a := testApp(t)
+	ctx := t.Context()
+	src, err := a.Assistant.DispatchOrigin(ctx, dispatchReply(t, a, "inspect"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := a.Assistant.ReserveDispatch(ctx, src, "op", assistant.DispatchState{DelegationID: "id", Round: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.Execution.Store.DB.Exec("DELETE FROM yolu_assistant_timeline WHERE id=?", src.ID); err != nil {
+		t.Fatal(err)
+	}
+	r.State.Summary = "late reply"
+	if err = a.Assistant.SaveDispatch(ctx, r, true); err != nil {
+		t.Fatal(err)
+	}
+	items, _, err := a.Assistant.ListTimeline(ctx, 0, 20)
+	if err != nil || len(items) != 2 || items[1].Payload.Dispatch.Summary != "" {
+		t.Fatal(items, err)
+	}
+}
