@@ -98,6 +98,16 @@ type ActionProposal struct {
 }
 
 type DispatchState struct {
+	StartedAt    int64  `json:"started_at,omitempty"`
+	TurnID       string `json:"turn_id,omitempty"`
+	DelegationID string `json:"delegation_id"`
+	Round        int    `json:"round"`
+	RunID        string `json:"run_id,omitempty"`
+	Title        string `json:"title"`
+	Mode         string `json:"mode"`
+	PreviousMode string `json:"-"`
+	WorktreeID   string `json:"worktree_id"`
+
 	SessionID     string `json:"session_id"`
 	EnvironmentID string `json:"environment_id,omitempty"`
 	ProjectID     string `json:"project_id,omitempty"`
@@ -176,19 +186,20 @@ type Watch struct {
 }
 
 type LiveState struct {
-	Revision      uint64            `json:"revision"`
-	Busy          bool              `json:"busy"`
-	Status        string            `json:"status"`
-	Provider      string            `json:"provider"`
-	Model         string            `json:"model,omitempty"`
-	ActiveItemID  int64             `json:"active_item_id,omitempty"`
-	StreamText    string            `json:"stream_text,omitempty"`
-	Tools         []ToolActivity    `json:"tools,omitempty"`
-	MemoryUpdates []MemoryUpdateRef `json:"memory_updates,omitempty"`
-	Error         string            `json:"error,omitempty"`
-	UnreadCount   int               `json:"unread_count"`
-	MemoryCount   int               `json:"memory_count"`
-	LatestItemID  int64             `json:"latest_item_id,omitempty"`
+	DispatchRevision uint64            `json:"dispatch_revision"`
+	Revision         uint64            `json:"revision"`
+	Busy             bool              `json:"busy"`
+	Status           string            `json:"status"`
+	Provider         string            `json:"provider"`
+	Model            string            `json:"model,omitempty"`
+	ActiveItemID     int64             `json:"active_item_id,omitempty"`
+	StreamText       string            `json:"stream_text,omitempty"`
+	Tools            []ToolActivity    `json:"tools,omitempty"`
+	MemoryUpdates    []MemoryUpdateRef `json:"memory_updates,omitempty"`
+	Error            string            `json:"error,omitempty"`
+	UnreadCount      int               `json:"unread_count"`
+	MemoryCount      int               `json:"memory_count"`
+	LatestItemID     int64             `json:"latest_item_id,omitempty"`
 }
 
 type ToolRequest struct {
