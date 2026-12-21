@@ -3,11 +3,13 @@ package app
 import (
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/nite0x/nitra/internal/assistant"
 	"github.com/nite0x/nitra/internal/memory"
 	"github.com/nite0x/nitra/internal/model"
 )
@@ -66,6 +68,18 @@ func TestMemoryMCPWithBundledCore(t *testing.T) {
 		t.Fatalf("save or replay failed: %+v %+v", saved, repeated)
 	}
 	grant.Close()
+	// A delegated session has no native memory grant. Only the Bot host
+	// can select authorized context before the new session starts.
+	for _, target := range []struct {
+		project, path string
+		expected      bool
+	}{{project, worktree, true}, {otherProject, otherPath, false}} {
+		d := assistant.DispatchState{Title: "release marker", ProjectID: target.project, Directory: target.path, EnvironmentID: "local"}
+		msg, err := a.delegations.prepareDispatch(t.Context(), assistant.DispatchSource{}, &d, "inspect release marker")
+		if err != nil || strings.Contains(msg, input.Content) != target.expected || strings.Contains(d.References, "Engram #") != target.expected {
+			t.Fatalf("unexpected Bot context for project %q: %v %s %s", target.project, err, msg, d.References)
+		}
+	}
 	_, reader := connect("new-conversation", project, worktree, false)
 	query := memory.SearchInput{Query: "release marker"}
 	var found memory.SearchResult
