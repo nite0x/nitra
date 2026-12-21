@@ -110,8 +110,9 @@ func (s *delegationService) isolate(ctx context.Context, d *assistant.DispatchSt
 	return nil
 }
 
-var verificationCommand = regexp.MustCompile(`^(go (test|build|vet)|cargo (test|build|check)|pytest|python3? -m (pytest|unittest)|node --test|(npm|pnpm|yarn|bun) (run )?(test|typecheck|type-check|build)(:[a-zA-Z0-9_-]+)?|npx (vitest run|jest|tsc)|make (test|check|build)|mvn test|\./gradlew test|dotnet (test|build))( [a-zA-Z0-9_@./:=,+-]+)*$`)
+var verificationCommand = regexp.MustCompile(`^((?:/bin/)?(?:ba)?sh (?:\./)?(?:scripts/)?(?:test|check)\.sh|go (test|build|vet)|cargo (test|build|check)|pytest|python3? -m (pytest|unittest)|node --test|(npm|pnpm|yarn|bun) (run )?(test|typecheck|type-check|build)(:[a-zA-Z0-9_-]+)?|npx (vitest run|jest|tsc)|make (test|check|build)|mvn test|\./gradlew test|dotnet (test|build))( [a-zA-Z0-9_@./:=,+-]+)*$`)
 var noChecks = regexp.MustCompile(`(?i)(?:no tests (?:were )?(?:found|collected|ran|to run)|no test files|running 0 tests|collected 0 items)`)
+var missingToolchain = regexp.MustCompile(`(?i)command denied by sandbox|xcode-select: error|command not found|sandbox: .*deny|operation not permitted`)
 var shellWrapper = regexp.MustCompile(`^(?:/bin/)?(?:zsh|bash|sh) -l?c (?:'([^']+)'|"([^"]+)")$`)
 
 func verificationEvidence(d assistant.DispatchState, state session.ChatState) (string, string, string) {
@@ -150,7 +151,7 @@ func verificationEvidence(d assistant.DispatchState, state session.ChatState) (s
 			lines[7] = line
 		}
 		switch {
-		case code == 126 || code == 127:
+		case code == 126 || code == 127 || code != 0 && entry.Output != nil && missingToolchain.MatchString(*entry.Output):
 			if status != "failed" {
 				status = "unavailable"
 			}

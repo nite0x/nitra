@@ -177,7 +177,7 @@ func TestDispatchVerificationEvidence(t *testing.T) {
 		cmd, turn, expected string
 		code                *int
 	}{
-		{"go test", "a", "failed", &failure}, {"npm test", "a", "unavailable", &missing}, {"npm test && echo ok", "a", "not_run", &zero}, {"go test", "b", "not_run", &zero}, {"go test", "a", "not_run", nil}, {"echo passed", "a", "not_run", &zero},
+		{"sh test.sh", "a", "passed", &zero}, {"sh /tmp/test.sh", "a", "not_run", &zero}, {"go test", "a", "failed", &failure}, {"npm test", "a", "unavailable", &missing}, {"npm test && echo ok", "a", "not_run", &zero}, {"go test", "b", "not_run", &zero}, {"go test", "a", "not_run", nil}, {"echo passed", "a", "not_run", &zero},
 	} {
 		state.Entries[0].Command, state.Entries[0].TurnID, state.Entries[0].ExitCode = tc.cmd, tc.turn, tc.code
 		if got, _, _ := verificationEvidence(d, state); got != tc.expected {
