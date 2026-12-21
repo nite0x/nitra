@@ -17,7 +17,7 @@ func nowUnixMilli() int64 { return time.Now().UnixMilli() }
 func (s *Service) unreadTimeline(ctx context.Context) (int, error) {
 	var count int
 	err := s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM yolu_assistant_timeline t
- WHERE t.id>(SELECT last_read_item_id FROM yolu_assistant_profile WHERE id=1)
+ WHERE (t.id>(SELECT last_read_item_id FROM yolu_assistant_profile WHERE id=1) OR EXISTS(SELECT 1 FROM assistant_groups a WHERE a.card=t.id AND a.unread=1))
  AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=t.id AND g.operation LIKE 'group/%')
  AND t.kind NOT IN ('user_message','topic_divider')
  AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds r WHERE r.card=t.id AND r.notification IS NOT NULL)`).Scan(&count)
@@ -117,11 +117,18 @@ func (s *Service) MarkRead(ctx context.Context, upToID int64) (Profile, error) {
 	if upToID <= 0 {
 		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM yolu_assistant_timeline`).Scan(&upToID)
 	}
-	_, err := s.Store.DB.ExecContext(ctx, `
-UPDATE yolu_assistant_profile
-SET last_read_item_id = MAX(last_read_item_id, ?), updated_at = ?
-WHERE id = 1`, upToID, nowUnixMilli())
+	tx, err := s.Store.DB.BeginTx(ctx, nil)
 	if err != nil {
+		return Profile{}, err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, "UPDATE assistant_groups SET unread=0 WHERE unread=1 AND card<=?", upToID); err != nil {
+		return Profile{}, err
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE yolu_assistant_profile SET last_read_item_id=MAX(last_read_item_id,?),updated_at=? WHERE id=1", upToID, nowUnixMilli()); err != nil {
+		return Profile{}, err
+	}
+	if err = tx.Commit(); err != nil {
 		return Profile{}, err
 	}
 	p, err := s.GetProfile(ctx)

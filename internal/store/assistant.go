@@ -78,6 +78,13 @@ CREATE TABLE IF NOT EXISTS yolu_assistant_timeline (
  updated_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS yolu_assistant_timeline_segment ON yolu_assistant_timeline(segment_id, id);
 
+CREATE TABLE IF NOT EXISTS assistant_groups (
+ id TEXT PRIMARY KEY, operation TEXT NOT NULL UNIQUE,
+ topic INTEGER NOT NULL, source INTEGER NOT NULL REFERENCES yolu_assistant_timeline(id) ON DELETE CASCADE,
+ card INTEGER NOT NULL UNIQUE REFERENCES yolu_assistant_timeline(id) ON DELETE CASCADE,
+ version INTEGER NOT NULL, active INTEGER NOT NULL, unread INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS assistant_groups_active ON assistant_groups(active,topic);
+
 CREATE TABLE IF NOT EXISTS assistant_send_requests (
  request_id TEXT PRIMARY KEY,
  reply INTEGER NOT NULL UNIQUE REFERENCES yolu_assistant_timeline(id) ON DELETE CASCADE,
@@ -107,6 +114,7 @@ CREATE TABLE IF NOT EXISTS yolu_assistant_memories (
  created_at INTEGER NOT NULL,
  updated_at INTEGER NOT NULL,
  deleted_at INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS assistant_memory_exclusions (id INTEGER PRIMARY KEY REFERENCES yolu_assistant_memories(id) ON DELETE CASCADE);
 CREATE UNIQUE INDEX IF NOT EXISTS yolu_assistant_memories_topic
  ON yolu_assistant_memories(topic_key) WHERE deleted_at = 0 AND topic_key <> '';
 CREATE INDEX IF NOT EXISTS yolu_assistant_memories_active
@@ -141,5 +149,8 @@ CREATE TABLE IF NOT EXISTS yolu_assistant_watches (
  created_at INTEGER NOT NULL,
  updated_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS yolu_assistant_watches_active ON yolu_assistant_watches(status, next_run_at);`)
-	return err
+	if err != nil {
+		return err
+	}
+	return MigrateAssistantAccess(tx)
 }

@@ -93,7 +93,7 @@ func (s *Service) ReserveDispatch(ctx context.Context, src DispatchSource, key s
 	if err = tx.QueryRowContext(ctx, topicSQL).Scan(&topic); err != nil {
 		return r, err
 	}
-	if topic != src.Topic {
+	if topic != src.Topic && d.GroupID == "" {
 		return r, errors.New("Bot topic changed")
 	}
 	if src.ID == 0 {
@@ -143,7 +143,11 @@ func (s *Service) SaveDispatch(ctx context.Context, r DispatchRound, done bool) 
 		return err
 	}
 	latest := r.Card
-	if done {
+	if done && d.GroupID != "" {
+		if _, err = tx.ExecContext(ctx, "UPDATE assistant_dispatch_rounds SET notification=card WHERE card=?", r.Card); err != nil {
+			return err
+		}
+	} else if done {
 		// Delivery and terminal state commit atomically. Never put agent output
 		// into timeline content (which is also used for fresh engine prompts).
 		item, err := (turnStore{tx}).AppendTimeline(ctx, r.Segment, KindDispatchCard, d.Title, payload)
@@ -170,4 +174,21 @@ func (s *Service) dispatchChanged(id int64) {
 			st.UnreadCount = unread
 		}
 	})
+}
+
+// DispatchPending commits the baseline and verifies the source still exists
+// immediately before crossing the provider boundary.
+func (s *Service) DispatchPending(ctx context.Context, r DispatchRound) error {
+	raw, err := json.Marshal(TimelinePayload{Dispatch: &r.State})
+	if err != nil {
+		return err
+	}
+	result, err := s.Store.DB.ExecContext(ctx, `UPDATE yolu_assistant_timeline SET payload=? WHERE id=? AND EXISTS(SELECT 1 FROM assistant_dispatch_rounds r JOIN yolu_assistant_timeline u ON u.id=r.source WHERE r.request_id=? AND r.card=? AND r.notification IS NULL)`, string(raw), r.Card, r.Request, r.Card)
+	if err != nil {
+		return err
+	}
+	if n, _ := result.RowsAffected(); n != 1 {
+		return errors.New("source deleted or dispatch closed")
+	}
+	return nil
 }

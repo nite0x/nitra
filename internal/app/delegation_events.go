@@ -94,6 +94,9 @@ func (s *delegationService) save(r assistant.DispatchRound, done bool) {
 			return
 		}
 		if err := s.bot.SaveDispatch(s.ctx, r, done); err == nil {
+			if r.State.GroupID != "" {
+				s.groupEvent(r, done)
+			}
 			return
 		} else if attempt == 2 {
 			log.Printf("saving Bot dispatch %s: %v", r.Request, err)
@@ -116,6 +119,9 @@ func (s *delegationService) follow(r assistant.DispatchRound) {
 		}
 		projectDispatch(&r.State, state)
 		finished = !state.Busy
+		if finished {
+			s.finishDispatch(s.ctx, &r.State, state)
+		}
 		if r.State != previous || finished {
 			s.save(r, finished)
 		}
@@ -157,7 +163,7 @@ func (s *delegationService) reconcile(r assistant.DispatchRound, cause error) {
 		st = target.Execution.Store
 	}
 	if st != nil {
-		if r.State.Round == 1 {
+		if r.State.Round == 1 && !r.State.Linked {
 			r.State.SessionID, _, err = st.CreationReceipt(s.ctx, r.Request)
 			if err == nil && r.State.SessionID == "" {
 				if code, e := st.CreationFailureCode(s.ctx, r.Request); e == nil {

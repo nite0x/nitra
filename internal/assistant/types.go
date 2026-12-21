@@ -98,6 +98,19 @@ type ActionProposal struct {
 }
 
 type DispatchState struct {
+	GroupID      string `json:"group_id,omitempty"`
+	StepID       string `json:"step_id,omitempty"`
+	Evidence     string `json:"evidence,omitempty"`
+	Baseline     string `json:"baseline,omitempty"`
+	EndVersion   string `json:"end_version,omitempty"`
+	Verification string `json:"verification,omitempty"`
+	References   string `json:"references,omitempty"`
+	Isolate      bool   `json:"isolate,omitempty"`
+	Acceptance   string `json:"acceptance,omitempty"`
+	Stage        string `json:"stage,omitempty"`
+	Attachments  string `json:"-"`
+	Linked       bool   `json:"linked,omitempty"`
+
 	StartedAt    int64  `json:"started_at,omitempty"`
 	TurnID       string `json:"turn_id,omitempty"`
 	DelegationID string `json:"delegation_id"`
@@ -128,6 +141,7 @@ type ProactiveAlert struct {
 }
 
 type TimelinePayload struct {
+	Group         json.RawMessage   `json:"group,omitempty"`
 	Provider      string            `json:"provider,omitempty"`
 	Model         string            `json:"model,omitempty"`
 	Status        string            `json:"status,omitempty"`
@@ -150,6 +164,7 @@ type TimelineItem struct {
 }
 
 type Memory struct {
+	Excluded     bool   `json:"excluded"`
 	ID           int64  `json:"id"`
 	TopicKey     string `json:"topic_key,omitempty"`
 	Category     string `json:"category"`
@@ -163,6 +178,7 @@ type Memory struct {
 }
 
 type MemoryUpsertInput struct {
+	Excluded     *bool  `json:"excluded,omitempty"`
 	ID           int64  `json:"id,omitempty"`
 	TopicKey     string `json:"topic_key,omitempty"`
 	Category     string `json:"category,omitempty"`
