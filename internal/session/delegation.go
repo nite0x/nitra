@@ -45,6 +45,13 @@ func (a *Service) applyDelegationScope(ctx context.Context, record model.Session
 		return err
 	}
 	b := plan.Bindings[0]
+	current, err := a.validateStoredBinding(ctx, b, false)
+	if err != nil {
+		return err
+	}
+	if current.Branch != scope.Branch {
+		return errors.New("TARGET_CHANGED: 工作树分支已变化")
+	}
 	if b.Access == scope.Access {
 		return nil
 	}

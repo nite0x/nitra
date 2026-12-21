@@ -22,21 +22,41 @@ func (a *App) setupAssistant() {
 		return
 	}
 	deps := assistant.ToolDeps{
+		Delegation: func(ctx context.Context, item int64, tool string, input json.RawMessage) (any, error) {
+			return a.delegations.call(ctx, item, "", tool, input)
+		},
 		ListProjects: func(ctx context.Context, query string) (any, error) {
 			inv, err := a.collectProjectInventory(false)
 			if err != nil {
 				return nil, err
 			}
 			q := strings.ToLower(strings.TrimSpace(query))
-			projects := []projectSummary{}
-			for _, p := range inv.Projects {
-				if q == "" || strings.Contains(strings.ToLower(p.Name), q) {
-					projects = append(projects, projectSummary{
-						ID: p.ID, Name: p.Name, EnvironmentID: p.EnvironmentID, Connected: p.Connected,
-					})
-				}
+			type checkout struct {
+				Path   string `json:"path"`
+				Branch string `json:"branch"`
 			}
-			return listProjectsOutput{Projects: projects, Environments: inv.Environments}, nil
+			type candidate struct {
+				projectSummary
+				Path      string     `json:"path"`
+				Worktrees []checkout `json:"worktrees"`
+			}
+			projects := []candidate{}
+			for _, p := range inv.Projects {
+				if q != "" && !strings.Contains(strings.ToLower(p.Name), q) {
+					continue
+				}
+				trees := []checkout{}
+				for _, wt := range p.Worktrees {
+					if wt.Path != "" && !wt.Missing && !wt.Bare && !wt.Prunable {
+						trees = append(trees, checkout{Path: wt.Path, Branch: wt.Branch})
+					}
+				}
+				projects = append(projects, candidate{
+					projectSummary: projectSummary{ID: p.ID, Name: p.Name, EnvironmentID: p.EnvironmentID, Connected: p.Connected},
+					Path:           p.Path, Worktrees: trees,
+				})
+			}
+			return map[string]any{"projects": projects, "environments": inv.Environments}, nil
 		},
 		GetProject: func(ctx context.Context, projectID, environmentID string, refresh bool) (any, error) {
 			inv, err := a.collectProjectInventory(refresh)
@@ -141,6 +161,7 @@ func (a *App) registerAssistantRoutes(mux *http.ServeMux) {
 	if a.Assistant == nil {
 		return
 	}
+	mux.HandleFunc("POST /api/assistant/delegation", a.manualDelegation)
 	mux.HandleFunc("GET /api/assistant/state", a.assistantStateHandler)
 	mux.HandleFunc("PUT /api/assistant/profile", a.assistantProfileHandler)
 	mux.HandleFunc("GET /api/assistant/timeline", a.assistantTimelineHandler)
@@ -209,13 +230,14 @@ func (a *App) assistantTimelineHandler(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) assistantSendMessageHandler(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Text     string `json:"text"`
-		NewTopic bool   `json:"new_topic"`
+		Text      string `json:"text"`
+		NewTopic  bool   `json:"new_topic"`
+		RequestID string `json:"request_id"`
 	}
 	if !httpx.DecodeLimit(w, r, &body, 128*1024) {
 		return
 	}
-	userItem, replyItem, err := a.Assistant.SendTurn(r.Context(), body.Text, body.NewTopic)
+	userItem, replyItem, err := a.Assistant.SendRequest(r.Context(), body.Text, body.NewTopic, body.RequestID)
 	if err != nil {
 		status := http.StatusBadRequest
 		if strings.Contains(err.Error(), "忙碌") || strings.Contains(err.Error(), "正在处理") {

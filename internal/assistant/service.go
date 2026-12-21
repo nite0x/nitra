@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -238,7 +239,33 @@ func (s *Service) SendMessage(ctx context.Context, text string) (TimelineItem, T
 }
 
 func (s *Service) SendTurn(ctx context.Context, text string, newTopic bool) (TimelineItem, TimelineItem, error) {
+	return s.SendRequest(ctx, text, newTopic, "")
+}
+
+// SendRequest deduplicates lost HTTP responses before issuing a new grant.
+func (s *Service) SendRequest(ctx context.Context, text string, newTopic bool, request string) (TimelineItem, TimelineItem, error) {
 	text = strings.TrimSpace(text)
+	if len(request) > 128 {
+		return TimelineItem{}, TimelineItem{}, errors.New("invalid request_id")
+	}
+	if request != "" {
+		var reply int64
+		var topic bool
+		err := s.Store.DB.QueryRowContext(ctx, "SELECT reply,new_topic FROM assistant_send_requests WHERE request_id=?", request).Scan(&reply, &topic)
+		if err == nil {
+			items, _, err := s.ListTimeline(ctx, reply+1, 2)
+			if err != nil {
+				return TimelineItem{}, TimelineItem{}, err
+			}
+			if len(items) != 2 || items[0].Kind != KindUserMessage || items[0].ID != reply-1 || items[0].Content != text || topic != newTopic {
+				return TimelineItem{}, TimelineItem{}, errors.New("request_id conflict")
+			}
+			return items[0], items[1], nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return TimelineItem{}, TimelineItem{}, err
+		}
+	}
 	if text == "" || len(text) > 64000 {
 		return TimelineItem{}, TimelineItem{}, errors.New("请输入消息内容（最多 64000 字节）")
 	}
@@ -299,6 +326,11 @@ func (s *Service) SendTurn(ctx context.Context, text string, newTopic bool) (Tim
 		return TimelineItem{}, TimelineItem{}, err
 	}
 
+	if request != "" {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO assistant_send_requests(request_id,reply,new_topic) VALUES(?,?,?)", request, replyItem.ID, newTopic); err != nil {
+			return TimelineItem{}, TimelineItem{}, err
+		}
+	}
 	runCtx, cancel := context.WithCancel(context.Background())
 	run := &activeRun{
 		itemID:   replyItem.ID,

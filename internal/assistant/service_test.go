@@ -313,9 +313,16 @@ func TestNewTopicCommitsOnlyWithAcceptedMessage(t *testing.T) {
 	}
 	fc := &fakeCodexClient{events: make(chan codex.Event, 16)}
 	svc.openCodex = func(context.Context) (codex.LiveClient, error) { return fc, nil }
-	user, _, err := svc.SendTurn(ctx, "message", true)
+	user, _, err := svc.SendRequest(ctx, "message", true, "topic-send")
 	if err != nil {
 		t.Fatal(err)
+	}
+	retry, _, err := svc.SendRequest(ctx, "message", true, "topic-send")
+	if err != nil || retry.ID != user.ID {
+		t.Fatal(retry, err)
+	}
+	if _, _, err := svc.SendRequest(ctx, "changed", true, "topic-send"); err == nil {
+		t.Fatal("reused conflicting send")
 	}
 	items, _, err = svc.ListTimeline(ctx, 0, 10)
 	if err != nil || len(items) != 3 || items[0].Kind != KindTopicDivider || items[1].ID != user.ID || user.SegmentID == previous.ID {

@@ -78,6 +78,11 @@ CREATE TABLE IF NOT EXISTS yolu_assistant_timeline (
  updated_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS yolu_assistant_timeline_segment ON yolu_assistant_timeline(segment_id, id);
 
+CREATE TABLE IF NOT EXISTS assistant_send_requests (
+ request_id TEXT PRIMARY KEY,
+ reply INTEGER NOT NULL UNIQUE REFERENCES yolu_assistant_timeline(id) ON DELETE CASCADE,
+ new_topic INTEGER NOT NULL);
+
 CREATE TABLE IF NOT EXISTS assistant_dispatch_rounds (
  delegation_id TEXT NOT NULL,
  round INTEGER NOT NULL CHECK(round>0),
