@@ -128,6 +128,14 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 		return CreationResult{}, err
 	}
 	defer releaseDirectories()
+	if scope, ok := ctx.Value(delegationKey{}).(DelegationScope); ok {
+		if err := scope.checkBindings(target.bindings); err != nil {
+			return CreationResult{}, conversationFailure(409, "", err.Error())
+		}
+		if scope.Provider != provider || scope.Access != target.bindings[0].Access || scope.Branch != target.bindings[0].Branch {
+			return CreationResult{}, conversationFailure(409, "", "TARGET_CHANGED: 委派目标或权限已变化")
+		}
+	}
 	startup, finish, err := a.beginCreation(ctx)
 	if err != nil {
 		return CreationResult{}, runAdmissionFailure(err)

@@ -152,6 +152,11 @@ func (a *Service) configureCodexThreadBase(ctx context.Context, client codex.Liv
 	params["runtimeWorkspaceRoots"] = uniqueDirectories(append([]string{plan.Cwd}, plan.AdditionalDirectories...))
 	params["permissions"] = profile
 	params["approvalPolicy"] = "on-request"
+	if investigation(ctx) {
+		// Deny sandbox escapes even if an investigation asks for approval.
+		config["features.request_permissions_tool"] = false
+		params["approvalPolicy"] = "never"
+	}
 	if permission == "auto" {
 		params["approvalsReviewer"] = "auto_review"
 	} else {
