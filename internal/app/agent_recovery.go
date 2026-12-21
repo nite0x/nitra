@@ -129,7 +129,7 @@ func (g *agentGroup) result(v *groupStep, d assistant.DispatchState) {
 		return
 	}
 	lines := strings.Split(strings.TrimSpace(d.Summary), "\n")
-	last := strings.TrimSpace(lines[len(lines)-1])
+	last := strings.Trim(strings.TrimSpace(lines[len(lines)-1]), "*`")
 	if last != "NITRA_REVIEW: PASS" || d.Verification == "failed" {
 		v.Status = "review_required"
 		v.Error = "需要人工审查"

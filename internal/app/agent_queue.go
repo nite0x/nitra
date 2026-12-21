@@ -350,7 +350,7 @@ func (s *delegationService) stepTarget(ctx context.Context, g *agentGroup, v *gr
 	case "verify":
 		msg += "\nRun the actual repository checks for these criteria. Report commands and failures. Do not edit files."
 	case "review":
-		msg += "\nIndependently inspect actual changes, issue, criteria and test evidence. Do not edit. End with a separate line NITRA_REVIEW: PASS or NITRA_REVIEW: FIX <specific actionable findings>."
+		msg += "\nIndependently inspect actual changes, issue, criteria and test evidence. Do not edit. Your final line must be exactly NITRA_REVIEW: PASS if there are no issues, or NITRA_REVIEW: FIX <specific actionable findings> otherwise. No punctuation, Markdown or text after the verdict."
 	}
 	if d.WorktreeID == "" {
 		return d, "", "", errors.New("请选择对应工作树")

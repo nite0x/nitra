@@ -300,3 +300,19 @@ func TestPlanVerificationEnvironment(t *testing.T) {
 		t.Fatal(status)
 	}
 }
+
+func TestPlanIndependentReviewerAndChangedVersion(t *testing.T) {
+	for _, tc := range []struct{ verdict, version, want string }{
+		{"No findings.\n`NITRA_REVIEW: PASS`", "same", "completed"},
+		{"NITRA_REVIEW: PASS", "different", "review_required"},
+		{"Probably fine", "same", "review_required"},
+		{"NITRA_REVIEW: FIX scope mismatch", "same", "review_required"},
+	} {
+		v := &groupStep{stepInput: planStep("review", "review", "/repo")}
+		g := agentGroup{Steps: []*groupStep{v}}
+		g.result(v, assistant.DispatchState{Status: "completed", Summary: tc.verdict, Baseline: "same", EndVersion: tc.version})
+		if v.Status != tc.want || g.Repaired {
+			t.Fatal(tc, v.Status)
+		}
+	}
+}

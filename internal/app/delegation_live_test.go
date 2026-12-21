@@ -105,6 +105,10 @@ func TestProbePlan(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(filepath.Dir(file), "test.sh"), []byte("set -eu\ngrep -Fx color=blue sample.txt\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	// Establish a tracked, clean fixture so an independent reviewer can compare
+	// the actual one-line diff against HEAD.
+	testGit(t, filepath.Dir(file), "add", "sample.txt", "test.sh")
+	testGit(t, filepath.Dir(file), "commit", "-m", "Seed disposable verification fixture")
 	_, _, err := a.Assistant.SendMessage(t.Context(), "BotProbe 项目本地 main 分支，请让 Codex 修复 sample.txt 中拼错的 colur 为 color，保留原值，再让 Codex 运行 sh test.sh 验证，最后让 Codex 独立只读审查。请通过 agent_plan 提交三个串行步骤。")
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +133,7 @@ func TestProbePlan(t *testing.T) {
 		for _, v := range readGroup(t, a.delegations).Steps {
 			t.Log(v.Stage, v.Agent, v.Status, v.Error)
 			if v.Dispatch != nil {
-				t.Log(v.Dispatch.Verification, v.Dispatch.Evidence)
+				t.Log(v.Dispatch.Verification, v.Dispatch.Evidence, v.Dispatch.Summary)
 			}
 		}
 		if len(g.Steps) != 3 || g.Status != "completed" {
