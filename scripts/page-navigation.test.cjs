@@ -428,19 +428,40 @@ test('pane close and zoom controls operate independently of page navigation', t 
   assert.equal(h.nav().hidden,false);
 });
 
-test('narrow windows expose every retained conversation through a selector', t => {
+test('docked resource resize previews compact panes before releasing the divider', t => {
+  const h = harness(t, '#/projects', {width:1500});
+  open(h,conversation('one')); h.ready(visible(h)[0]);
+  open(h,conversation('two'),'split'); h.ready(visible(h)[1]);
+  openSide(h, {route:'/projects',environment:'local',title:'Projects'});
+  h.rightPanels.at(-1).onSetDocked(true);
+  const divider = h.splitters.find(item => item.handle.className === 'workspace-right-panel-resize');
+  divider.resize(400);
+  assert.equal(visible(h).length,2);
+  divider.resize(850);
+  assert.equal(visible(h).length,1);
+  assert.ok(h.w.document.getElementById('workspaceNarrowPanes'));
+  divider.resize(400);
+  assert.equal(visible(h).length,2);
+  assert.equal(h.w.document.getElementById('workspaceNarrowPanes'),null);
+  divider.commit();
+});
+
+test('narrow windows expose every retained conversation through the stack', async t => {
   const h = harness(t);
   open(h,conversation('one')); h.ready(visible(h)[0]);
   open(h,conversation('two'),'split'); h.ready(visible(h)[1]);
   Object.defineProperty(h.w,'innerWidth',{value:640}); h.w.dispatchEvent(new h.w.Event('resize'));
   const selector = h.w.document.getElementById('workspaceNarrowPanes');
-  assert.equal(selector.options.length,2);
+  selector.click();
+  await Promise.resolve();
+  const cards = h.w.document.querySelectorAll('.pane-stack-card');
+  assert.equal(cards.length,2);
   assert.equal(visible(h).length,1);
-  selector.value = selector.options[0].value; selector.dispatchEvent(new h.w.Event('change'));
-  assert.equal(visible(h)[0].id,'page-' + selector.value);
+  cards[0].click();
+  assert.equal(visible(h)[0].title,'one');
 });
 
-test('draft pane labels distinguish empty drafts and update without changing the focused pane', t => {
+test('draft pane labels distinguish empty drafts and update without changing the focused pane', async t => {
   const h = harness(t);
   const draft = {route:'/sessions',environment:'local',title:'新建对话',conversation:{scope:{kind:'all'},creating:true,selected:null,pane:'detail'}};
   open(h,draft);
@@ -448,11 +469,14 @@ test('draft pane labels distinguish empty drafts and update without changing the
   const panes = visible(h);
   Object.defineProperty(h.w,'innerWidth',{value:640}); h.w.dispatchEvent(new h.w.Event('resize'));
   const selector = h.w.document.getElementById('workspaceNarrowPanes');
-  assert.equal(new Set([...selector.options].map(option=>option.textContent)).size,2);
-  const focused = selector.value;
+  selector.click();
+  await Promise.resolve();
+  const cards = h.w.document.querySelectorAll('.pane-stack-card');
+  assert.equal(new Set([...cards].map(card=>card.textContent)).size,2);
+  const focused = visible(h)[0];
   h.callbacks.get(panes[0]).onState({...draft,title:'草稿：优化导航',draftTitle:'优化导航'});
-  assert.match(selector.options[0].textContent,/草稿：优化导航/);
-  assert.equal(selector.value,focused,'renaming a draft preview does not focus another pane');
+  assert.match(cards[0].textContent,/草稿：优化导航/);
+  assert.equal(visible(h)[0],focused,'renaming a draft preview does not focus another pane');
 });
 
 test('foreign messages cannot navigate the workspace or replace a conversation', t => {

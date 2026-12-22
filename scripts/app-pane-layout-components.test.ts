@@ -193,9 +193,13 @@ test("LayoutRoot renders compact focus switcher on narrow viewports and drop pre
       }),
     )
   })
-  const switcher = host.querySelector<HTMLSelectElement>("#workspaceNarrowPanes")!
+  const switcher = host.querySelector<HTMLButtonElement>("#workspaceNarrowPanes")!
   assert.ok(switcher)
-  assert.equal(switcher.options.length, 2)
+  flushSync(() => switcher.click())
+  const cards = host.querySelectorAll<HTMLButtonElement>(".pane-stack-card")
+  assert.equal(cards.length, 2)
+  flushSync(() => cards[0].click())
+  assert.deepEqual(selected, ["p1"])
   assert.equal(host.querySelectorAll('[role="separator"]').length, 0)
 
   // Wide viewport with active drop preview -> preview overlay renders with badge

@@ -539,29 +539,53 @@
 .bot-delegation-dialog[open][data-preview=true] { width:min(950px,96vw); height:90dvh; padding:8px; }
 .bot-delegation-dialog .dialog-header { margin:0 0 8px; padding:0; }
 .bot-delegation-dialog .dialog-header h2 { font-size:var(--nitra-font-size-row); }
-.bot-delegation-dialog fieldset, .bot-delegation-dialog label { display:grid; gap:6px; min-width:0; padding:0; border:0; }
-.bot-delegation-dialog fieldset { gap:12px; margin:0 0 12px; }
-.bot-delegation-dialog [role=alert], .bot-delegation [role=alert] { color:var(--destructive); }
+:is(.bot-delegation-dialog,.bot-delegate-card) fieldset, :is(.bot-delegation-dialog,.bot-delegate-card) label { display:grid; gap:6px; min-width:0; padding:0; border:0; }
+:is(.bot-delegation-dialog,.bot-delegate-card) fieldset { gap:12px; margin:0 0 12px; }
+:is(.bot-delegation-dialog,.bot-delegate-card) [role=alert], .bot-delegation [role=alert] { color:var(--destructive); }
 .bot-conversation-pane { flex:1; min-height:0; }
 @container bot (max-width:480px) {
   .nitra-assistant-controls button:first-child span { display:none; }
 }
 .bot-delegation-dialog form,.bot-delegation-dialog>fieldset { overflow:auto; min-height:0; }
-.bot-delegation-dialog label:has(input[type=checkbox]), .bot-options {
+:is(.bot-delegation-dialog,.bot-delegate-card) label:has(input[type=checkbox]), .bot-options {
   display:flex;
   gap:6px;
   align-items:center;
   flex-wrap:wrap;
 }
-.bot-delegation-dialog .bot-options {gap:8px 16px}
-.bot-delegation-dialog .bot-options label:has(select) {width:100%}
-.bot-delegation-dialog details[open] summary,.bot-options {margin-block:6px}
+:is(.bot-delegation-dialog,.bot-delegate-card) .bot-options {gap:8px 16px}
+:is(.bot-delegation-dialog,.bot-delegate-card) .bot-options label:has(select) {width:100%}
+:is(.bot-delegation-dialog,.bot-delegate-card) details[open] summary,.bot-options {margin-block:6px}
 .bot-group,.bot-delegation details {max-width:min(100%,520px);overflow-wrap:anywhere}
-.bot-group summary,.bot-delegation summary,.bot-delegation-dialog summary {cursor:pointer;color:var(--nitra-foreground);font-weight:500}
+.bot-group summary,.bot-delegation summary,:is(.bot-delegation-dialog,.bot-delegate-card) summary {cursor:pointer;color:var(--nitra-foreground);font-weight:500}
 .bot-group section {margin-top:12px;padding-top:6px;border-top:1px solid var(--nitra-border)}
 .bot-group [role=alert] {color:var(--destructive)}
-.bot-group .bot-options,.bot-delegation details,.bot-delegation-dialog small {font-size:var(--nitra-font-size-compact);color:var(--nitra-muted-ink)}
+.bot-group .bot-options,.bot-delegation details,:is(.bot-delegation-dialog,.bot-delegate-card) small {font-size:var(--nitra-font-size-compact);color:var(--nitra-muted-ink)}
 .bot-delegation details .bot-delegation-result {max-height:240px;overflow:auto}
 @container bot (max-width:420px) {
   .nitra-assistant-controls button span {display:none}
 }
+
+.bot-delegate-card {
+  display:grid;
+  gap:8px;
+  width:100%;
+  min-width:0;
+  max-height: min(60dvh, 520px);
+  overflow:auto;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--background);
+  color:var(--foreground);
+  font:var(--nitra-font-size-compact)/1.5 var(--font-sans);
+  overflow-wrap:anywhere;
+}
+.bot-delegate-card .bot-delegate-fields {
+  display:grid;
+  gap:8px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
+}
+.bot-delegate-fields > :first-child {grid-column:1/-1}
+.bot-delegate-card .bot-delegate-target summary {color:var(--nitra-muted-ink)}
+.bot-delegate-card select,.bot-delegate-card input {max-width:100%}

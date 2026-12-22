@@ -1,9 +1,11 @@
 import {uiText} from "@/shared/i18n"
-import type {BrowserAccess, MCPResult, MCPSettings, SettingsHost} from "../model/contracts"
+import type {BrowserAccess, MCPResult, MCPSettings, RemoteMCPAccess, SettingsHost} from "../model/contracts"
 import {control as $} from "./controls"
 export function createAccessController(host: SettingsHost) {
   let browserAccessState: BrowserAccess | null = null
   let browserAccessLoading = false
+  let remoteMCPState: RemoteMCPAccess | null = null
+  let remoteMCPLoading = false
   let mcpSettingsChecked = false
   let mcpSettingsBusy = false
   let mcpAgentSettings: MCPSettings | null = null
@@ -111,6 +113,23 @@ export function createAccessController(host: SettingsHost) {
     button.dataset.dirty = dirty ? "true" : "false"
   }
 
+  function renderCopyAddresses(list: HTMLElement, items: string[]) {
+    list.replaceChildren()
+    for (const address of items) {
+      if (!address) continue
+      const row = document.createElement("li")
+      const label = document.createElement("code")
+      label.textContent = address
+      const button = document.createElement("button")
+      button.type = "button"
+      button.textContent = uiText("复制地址")
+      button.setAttribute("aria-label", uiText("复制地址 {0}", address))
+      button.addEventListener("click", () => host.copy(address))
+      row.append(label, button)
+      list.append(row)
+    }
+  }
+
   function renderBrowserAccess(result: BrowserAccess) {
     browserAccessState = result
     $("#browserAccessFields").hidden = !result.can_manage
@@ -126,21 +145,7 @@ export function createAccessController(host: SettingsHost) {
         ? uiText("浏览器访问已开启")
         : uiText("浏览器访问已关闭")
     updateBrowserAccessDirty()
-    const addresses = $("#browserAccessAddresses")
-    addresses.replaceChildren()
-    if (!result.can_manage) return
-    for (const address of result.addresses) {
-      const row = document.createElement("li")
-      const label = document.createElement("code")
-      label.textContent = address
-      const button = document.createElement("button")
-      button.type = "button"
-      button.textContent = uiText("复制地址")
-      button.setAttribute("aria-label", uiText("复制地址 {0}", address))
-      button.addEventListener("click", () => host.copy(address))
-      row.append(label, button)
-      addresses.append(row)
-    }
+    renderCopyAddresses($("#browserAccessAddresses"), result.can_manage ? result.addresses : [])
   }
 
   async function loadBrowserAccess() {
@@ -191,10 +196,118 @@ export function createAccessController(host: SettingsHost) {
     void saveBrowserAccess(true)
   })
 
+  function updateRemoteMCPDirty() {
+    const button = $("#saveRemoteMCP")
+    if (!button || !remoteMCPState) return
+    const manageEnabled = $("#remoteMCPAllowManage").checked
+    $("#remoteMCPAllowEdit").disabled = !manageEnabled || !remoteMCPState.can_manage || remoteMCPLoading
+    if (!manageEnabled) $("#remoteMCPAllowEdit").checked = false
+    const dirty =
+      $("#remoteMCPEnabled").checked !== !!remoteMCPState.enabled ||
+      Number($("#remoteMCPPort").value) !== Number(remoteMCPState.port) ||
+      $("#remoteMCPPublicUrl").value.trim() !== (remoteMCPState.public_url || "") ||
+      manageEnabled !== !!remoteMCPState.allow_manage ||
+      $("#remoteMCPAllowEdit").checked !== !!remoteMCPState.allow_edit
+    button.dataset.dirty = dirty ? "true" : "false"
+  }
+
+  function renderRemoteMCP(result: RemoteMCPAccess) {
+    remoteMCPState = result
+    $("#remoteMCPFields").hidden = !result.can_manage
+    $("#remoteMCPFields").disabled = !result.can_manage
+    $("#remoteMCPEnabled").checked = result.enabled
+    $("#remoteMCPPort").value = String(result.port)
+    $("#remoteMCPPublicUrl").value = result.public_url || ""
+    $("#remoteMCPAllowManage").checked = result.allow_manage
+    $("#remoteMCPAllowEdit").checked = result.allow_manage && result.allow_edit
+    $("#remoteMCPCode").value = result.code || ""
+    $("#remoteMCPConnection").hidden = !result.running
+    $("#remoteMCPStatus").textContent = !result.can_manage
+      ? uiText("请在主机上的 Nitra 中配置远程 MCP")
+      : result.error
+        ? uiText(result.error)
+        : result.running
+          ? uiText("远程 MCP 已开启（令牌：{0}）", String(result.active_tokens ?? 0))
+          : uiText("远程 MCP 已关闭")
+    renderCopyAddresses(
+      $("#remoteMCPAddresses"),
+      result.can_manage ? [result.mcp_url, result.local_target] : [],
+    )
+    updateRemoteMCPDirty()
+  }
+
+  async function loadRemoteMCP() {
+    remoteMCPLoading = true
+    try {
+      renderRemoteMCP(await host.request<RemoteMCPAccess>("/api/settings/remote-mcp", {environment: "local"}))
+    } catch (cause) {
+      const error = cause instanceof Error ? cause : new Error(String(cause))
+      $("#remoteMCPStatus").textContent = error.message
+    } finally {
+      remoteMCPLoading = false
+      updateRemoteMCPDirty()
+    }
+  }
+
+  async function saveRemoteMCP(options: {regenerate?: boolean; revoke?: boolean} = {}) {
+    if (remoteMCPLoading || !remoteMCPState?.can_manage) return
+    remoteMCPLoading = true
+    $("#remoteMCPFields").disabled = true
+    try {
+      const keepSaved = Boolean(options.regenerate || options.revoke)
+      const enabled = keepSaved ? remoteMCPState.enabled : $("#remoteMCPEnabled").checked
+      const port = keepSaved ? remoteMCPState.port : Number($("#remoteMCPPort").value)
+      const publicUrl = keepSaved ? remoteMCPState.public_url : $("#remoteMCPPublicUrl").value.trim()
+      const allowManage = keepSaved ? remoteMCPState.allow_manage : $("#remoteMCPAllowManage").checked
+      const allowEdit =
+        allowManage && (keepSaved ? remoteMCPState.allow_edit : $("#remoteMCPAllowEdit").checked)
+      renderRemoteMCP(
+        await host.request<RemoteMCPAccess>("/api/settings/remote-mcp", {
+          method: "PUT",
+          environment: "local",
+          body: JSON.stringify({
+            enabled,
+            port,
+            public_url: publicUrl,
+            allow_manage: allowManage,
+            allow_edit: allowEdit,
+            regenerate_code: Boolean(options.regenerate),
+            revoke_tokens: Boolean(options.revoke),
+          }),
+        }),
+      )
+    } catch (cause) {
+      const error = cause instanceof Error ? cause : new Error(String(cause))
+      $("#remoteMCPStatus").textContent = error.message
+    } finally {
+      remoteMCPLoading = false
+      $("#remoteMCPFields").disabled = !remoteMCPState?.can_manage
+      updateRemoteMCPDirty()
+    }
+  }
+
+  $("#remoteMCPEnabled").addEventListener("change", updateRemoteMCPDirty)
+  $("#remoteMCPPort").addEventListener("input", updateRemoteMCPDirty)
+  $("#remoteMCPPublicUrl").addEventListener("input", updateRemoteMCPDirty)
+  $("#remoteMCPAllowManage").addEventListener("change", updateRemoteMCPDirty)
+  $("#remoteMCPAllowEdit").addEventListener("change", updateRemoteMCPDirty)
+  $("#remoteMCPForm").addEventListener("submit", (event) => {
+    event.preventDefault()
+    void saveRemoteMCP()
+  })
+  $("#copyRemoteMCPCode").addEventListener("click", () => host.copy($("#remoteMCPCode").value))
+  $("#resetRemoteMCPCode").addEventListener("click", () => {
+    void saveRemoteMCP({regenerate: true})
+  })
+  $("#revokeRemoteMCPTokens").addEventListener("click", () => {
+    void saveRemoteMCP({revoke: true})
+  })
+
   return {
     refresh() {
       if (host.context().view !== "settings") return
       if (!browserAccessState && !browserAccessLoading) void loadBrowserAccess()
+      if (!remoteMCPState && !remoteMCPLoading) void loadRemoteMCP()
       if (!mcpSettingsChecked) void loadMCPSettings()
     },
   }

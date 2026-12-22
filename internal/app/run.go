@@ -181,6 +181,11 @@ func Run() {
 	if err := a.browser.restore(); err != nil {
 		log.Printf("Browser access: %v", err)
 	}
+	if a.remoteMCP != nil {
+		if err := a.remoteMCP.restore(); err != nil {
+			log.Printf("Remote MCP: %v", err)
+		}
+	}
 	log.Printf("Nitra: %s | SQLite: %s | worktrees: %s", address, *data, a.Execution.Root)
 	go func() {
 		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {

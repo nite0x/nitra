@@ -9,7 +9,7 @@ import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives
 import {attachmentData} from "@/entities/conversations/attachment-data"
 import {Input} from "@/shared/ui/primitives/input"
 import {Textarea} from "@/shared/ui/primitives/textarea"
-import {ModalHeader, ModalFooter} from "@/shared/ui/layout/dialog"
+import {ModalHeader} from "@/shared/ui/layout/dialog"
 import {PendingButton} from "@/shared/ui/actions/button"
 import {assistantRequestID, delegationTool, requestJSON} from "../runtime/api"
 import type {AssistantPageContext, DispatchState, TimelineItem, ActionProposal} from "../model/types"
@@ -281,7 +281,7 @@ export function DelegationCard({
   )
 }
 
-export function DelegateDialog({
+export function DelegationComposer({
   csrfToken,
   source: initial,
   reference: initialReference,
@@ -507,243 +507,252 @@ export function DelegateDialog({
       setPending(false)
     }
   }
+  const title = source ? t("继续对话") : t("交给 Agent")
+  const ready = !!source || (!chooseSource && !!target && agents.some((a) => a.provider === agent && valid(a)))
   return (
-    <Overlay title={source ? t("继续对话") : t("交给 Agent")} close={close}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submit()
-        }}
-      >
-        <fieldset disabled={pending}>
-          {chooseSource ? (
-            <label htmlFor={id + "-source"}>
-              {t("继续对话")}
-              <NativeSelect
-                id={id + "-source"}
-                required
-                value={source?.delegation_id || ""}
-                onChange={(e) => {
-                  setSource(candidates.find((d) => d.delegation_id === e.target.value))
-                  setAttachments([])
-                  setUploadFailed(false)
-                }}
-              >
-                <Option value="">{t("已关联对话")}</Option>
-                {candidates.map((d) => (
-                  <Option key={d.delegation_id} value={d.delegation_id}>
-                    {[d.title, d.provider, d.project_name, d.environment_id, d.branch, d.session_id]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Option>
-                ))}
-              </NativeSelect>
-            </label>
-          ) : source ? (
-            <strong>
-              {[source.title, source.provider, source.project_name, source.environment_id, source.branch]
-                .filter(Boolean)
-                .join(" · ")}
-            </strong>
-          ) : (
-            <label htmlFor={id + "-project"}>
-              {t("项目与工作目录")}
-              <NativeSelect
-                id={id + "-project"}
-                required
-                value={selection}
-                onChange={(e) => {
-                  setAttachments([])
-                  setUploadFailed(false)
-                  selectOther("")
-                  if (targets[Number.parseInt(e.target.value, 10)]?.environment_id !== environment_id) {
-                    setParallel("")
-                    setReviewer("")
-                    setAgents([])
-                    if (!proposal) setAgent("")
-                  }
-                  select(e.target.value)
-                  setError("")
-                }}
-              >
-                <Option value="">{t("请选择项目")}</Option>
-                {targets.map((option, i) => (
-                  <Option value={i} key={JSON.stringify(option)}>
-                    {option.label}
-                  </Option>
-                ))}
-              </NativeSelect>
-            </label>
-          )}
-          <label htmlFor={id + "-mode"}>
-            {t("权限")}
-            <NativeSelect
-              id={id + "-mode"}
-              value={mode}
-              onChange={(e) => {
-                setParallel("")
-                setReviewer("")
-                setRepair(false)
-                setVerify(false)
-                setMode(e.target.value === "edit" ? "edit" : "investigate")
-                setAgent("")
-              }}
-            >
-              <Option value="investigate">{t("只读排查")}</Option>
-              <Option value="edit">{t("允许修改")}</Option>
-            </NativeSelect>
-          </label>
-          {!source && !chooseSource && (
-            <label htmlFor={id + "-agent"}>
-              Agent
-              <NativeSelect
-                id={id + "-agent"}
-                required
-                value={agent}
-                onChange={(e) => setAgent(e.target.value)}
-              >
-                <Option value="">{t("选择 Agent")}</Option>
-                {agents.map((a) => (
-                  <Option key={a.provider} value={a.provider} disabled={!valid(a)}>
-                    {a.provider}
-                    {!valid(a) && " · " + (a.reason || t("不支持只读排查"))}
-                  </Option>
-                ))}
-              </NativeSelect>
-            </label>
-          )}
-          <label htmlFor={id + "-instruction"}>
-            {t("执行指令")}
-            <Textarea
-              id={id + "-instruction"}
-              rows={4}
-              required
-              value={instruction}
-              onChange={(e) => setInstruction(e.target.value)}
-            />
-          </label>
-          {source && !proposal && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => {
-                setReference(source)
-                setIsolate(false)
-                setSource(undefined)
-                setUploadFailed(false)
-                setAttachments([])
-                setError("")
-              }}
-            >
-              {t("引用到新对话")}
-            </Button>
-          )}
-          {reference && (
-            <small>
-              {t("引用到新对话")} · {reference.title || reference.session_id}
-            </small>
-          )}
-          <details>
-            <summary>{t("验收、隔离与协作")}</summary>
-            <label htmlFor={id + "-accept"}>
-              {t("验收条件")}
-              <Input id={id + "-accept"} value={acceptance} onChange={(e) => setAcceptance(e.target.value)} />
-            </label>
-            <div className="bot-options">
-              {!source && (
-                <label>
-                  <input type="checkbox" checked={isolate} onChange={(e) => setIsolate(e.target.checked)} />
-                  {t("新建独立工作树")}
-                </label>
-              )}
-              {!proposal && !uploadFailed && !attachments.length && mode === "edit" && (
-                <label>
-                  <input type="checkbox" checked={verify} onChange={(e) => setVerify(e.target.checked)} />
-                  {t("修改后运行测试")}
-                </label>
-              )}
-              {!proposal && !uploadFailed && !attachments.length && (!source || mode === "edit") && (
-                <label htmlFor={id + "-peer"}>
-                  {mode === "edit" ? t("独立审查") : t("并行排查")}
-                  <NativeSelect
-                    id={id + "-peer"}
-                    value={mode === "edit" ? reviewer : parallel}
-                    onChange={(e) =>
-                      mode === "edit" ? setReviewer(e.target.value) : setParallel(e.target.value)
+    <form
+      className="bot-delegate-card shadcn-scope"
+      aria-label={title}
+      onSubmit={(e) => {
+        e.preventDefault()
+        void submit()
+      }}
+    >
+      <strong>{title}</strong>
+      <fieldset disabled={pending}>
+        <details open={!ready} className="bot-delegate-target">
+          <summary>
+            {[executionAgent, source?.title || source?.project_name || target?.label,
+              mode === "edit" ? t("允许修改") : t("只读排查")]
+              .filter(Boolean)
+              .join(" · ")}
+          </summary>
+          <div className="bot-delegate-fields">
+            {chooseSource ? (
+              <label htmlFor={id + "-source"}>
+                {t("继续对话")}
+                <NativeSelect
+                  id={id + "-source"}
+                  required
+                  value={source?.delegation_id || ""}
+                  onChange={(e) => {
+                    setSource(candidates.find((d) => d.delegation_id === e.target.value))
+                    setAttachments([])
+                    setUploadFailed(false)
+                  }}
+                >
+                  <Option value="">{t("已关联对话")}</Option>
+                  {candidates.map((d) => (
+                    <Option key={d.delegation_id} value={d.delegation_id}>
+                      {[d.title, d.provider, d.project_name, d.environment_id, d.branch, d.session_id]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Option>
+                  ))}
+                </NativeSelect>
+              </label>
+            ) : source ? (
+              <strong>
+                {[source.title, source.provider, source.project_name, source.environment_id, source.branch]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </strong>
+            ) : (
+              <label htmlFor={id + "-project"}>
+                {t("项目与工作目录")}
+                <NativeSelect
+                  id={id + "-project"}
+                  required
+                  value={selection}
+                  onChange={(e) => {
+                    setAttachments([])
+                    setUploadFailed(false)
+                    selectOther("")
+                    if (targets[Number.parseInt(e.target.value, 10)]?.environment_id !== environment_id) {
+                      setParallel("")
+                      setReviewer("")
+                      setAgents([])
+                      if (!proposal) setAgent("")
                     }
-                  >
-                    <Option value="">{t("未设置")}</Option>
-                    {agents.map((a) => (
-                      <Option key={a.provider} value={a.provider} disabled={!a.available || !a.read_only}>
-                        {a.provider}
-                      </Option>
-                    ))}
-                  </NativeSelect>
-                </label>
-              )}
-              {parallel && (
-                <label htmlFor={id + "-other"}>
-                  {t("并行排查目录")}
-                  <NativeSelect
-                    id={id + "-other"}
-                    required
-                    value={other}
-                    onChange={(e) => selectOther(e.target.value)}
-                  >
-                    <Option value="">{t("请选择项目")}</Option>
-                    {targets.map(
-                      (p, i) =>
-                        p.environment_id === environment_id && (
-                          <Option key={JSON.stringify(p)} value={i}>
-                            {p.label}
-                          </Option>
-                        ),
-                    )}
-                  </NativeSelect>
-                </label>
-              )}
-              {mode === "edit" && plan && (
-                <label>
-                  <input type="checkbox" checked={autoRepair} onChange={(e) => setRepair(e.target.checked)} />
-                  {t("允许自动返修一轮")}
-                </label>
-              )}
-            </div>
-            {!plan &&
-              (local ? (
-                <label htmlFor={id + "-files"}>
-                  {t("附件（文本共 16 KiB，图片每张 4 MiB）")}
-                  <Input
-                    id={id + "-files"}
-                    type="file"
-                    multiple
-                    key={source?.delegation_id || selection}
-                    onChange={(e) => void upload(Array.from(e.currentTarget.files || []))}
-                  />
-                </label>
-              ) : (
-                <small>{t("附件仅支持本地执行环境")}</small>
-              ))}
-          </details>
-        </fieldset>
-        {error && <div role="alert">{error}</div>}
-        <ModalFooter closeButton={{onClick: close}}>
-          <PendingButton
-            type="submit"
-            pending={pending}
-            pendingLabel={t("启动中")}
-            disabled={
-              uploadFailed ||
-              !instruction.trim() ||
-              (!!parallel && !peer) ||
-              (!source && (chooseSource || !target || !agents.some((a) => a.provider === agent && valid(a))))
-            }
+                    select(e.target.value)
+                    setError("")
+                  }}
+                >
+                  <Option value="">{t("请选择项目")}</Option>
+                  {targets.map((option, i) => (
+                    <Option value={i} key={JSON.stringify(option)}>
+                      {option.label}
+                    </Option>
+                  ))}
+                </NativeSelect>
+              </label>
+            )}
+            <label htmlFor={id + "-mode"}>
+              {t("目录访问")}
+              <NativeSelect
+                id={id + "-mode"}
+                value={mode}
+                onChange={(e) => {
+                  setParallel("")
+                  setReviewer("")
+                  setRepair(false)
+                  setVerify(false)
+                  setMode(e.target.value === "edit" ? "edit" : "investigate")
+                  setAgent("")
+                }}
+              >
+                <Option value="investigate">{t("只读排查")}</Option>
+                <Option value="edit">{t("允许修改")}</Option>
+              </NativeSelect>
+            </label>
+            {!source && !chooseSource && (
+              <label htmlFor={id + "-agent"}>
+                Agent
+                <NativeSelect
+                  id={id + "-agent"}
+                  required
+                  value={agent}
+                  onChange={(e) => setAgent(e.target.value)}
+                >
+                  <Option value="">{t("选择 Agent")}</Option>
+                  {agents.map((a) => (
+                    <Option key={a.provider} value={a.provider} disabled={!valid(a)}>
+                      {a.provider}
+                      {!valid(a) && " · " + (a.reason || t("不支持只读排查"))}
+                    </Option>
+                  ))}
+                </NativeSelect>
+              </label>
+            )}
+          </div>
+        </details>
+        <label htmlFor={id + "-instruction"}>
+          {t("执行指令")}
+          <Textarea
+            id={id + "-instruction"}
+            rows={3}
+            required
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+          />
+        </label>
+        {source && !proposal && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => {
+              setReference(source)
+              setIsolate(false)
+              setSource(undefined)
+              setUploadFailed(false)
+              setAttachments([])
+              setError("")
+            }}
           >
-            {mode === "edit" ? t("允许修改并执行") : t("开始排查")}
-          </PendingButton>
-        </ModalFooter>
-      </form>
-    </Overlay>
+            {t("引用到新对话")}
+          </Button>
+        )}
+        {reference && (
+          <small>
+            {t("引用到新对话")} · {reference.title || reference.session_id}
+          </small>
+        )}
+        <details>
+          <summary>{t("验收、隔离与协作")}</summary>
+          <label htmlFor={id + "-accept"}>
+            {t("验收条件")}
+            <Input id={id + "-accept"} value={acceptance} onChange={(e) => setAcceptance(e.target.value)} />
+          </label>
+          <div className="bot-options">
+            {!source && (
+              <label>
+                <input type="checkbox" checked={isolate} onChange={(e) => setIsolate(e.target.checked)} />
+                {t("新建独立工作树")}
+              </label>
+            )}
+            {!proposal && !uploadFailed && !attachments.length && mode === "edit" && (
+              <label>
+                <input type="checkbox" checked={verify} onChange={(e) => setVerify(e.target.checked)} />
+                {t("修改后运行测试")}
+              </label>
+            )}
+            {!proposal && !uploadFailed && !attachments.length && (!source || mode === "edit") && (
+              <label htmlFor={id + "-peer"}>
+                {mode === "edit" ? t("独立审查") : t("并行排查")}
+                <NativeSelect
+                  id={id + "-peer"}
+                  value={mode === "edit" ? reviewer : parallel}
+                  onChange={(e) =>
+                    mode === "edit" ? setReviewer(e.target.value) : setParallel(e.target.value)
+                  }
+                >
+                  <Option value="">{t("未设置")}</Option>
+                  {agents.map((a) => (
+                    <Option key={a.provider} value={a.provider} disabled={!a.available || !a.read_only}>
+                      {a.provider}
+                    </Option>
+                  ))}
+                </NativeSelect>
+              </label>
+            )}
+            {parallel && (
+              <label htmlFor={id + "-other"}>
+                {t("并行排查目录")}
+                <NativeSelect
+                  id={id + "-other"}
+                  required
+                  value={other}
+                  onChange={(e) => selectOther(e.target.value)}
+                >
+                  <Option value="">{t("请选择项目")}</Option>
+                  {targets.map(
+                    (p, i) =>
+                      p.environment_id === environment_id && (
+                        <Option key={JSON.stringify(p)} value={i}>
+                          {p.label}
+                        </Option>
+                      ),
+                  )}
+                </NativeSelect>
+              </label>
+            )}
+            {mode === "edit" && plan && (
+              <label>
+                <input type="checkbox" checked={autoRepair} onChange={(e) => setRepair(e.target.checked)} />
+                {t("允许自动返修一轮")}
+              </label>
+            )}
+          </div>
+          {!plan &&
+            (local ? (
+              <label htmlFor={id + "-files"}>
+                {t("附件（文本共 16 KiB，图片每张 4 MiB）")}
+                <Input
+                  id={id + "-files"}
+                  type="file"
+                  multiple
+                  key={source?.delegation_id || selection}
+                  onChange={(e) => void upload(Array.from(e.currentTarget.files || []))}
+                />
+              </label>
+            ) : (
+              <small>{t("附件仅支持本地执行环境")}</small>
+            ))}
+        </details>
+      </fieldset>
+      {error && <div role="alert">{error}</div>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={close}>{t("取消")}</Button>
+        <PendingButton
+          type="submit"
+          pending={pending}
+          pendingLabel={t("启动中")}
+          disabled={uploadFailed || !instruction.trim() || (!!parallel && !peer) || !ready}
+        >
+          {mode === "edit" ? t("允许修改并执行") : t("开始排查")}
+        </PendingButton>
+      </div>
+    </form>
   )
 }

@@ -42,6 +42,7 @@ type App struct {
 	mcpInstallMu        sync.Mutex
 	terminalWorktreeMu  sync.RWMutex
 	browser             *browserAccess
+	remoteMCP           *remoteMCPAccess
 	voice               *codex.VoiceService
 }
 
@@ -78,6 +79,7 @@ func openAppForExecution(dataDir, root string, remote *execution.Client) (*App, 
 			return codex.InspectPrompts(client, &sessions.PromptInspector, "voice", ""), nil
 		})
 		a.browser = newBrowserAccess(a)
+		a.remoteMCP = newRemoteMCPAccess(a)
 		projects.CheckWorktreeIdle = a.checkTerminalWorktree
 		projects.ReserveWorktree = a.reserveWorktree
 		a.setupAssistant()
@@ -116,6 +118,9 @@ func (a *App) Close() error {
 		}
 		if a.browser != nil {
 			a.browser.close()
+		}
+		if a.remoteMCP != nil {
+			a.remoteMCP.close()
 		}
 		if a.Terminals != nil {
 			a.Terminals.Close()

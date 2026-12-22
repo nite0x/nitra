@@ -16,12 +16,8 @@ import {
 } from "../state/selectors"
 import type { RecentConversationItem } from "./empty-pane"
 import { LayoutNodeView } from "./layout-node"
+import { PaneStack, type NarrowPaneOption } from "./pane-stack"
 import { PaneContainer } from "./pane-container"
-
-export interface NarrowPaneOption {
-  paneId: string
-  label: string
-}
 
 export interface LayoutRootProps {
   layout: PaneLayout
@@ -71,7 +67,6 @@ export function LayoutRoot(props: LayoutRootProps) {
   const view = computeLayoutView(props.layout, props.interaction, props.viewport, constraints)
   const dropTarget = props.interaction.dropTarget
   const dragCleanupRef = useRef<(() => void) | null>(null)
-  const narrowSelectRef = useRef<HTMLSelectElement | null>(null)
   const dragCallbacksRef = useRef({
     onDragStart: props.onDragStart,
     onDragMove: props.onDragMove,
@@ -84,9 +79,6 @@ export function LayoutRoot(props: LayoutRootProps) {
     onDragEnd: props.onDragEnd,
     onDragCancel: props.onDragCancel,
   }
-  const selectNarrowRef = useRef(props.onSelectNarrowPane)
-  selectNarrowRef.current = props.onSelectNarrowPane
-
   useEffect(() => {
     return () => {
       dragCleanupRef.current?.()
@@ -95,17 +87,6 @@ export function LayoutRoot(props: LayoutRootProps) {
   }, [])
 
   const showNarrowSwitcher = view.isCompactFocusMode && view.isSplit && !!props.narrowPaneOptions
-  useEffect(() => {
-    if (!showNarrowSwitcher) return
-    const select = narrowSelectRef.current
-    if (!select) return
-    const handleNativeChange = () => {
-      selectNarrowRef.current?.(select.value)
-    }
-    select.addEventListener("change", handleNativeChange)
-    return () => select.removeEventListener("change", handleNativeChange)
-  }, [showNarrowSwitcher])
-
   const handleStartHeaderDrag = useCallback(
     (paneId: string, downEvent: React.PointerEvent<HTMLElement>) => {
       const cbs = dragCallbacksRef.current
@@ -208,19 +189,12 @@ export function LayoutRoot(props: LayoutRootProps) {
       }
     >
       {showNarrowSwitcher && props.narrowPaneOptions && (
-        <select
-          ref={narrowSelectRef}
-          id="workspaceNarrowPanes"
-          aria-label={uiText("查看并列组合中的页面")}
-          value={view.activePaneId}
-          onChange={() => {}}
-        >
-          {props.narrowPaneOptions.map(option => (
-            <option key={option.paneId} value={option.paneId}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        <PaneStack
+          key={singlePaneOnly?.id}
+          options={props.narrowPaneOptions}
+          active={singlePaneOnly?.id ?? view.activePaneId}
+          onSelect={props.onSelectNarrowPane}
+        />
       )}
       <div className="pane-layout-stage">
         {singlePaneOnly ? (

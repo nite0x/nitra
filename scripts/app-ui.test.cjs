@@ -75,6 +75,7 @@ async function harness(t, readOnly = true, {origin = 'http://localhost:4317', pi
     else if (url === '/api/agent-prompts') result = {catalog:[],calls:[]};
     else if (/^\/api\/sessions\/[^/]+\/tasks$/.test(url)) result = {tasks:[]};
     else if (url === '/api/settings/browser-access') result = {enabled:false,port:4318,code:'',running:false,error:'',can_manage:true,addresses:[]};
+    else if (url === '/api/settings/remote-mcp') result = {enabled:false,port:4319,public_url:'',mcp_url:'',local_target:'http://127.0.0.1:4319',allow_manage:true,allow_edit:false,code:'',running:false,error:'',can_manage:true,active_tokens:0};
     else if (url === '/api/settings/codex') result = {platform:'linux',user:'tester',codex_home:'/home/tester/.codex',cli_path:'/usr/bin/codex',candidates:['/usr/bin/codex'],version:'codex-cli test',checked_at:'2026-11-04T12:00:00Z',status:'ok',checks:[{id:'cli',name:'CLI 安装与版本',status:'ok',message:'codex-cli test'}]};
     else if (url.startsWith('/api/settings/conversation-defaults?provider=agy')) {
       if (options.method === 'PUT') data.agy_conversation_defaults = body;
@@ -475,6 +476,47 @@ test('failed browser access saves preserve editable settings and the active pair
   assert.equal(h.$('#browserAccessCode').value, 'current-code');
   assert.equal(h.$('#browserAccessFields').disabled, false);
   assert.match(h.$('#browserAccessStatus').textContent, /Port already in use/);
+});
+
+test('remote MCP settings save on the host, rotate pairing code and hide credentials in LAN browser', async t => {
+  let saved = {enabled:false,port:4319,public_url:'',mcp_url:'',local_target:'http://127.0.0.1:4319',allow_manage:true,allow_edit:false,code:'',running:false,error:'',can_manage:true,active_tokens:0};
+  const h = await harness(t, true, {intercept:(url, options, body) => {
+    if (url !== '/api/settings/remote-mcp') return;
+    if (options.method === 'PUT') {
+      saved = {
+        ...saved,
+        enabled: body.enabled,
+        port: body.port,
+        public_url: body.public_url,
+        mcp_url: body.public_url ? body.public_url + '/mcp' : '',
+        local_target: 'http://127.0.0.1:' + body.port,
+        allow_manage: body.allow_manage,
+        allow_edit: body.allow_edit,
+        running: body.enabled,
+        code: body.regenerate_code ? 'remote-code-2' : 'remote-code-1',
+        active_tokens: body.revoke_tokens ? 0 : 1,
+      };
+    }
+    return {ok:true,json:async()=>saved};
+  }});
+  await h.navigate('/settings');
+  assert.equal(h.$('#remoteMCPFields').disabled, false);
+  h.click('#remoteMCPEnabled');
+  h.input('#remoteMCPPublicUrl', 'https://nitra-mcp.example.com');
+  h.input('#remoteMCPPort', '4321');
+  await h.submit('#remoteMCPForm');
+  const save = h.requests.findLast(r => r.url === '/api/settings/remote-mcp' && r.options.method === 'PUT');
+  assert.deepEqual(save.body, {enabled:true,port:4321,public_url:'https://nitra-mcp.example.com',allow_manage:true,allow_edit:false,regenerate_code:false,revoke_tokens:false});
+  assert.equal(h.$('#remoteMCPAddresses code').textContent, 'https://nitra-mcp.example.com/mcp');
+  assert.equal(h.$('#remoteMCPCode').value, 'remote-code-1');
+  assert.equal(h.$('#remoteMCPConnection').hidden, false);
+  h.click('#resetRemoteMCPCode');
+  await settle();
+  assert.equal(h.$('#remoteMCPCode').value, 'remote-code-2');
+  h.click('#revokeRemoteMCPTokens');
+  await settle();
+  const revoke = h.requests.findLast(r => r.url === '/api/settings/remote-mcp' && r.options.method === 'PUT');
+  assert.equal(revoke.body.revoke_tokens, true);
 });
 
 test('settings preserve unsaved edits during polling and keep the terminal request format', async t => {

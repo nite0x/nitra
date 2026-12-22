@@ -55,6 +55,20 @@ export interface BrowserAccess {
   error?: string
   addresses: string[]
 }
+export interface RemoteMCPAccess {
+  can_manage: boolean
+  enabled: boolean
+  port: number
+  public_url: string
+  mcp_url: string
+  local_target: string
+  allow_manage: boolean
+  allow_edit: boolean
+  code: string
+  running?: boolean
+  error?: string
+  active_tokens?: number
+}
 export interface DiagnosticCheck {
   id: string
   name: string

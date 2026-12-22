@@ -14,7 +14,7 @@ Nitra organizes parallel conversation panes with a recursive binary layout tree 
   - `LayoutState` owns the active recursive tree, split ratios, pane bindings, `activePaneId`, and the implicit multi-pane `groups` registry.
   - `InteractionState` owns transient UI state (`maximizedPaneId`, internal/external drag state, drop preview target, active splitter resize) and is never persisted.
   - Each retained conversation root owns a `ChatController`. Moving or resizing panes preserves the mounted React tree. The host keeps running conversations and up to eight idle background readers.
-- **Recursive rendering (`components/`)**: `LayoutRoot` -> `LayoutNodeView` -> `SplitContainer` / `PaneContainer` -> `EmptyPane` + `PaneHeader` render dividers, empty panes, drop previews, and narrow-viewport focus selectors.
+- **Recursive rendering (`components/`)**: `LayoutRoot` -> `LayoutNodeView` -> `SplitContainer` / `PaneContainer` -> `EmptyPane` + `PaneHeader` render dividers, empty panes, drop previews, and the compact pane stack.
 
 ## Independent Right Multi-Tab Panel
 
@@ -33,7 +33,7 @@ File previews, directory browsing and Git diff views live in the shared right-ha
 - Default product constraints live in `DEFAULT_LAYOUT_CONSTRAINTS` (`maxPanes: 6`, `minPaneWidth: 360`, `minPaneHeight: 280`), independent of the tree model.
 - Split actions and edge drop zones that would violate minimum dimensions or the maximum pane count are disabled per direction.
 - Resizing a divider enforces the recursive minimum width/height of all descendant panes. Double-clicking a divider resets its ratio to `0.5`.
-- When any leaf would be smaller than the minimum dimensions at its saved ratio, Nitra enters compact focus mode with `#workspaceNarrowPanes` without discarding the underlying split tree or ratios. Widening the window restores the layout automatically.
+- When any leaf would be smaller than the minimum dimensions at its saved ratio, Nitra stacks the panes and keeps the focused reader visible. Open the exposed card above the reader to scroll through previews, choose a pane, or press Escape to return. Resizing the docked Resource Workspace previews this transition during the drag. Restoring enough space restores the original split tree and ratios.
 
 ## Creation, Drag-and-Drop and Split Controls
 

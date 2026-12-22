@@ -69,6 +69,8 @@ func (a *App) handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings/chat-input", a.chatInputHandler)
 	mux.HandleFunc("GET /api/settings/browser-access", a.browserAccessHandler)
 	mux.HandleFunc("PUT /api/settings/browser-access", a.browserAccessHandler)
+	mux.HandleFunc("GET "+remoteMCPSettingsPath, a.remoteMCPSettingsHandler)
+	mux.HandleFunc("PUT "+remoteMCPSettingsPath, a.remoteMCPSettingsHandler)
 	mux.HandleFunc("GET "+mcpSettingsPath, a.mcpSettingsHandler)
 	mux.HandleFunc("POST "+mcpSettingsPath, a.mcpSettingsHandler)
 	mux.HandleFunc("POST "+memoryCallPath, a.memoryCallHandler)

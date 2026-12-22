@@ -30,6 +30,7 @@ interface Controls {
   "#conversationDefaultsRetry": HTMLButtonElement
   "#copyBrowserAccessCode": HTMLButtonElement
   "#copyCodexDiagnostics": HTMLButtonElement
+  "#copyRemoteMCPCode": HTMLButtonElement
   "#defaultAgentForm": HTMLFormElement
   "#defaultAgentRetry": HTMLButtonElement
   "#defaultAgentSelect": HTMLSelectElement
@@ -42,8 +43,19 @@ interface Controls {
   "#languageSelect": HTMLSelectElement
   "#mcpSettingsReload": HTMLButtonElement
   "#reconnectEnvironment": HTMLButtonElement
+  "#remoteMCPAllowEdit": HTMLInputElement
+  "#remoteMCPAllowManage": HTMLInputElement
+  "#remoteMCPCode": HTMLInputElement
+  "#remoteMCPEnabled": HTMLInputElement
+  "#remoteMCPFields": HTMLFieldSetElement
+  "#remoteMCPForm": HTMLFormElement
+  "#remoteMCPPort": HTMLInputElement
+  "#remoteMCPPublicUrl": HTMLInputElement
   "#resetBrowserAccessCode": HTMLButtonElement
+  "#resetRemoteMCPCode": HTMLButtonElement
+  "#revokeRemoteMCPTokens": HTMLButtonElement
   "#saveBrowserAccess": HTMLButtonElement
+  "#saveRemoteMCP": HTMLButtonElement
   "#saveLanguage": HTMLButtonElement
   "#saveTerminal": HTMLButtonElement
   "#sendShortcutGroup": HTMLFieldSetElement

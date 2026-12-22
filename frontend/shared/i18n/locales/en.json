@@ -55,6 +55,7 @@
   "明确要求 Bot 记住偏好，或开启自动保存项目事实。可随时纠正、排除或删除。": "Ask Bot to remember preferences or enable automatic project facts. You can edit, exclude or delete them anytime.",
   "还没有记忆。可以直接告诉 Bot 要记住的偏好。": "No memories yet. Tell Bot which preferences to remember.",
   "排除": "Exclude",
+  "目录访问": "Directory access",
   "交给 Agent": "Delegate to agent",
   "选择 Agent": "Select an agent",
   "继续修复": "Continue with a fix",
@@ -3126,5 +3127,16 @@
   "移除Logo": "Remove logo",
   "点击或拖拽上传": "Click or drop an image",
   "图片无效或超过2MB": "Invalid image or over 2 MB",
-  "没有匹配的图标": "No matching icons"
+  "没有匹配的图标": "No matching icons",
+  "远程 MCP": "Remote MCP",
+  "在回环端口提供 Streamable HTTP 与 OAuth 2.1，配合 Cloudflare Tunnel 供 ChatGPT 管理 Nitra。": "Serves Streamable HTTP and OAuth 2.1 on loopback for remote ChatGPT management via Cloudflare Tunnel.",
+  "启用远程 MCP": "Enable Remote MCP",
+  "公网 HTTPS 地址": "Public HTTPS URL",
+  "允许远程委派与控制": "Allow remote delegation and control",
+  "允许远程编辑委派": "Allow remote edit delegations",
+  "撤销令牌": "Revoke tokens",
+  "保存远程 MCP 设置": "Save Remote MCP settings",
+  "请在主机上的 Nitra 中配置远程 MCP": "Configure Remote MCP in Nitra on the host",
+  "远程 MCP 已开启（令牌：{0}）": "Remote MCP enabled (tokens: {0})",
+  "远程 MCP 已关闭": "Remote MCP disabled"
 }

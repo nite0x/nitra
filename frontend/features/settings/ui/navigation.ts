@@ -15,7 +15,7 @@ export function setupSettingsNavigation() {
     instructions: ["提示词 增强"],
     keys: ["API Key 密钥 Pi OpenCode 提供商"],
     environment: ["Worktree 根目录", "终端"],
-    access: ["MCP CLI", "浏览器 端口 局域网"],
+    access: ["MCP CLI", "远程 MCP ChatGPT Cloudflare Tunnel OAuth", "浏览器 端口 局域网"],
     "issue-sources": ["GitHub Linear 插件"],
     diagnostics: ["ACP RPC 登录 CLI"],
   }
@@ -25,7 +25,7 @@ export function setupSettingsNavigation() {
     diagnostics: ["agyDiagnosticsTitle"],
     conversation: ["chatInputHeading", "sessionTitleHeading"],
     environment: ["environmentSettingsTitle", "terminalTitle"],
-    access: ["mcpSettingsTitle", "browserAccessTitle"],
+    access: ["mcpSettingsTitle", "remoteMCPTitle", "browserAccessTitle"],
   }
   function filter() {
     const term = search?.value.trim().toLowerCase() || ""

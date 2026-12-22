@@ -250,8 +250,14 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       direction: -1,
       bounds: rightPanelBounds,
       resize: width => {
+        const previousMode = sidebarMode();
         pendingRightWidth = Math.round(width);
         document.body.style.setProperty('--workspace-right-panel-width', pendingRightWidth + 'px');
+        // Only cross layout boundaries during the gesture. The store is committed on release.
+        if (previousMode !== sidebarMode() ||
+            (conversationsPresented && currentView().isCompactFocusMode !== !!paneChrome.querySelector('#workspaceNarrowPanes'))) {
+          renderLayout();
+        } else if (sidebarExpanded()) paintConversationListWidth();
       },
       commit: () => {
         const width = pendingRightWidth;
@@ -330,7 +336,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const required = minimumReaderWidth();
     // An existing drawer overlays the readers and does not consume split width.
     const reserve = rightPanelVisible() && st.docked && st.displayMode !== 'focus' &&
-      innerWidth - st.width >= constraints.minPaneWidth ? st.width : 0;
+      innerWidth - (pendingRightWidth ?? st.width) >= constraints.minPaneWidth ? (pendingRightWidth ?? st.width) : 0;
     return Math.min(sidebar.expandedMaxWidth, innerWidth - required - reserve);
   }
   function sidebarMode() {
@@ -427,16 +433,16 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const st = rightPanelStore.getState();
     if (!st.docked || st.displayMode === 'focus') return true;
     const leftReserve = navigationWidth();
-    return innerWidth - leftReserve - st.width < 360;
+    return innerWidth - leftReserve - (pendingRightWidth ?? st.width) < 360;
   }
   function layoutViewport() {
     const box = pages.getBoundingClientRect?.();
     const st = rightPanelStore.getState();
-    const rightReserve = rightPanelVisible() && !rightPanelOverlay() ? st.width : 0;
+    const rightReserve = rightPanelVisible() && !rightPanelOverlay() ? (pendingRightWidth ?? st.width) : 0;
     const fallbackWidth = Math.max(0, innerWidth - navigationWidth() - rightReserve);
     const fallbackHeight = Math.max(0, (typeof innerHeight === 'number' && innerHeight > 0 ? innerHeight : 900));
     return {
-      width: !sidebarMotion.size && box && box.width > 0 ? box.width : fallbackWidth,
+      width: pendingRightWidth === undefined && !sidebarMotion.size && box && box.width > 0 ? box.width : fallbackWidth,
       height: box && box.height > 0 ? box.height : fallbackHeight,
     };
   }
@@ -937,11 +943,25 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         return {paneId: pane.id, label: uiText("打开内容")};
       }
       const page = panePages.get(pane.id);
-      if (!page) return {paneId: pane.id, label: uiText("对话")};
+      if (!page) return {paneId: pane.id, label: conversationMeta.get(pane.content.conversationId)?.title || uiText("对话")};
       const title = page.snapshot.conversation?.creating && !page.snapshot.draftTitle && !page.snapshot.conversation.creatingNitraAssistant
         ? uiText("新对话 {0}", index + 1)
         : page.snapshot.title;
-      return {paneId: pane.id, label: [title, page.snapshot.context].filter(Boolean).join(' · ')};
+      const state = page.element.querySelector('.chat-status')?.dataset.state || page.snapshot.status;
+      const status = state === 'interrupted' ? uiText("已停止") : state === 'waiting' ? uiText("待确认") : BUSY_STATUSES.has(state) ? uiText("运行中")
+        : state === 'failed' ? uiText("失败") : state === 'completed' ? uiText("已完成") : undefined;
+      return {
+        paneId: pane.id, label: [title, page.snapshot.context].filter(Boolean).join(' · '), status,
+        agent: page.element.querySelector('.chat-agent-label')?.textContent?.trim(),
+        preview: () => {
+          const replies = page.element.querySelectorAll('[data-role="assistant"] .aui-md');
+          const prompts = page.element.querySelectorAll('.aui-user-message-content');
+          return {
+            prompt: prompts[prompts.length - 1]?.textContent?.trim().slice(0, 180),
+            reply: replies[replies.length - 1]?.textContent?.trim().slice(0, 480),
+          };
+        },
+      };
     });
   }
 
@@ -1141,7 +1161,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       constraints,
       recentConversations: recentConversationsForEmptyPane(),
       canCreateConversation: navigator ? !!navigator.canCreateConversation : true,
-      narrowPaneOptions: narrowPaneOptions(),
+      narrowPaneOptions: currentView().isCompactFocusMode ? narrowPaneOptions() : undefined,
       ...paneLayoutHandlers,
     });
   }
@@ -1774,7 +1794,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         update();
       },
       onRefresh: () => navigation?.handle?.refresh(false),
-      onActivity: status => {page.snapshot = {...page.snapshot, status};},
+      onActivity: status => {
+        if (page.snapshot.status === status) return;
+        page.snapshot = {...page.snapshot, status};
+        if (paneChrome.querySelector('#workspaceNarrowPanes')) queueMicrotask(renderPaneChrome);
+      },
       read: window.WorkHubApp.read,
       paneId: page.id,
       snapshot: page.snapshot,

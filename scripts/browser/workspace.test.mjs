@@ -596,6 +596,27 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   await page.setViewportSize({width:900,height:1000});
   await expect(page.locator('#workspaceNarrowPanes')).toBeVisible();
   await expect(frames).toHaveCount(1);
+  const stack=page.locator('#workspaceNarrowPanes');
+  await stack.click();
+  const cards=page.locator('.pane-stack-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.last()).toContainText('Reviewed the selected directory.');
+  if(process.env.NITRA_TEST_ARTIFACT_DIR) {
+    await mkdir(process.env.NITRA_TEST_ARTIFACT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,`${entry}-stack.png`)});
+  }
+  await page.setViewportSize({width:900,height:190});
+  const list=page.locator('#pane-stack-list');
+  await list.hover({position:{x:50,y:55}});
+  await expect.poll(()=>list.evaluate(node=>node.scrollHeight>node.clientHeight)).toBe(true);
+  await page.mouse.wheel(0,300);
+  await expect.poll(()=>list.evaluate(node=>node.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(cards).toHaveCount(0);
+  await page.setViewportSize({width:900,height:1000});
+  await stack.click();
+  await cards.first().click();
+  assert(await initialFrame.isVisible());
   await page.setViewportSize({width:1800,height:1000});
   await expect(frames).toHaveCount(2);
   if(process.env.NITRA_TEST_ARTIFACT_DIR) {
@@ -687,7 +708,8 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} run center stay
   await dock.hover();
   await expect(preview).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.locator('#workspaceNarrowPanes').selectOption({label:'运行中心'});
+  await page.locator('#workspaceNarrowPanes').click();
+  await page.locator('.pane-stack-card').filter({hasText:'运行中心'}).click();
   await expect(pane.locator('.rc-center')).toBeVisible();
   await page.setViewportSize({width:1800,height:1000});
   await expect(pane.locator('.rc-center')).toBeVisible();

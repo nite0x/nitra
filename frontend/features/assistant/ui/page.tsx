@@ -39,7 +39,7 @@ import type {
   TimelineItem,
   DispatchState, ActionProposal,
 } from "../model/types"
-import {ConversationPreview, DelegateDialog, DelegationCard} from "./delegation"
+import {ConversationPreview, DelegationComposer, DelegationCard} from "./delegation"
 import {AccessDialog} from "./access"
 import {GroupCard} from "./group"
 import {MemoryDrawer} from "./memory-drawer"
@@ -412,7 +412,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
             </span>} actions={
               <div className="nitra-assistant-controls">
                 <Button variant="ghost" size="sm" title={uiText("交给 Agent")} aria-label={uiText("交给 Agent")}
-                  onClick={()=>setDelegation({draft:runtime.thread.composer.getState().text})}>
+                  disabled={!!delegation} onClick={()=>setDelegation({draft:runtime.thread.composer.getState().text})}>
                   <SendHorizontal size={14} aria-hidden="true"/><span>{uiText("交给 Agent")}</span>
                 </Button>
                 <Button
@@ -473,6 +473,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
               "aria-label": uiText("发送给 Bot 的消息"),
             }}
             thread={{
+              composer: delegation && <DelegationComposer key={delegation.proposal?.id || delegation.source?.delegation_id || delegation.reference?.delegation_id || "new"}
+                csrfToken={csrfToken} {...delegation} refresh={loadState} close={()=>setDelegation(undefined)}/>,
               autoFocus: active,
               dockComposer: loading || !!visibleItems.length,
               composerStatus:pendingTopic && <div className="topic-pending">{uiText("下一条消息将开启新话题")} <Button size="sm" variant="ghost" disabled={submitting} onClick={()=>{setPendingTopic(false);focusEditor()}}>{uiText("取消")}</Button></div>,
@@ -534,8 +536,6 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
         open={link=>{setAccessOpen(false);openDispatch(link)}}
         resume={source=>{setAccessOpen(false);setDelegation({source,draft:draft()})}}
         reference={reference=>{setAccessOpen(false);setDelegation({reference,draft:draft()})}}/>}
-      {active && delegation && <DelegateDialog csrfToken={csrfToken} {...delegation}
-        refresh={loadState} close={()=>setDelegation(undefined)}/>}
       <MemoryDrawer
         open={memoryOpen}
         csrfToken={csrfToken}

@@ -123,7 +123,7 @@ export function SettingsPage() {
       id: "settings-access",
       label: uiText("MCP 与浏览器"),
       Icon: Plug,
-      cards: ["mcpSettingsTitle", "browserAccessTitle"],
+      cards: ["mcpSettingsTitle", "remoteMCPTitle", "browserAccessTitle"],
     },
     {
       id: "settings-issue-sources",
@@ -521,6 +521,57 @@ export function SettingsPage() {
         <Feedback id="mcpSettingsError" tone="error" className="mt-3" hidden />
         <p id="mcpSettingsStatus" className="settings-help" role="status" />
       </>
+    ),
+    remoteMCPTitle: (
+      <form id="remoteMCPForm">
+        <SectionHeading className="settings-card-heading" id="remoteMCPTitle" title={uiText("远程 MCP")}>
+          {uiText(
+            "在回环端口提供 Streamable HTTP 与 OAuth 2.1，配合 Cloudflare Tunnel 供 ChatGPT 管理 Nitra。",
+          )}
+        </SectionHeading>
+        <fieldset id="remoteMCPFields" disabled>
+          <Check id="remoteMCPEnabled" label={uiText("启用远程 MCP")} />
+          <div className="settings-field-grid">
+            <Field id="remoteMCPPublicUrl" label={uiText("公网 HTTPS 地址")}>
+              <Input
+                id="remoteMCPPublicUrl"
+                type="url"
+                placeholder="https://nitra-mcp.example.com"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </Field>
+            <Field id="remoteMCPPort" label={uiText("访问端口")}>
+              <Input id="remoteMCPPort" type="number" min={1024} max={65535} defaultValue={4319} required />
+            </Field>
+          </div>
+          <Check id="remoteMCPAllowManage" defaultChecked label={uiText("允许远程委派与控制")} />
+          <Check id="remoteMCPAllowEdit" label={uiText("允许远程编辑委派")} />
+          <div id="remoteMCPConnection" hidden>
+            <Field id="remoteMCPCode" label={uiText("配对码")}>
+              <Input id="remoteMCPCode" readOnly autoComplete="off" spellCheck={false} />
+            </Field>
+            <div className="detail-actions">
+              <Button type="button" id="copyRemoteMCPCode" variant="outline" size="sm">
+                {uiText("复制配对码")}
+              </Button>
+              <Button type="button" id="resetRemoteMCPCode" variant="outline" size="sm">
+                {uiText("更换配对码")}
+              </Button>
+              <Button type="button" id="revokeRemoteMCPTokens" variant="outline" size="sm">
+                {uiText("撤销令牌")}
+              </Button>
+            </div>
+            <ul id="remoteMCPAddresses" className="browser-access-addresses" />
+          </div>
+          <div className="settings-actions">
+            <Button type="submit" variant="outline" size="sm" id="saveRemoteMCP">
+              {uiText("保存远程 MCP 设置")}
+            </Button>
+          </div>
+        </fieldset>
+        <p id="remoteMCPStatus" role="status" className="settings-help" />
+      </form>
     ),
     browserAccessTitle: (
       <>

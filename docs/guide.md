@@ -63,6 +63,15 @@ The server connects to the running backend for the current user's default data d
 
 Both tools read project metadata, including local paths, from the running profile without opening another listening port.
 
+### Remote MCP over Streamable HTTP (ChatGPT and Cloudflare Tunnel)
+
+To connect a remote MCP client such as ChatGPT, open **Settings → MCP and browser → Remote MCP** on the Nitra host, enter the public HTTPS origin mapped by your Cloudflare Tunnel (for example `https://nitra-mcp.example.com`), choose a loopback port (default `4319`), and save.
+
+- Nitra listens only on `127.0.0.1:<port>` and serves Streamable HTTP at `/mcp` alongside built-in OAuth 2.1 discovery (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`), dynamic client registration (`/oauth/register`), PKCE `S256` authorization (`/oauth/authorize`), and refreshable Bearer tokens (`/oauth/token`).
+- Point your Cloudflare Tunnel published application route for that hostname directly to `http://127.0.0.1:<port>` with an empty path, and enter `https://<your-host>/mcp` with **OAuth** authentication in ChatGPT.
+- Enter the host pairing code on the OAuth approval page to authorize the client. Rotating the pairing code, revoking tokens, or disabling Remote MCP immediately invalidates all issued tokens.
+- Read-only workspace inspection tools are always available to authenticated clients. Delegation, planning, and stop actions follow the Remote MCP management toggles together with the host's Bot project allowlist and edit policy.
+
 ## Git status and operations
 
 Conversation and project views show actual branches, modification state and upstream status. Ahead/behind counts use the latest fetched remote information; they are separate from comparisons against a default branch. Automatic checks use cached results, so refresh after external changes when needed.
@@ -128,7 +137,7 @@ Open **Bot** from the top of the primary sidebar navigation (or press **Alt+Shif
 
 Name an agent and a registered checkout in Bot, for example “Ask Codex to investigate the missing configuration key in Example on local main.” If the destination is ambiguous, choose the project, environment and worktree when prompted. The Bot engine stays selected. Engines without tool support can use the manual delegation control in the Bot header.
 
-Investigations require an enforceable read-only profile. Currently Codex supports this mode. For edits, explicitly request a change or select edit mode in the dialog. Nitra checks the checkout and provider again and retains the conversation's approval flow. Provider discovery checks installed executables. Login or model errors can still occur at startup. Use the manual delegation picker to attach local text or images to a single request. Remote attachments are rejected.
+Investigations require an enforceable read-only profile. Currently Codex supports this mode. For edits, explicitly request a change or select edit mode in the inline delegation card. Expand the target summary to change directory access or the agent. New conversations inherit the selected agent’s default permissions. Continued turns keep the conversation settings. Read-only investigations still restrict full access. Nitra checks the checkout and provider again and retains the conversation's approval flow. Provider discovery checks installed executables. Login or model errors can still occur at startup. Use the delegation card to attach local text or images to a single request. Remote attachments are rejected.
 
 The card and Run Center refer to the same run. Open the card to answer questions, review approvals or inspect changes in the regular conversation pane. Closing the pane keeps your Bot draft. A terminal card shows an excerpt of the actual reply. Ask Bot to fix the issue to resume the same conversation, or continue from the card if several conversations match. Each turn has its own result. Starting a **New topic** separates delegation lookups while older results remain in the timeline.
 

@@ -57,8 +57,44 @@ func (a *App) assistantAccessTool(ctx context.Context, item int64, tool string, 
 		if !p.Delegate || in.Run == "" || in.Session == "" || negativeIntent.MatchString(src.Text) || !stopIntent.MatchString(src.Text) {
 			return nil, errBotScope
 		}
-		_, err := target.Sessions.StopTurn(ctx, in.Session, in.Run)
-		return map[string]any{"stop_requested": err == nil}, err
+		return a.assistantStopRun(ctx, p, in)
+	}
+	return a.assistantRunsSnapshot(ctx, p, in)
+}
+
+func (a *App) assistantStopRun(ctx context.Context, p assistant.AccessPolicy, in botSessionInput) (any, error) {
+	if !p.History || !p.Delegate || in.Run == "" || in.Session == "" {
+		return nil, errBotScope
+	}
+	if in.Environment == "" {
+		in.Environment = "local"
+	}
+	target, err := a.delegations.target(in.Environment)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = target.readableSession(ctx, p, in.Environment, in.Session); err != nil {
+		return nil, err
+	}
+	_, err = target.Sessions.StopTurn(ctx, in.Session, in.Run)
+	return map[string]any{"stop_requested": err == nil}, err
+}
+
+func (a *App) assistantRunsSnapshot(ctx context.Context, p assistant.AccessPolicy, in botSessionInput) (any, error) {
+	if !p.History {
+		return nil, errBotScope
+	}
+	if in.Environment == "" {
+		in.Environment = "local"
+	}
+	target, err := a.delegations.target(in.Environment)
+	if err != nil {
+		return nil, err
+	}
+	if in.Session != "" {
+		if _, err = target.readableSession(ctx, p, in.Environment, in.Session); err != nil {
+			return nil, err
+		}
 	}
 	if in.Log && (in.Run == "" || in.Session == "") {
 		return nil, errors.New("请先选择运行记录")
