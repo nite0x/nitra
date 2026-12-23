@@ -4,6 +4,7 @@ package session
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -99,6 +100,12 @@ func New(environment *execution.Service) *Service {
 			return watchRemoteHistory(ctx, environment.Remote, id, emit)
 		}
 	} else {
+		// The host boot time says nothing about a remote execution environment.
+		if environment.Store != nil && !environment.ReadOnlySessions {
+			if err := environment.Store.InterruptPreBootRuns(context.Background(), platform.BootTimeUnix()); err != nil {
+				slog.Warn("Could not recover runs after reboot", "error", err)
+			}
+		}
 		s.sessionPool = codex.NewSessionPool()
 		s.openSessions = s.sessionPool.Open
 		s.openCloudSessions = s.openSessions

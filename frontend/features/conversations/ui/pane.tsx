@@ -259,8 +259,8 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
           snapshot: {
             route: id
               ? "/tasks/" + id
-              : "/tasks?" +
-                new URLSearchParams({create: "1", conversation: controller.getSnapshot().session?.id || ""}),
+              : "/tasks/new?" +
+                new URLSearchParams({conversation: controller.getSnapshot().session?.id || ""}),
             environment,
           },
         }),

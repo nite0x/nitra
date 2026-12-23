@@ -25,6 +25,24 @@ func (s *Store) SaveRunReceipt(ctx context.Context, r RunReceipt) error {
 	return err
 }
 
+// InterruptPreBootRuns closes only local admission placeholders. A final
+// receipt always has a preview (even JSON null), including when the provider
+// reported an uncertain outcome. Never invent an end time or retry input.
+func (s *Store) InterruptPreBootRuns(ctx context.Context, boot int64) error {
+	if boot <= 0 || boot > time.Now().Unix() {
+		return nil
+	}
+	_, err := s.DB.ExecContext(ctx, `UPDATE conversation_runs
+ SET snapshot=CAST(json_set(CAST(snapshot AS TEXT),'$.status','interrupted') AS BLOB)
+ WHERE admitted>0 AND admitted<? AND preview IS NULL AND reviewed_at=0
+ AND json_valid(CAST(snapshot AS TEXT))
+ AND json_extract(CAST(snapshot AS TEXT),'$.status')='unknown'
+ AND json_extract(CAST(snapshot AS TEXT),'$.provider') IN ('codex','agy','cursor','opencode','pi')
+ AND json_extract(CAST(snapshot AS TEXT),'$.started') BETWEEN 1 AND ?
+ AND COALESCE(json_extract(CAST(snapshot AS TEXT),'$.ended'),0)=0`, time.Unix(boot, 0).UnixNano(), boot-1)
+	return err
+}
+
 func (s *Store) RunReceipts(ctx context.Context, session, id string, history, summary bool) ([]RunReceipt, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT r.session_id,r.run_id,r.admitted,r.snapshot,
  CASE WHEN NOT ? AND r.session_id=? AND r.run_id=? THEN r.preview END,

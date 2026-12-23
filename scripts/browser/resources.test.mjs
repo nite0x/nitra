@@ -535,11 +535,13 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a ta
   const draft = 'Preserve this independent conversation while working on a task';
   await editor.fill(draft);
   await page.locator('.window-functions').click();
-  await page.locator('.window-functions-menu [data-view="tasks"]').click();
+  await expect(page.locator('.window-functions-menu [data-view="tasks"]')).toHaveCount(0);
+  await page.locator('.window-functions-menu [data-view="projects"]').click();
   const resource = page.locator('#workspaceRightPanel');
   const mainPage = () => page.locator('#workspaceMainView');
   const sidePage = () => page.locator('.resource-view:not([hidden])');
-  await expect(mainPage().getByRole('heading',{name:'任务',exact:true})).toBeVisible();
+  await mainPage().locator(`.project-list-item[data-id="${app.project.id}"] .project-list-open`).click();
+  await mainPage().locator('.project-more summary').click();
   await mainPage().getByRole('button',{name:'创建任务',exact:true}).first().click();
   const title = `Review fixture directory (${entry})`;
   await mainPage().locator('#taskCreateTitle').fill(title);

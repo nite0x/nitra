@@ -1,5 +1,5 @@
 const key = "nitra:toolbar-order:v1"
-const defaults = ["assistant", "runs", "projects", "issues", "tasks", "features", "search", "new", "conversations"]
+const defaults = ["assistant", "runs", "projects", "issues", "features", "search", "new", "conversations"]
 
 function readOrder() {
   try {
@@ -27,7 +27,7 @@ export function setupToolbarOrder() {
     for (const id of order) {
       const item = items.get(id)
       if (!item) continue
-      const group = index === 0 || (density !== "minimal" && (index === 2 || (density === "compact" && index === 5)))
+      const group = index === 0 || (density !== "minimal" && (index === 2 || (density === "compact" && index === 4)))
       item.style.order = String(++index)
       item.style.marginBlock = group ? "0" : "-8px 0"
     }

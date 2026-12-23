@@ -152,26 +152,26 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   const checkToolbar=async () => {
     const buttons=toolbar.locator('.window-utility-button');
     const compact=await toolbar.getAttribute('data-density')==='compact';
-    await expect(buttons).toHaveCount(compact?11:8);
+    await expect(buttons).toHaveCount(compact?10:8);
     await expect(toolbar.locator('.rail-project')).toHaveCount(0);
-    await expect(toolbar.locator('.rail-destinations button')).toHaveCount(compact?3:0);
+    await expect(toolbar.locator('.rail-destinations button')).toHaveCount(compact?2:0);
     await expect(toolbar.locator('.window-functions')).toHaveCount(compact?0:1);
     await expect(toolbar.locator('.rc-dock')).toBeVisible();
     await expect(toolbar.locator('[data-view=assistant]')).toBeVisible();
-    await expect(buttons.nth(compact?10:7)).toHaveClass(/sidebar-float-button/);
+    await expect(buttons.nth(compact?9:7)).toHaveClass(/sidebar-float-button/);
     await expect(page.locator('.sidebar-mode-button')).toHaveCount(0);
     if (compact) {
       await expect(toolbar.locator('.window-conversations-trigger')).toHaveCount(1);
       await expect(buttons.nth(0)).toHaveAttribute('data-view','assistant');
       await expect(buttons.nth(1)).toHaveClass(/rc-dock/);
-      for(const [i,view] of ['projects','issues','tasks'].entries()) await expect(buttons.nth(i+2)).toHaveAttribute('data-view',view);
+      for(const [i,view] of ['projects','issues'].entries()) await expect(buttons.nth(i+2)).toHaveAttribute('data-view',view);
     }
     await expect(buttons.last()).toHaveCSS('border-radius','8px');
     await toolbar.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     const boxes=await buttons.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()).sort((a,b)=>a.y-b.y));
     boxes.forEach(({width,height,y},i)=>{
       assert.deepEqual([width,height],[36,36]);
-      if(i && i!==(compact?8:6)) assert.equal(y-boxes[i-1].y,(compact?[2,5,10]:[2,7]).includes(i)?48:40);
+      if(i && i!==(compact?7:6)) assert.equal(y-boxes[i-1].y,(compact?[2,4,9]:[2,7]).includes(i)?48:40);
     });
   };
   await checkToolbar();

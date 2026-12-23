@@ -221,6 +221,8 @@ Expand an execution block to see its steps in order. Expand a step for its avail
 
 **Run history** includes accepted and superseded turns, ordinary replies, read-only analysis and test-only runs. A new message in a historical conversation starts a new turn. Older results can have limited previews. Raw logs and retry inputs expire with the live session cache. **While away** compares snapshots when this tab becomes visible again.
 
+After a computer restart, Nitra moves unfinished local runs from the previous boot to **Run history** as **Interrupted**. It keeps the conversation and never resends the request. Check the conversation and working directory before continuing. Restarting Nitra alone does not establish that a run stopped. Cloud and remote runs are independent of the local boot time.
+
 ### Background tasks
 
 Open **Background services** in **Run center** to see tracked processes and conversation terminals, including exited entries and processes without listening ports. Select a tracked process to inspect its PID, view available logs, open its conversation or stop tracking it. **Untrack** leaves the process running. Only active services contribute to the count. Exited services and their available logs remain in history. Open **Logs** to search the latest output, pause following or copy filtered lines. On macOS and Linux preview links use known local TCP listeners. A listener alone does not establish protocol or service health.

@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/nite0x/nitra/internal/codex"
+	"github.com/nite0x/nitra/internal/execution"
 	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 	"github.com/nite0x/nitra/internal/store"
 )
 
@@ -440,5 +442,65 @@ func TestRunReceiptsRejectUnconfirmedChangeEvidence(t *testing.T) {
 	snapshots(t, a, RunQuery{}, 0)
 	if reviewStatus(a, "incomplete") != 409 {
 		t.Fatal("unconfirmed edits reached acceptance")
+	}
+}
+
+func TestRunReceiptsRecoverAfterHostReboot(t *testing.T) {
+	a := testApp(t).Service
+	boot := platform.BootTimeUnix()
+	if boot <= 1 || boot > time.Now().Unix() {
+		t.Fatalf("invalid system boot time %d", boot)
+	}
+	db := a.Execution.Store
+	save := func(id, provider, status string, started int64, preview []byte) {
+		t.Helper()
+		if err := db.SaveSession(model.Session{ID: id, Cwd: t.TempDir(), Provider: model.ProviderCodex}); err != nil {
+			t.Fatal(err)
+		}
+		row := RunOverview{ID: id, Session: id, Provider: provider, Status: status, Started: started, Branch: "feature"}
+		raw, err := json.Marshal(row)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.SaveRunReceipt(t.Context(), store.RunReceipt{Session: id, ID: id, Admitted: time.Unix(started, 0).UnixNano(), Snapshot: raw, Preview: preview}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("orphan", "codex", "unknown", boot-1, nil)
+	save("same-boot", "codex", "unknown", time.Now().Unix(), nil)
+	save("cloud", model.ProviderCodexCloud, "unknown", boot-1, nil)
+	save("disconnected", "codex", "unknown", boot-1, []byte("null"))
+	save("done", "codex", "completed", boot-1, nil)
+	if err := db.InterruptPreBootRuns(t.Context(), 0); err != nil {
+		t.Fatal(err)
+	}
+	query := func(id string) RunQuery { return RunQuery{Agent: id, ID: id, Summary: true} }
+	remote := New(&execution.Service{Store: db, Remote: &execution.Client{}})
+	remote.Close()
+	snapshots(t, a, query("orphan"), 1)
+	for range 2 {
+		b := New(a.Execution)
+		defer b.Close()
+		q := query("orphan")
+		snapshots(t, b, q, 0)
+		q.History = true
+		row := snapshots(t, b, q, 1)[0]
+		if row.Status != "interrupted" || !row.Historical || !row.ReadOnly || row.CanStop || row.CanRetry || row.Error != "" || row.Ended != 0 || row.Branch != "feature" {
+			t.Fatalf("unexpected recovery: %+v", row)
+		}
+		for _, id := range []string{"same-boot", "disconnected", "cloud", "done"} {
+			receipts, err := db.RunReceipts(t.Context(), id, id, true, true)
+			if err != nil || len(receipts) != 1 {
+				t.Fatalf("%s: %v", id, err)
+			}
+			var saved RunOverview
+			want := "unknown"
+			if id == "done" {
+				want = "completed"
+			}
+			if json.Unmarshal(receipts[0].Snapshot, &saved) != nil || saved.Status != want {
+				t.Fatalf("%s: %s", id, receipts[0].Snapshot)
+			}
+		}
 	}
 }

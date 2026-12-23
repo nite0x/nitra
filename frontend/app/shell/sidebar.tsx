@@ -7,7 +7,7 @@ export function mountWorkspaceSidebar() {
   const sidebar = document.querySelector<HTMLElement>(".sidebar")
   if (!sidebar) return
   sidebar.id = "workspaceSidebar"
-  for (const [view, Icon] of [["sessions", MessagesSquare], ["projects", FolderGit2], ["issues", ListTodo], ["tasks", ListTodo]] as const) {
+  for (const [view, Icon] of [["sessions", MessagesSquare], ["projects", FolderGit2], ["issues", ListTodo]] as const) {
     const icon = sidebar.querySelector(`[data-view="${view}"] .nav-icon`)
     if (icon) icon.innerHTML = renderToStaticMarkup(<Icon aria-hidden="true" size={18} />)
   }

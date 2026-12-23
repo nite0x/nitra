@@ -970,7 +970,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         return
       }
       if (action === "project-task-new" && id) {
-        latest.current.onNavigate(`/tasks?${new URLSearchParams({create: "1", project: id})}`, environment)
+        latest.current.onNavigate(`/tasks/new?${new URLSearchParams({project: id})}`, environment)
         return
       }
       if (action === "copy-path" && itemPath) {

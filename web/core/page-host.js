@@ -45,7 +45,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   sharedListWidth?.configure(sidebar);
   let navigation = null;
   let conversationsVisible = false, conversationsPresented = false, appliedURL = location.href;
-  let activeTaskCount = 0;
   let assistantUnreadCount = 0;
   const panePages = new Map(); // Map<paneId, HostPage>
   const paneLastUsed = new Map(); // Map<paneId, number>
@@ -316,7 +315,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   function normalize(value) {
     const snapshot = value && typeof value === 'object' ? value : {};
-    const route = typeof snapshot.route === 'string' && /^\/(assistant|projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|runs|issues(?:\/[\w-]+)?|tasks(?:\/[\w-]+)?)(?:\?[^#]*)?$/.test(snapshot.route) ? snapshot.route : '/sessions';
+    const route = typeof snapshot.route === 'string' && /^\/(assistant|projects(?:\/[\w-]+(?:\/(?:git|worktrees))?)?|sessions|files|terminals|settings|runs|issues(?:\/[\w-]+)?|tasks\/[\w-]+)(?:\?[^#]*)?$/.test(snapshot.route) ? snapshot.route : '/sessions';
     return {...snapshot, route, environment:route.split('?')[0] === '/runs' ? 'local' : typeof snapshot.environment === 'string' ? snapshot.environment : 'local', title:typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : uiText("对话"), kind:route.split('/')[1].split('?')[0]};
   }
   const sharedLayout = () => innerWidth > 760;
@@ -781,23 +780,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     return true;
   }
 
-  async function refreshActiveTaskCount(environment = currentPage()?.snapshot.environment || 'local') {
-    if (typeof fetch !== 'function') return;
-    try {
-      const response = await fetch('/api/tasks?archived=false', {
-        headers: {'Content-Type': 'application/json', 'X-CSRF-Token': searchToken, 'X-Environment-ID': environment},
-      });
-      if (!response.ok) return;
-      const data = await response.json();
-      if (!Array.isArray(data?.tasks)) return;
-      const count = data.tasks.filter(task => !task.parent_id && !task.archived && (task.status === 'running' || task.status === 'waiting')).length;
-      if (count !== activeTaskCount) {
-        activeTaskCount = count;
-        renderChrome();
-      }
-    } catch {}
-  }
-
   function renderChrome() {
     const page = currentPage();
     const navigator = navigation?.restored && navigation.handle;
@@ -840,7 +822,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       navigate: view => openPage({route:'/' + view, environment:view === 'assistant' ? 'local' : page?.snapshot.environment || 'local'}, true),
       runTarget: activeView === 'runs' ? mainView.querySelector('#runsPage') : conversationsPresented ? paneChrome.querySelector('[data-run-target]') : null,
       openRunResource,
-      activeTaskCount,
       assistantUnreadCount,
       canCreateConversation: ready && !!navigator?.canCreateConversation,
       canCollapseGroups: ready && !!navigator?.canCollapseAllGroups,
@@ -2125,7 +2106,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       if (layoutEngine.countPanes(store.getLayout().root) >= SIDEBAR_PARALLEL_LIMIT) break;
       openPaneContent(targets[index], 'split');
     }
-    void refreshActiveTaskCount(targets[0].environment);
   }
   function dispatchOpen(message, pageID = activePaneId(), sourceKind = 'main') {
     const snapshot = message.create && isTerminal(message.snapshot)
@@ -2283,7 +2263,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       openPage({route:'/sessions', environment:clean.environment});
       return;
     }
-    if (clean.route.startsWith('/tasks')) void refreshActiveTaskCount(clean.environment);
     update();
   }
 

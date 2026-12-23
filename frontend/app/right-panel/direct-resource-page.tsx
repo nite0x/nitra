@@ -11,7 +11,7 @@ import {resourceSnapshot, validResourceRoute} from "./registry"
 import type {RightPanelTab} from "./types"
 
 export function isDirectTaskOrIssueTab(kind: RightPanelTab["kind"]): boolean {
-  return kind === "task" || kind === "task-list" || kind === "issue" || kind === "issue-list"
+  return kind === "task" || kind === "issue" || kind === "issue-list"
 }
 
 export function isDirectProjectTab(kind: RightPanelTab["kind"]): boolean {
@@ -27,6 +27,7 @@ export function isDirectProjectTab(kind: RightPanelTab["kind"]): boolean {
 export interface DirectResourcePageProps {
   tab: RightPanelTab
   active: boolean
+  onCloseTab: (tabId: string) => void
   onPageOpen: (message: Extract<PageMessage, {type: "workhub:page-open"}>) => void
   onConversationsOpen?: (message: Extract<PageMessage, {type: "workhub:conversations-open"}>) => void
   onPageState: (tabId: string, snapshot: PageSnapshot) => void
@@ -39,7 +40,7 @@ export function DirectResourcePage(props: DirectResourcePageProps) {
   const latest = useRef(props)
   latest.current = props
   const {tab, active} = props
-  const isTask = tab.kind === "task" || tab.kind === "task-list"
+  const isTask = tab.kind === "task"
   const isProject = isDirectProjectTab(tab.kind)
   const initialRoute = resourceSnapshot(tab).route
   const [route, setRoute] = useState(initialRoute)
@@ -145,6 +146,7 @@ export function DirectResourcePage(props: DirectResourcePageProps) {
       active,
       surface: "side",
       projects,
+      closeResource: () => latest.current.onCloseTab(tab.id),
       publishTitle(nextTitle) {
         if (!nextTitle || nextTitle === titleRef.current) return
         titleRef.current = nextTitle

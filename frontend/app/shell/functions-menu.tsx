@@ -9,14 +9,13 @@ import type {ProjectRailState} from "@/features/conversations/list/sidebar-contr
 import type {SidebarMode} from "./sidebar-layout"
 import {useEffect, useRef, useState} from "react"
 import {DropdownMenu} from "radix-ui"
-import {Bot, ChevronsDownUp, ChevronRight, FolderGit2, LayoutGrid, ListTodo, Ticket} from "lucide-react"
+import {Bot, ChevronsDownUp, ChevronRight, FolderGit2, LayoutGrid, Ticket} from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 
 const destinations = [
   { view: "projects", label: "项目", Icon: FolderGit2 },
   { view: "issues", label: "Issues", Icon: Ticket },
-  { view: "tasks", label: "任务", Icon: ListTodo },
 ] as const
 export type MenuDestination = typeof destinations[number]["view"]
 export interface FunctionsMenuProps {
@@ -41,7 +40,6 @@ export interface FunctionsMenuProps {
   side: "left" | "right" | "bottom" | "top"
   align: "start" | "end"
   activeView?: string
-  activeTaskCount?: number
   ready: boolean
   navigate: (view: MenuDestination | "settings" | "assistant" | "sessions") => void
 }
@@ -147,7 +145,6 @@ function FunctionsMenu(props: FunctionsMenuProps) {
         data-view={view} aria-current={props.activeView===view ? "page" : undefined}
         title={uiText(label)} aria-label={uiText(label)} disabled={!props.ready} onClick={() => props.navigate(view)}>
         <Icon aria-hidden="true"/>
-        {view==="tasks" && !!props.activeTaskCount && <span className="window-nav-badge">{props.activeTaskCount}</span>}
       </button>)}
     </>, destinationSlot) : <DropdownMenu.Root modal={false} open={open} onOpenChange={changeOpen}>
       <DropdownMenu.Trigger ref={trigger} className="window-utility-button window-functions" disabled={!props.ready} aria-label={uiText("更多应用")} aria-current={destinations.some(item => item.view === props.activeView) ? "page" : undefined}
@@ -180,13 +177,11 @@ function FunctionsMenu(props: FunctionsMenuProps) {
           onPointerEnter={cancelTimer} onPointerLeave={leave}
           {...focusHandlers}>
           {destinations.map(({view, label, Icon}) => {
-            const count = view === "tasks" ? props.activeTaskCount ?? 0 : 0
             return <DropdownMenu.Item key={view} className="ui-menu-item" data-view={view}
               onPointerMove={preserveHoverFocus} onPointerLeave={preserveHoverFocus}
               aria-current={props.activeView === view ? "page" : undefined} onSelect={() => props.navigate(view)}>
               <Icon size={14} aria-hidden="true" />
               <span className="window-nav-label">{uiText(label)}</span>
-              {count > 0 && <span className="window-nav-badge" title={uiText("{0} 个进行中", count)}>{count}</span>}
             </DropdownMenu.Item>
           })}
           {minimal && <>

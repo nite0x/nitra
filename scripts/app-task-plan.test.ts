@@ -14,7 +14,9 @@ test("reviewed plans retain dependency indexes while rejecting invalid structure
 })
 
 test("Task and Issue snapshots restore explicit resource routes without conversation placement", () => {
-  for (const route of ["/tasks", "/tasks/task-1", "/issues", "/issues/issue-1"]) {
+  assert.equal(isPageSnapshot({route:"/tasks"}), false)
+  assert.equal(resourceFromSnapshot({route:"/tasks", environment:"local"}), null)
+  for (const route of ["/tasks/new?project=p", "/tasks/task-1", "/issues", "/issues/issue-1"]) {
     assert(isPageSnapshot({route,environment:"local"}))
     const input = resourceFromSnapshot({route,environment:"local"})!
     const tab = createRightPanelStore().openTab(input)!

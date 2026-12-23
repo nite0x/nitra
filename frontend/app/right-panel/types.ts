@@ -1,6 +1,6 @@
 import type {ResourceViewState} from "@/core/page-protocol"
 
-export type ResourceKind = "file" | "project-list" | "project" | "worktree" | "project-git" | "project-worktrees" | "issue-list" | "issue" | "task-list" | "task"
+export type ResourceKind = "file" | "project-list" | "project" | "worktree" | "project-git" | "project-worktrees" | "issue-list" | "issue" | "task"
 export type ResourceDisplayMode = "side" | "expanded" | "focus"
 
 export type RightPanelFileMode = "all" | "working" | "index"

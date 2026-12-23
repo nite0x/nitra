@@ -18,7 +18,7 @@ export function directMainKind(route?: string): DirectMainKind | null {
   if (pathname === "/runs") return "runs"
   if (pathname === "/assistant") return "assistant"
   if (pathname === "/projects" || pathname.startsWith("/projects/")) return "projects"
-  if (pathname === "/tasks" || pathname.startsWith("/tasks/")) return "tasks"
+  if (/^\/tasks\/[\w-]+$/.test(pathname)) return "tasks"
   if (pathname === "/issues" || pathname.startsWith("/issues/")) return "issues"
   if (pathname === "/settings") return "settings"
   return null

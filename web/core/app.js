@@ -125,7 +125,7 @@ function readRoute() {
   const project = route.match(/^\/projects\/([a-zA-Z0-9_-]+)(?:\/(git|worktrees))?$/);
   state.selectedProject = project ? project[1] : null;
   projectDetailOpen = !!project;
-  state.view = route === '/assistant' ? 'assistant' : route === '/settings' ? 'settings' : /^\/issues(?:\/[\w-]+)?$/.test(route) ? 'issues' : /^\/tasks(?:\/[\w-]+)?$/.test(route) ? 'tasks' : route === '/projects' || project ? 'projects' : 'sessions';
+  state.view = route === '/assistant' ? 'assistant' : route === '/settings' ? 'settings' : /^\/issues(?:\/[\w-]+)?$/.test(route) ? 'issues' : /^\/tasks\/[\w-]+$/.test(route) ? 'tasks' : route === '/projects' || project ? 'projects' : 'sessions';
   $('#projectFilters').open = false;
   readResourceLocation(rawRoute);
   window.dispatchEvent(new CustomEvent('workhub:route-read'));
@@ -309,7 +309,7 @@ async function handleAction(action, target) {
   if (action === 'select-project') { saveProjectListView(target); navigate('/projects/' + id); return; }
   if (action === 'jump-project') { navigate(target.hash.slice(1)); return; }
   if (action === 'project-list') { navigate('/projects'); return; }
-  if (action === 'project-task-new') { navigate('/tasks?' + new URLSearchParams({create:'1',project:id})); return; }
+  if (action === 'project-task-new') { navigate('/tasks/new?' + new URLSearchParams({project:id})); return; }
   if (action === 'project-filter') {
     projectFilter = target.dataset.filter;
     const picker = $('#projectFilters');

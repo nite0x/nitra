@@ -1,7 +1,7 @@
 import {DetailTabs} from "@/shared/ui/layout/detail-tabs"
 import {QueryError} from "@/shared/ui/feedback/query-error"
 import {useEffect, useRef, useState} from "react"
-import {Archive, ArrowLeft, CheckCircle2, Columns2, Maximize2, MessageSquare, PanelRightOpen, Play, RefreshCw, Sparkles} from "lucide-react"
+import {Archive, CheckCircle2, Columns2, Maximize2, MessageSquare, PanelRightOpen, Play, RefreshCw, Sparkles} from "lucide-react"
 import type {Task, TaskContext, TaskPageContext, TaskRun} from "@/entities/tasks/model"
 import {uiText} from "@/shared/i18n"
 import {useAPIQuery} from "@/shared/hooks/use-api-query"
@@ -102,7 +102,6 @@ export function TaskDetail({id, context}: {id: string; context: TaskPageContext}
   const taskRef = data ? {id: data.task.id, title: data.task.title} : undefined
   return <article className="task-resource-page task-detail workspace-pane" data-surface={surface}>
     <header className="task-page-header ui-resource-header">
-      <Button size="sm" variant="ghost" onClick={() => context.navigate("/tasks")}><ArrowLeft aria-hidden="true" />{uiText("任务")}</Button>
       <div className="task-actions">
         {surface === "main" && context.dockInSidePanel && data && <Button size="sm" variant="ghost" onClick={() => context.dockInSidePanel?.(`/tasks/${data.task.id}`, data.task.title)}><PanelRightOpen aria-hidden="true" />{uiText("右侧伴随查看")}</Button>}
         {surface === "side" && context.openInMainPage && data && <Button size="sm" variant="ghost" onClick={() => context.openInMainPage?.(`/tasks/${data.task.id}`, data.task.title)}><Maximize2 aria-hidden="true" />{uiText("全屏打开")}</Button>}
