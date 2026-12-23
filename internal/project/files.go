@@ -20,6 +20,15 @@ func (a *Service) FilesHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 409, err.Error())
 		return
 	}
+	if query := r.URL.Query().Get("search"); query != "" {
+		result, err := execution.SearchWorkspaceFiles(r.Context(), tree.Path, query, 100)
+		if err != nil {
+			httpx.WriteError(w, 422, err.Error())
+			return
+		}
+		httpx.WriteJSON(w, 200, result)
+		return
+	}
 	relative := r.URL.Query().Get("dir")
 	file := r.URL.Query().Has("file")
 	if file {

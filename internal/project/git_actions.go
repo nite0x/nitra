@@ -77,7 +77,7 @@ func (a *Service) PerformGitAction(ctx context.Context, id string, in GitAction)
 	}
 	// Only Git actions for this repository serialize; network waits never hold
 	// the environment's metadata lock.
-	v, err := InspectGit(ctx, p)
+	v, err := inspectDirectoryGit(ctx, p, p.Path)
 	if err != nil {
 		return nil, gitIssue(gitInspection, err.Error())
 	}

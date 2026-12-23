@@ -158,6 +158,11 @@ function ProjectIconPicker({entry, close, menu}: {entry: Entry; close: () => voi
           }}
           onKeyDown={(event) => {
             event.stopPropagation()
+            if (event.key === "Escape" && !pending && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              close()
+              return
+            }
             if (
               !context &&
               event.key === "Enter" &&

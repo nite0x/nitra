@@ -46,7 +46,7 @@ export function ProjectDetail({project, tool, view,environment}: {environment?:s
   const main = items.find(item => item.primary)
   const selected = items.find(item => conversationPathKey(item.tree.path) === view.selectedDirectory)
     ?? items.find(item => conversationPathKey(item.tree.path) === directory) ?? main ?? items[0]
-  if (view.interactive) return <view.interactive key={JSON.stringify([environment,project.id])} {...{environment,project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} />} />
+  if (view.interactive) return <view.interactive key={JSON.stringify([environment,project.id])} {...{environment,project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} checkout={selected?.tree} />} />
   const visible = items.filter(({tree, related}) => {
     switch (filter) {
       case "dirty": return directoryUsable(tree) && !!tree.dirty
@@ -150,16 +150,16 @@ export function ProjectDetail({project, tool, view,environment}: {environment?:s
 function sessionTimestamp(session?: Session) { return session?.updated_at || session?.updatedAt || 0 }
 
 
-export function ProjectActions({project,readOnly}:{project:Project;readOnly:boolean}){
- const main=project.worktrees.find(tree=>conversationPathKey(tree.path)===conversationPathKey(project.path))
+export function ProjectActions({project,readOnly,checkout}:{project:Project;readOnly:boolean;checkout?:Project["worktrees"][number]}){
+ const main=checkout ?? project.worktrees.find(tree=>conversationPathKey(tree.path)===conversationPathKey(project.path))
  return <div className="project-detail-actions">
-        <Action action="new-worktree" id={project.id} variant="ghost" size="icon-sm" title={uiText("创建 Worktree")} aria-label={uiText("创建 Worktree")} disabled={!!project.error}><GitBranchPlus aria-hidden="true" /></Action>
+        <Action action="new-worktree" id={project.id} variant="ghost" size={checkout?"sm":"icon-sm"} title={uiText("创建 Worktree")} aria-label={uiText("创建 Worktree")} disabled={!!project.error}><GitBranchPlus aria-hidden="true" />{checkout&&<span>{uiText("新建目录")}</span>}</Action>
         <details className="workspace-project-details project-more"><summary title={uiText("更多项目操作")} aria-label={uiText("更多项目操作")}><MoreHorizontal aria-hidden="true" /></summary>
           <div className="workspace-project-details-body">
-            <Action action="project-conversation-new" id={project.id} variant="ghost" disabled={!!project.error || !directoryUsable(main) || readOnly}><Plus aria-hidden="true" />{uiText("新建对话")}</Action>
+            <Action action="project-conversation-new" id={project.id} data-path={checkout?.path} variant="ghost" disabled={!!project.error || !directoryUsable(main) || readOnly}><Plus aria-hidden="true" />{uiText("新建对话")}</Action>
             <Action action="project-task-new" id={project.id} variant="ghost" disabled={readOnly}><ListTodo aria-hidden="true" />{uiText("创建任务")}</Action>
             <Action action="project-refresh" id={project.id} variant="ghost"><RefreshCw aria-hidden="true" />{uiText("刷新 Git 状态")}</Action>
-            <Action action="git-open" id={project.id} variant="ghost" disabled={!!project.error}>{uiText("Git 操作 · 分支管理")}</Action>
+            <Action action="git-open" id={project.id} data-path={checkout?.path} variant="ghost" disabled={!!project.error}>{uiText("Git 操作 · 分支管理")}</Action>
             <Action action="project-open-remote" id={project.id} data-path={project.path} variant="ghost" disabled={!!project.error}>{uiText("打开远端仓库")}</Action>
             <hr /><Action action="remove-project" id={project.id} variant="ghost" className="text-destructive">{uiText("移除登记")}</Action>
           </div>

@@ -2,7 +2,7 @@ import {uiText} from "@/shared/i18n"
 import {useEffect, useMemo, useRef, useState} from "react"
 import {flushSync} from "react-dom"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
-import {ChevronDown, ChevronRight, CodeXml, ExternalLink, Folder, FolderOpen, PanelRightOpen, RefreshCw} from "lucide-react"
+import {ChevronDown, ChevronRight, CodeXml, Copy, ExternalLink, Folder, FolderOpen, PanelRightOpen, Search, RefreshCw} from "lucide-react"
 import {FileTypeIcon} from "@/shared/ui/file-type-icon"
 import {FileContextMenu, type FileAction} from "./file-context-menu"
 import {FileSplit} from "./split"
@@ -13,7 +13,8 @@ import type {ChangedFile} from "@/features/files/model/changes"
 import type {FileDisplay, FilePreview} from "./viewer"
 
 export type BrowserRequest = <T>(path: string, options?: RequestInit & {environment?: string}) => Promise<T>
-export interface BrowserProps { compactContext?: boolean; initialFile?: string; initialSplit?: boolean; onLayout?: (split:boolean)=>void; project?: string; session?: string; binding?: string; git?: boolean; path: string; environment: string; request: BrowserRequest; idPrefix?: string; initialMode?: string; reference?: {path: string; line?: number; version: number; mode?: "working" | "index"}; onSelectFile?: (path: string, mode: string) => void; onOpenInPane?: (file: {path?: string; line?: number; mode: string}) => void }
+export type BrowserPosition = {expanded:Set<string>; treeTop?:number; previewTop?:number}
+export interface BrowserProps { position?: BrowserPosition; compactContext?: boolean; initialFile?: string; initialSplit?: boolean; onLayout?: (split:boolean)=>void; project?: string; session?: string; binding?: string; git?: boolean; path: string; environment: string; request: BrowserRequest; idPrefix?: string; initialMode?: string; reference?: {path: string; line?: number; version: number; mode?: "working" | "index"}; onSelectFile?: (path: string, mode: string) => void; onOpenInPane?: (file: {path?: string; line?: number; mode: string}) => void }
 interface Entry { name: string; path: string; directory: boolean; symlink?: boolean }
 interface Directory { entries: Entry[]; truncated: boolean }
 let displayPromise: Promise<FileDisplay> | undefined
@@ -113,8 +114,8 @@ export function FileContent({ preview, split, id }: { preview: FilePreview; spli
   </>
 }
 
-function DirectoryTree({ directory = "", preferReadme, selected, choose, request, endpoint, environment, depth = 0 }: {
-  directory?: string; preferReadme?:boolean; selected: string; choose: (file: string) => void; request: BrowserRequest; endpoint: string; environment: string; depth?: number
+function DirectoryTree({ directory = "", position, search="", preferReadme, selected, choose, request, endpoint, environment, depth = 0 }: {
+  directory?: string; position?:BrowserPosition; search?:string; preferReadme?:boolean; selected: string; choose: (file: string) => void; request: BrowserRequest; endpoint: string; environment: string; depth?: number
 }) {
   const [data, setData] = useState<Directory>()
   const [error, setError] = useState("")
@@ -130,7 +131,7 @@ function DirectoryTree({ directory = "", preferReadme, selected, choose, request
     const readme=data.entries.find(entry=>!entry.directory&&!entry.symlink&&entry.name.toLowerCase()==="readme.md")
     if(readme)chooseRef.current(readme.path)
   },[preferReadme,selected,data])
-  const [expanded, setExpanded] = useState<string[]>([])
+  const [expanded, setExpanded] = useState<string[]>(()=>[...position?.expanded||[]])
   useEffect(() => {
     const segments = selected.split("/").slice(0, -1)
     const parents = segments.map((_, index) => segments.slice(0, index + 1).join("/"))
@@ -141,11 +142,11 @@ function DirectoryTree({ directory = "", preferReadme, selected, choose, request
     let active = true
     setData(undefined)
     setError("")
-    void request<Directory>(`${endpoint}&${new URLSearchParams({dir: directory})}`, { environment, signal: abort.signal })
+    void request<Directory>(`${endpoint}&${new URLSearchParams(search ? {search} : {dir: directory})}`, { environment, signal: abort.signal })
       .then(value => { if (active) setData(value) })
       .catch(error => { if (active) setError(error instanceof Error ? error.message : String(error)) })
     return () => { active = false; abort.abort() }
-  }, [directory, endpoint, environment, request])
+  }, [directory, endpoint, environment, request, search])
   if (error) return <p role="alert">{error}</p>
   if (!data) return <p role="status" className="quiet">{uiText("正在读取目录…")}</p>
   return <ul className="browser-tree">{data.entries.map(entry => <li key={entry.path}>
@@ -153,14 +154,29 @@ function DirectoryTree({ directory = "", preferReadme, selected, choose, request
       disabled={entry.symlink} title={entry.symlink ? uiText("{0} · 符号链接请在 IDE 中打开", entry.path) : entry.path}
       aria-expanded={entry.directory ? expanded.includes(entry.path) : undefined} aria-pressed={entry.directory ? undefined : selected === entry.path}
       data-change-file={entry.directory ? undefined : entry.path}
-      onClick={() => entry.directory ? setExpanded(values => values.includes(entry.path) ? values.filter(value => value !== entry.path) : [...values, entry.path]) : choose(entry.path)}>
-      {entry.directory ? <>{expanded.includes(entry.path) ? <ChevronDown /> : <ChevronRight />}{expanded.includes(entry.path) ? <FolderOpen className="browser-folder is-open" /> : <Folder className="browser-folder" />}</> : <FileTypeIcon path={entry.path} />}<span>{entry.name}</span>{entry.symlink && <span>↗</span>}
+      onClick={() => {
+        if (!entry.directory) return choose(entry.path)
+        const open = expanded.includes(entry.path)
+        if (open) position?.expanded.delete(entry.path)
+        else position?.expanded.add(entry.path)
+        setExpanded(open ? expanded.filter(value => value !== entry.path) : [...expanded, entry.path])
+      }}>
+      {entry.directory ? <>{expanded.includes(entry.path) ? <ChevronDown /> : <ChevronRight />}{expanded.includes(entry.path) ? <FolderOpen className="browser-folder is-open" /> : <Folder className="browser-folder" />}</> : <FileTypeIcon path={entry.path} />}<span>{search ? entry.path : entry.name}</span>{entry.symlink && <span>↗</span>}
     </Button>
-    {entry.directory && expanded.includes(entry.path) && <DirectoryTree directory={entry.path} selected={selected} choose={choose} request={request} endpoint={endpoint} environment={environment} depth={depth + 1} />}
-  </li>)}{!data.entries.length && <li className="quiet">{uiText("空目录")}</li>}{data.truncated && <li role="status">{uiText("目录超过 5000 项，请在 IDE 中查看完整列表。")}</li>}</ul>
+    {entry.directory && expanded.includes(entry.path) && <DirectoryTree position={position} directory={entry.path} selected={selected} choose={choose} request={request} endpoint={endpoint} environment={environment} depth={depth + 1} />}
+  </li>)}{!data.entries.length && <li className="quiet">{uiText("空目录")}</li>}{data.truncated && <li role="status">{search ? "100+" : uiText("目录超过 5000 项，请在 IDE 中查看完整列表。")}</li>}</ul>
 }
 
-export function FileBrowser({ compactContext,initialFile,initialSplit,onLayout,project, session, binding, git = !!project, path, environment, request, idPrefix = "changes", initialMode = "working", reference: inputReference, onSelectFile, onOpenInPane }: BrowserProps) {
+export function FileBrowser({ position,compactContext,initialFile,initialSplit,onLayout,project, session, binding, git = !!project, path, environment, request, idPrefix = "changes", initialMode = "working", reference: inputReference, onSelectFile, onOpenInPane }: BrowserProps) {
+  const host=useRef<HTMLDivElement>(null)
+  const autoIndex=useRef(compactContext && !initialFile)
+  const [term,search]=useState<string>()
+  const [filter,applyFilter]=useState("")
+  useEffect(()=>{
+    if(!term){applyFilter("");return}
+    const timer=setTimeout(()=>applyFilter(term.trim()),200)
+    return ()=>clearTimeout(timer)
+  },[term])
   const reference = useMemo(() => {
     if (!inputReference) return undefined
     // Match directory entries without resolving traversal or changing absolute paths.
@@ -202,7 +218,7 @@ export function FileBrowser({ compactContext,initialFile,initialSplit,onLayout,p
   // Selection is an event; changing a host callback must not reload the resource.
   const onSelectRef = useRef(onSelectFile)
   onSelectRef.current = onSelectFile
-  const choose = (file: string) => { setSelected(file); onSelectRef.current?.(file, mode) }
+  const choose = (file: string) => { if(position && file!==selected)position.previewTop=0; setSelected(file); onSelectRef.current?.(file, mode) }
   const endpoint = `/api/projects/${encodeURIComponent(project || "")}`
   const filesEndpoint = session ? `/api/sessions/${encodeURIComponent(session)}/files` : `${endpoint}/files`
   useEffect(() => {
@@ -228,6 +244,12 @@ export function FileBrowser({ compactContext,initialFile,initialSplit,onLayout,p
     void load.then(data => {
       if (!active) return
       setFiles(data.files); setBranch(data.branch)
+      const fallback=autoIndex.current
+      autoIndex.current=false
+      if(fallback && mode==="working" && data.files.length && !data.files.some(f=>f.untracked||f.working!==" ")){
+        setMode("index")
+        return
+      }
       const choices = data.files.filter(file => mode === "index" ? !file.untracked && file.index !== " " && file.index !== "?" : file.untracked || file.working !== " ")
       const next = choices.some(file => file.path === selectedRef.current) ? selectedRef.current : choices[0]?.path || ""
       setSelected(next)
@@ -247,21 +269,55 @@ export function FileBrowser({ compactContext,initialFile,initialSplit,onLayout,p
     const params = new URLSearchParams({ path, file: selected, mode })
     void request<FilePreview>(`${previewEndpoint}?${params}`, { environment, signal: abort.signal }).then(data => {
       if (active) setPreview({ ...data, name: selected, format: mode === "all" && data.format !== "image" ? "file" : data.format, line: reference?.path === selected ? reference.line : undefined })
-    }).catch(error => { if (active) setPreviewError(error instanceof Error ? error.message : String(error)) })
+    }).catch(error => {
+      if(!active)return
+      if(compactContext && mode==="all" && selected===initialFile && (error.status===404 || error.status===422)){
+        setSelected("")
+        onSelectRef.current?.("",mode)
+      }else setPreviewError(error instanceof Error ? error.message : String(error))
+    })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false; abort.abort() }
-  }, [previewEndpoint, path, environment, mode, selected, refresh, request, reference])
+  }, [previewEndpoint, path, environment, mode, selected, refresh, request, reference, compactContext, initialFile])
+  useEffect(()=>{
+    const node=host.current
+    if(!node||!position)return
+    const restore=(selector:string,top?:number)=>{
+      if(!top)return
+      const target=node.querySelector<HTMLElement>(selector)
+      if(!target)return
+      const observer=new MutationObserver(()=>{
+        const scroll=target.querySelector<HTMLElement>(".changes-text")||target
+        scroll.scrollTop=top
+        if(scroll.scrollTop>=top-1)observer.disconnect()
+      })
+      target.scrollTop=top
+      if(target.scrollTop<top-1)observer.observe(target,{childList:true,subtree:true})
+      return observer
+    }
+    const tree=restore(".browser-files",position.treeTop)
+    const text=restore(".browser-content",position.previewTop)
+    const stop=()=>{tree?.disconnect();text?.disconnect()}
+    const timeout=setTimeout(stop,5000)
+    return ()=>{clearTimeout(timeout);stop()}
+  },[position])
   const error = [listingError, previewError, fileActionError].filter(Boolean).join("\n")
   const tree = <FileContextMenu key={mode} onAction={canOpenFile ? openFile : undefined} className="browser-files" id={`${idPrefix}Files`} aria-label={mode === "all" ? uiText("全部文件") : uiText("改动文件")}>
-    {mode === "all" ? <>{reference && /^(?:\/|[a-z]:[\\/])/i.test(reference.path) && <Button type="button" variant={selected === reference.path ? "secondary" : "ghost"} className="h-auto w-full justify-start whitespace-normal text-left break-all aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary" data-change-file={reference.path} aria-pressed={selected === reference.path} onClick={() => choose(reference.path)}><FileTypeIcon path={reference.path} /><span>{reference.path}</span></Button>}<DirectoryTree preferReadme={compactContext} key={refresh} selected={selected} choose={choose} request={request} endpoint={`${filesEndpoint}?${query}`} environment={environment} /></> : listing ? <p role="status">{uiText("正在读取改动文件…")}</p> : <div className="changes-file-list">{visible.length ? visible.map(file => <Button type="button" key={file.path} variant={file.path === selected ? "secondary" : "ghost"} className="h-auto w-full justify-start whitespace-normal text-left break-all aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary" data-change-file={file.path} aria-pressed={file.path === selected} onClick={() => choose(file.path)}><FileTypeIcon path={file.path} /><code className="shrink-0 browser-change-status" data-status={file.untracked || file.index === "A" ? "added" : file.index === "D" || file.working === "D" ? "deleted" : "modified"}>{file.untracked ? "??" : `${file.index}${file.working}`}</code><span>{file.previous ? `${file.previous} → ` : ""}{file.path}</span></Button>) : <p className="quiet">{uiText("此区域没有改动。")}</p>}</div>}
+    {mode === "all" ? <>{reference && /^(?:\/|[a-z]:[\\/])/i.test(reference.path) && <Button type="button" variant={selected === reference.path ? "secondary" : "ghost"} className="h-auto w-full justify-start whitespace-normal text-left break-all aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary" data-change-file={reference.path} aria-pressed={selected === reference.path} onClick={() => choose(reference.path)}><FileTypeIcon path={reference.path} /><span>{reference.path}</span></Button>}{term!==undefined&&<input ref={node=>{if(node && !term)node.focus()}} type="search" className="w-full rounded border p-1" value={term} placeholder={uiText("查找文件")} aria-label={uiText("查找文件")} onChange={e=>search(e.target.value)} onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();search(undefined)}}}/>}<DirectoryTree position={position} search={filter} preferReadme={compactContext&&!filter} key={refresh} selected={selected} choose={choose} request={request} endpoint={`${filesEndpoint}?${query}`} environment={environment} /></> : listing ? <p role="status">{uiText("正在读取改动文件…")}</p> : <div className="changes-file-list">{visible.length ? visible.map(file => <Button type="button" key={file.path} variant={file.path === selected ? "secondary" : "ghost"} className="h-auto w-full justify-start whitespace-normal text-left break-all aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary" data-change-file={file.path} aria-pressed={file.path === selected} onClick={() => choose(file.path)}><FileTypeIcon path={file.path} /><code className="shrink-0 browser-change-status" data-status={file.untracked || file.index === "A" ? "added" : file.index === "D" || file.working === "D" ? "deleted" : "modified"}>{file.untracked ? "??" : `${file.index}${file.working}`}</code><span>{file.previous ? `${file.previous} → ` : ""}{file.path}</span></Button>) : <p className="quiet">{uiText("此区域没有改动。")}</p>}</div>}
   </FileContextMenu>
-  return <div className="file-browser" data-mode={mode}>
+  return <div ref={host} className="file-browser" data-mode={mode} onScrollCapture={e=>{
+    if(!position || !(e.target instanceof HTMLElement))return
+    if(e.target.classList.contains("browser-files"))position.treeTop=e.target.scrollTop
+    if(e.target.classList.contains("changes-text"))position.previewTop=e.target.scrollTop
+  }}>
     {!compactContext&&<p id={`${idPrefix}Context`} className="dialog-description break-all" title={path}>{path}{branch ? ` · ${branch}` : ""}{" "}{uiText("· 只读")}</p>}
-    <div className="changes-controls"><div className="changes-control-field"><label htmlFor={`${idPrefix}Mode`}>{uiText("查看")}</label><NativeSelect size="sm" className="border-0 shadow-none text-xs hover:bg-accent" id={`${idPrefix}Mode`} value={mode} onChange={event => { setMode(event.target.value); setSelected(""); setFiles([]); setPreview(undefined); setListingError(""); setPreviewError(""); onSelectFile?.("", event.target.value) }}>
+    <div className="changes-controls"><div className="changes-control-field"><label htmlFor={`${idPrefix}Mode`}>{uiText("查看")}</label><NativeSelect size="sm" className="border-0 shadow-none text-xs hover:bg-accent" id={`${idPrefix}Mode`} value={mode} onChange={event => { autoIndex.current=false; search(undefined); setMode(event.target.value); setSelected(""); setFiles([]); setPreview(undefined); setListingError(""); setPreviewError(""); onSelectFile?.("", event.target.value) }}>
       <Option value="all">{uiText("全部文件")}</Option>{git && <><Option value="working">{uiText("未暂存改动（含未跟踪）")}</Option><Option value="index">{uiText("修改文件 · 暂存区")}</Option></>}
     </NativeSelect></div>
-      <div className="changes-control-field" hidden={mode === "all"}><label htmlFor={`${idPrefix}Layout`}>{uiText("差异布局")}</label><NativeSelect size="sm" className="border-0 shadow-none text-xs hover:bg-accent" id={`${idPrefix}Layout`} value={split ? "split" : "unified"} onChange={event => {setSplit(event.target.value === "split");onLayout?.(event.target.value==="split")}} disabled={mode === "all"}><Option value="split">{uiText("并排")}</Option><Option value="unified">{uiText("统一")}</Option></NativeSelect></div>
+      <div className="changes-control-field" hidden={mode === "all"}><label htmlFor={`${idPrefix}Layout`}>{uiText("差异布局")}</label><NativeSelect size="sm" className="border-0 shadow-none text-xs hover:bg-accent" id={`${idPrefix}Layout`} value={split ? "split" : "unified"} onChange={event => {setSplit(event.target.value === "split");onLayout?.(event.target.value==="split")}} disabled={mode === "all"}><Option value="split">{uiText("并排")}</Option><Option value="unified">{compactContext?uiText("内联"):uiText("统一")}</Option></NativeSelect></div>
       <div className="changes-control-actions">{compactContext&&<span title={path}>{uiText("只读")}</span>}
+        {compactContext&&mode==="all"&&<IconButton size="icon-sm" label={uiText("查找文件")} onClick={()=>search(term===undefined?"":undefined)}><Search /></IconButton>}
+        {compactContext&&selected&&<IconButton size="icon-sm" label={uiText("复制相对路径")} data-action="copy-path" data-path={selected}><Copy /></IconButton>}
         {canOpenFile && selected && <>
           <IconButton size="icon-sm" label={uiText("在访达中显示")} onClick={() => openFile(selected, "reveal")}><FolderOpen aria-hidden="true" /></IconButton>
           <IconButton size="icon-sm" label={uiText("用默认应用打开")} onClick={() => openFile(selected, "open")}><ExternalLink aria-hidden="true" /></IconButton>

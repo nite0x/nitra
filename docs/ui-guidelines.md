@@ -339,14 +339,15 @@ Needs cleanup filters. Running counts derive from distinct non-archived project
 conversations using the existing runtime status rules; unavailable catalogs are
 never displayed as zero. Full paths remain available for copying.
 
-Project details use a fixed-width directory navigator beside the selected
-checkout. Pin the registered main directory first, list other present worktrees
-next, and place missing/prunable entries in a collapsed final group. The
-`missing=1` project route opens that group. Directory selection remains in the
-existing `directory` route parameter. Conversations, local changes and Git status
-share the selected checkout canvas and existing file reader. Missing-directory
-cleanup controls remain disabled until the backend supports metadata cleanup;
-the existing safe worktree removal API rejects missing paths.
+Project details show the directory table above the selected checkout. Use a
+46px project header, a sticky 26px table header, 30px rows, a 42px checkout
+toolbar and a 26px footer. Keep the default table height to five rows and
+persist resizing and collapse independently of search. Keep the selected
+checkout in the `directory` route parameter. Show missing and prunable
+entries with their status and disable unsafe actions. The shared file reader
+uses `compactContext` and optional per-checkout reading positions here.
+Open related conversations from the row or toolbar. Git operations and
+whole-file commits use the same Git dialog and checkout lock.
 
 Bot delegation messages reuse the small Run center card identity, timer, activity
 wave and stop command. Waiting cards load the live request for the exact run
