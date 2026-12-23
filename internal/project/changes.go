@@ -55,6 +55,28 @@ func (a *Service) ChangesHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 409, err.Error())
 		return
 	}
+	if base := r.URL.Query().Get("base"); base != "" {
+		branches, e := ReadGitBranches(r.Context(), p.Path, nil)
+		v := GitOverview{Branches: branches}
+		left, le := findBranch(v, base, "")
+		right, re := findBranch(v, r.URL.Query().Get("target"), "")
+		if e != nil || le != nil || re != nil {
+			httpx.WriteError(w, 409, "分支不可用")
+			return
+		}
+		log, e := execution.RunGitPreview(r.Context(), t.Path, "log", "--left-right", "--oneline", "-40", left.Commit+"..."+right.Commit, "--")
+		if e != nil {
+			httpx.WriteError(w, 409, "无法比较分支")
+			return
+		}
+		patch, e := execution.RunGitPreview(r.Context(), t.Path, "diff", "--no-color", "--no-ext-diff", "--no-textconv", left.Commit, right.Commit, "--")
+		if e != nil {
+			httpx.WriteError(w, 409, "无法比较分支")
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"log": log.Text, "text": patch.Text, "truncated": patch.Truncated || log.Truncated})
+		return
+	}
 	if head := r.URL.Query().Get("commit"); head != "" {
 		if head != t.Head {
 			httpx.WriteError(w, 409, "HEAD 已变化，请刷新")

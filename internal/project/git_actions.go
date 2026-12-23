@@ -42,7 +42,13 @@ func gitCommandResult(message, output string, err error) (map[string]any, error)
 func (a *Service) PerformGitAction(ctx context.Context, id string, in GitAction) (map[string]any, error) {
 	// Failed commands can still change a checkout; invalidate after every action,
 	// including service callers that do not pass through the HTTP adapter.
-	defer a.cache.invalidate()
+	switch in.Action {
+	case "stage", "unstage", "commit", "switch", "pull", "push", "merge", "merge_abort":
+		defer a.cache.expireDirectory(id, in.Path)
+	case "merge_preview", "merge_into_preview", "terminal":
+	default:
+		defer a.cache.invalidate()
+	}
 	a.Execution.GitActivity.RLock()
 	defer a.Execution.GitActivity.RUnlock()
 	if a.Execution.Closing.Load() {
@@ -65,6 +71,10 @@ func (a *Service) PerformGitAction(ctx context.Context, id string, in GitAction)
 		return nil, gitIssue(gitConflict, "项目登记已变化，请刷新后重试")
 	}
 	p = current
+	switch in.Action {
+	case "stage", "unstage", "commit":
+		return a.changeGitFiles(ctx, p, in)
+	}
 	// Only Git actions for this repository serialize; network waits never hold
 	// the environment's metadata lock.
 	v, err := InspectGit(ctx, p)

@@ -174,6 +174,9 @@ func (c *stateCache) refreshProjectLocked(id string, p *cachedProject) {
 			if entry == nil || !sameWorktree(entry.value, tree) {
 				entry = &cachedWorktree{value: tree}
 			}
+			if tree.CommittedAt != "" {
+				entry.value.Subject, entry.value.CommittedAt = tree.Subject, tree.CommittedAt
+			}
 			current[tree.Path] = entry
 		}
 		p.worktrees = current
@@ -287,4 +290,21 @@ func (c *stateCache) snapshot(projects []model.Project, force bool) (bool, strin
 		}
 	}
 	return refreshing, c.updatedAt
+}
+
+// Replace the entry to reject an in-flight status read without expiring siblings.
+func (c *stateCache) expireDirectory(id, path string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p := c.projects[id]
+	if p == nil {
+		return
+	}
+	if path == "" {
+		path = p.path
+	}
+	p.checkedAt = time.Time{}
+	if entry := p.worktrees[path]; entry != nil {
+		p.worktrees[path] = &cachedWorktree{value: entry.value}
+	}
 }

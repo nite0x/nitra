@@ -40,18 +40,20 @@ type GitOverview struct {
 	Credentials  CredentialSupport `json:"credentials"`
 }
 type GitAction struct {
-	Action         string `json:"action"`
-	Remote         string `json:"remote"`
-	Name           string `json:"name"`
-	Source         string `json:"source"`
-	Path           string `json:"path"`
-	Track          bool   `json:"track"`
-	ExpectedBranch string `json:"expected_branch"`
-	ExpectedHead   string `json:"expected_head"`
-	SourceCommit   string `json:"source_commit"`
-	Target         string `json:"target"`
-	TargetCommit   string `json:"target_commit"`
-	AllowShared    bool   `json:"allow_shared"`
+	Files          []string `json:"files"`
+	Message        string   `json:"message"`
+	Action         string   `json:"action"`
+	Remote         string   `json:"remote"`
+	Name           string   `json:"name"`
+	Source         string   `json:"source"`
+	Path           string   `json:"path"`
+	Track          bool     `json:"track"`
+	ExpectedBranch string   `json:"expected_branch"`
+	ExpectedHead   string   `json:"expected_head"`
+	SourceCommit   string   `json:"source_commit"`
+	Target         string   `json:"target"`
+	TargetCommit   string   `json:"target_commit"`
+	AllowShared    bool     `json:"allow_shared"`
 }
 
 func (a *Service) RegisteredProject(ctx context.Context, id string) (model.Project, error) {
@@ -76,8 +78,31 @@ func LookupProject(ctx context.Context, environment *execution.Service, id strin
 }
 
 func InspectGit(ctx context.Context, p model.Project) (GitOverview, error) {
+	return inspectDirectoryGit(ctx, p, "")
+}
+
+// The directory panel needs branch ownership for every checkout but only the
+// selected checkout's live status. Preserve full overviews for legacy callers.
+func inspectDirectoryGit(ctx context.Context, p model.Project, path string) (GitOverview, error) {
 	v := GitOverview{Project: p, Branches: []GitBranch{}, Remotes: []GitRemote{}}
-	trees, err := ScanWorktrees(ctx, p.Path)
+	var trees []model.Worktree
+	var err error
+	if path == "" {
+		trees, err = ScanWorktrees(ctx, p.Path)
+	} else {
+		var selected model.Worktree
+		selected, err = selectedWorktree(ctx, p, path)
+		if err == nil {
+			var raw string
+			raw, err = execution.Git(ctx, p.Path, "worktree", "list", "--porcelain", "-z")
+			trees = ParseWorktrees(raw)
+			for i := range trees {
+				if trees[i].Path == selected.Path {
+					trees[i] = selected
+				}
+			}
+		}
+	}
 	if err != nil {
 		return v, err
 	}
@@ -164,7 +189,7 @@ func (a *Service) GitOverviewHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	unlock := a.lockGit(p.CommonDir)
 	defer unlock()
-	v, err := InspectGit(r.Context(), p)
+	v, err := inspectDirectoryGit(r.Context(), p, r.URL.Query().Get("path"))
 	if err != nil {
 		httpx.WriteError(w, 422, err.Error())
 		return
