@@ -20,7 +20,7 @@ function Section({ title, description, children }: { title: string; description:
 }
 
 // Native fields stay mounted while the controller refreshes repository state.
-export function GitView({ overview: v }: { overview: GitOverview }) {
+export function GitView({ overview: v, selection, comparison }: { overview: GitOverview; selection?: ReactNode; comparison?: ReactNode }) {
   const [query, setQuery] = useState("")
   const local = v.branches.filter(b => b.kind === "local")
   const remote = v.branches.filter(b => b.kind === "remote")
@@ -41,6 +41,7 @@ export function GitView({ overview: v }: { overview: GitOverview }) {
       <a href="#git-merge">{uiText("合并")}</a>
     </nav>
     <div className="git-sections">
+      {selection}
       <section id="git-sync" className="git-operation-section" aria-label={uiText("同步")}>
         <Section title={uiText("获取与拉取")} description={uiText("获取更新远端记录；拉取只允许快进")}>
           <div className="git-inline">
@@ -65,6 +66,7 @@ export function GitView({ overview: v }: { overview: GitOverview }) {
           <p id="gitSwitchNote" className="git-help" />
           <small className="git-help">{uiText("有未提交修改、进行中的 Git 操作或分支被其他 Worktree 占用时，不能直接切换。")}</small>
         </Section>
+        {comparison}
         <Section title={uiText("创建本地分支")} description={uiText("创建后保留当前目录的分支")}>
           <form id="gitCreateForm"><div className="form-grid"><Field id="gitBranchName" label={uiText("新分支名称")}><Input id="gitBranchName" required maxLength={160} placeholder="feature/example" /></Field><Field id="gitBranchSource" label={uiText("来源分支")}><NativeSelect id="gitBranchSource" data-searchable-select required><SourceOptions overview={v} /></NativeSelect></Field></div><div className="git-inline"><div className="mr-auto"><Check id="gitTrack" label={uiText("设置远端跟踪关系")} /></div><Button type="submit">{uiText("创建本地分支")}</Button></div><Feedback id="gitSourceExplanation" className="mt-3 bg-muted text-muted-foreground">{uiText("请选择来源分支。")}</Feedback></form>
         </Section>

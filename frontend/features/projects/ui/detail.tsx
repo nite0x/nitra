@@ -13,12 +13,12 @@ import {ProjectConversationFeedback, WorkingDirectoryCard, directoryHasIssue, di
 import type {Project} from "@/entities/projects/model"
 import type {Session} from "@/entities/conversations/catalog"
 
-import {DirectoryTable} from "./directory-table"
+import type {DirectoryTable} from "./directory-table"
 
 export type DirectoryFilter = "all" | "dirty" | "active" | "clean" | "issues"
 export type DirectorySort = "recent" | "name" | "changes"
 export type ProjectDetailView = {
-  interactive?: boolean; filter: DirectoryFilter; sort: DirectorySort; cards: Map<string, DirectoryCardState>
+  interactive?: typeof DirectoryTable; filter: DirectoryFilter; sort: DirectorySort; cards: Map<string, DirectoryCardState>
   conversations: ProjectConversations; directory?: string; readOnly?: boolean; selectedDirectory?: string; missingExpanded?: boolean
 }
 
@@ -46,7 +46,7 @@ export function ProjectDetail({project, tool, view,environment}: {environment?:s
   const main = items.find(item => item.primary)
   const selected = items.find(item => conversationPathKey(item.tree.path) === view.selectedDirectory)
     ?? items.find(item => conversationPathKey(item.tree.path) === directory) ?? main ?? items[0]
-  if (view.interactive) return <DirectoryTable key={JSON.stringify([environment,project.id])} {...{environment,project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} />} />
+  if (view.interactive) return <view.interactive key={JSON.stringify([environment,project.id])} {...{environment,project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} />} />
   const visible = items.filter(({tree, related}) => {
     switch (filter) {
       case "dirty": return directoryUsable(tree) && !!tree.dirty

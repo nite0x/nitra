@@ -763,3 +763,68 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends
 });
 
 
+
+test('project directory selection, search and successive Git batches use the selected checkout', {timeout:90000}, async t=>{
+ const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY),path.resolve('bin'));
+ t.after(()=>app.close());
+ const git=(...args)=>execFileSync('/usr/bin/git',['-C',app.repository,...args],{encoding:'utf8',stdio:'pipe'}).trim();
+ for(let i=1;i<=6;i++)git('worktree','add','-b','other-'+i,app.repository+'-'+i);
+ await writeFile(path.join(app.repository,'one.txt'),'one');
+ await writeFile(path.join(app.repository,'two.txt'),'two');
+ await app.request('/api/state?refresh=1');
+ const browser=await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}});
+ page.setDefaultTimeout(12000);
+ page.on('dialog',d=>d.accept());
+ await page.goto(app.url+'#/projects/'+app.project.id);
+ const f=page.locator('.workspace-page:visible');
+ const lines=f.locator('.matrix-line:not(.matrix-heading)');
+ await expect(lines).toHaveCount(7);
+ await expect(f.locator('.matrix-status [data-action=directory-changes]')).toContainText('2');
+ await f.locator('.matrix-heading button').click();
+ await expect(lines.first()).toHaveAttribute('data-selected','true');
+ const bar=f.locator('.matrix-resize');
+ const box=await bar.boundingBox();
+ await page.mouse.move(box.x+100,box.y+2);
+ await page.mouse.down();await page.mouse.move(box.x+100,box.y+32);await page.mouse.up();
+ await expect(f.locator('.directory-table')).toHaveCSS('height','206px');
+ const search=f.locator('.project-detail-heading input');
+ await search.fill(app.repository+'-3');
+ await expect(lines).toHaveCount(1);
+ await expect(f.locator('.matrix-status')).toContainText('main');
+ await lines.first().locator('button').first().click();
+ await expect(f.locator('.matrix-status')).toContainText('other-3');
+ await expect(f.locator('#projectFilesText')).toContainText('Browser regression fixture');
+ await search.fill('');
+ await f.locator('.project-detail-heading > [aria-pressed]').click();
+ await expect(lines).toHaveCount(1);
+ await lines.locator('[data-action=directory-changes]').click();
+ await expect(f.locator('#projectFilesText')).toContainText('one');
+ assert.equal(git('branch','--show-current'),'main');
+ await f.locator('.matrix-tools [title="关联对话"]').click();
+ await expect(f.locator('.matrix-popup .session-browser-item')).toHaveCount(2);
+ await f.locator('.matrix-popup input').fill('unmatched text');
+ await expect(f.locator('.matrix-popup .session-browser-item')).toHaveCount(0);
+ await page.keyboard.press('Escape');
+ await f.locator('.matrix-tools > [data-action=git-open]:not([data-git-section])').click();
+ const panel=f.locator('#git-commit');
+ for(const name of ['one.txt','two.txt']){
+  const label=panel.locator('label').filter({hasText:name});
+  await label.locator('input').check();
+  if(name==='one.txt'){
+   await panel.getByRole('button',{name:'暂存',exact:true}).click();
+   await expect.poll(()=>git('diff','--cached','--name-only')).toBe(name);
+   await panel.getByRole('button',{name:'取消暂存'}).click();
+   await expect.poll(()=>git('diff','--cached','--name-only')).toBe('');
+  }
+  await panel.getByRole('button',{name:'生成提交说明'}).click();
+  await panel.getByRole('button',{name:/提交所选文件/}).click();
+  await expect.poll(()=>git('show','--format=','--name-only')).toBe(name);
+  await expect(label).toHaveCount(0);
+ }
+ await expect(panel).toContainText('工作目录干净');
+ await f.locator('#gitDialog .close-dialog').first().click();
+ await expect(f.locator('.matrix-status')).toContainText(git('rev-parse','--short=7','HEAD'));
+ await expect(f.locator('.matrix-status')).toContainText('干净');
+});
