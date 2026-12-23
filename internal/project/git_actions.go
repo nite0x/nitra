@@ -47,7 +47,7 @@ func (a *Service) PerformGitAction(ctx context.Context, id string, in GitAction)
 		defer a.cache.expireDirectory(id, in.Path)
 	case "merge_preview", "merge_into_preview", "terminal":
 	default:
-		defer a.cache.invalidate()
+		defer a.cache.expireProject(id)
 	}
 	a.Execution.GitActivity.RLock()
 	defer a.Execution.GitActivity.RUnlock()

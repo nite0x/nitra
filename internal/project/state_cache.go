@@ -23,14 +23,15 @@ type cachedWorktree struct {
 }
 
 type cachedProject struct {
-	path       string
-	trees      []model.Worktree
-	worktrees  map[string]*cachedWorktree
-	hasMaster  bool
-	error      string
-	updatedAt  string
-	checkedAt  time.Time
-	refreshing bool
+	inventoryVersion uint64
+	path             string
+	trees            []model.Worktree
+	worktrees        map[string]*cachedWorktree
+	hasMaster        bool
+	error            string
+	updatedAt        string
+	checkedAt        time.Time
+	refreshing       bool
 }
 
 // Only in-memory scheduling/publication holds mu. Git and executable discovery
@@ -141,10 +142,11 @@ func (c *stateCache) dispatchLocked() {
 
 func (c *stateCache) refreshProjectLocked(id string, p *cachedProject) {
 	p.refreshing = true
+	version := p.inventoryVersion
 	generation := c.generation
 	c.enqueueLocked(func(ctx context.Context) {
 		c.mu.Lock()
-		valid := !c.closed && c.projects[id] == p && generation == c.generation
+		valid := !c.closed && c.projects[id] == p && version == p.inventoryVersion && generation == c.generation
 		if !valid {
 			p.refreshing = false
 		}
@@ -156,7 +158,7 @@ func (c *stateCache) refreshProjectLocked(id string, p *cachedProject) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		p.refreshing = false
-		if c.closed || c.projects[id] != p || generation != c.generation {
+		if c.closed || c.projects[id] != p || version != p.inventoryVersion || generation != c.generation {
 			return
 		}
 		p.checkedAt = time.Now()
@@ -303,8 +305,23 @@ func (c *stateCache) expireDirectory(id, path string) {
 	if path == "" {
 		path = p.path
 	}
+	p.inventoryVersion++
 	p.checkedAt = time.Time{}
 	if entry := p.worktrees[path]; entry != nil {
 		p.worktrees[path] = &cachedWorktree{value: entry.value}
+	}
+}
+
+// Repository-wide ref changes can affect sibling checkouts but need not
+// schedule a scan of every unrelated project in the environment.
+func (c *stateCache) expireProject(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if p := c.projects[id]; p != nil {
+		p.inventoryVersion++
+		p.checkedAt = time.Time{}
+		for path, entry := range p.worktrees {
+			p.worktrees[path] = &cachedWorktree{value: entry.value}
+		}
 	}
 }
