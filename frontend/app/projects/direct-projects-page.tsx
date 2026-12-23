@@ -10,7 +10,8 @@ import type {GitOverview, Project, Worktree} from "@/entities/projects/model"
 import {SourceOptions, type ProjectOpenTool} from "@/entities/projects/presentation"
 import {createSessionRequests} from "@/features/conversations/list/requests"
 import {DirectoryTable} from "@/features/projects/ui/directory-table"
-import {FileBrowser, FileContent, type BrowserPosition, type BrowserRequest} from "@/features/files/ui/browser"
+import {ProjectFiles, type BrowserPosition} from "./project-files"
+import {FileContent, type BrowserRequest} from "@/features/files/ui/browser"
 import {GitDialog} from "@/features/git/ui/dialog"
 import {GitView} from "@/features/git/ui/git"
 import {scrollToGitSection} from "@/features/git/ui/interactive"
@@ -496,27 +497,21 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     if (!selectedProject?.worktrees?.length) return undefined
     const mainKey = conversationPathKey(selectedProject.path)
     const routeKey = parsed.directory ? conversationPathKey(parsed.directory) : ""
+    if (routeKey) return selectedProject.worktrees.find((t) => conversationPathKey(t.path) === routeKey)
     return (
-      selectedProject.worktrees.find((t) => conversationPathKey(t.path) === routeKey) ||
       selectedProject.worktrees.find((t) => conversationPathKey(t.path) === mainKey) ||
       selectedProject.worktrees[0]
     )
   }, [parsed.directory, selectedProject])
 
-  useEffect(()=>{
-    if (!active || !parsed.detailOpen) return
-    const key=(e:KeyboardEvent)=>{
-      const container=rootRef.current
-      if(!container || container.querySelector("dialog[open], :popover-open") || e.defaultPrevented || e.target instanceof HTMLElement && e.target.closest("input,textarea,[contenteditable=true]"))return
-      if(e.key==="Escape")setFilesExpanded(false)
-      if(e.key==="/" && !e.ctrlKey && !e.metaKey && !e.altKey && (surface==="main" || container.contains(e.target as Node))){
-        const button=container.querySelector<HTMLButtonElement>(`#projectFilesMount [aria-label="${uiText("查找文件")}"]`)
-        if(button){e.preventDefault();button.click()}
-      }
+  useEffect(() => {
+    if (!active || !filesExpanded) return
+    const exit = (event:KeyboardEvent) => {
+      if (event.key==="Escape" && !event.defaultPrevented && !rootRef.current?.querySelector("dialog[open], :popover-open")) setFilesExpanded(false)
     }
-    document.addEventListener("keydown",key)
-    return ()=>document.removeEventListener("keydown",key)
-  },[active,parsed.detailOpen,surface])
+    document.addEventListener("keydown",exit)
+    return ()=>document.removeEventListener("keydown",exit)
+  },[active,filesExpanded])
   // Track #projectFilesMount portal target inside ProjectDetail
   const worktreeUsable = !!selectedProject && !selectedProject.error && directoryUsable(selectedWorktree)
   useEffect(() => {
@@ -680,22 +675,25 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         .join("")
       if (t?.branch) switchSelect.value = `refs/heads/${t.branch}`
     }
-    mergePlan.current=null
-    const target=dialog.querySelector<HTMLSelectElement>("#gitMergeTarget")
-    if(target){
-      const targets=gitOverview.branches.filter(b=>b.kind==="local"&&b.name!==t?.branch)
-      target.replaceChildren(...targets.map(b=>new window.Option(b.name,b.ref)))
-      target.disabled=!targets.length
+    mergePlan.current = null
+    const target = dialog.querySelector<HTMLSelectElement>("#gitMergeTarget")
+    if (target) {
+      const targets = gitOverview.branches.filter((b) => b.kind === "local" && b.name !== t?.branch)
+      target.replaceChildren(...targets.map((b) => new window.Option(b.name, b.ref)))
+      target.disabled = !targets.length
     }
-    const active=dialog.querySelector<HTMLElement>("#gitMergeActive")
-    const form=dialog.querySelector<HTMLElement>("#gitMergeForm")
-    if(active && form){
-      active.hidden=t?.operation!=="merge"
-      form.hidden=!active.hidden
-      const status=active.querySelector<HTMLElement>("#gitMergeStatus")
-      if(status)status.textContent=t?.conflicts?.join("\n")||t?.operation||""
+    const active = dialog.querySelector<HTMLElement>("#gitMergeActive")
+    const form = dialog.querySelector<HTMLElement>("#gitMergeForm")
+    if (active && form) {
+      active.hidden = t?.operation !== "merge"
+      form.hidden = !active.hidden
+      const status = active.querySelector<HTMLElement>("#gitMergeStatus")
+      if (status) status.textContent = t?.conflicts?.join("\n") || t?.operation || ""
     }
-    for(const button of dialog.querySelectorAll<HTMLButtonElement>('[data-action="git-merge"],[data-action="git-merge-into"]'))button.disabled=true
+    for (const button of dialog.querySelectorAll<HTMLButtonElement>(
+      '[data-action="git-merge"],[data-action="git-merge-into"]',
+    ))
+      button.disabled = true
     const pushRemote = dialog.querySelector<HTMLSelectElement>("#gitPushRemote")
     const pushName = dialog.querySelector<HTMLInputElement>("#gitPushName")
     if (pushRemote && pushName) {
@@ -715,10 +713,10 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     return () => cancelAnimationFrame(frame)
   }, [gitOverview, syncGitControls])
 
-  useEffect(()=>{
-    const content=gitDialogRef.current?.querySelector<HTMLElement>("#gitContent")
-    if(content)content.inert=!!gitProgress
-  },[gitProgress])
+  useEffect(() => {
+    const content = gitDialogRef.current?.querySelector<HTMLElement>("#gitContent")
+    if (content) content.inert = !!gitProgress
+  }, [gitProgress])
 
   const runGitAction = useCallback(
     async (body: Record<string, unknown>, title: string) => {
@@ -729,7 +727,9 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       const version = gitVersion.current
       const selectedPath = gitDialogRef.current?.querySelector<HTMLSelectElement>("#gitWorktree")?.value
       if (
-        !t || !gitDialogRef.current?.open || !latest.current.active ||
+        !t ||
+        !gitDialogRef.current?.open ||
+        !latest.current.active ||
         gitProgress ||
         selectedPath !== path ||
         latest.current.environment !== environment ||
@@ -747,36 +747,60 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       setGitProgress(`${title}${uiText("，请稍候…")}`)
       try {
         const endpoint = `/api/projects/${encodeURIComponent(id)}/git`
-        const send = (data:typeof payload & {allow_shared?:boolean}) =>
-          request<{message?:string;output?:string;expected_head?:string;source_commit?:string;target_commit?:string}>(endpoint, {
-            method:"POST", environment, body:JSON.stringify(data),
+        const send = (data: typeof payload & {allow_shared?: boolean}) =>
+          request<{
+            message?: string
+            output?: string
+            expected_head?: string
+            source_commit?: string
+            target_commit?: string
+          }>(endpoint, {
+            method: "POST",
+            environment,
+            body: JSON.stringify(data),
           })
-        const res=await send(payload).catch(error=>{
-          if(body.action==="switch" && version===gitVersion.current && gitDialogRef.current?.open &&
-              String(error.message).includes(uiText("多个对话关联了此目录，请确认切换分支会影响这些对话")) &&
-              window.confirm(error.message))return send({...payload,allow_shared:true})
+        const res = await send(payload).catch((error) => {
+          if (
+            body.action === "switch" &&
+            version === gitVersion.current &&
+            gitDialogRef.current?.open &&
+            String(error.message).includes(uiText("多个对话关联了此目录，请确认切换分支会影响这些对话")) &&
+            window.confirm(error.message)
+          )
+            return send({...payload, allow_shared: true})
           throw error
         })
         if (latest.current.environment !== environment) return
-        if(body.action==="merge_preview"||body.action==="merge_into_preview"){
-          if(version!==gitVersion.current)return
-          const into=body.action==="merge_into_preview"
-          const dialog=gitDialogRef.current
-          const button=dialog?.querySelector<HTMLButtonElement>(into?'[data-action="git-merge-into"]':'[data-action="git-merge"]')
-          mergePlan.current={...payload,action:into?"merge_into":"merge",expected_head:res.expected_head,source_commit:res.source_commit,target_commit:res.target_commit}
-          if(button)button.disabled=false
-          setGitResult({title:res.message||title,output:res.output||uiText("无新增提交")})
+        if (body.action === "merge_preview" || body.action === "merge_into_preview") {
+          if (version !== gitVersion.current) return
+          const into = body.action === "merge_into_preview"
+          const dialog = gitDialogRef.current
+          const button = dialog?.querySelector<HTMLButtonElement>(
+            into ? '[data-action="git-merge-into"]' : '[data-action="git-merge"]',
+          )
+          mergePlan.current = {
+            ...payload,
+            action: into ? "merge_into" : "merge",
+            expected_head: res.expected_head,
+            source_commit: res.source_commit,
+            target_commit: res.target_commit,
+          }
+          if (button) button.disabled = false
+          setGitResult({title: res.message || title, output: res.output || uiText("无新增提交")})
           return res
         }
         void loadState(false)
-        const current=parseProjectRoute(latest.current.route)
-        if (current.projectId===id && path === (current.directory || gitOverview.project.path))
+        const current = parseProjectRoute(latest.current.route)
+        if (current.projectId === id && path === (current.directory || gitOverview.project.path))
           refreshFiles((v) => v + 1)
         if (version !== gitVersion.current) return
         setGitResult({title: res.message || uiText("Git 操作已完成"), output: res.output || ""})
-        const updated = await request<GitOverview>(`/api/projects/${encodeURIComponent(id)}/git?path=${encodeURIComponent(path)}`, {
-          environment,
-        })
+        const updated = await request<GitOverview>(
+          `/api/projects/${encodeURIComponent(id)}/git?path=${encodeURIComponent(path)}`,
+          {
+            environment,
+          },
+        )
         if (version !== gitVersion.current) return
         setGitOverview(updated)
         return res
@@ -1137,8 +1161,15 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
           const source = dlg.querySelector<HTMLSelectElement>("#gitBranchSource")
           if (source) source.value = actionEl.dataset.ref || ""
           dlg.querySelector<HTMLInputElement>("#gitBranchName")?.focus()
-        } else if(action==="git-fast-forward"){
-          void runGitAction({action:"fast_forward",name:dlg.querySelector<HTMLSelectElement>("#gitFFLocal")?.value,source:dlg.querySelector<HTMLSelectElement>("#gitFFSource")?.value},uiText("快进更新本地分支"))
+        } else if (action === "git-fast-forward") {
+          void runGitAction(
+            {
+              action: "fast_forward",
+              name: dlg.querySelector<HTMLSelectElement>("#gitFFLocal")?.value,
+              source: dlg.querySelector<HTMLSelectElement>("#gitFFSource")?.value,
+            },
+            uiText("快进更新本地分支"),
+          )
         } else if (action === "git-reload") {
           void openGitModal(gitOverview.project.id, gitSelectedPath)
         } else if (action === "git-fetch") {
@@ -1160,34 +1191,85 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
           const remote = dlg.querySelector<HTMLSelectElement>("#gitPushRemote")?.value || ""
           const name = dlg.querySelector<HTMLInputElement>("#gitPushName")?.value.trim() || ""
           const track = !!dlg.querySelector<HTMLInputElement>("#gitPushTrack")?.checked
-          const tree=gitOverview.project.worktrees.find(t=>t.path===gitSelectedPath)
-          if (remote && name && tree && window.confirm(uiText("推送 {0} → {1}/{2}\n工作目录：{3}\n{4}",tree.branch||"",remote,name,tree.path,tree.dirty?uiText("只推送已提交内容，未提交修改保留。"):""))) void runGitAction({action: "push", remote, name, track}, uiText("正在推送当前分支"))
+          const tree = gitOverview.project.worktrees.find((t) => t.path === gitSelectedPath)
+          if (
+            remote &&
+            name &&
+            tree &&
+            window.confirm(
+              uiText(
+                "推送 {0} → {1}/{2}\n工作目录：{3}\n{4}",
+                tree.branch || "",
+                remote,
+                name,
+                tree.path,
+                tree.dirty ? uiText("只推送已提交内容，未提交修改保留。") : "",
+              ),
+            )
+          )
+            void runGitAction({action: "push", remote, name, track}, uiText("正在推送当前分支"))
         } else if (action === "git-terminal") {
           void runGitAction({action: "terminal"}, uiText("正在打开 Git 终端"))
-        } else if(action==="git-merge-preview"||action==="git-merge-into-preview"){
-          const into=action==="git-merge-into-preview"
-          const ref=dlg.querySelector<HTMLSelectElement>(into?"#gitMergeTarget":"#gitMergeSource")?.value
-          if(ref)void runGitAction(into?{action:"merge_into_preview",target:ref}:{action:"merge_preview",source:ref},uiText("正在预览合并"))
-        } else if(action==="git-merge"||action==="git-merge-into"){
-          const plan=mergePlan.current
-          if(plan?.action===(action==="git-merge"?"merge":"merge_into"))void runGitAction(plan,uiText("正在合并分支"))
-        } else if(action==="git-merge-ai"){
-          const tree=gitOverview.project.worktrees.find(t=>t.path===gitSelectedPath)
-          if(!tree?.merge_head||gitProgress||!dlg.open||!latest.current.active)return
-          const version=gitVersion.current
-          const key=JSON.stringify([environment,id,tree.path,tree.head,tree.merge_head])
-          const requestID=mergeRequest.current.get(key)||crypto.randomUUID()
-          mergeRequest.current.set(key,requestID)
+        } else if (action === "git-merge-preview" || action === "git-merge-into-preview") {
+          const into = action === "git-merge-into-preview"
+          const ref = dlg.querySelector<HTMLSelectElement>(
+            into ? "#gitMergeTarget" : "#gitMergeSource",
+          )?.value
+          if (ref)
+            void runGitAction(
+              into ? {action: "merge_into_preview", target: ref} : {action: "merge_preview", source: ref},
+              uiText("正在预览合并"),
+            )
+        } else if (action === "git-merge" || action === "git-merge-into") {
+          const plan = mergePlan.current
+          if (plan?.action === (action === "git-merge" ? "merge" : "merge_into"))
+            void runGitAction(plan, uiText("正在合并分支"))
+        } else if (action === "git-merge-ai") {
+          const tree = gitOverview.project.worktrees.find((t) => t.path === gitSelectedPath)
+          if (!tree?.merge_head || gitProgress || !dlg.open || !latest.current.active) return
+          const version = gitVersion.current
+          const key = JSON.stringify([environment, id, tree.path, tree.head, tree.merge_head])
+          const requestID = mergeRequest.current.get(key) || crypto.randomUUID()
+          mergeRequest.current.set(key, requestID)
           setGitProgress(uiText("正在合并分支"))
-          void request<{session?:Session;message?:string}>(readOnly?"/api/sessions/merge-terminal":"/api/sessions/new",{
-            method:"POST",environment,body:JSON.stringify({project_id:id,cwd:tree.path,merge_head:tree.merge_head,request_id:requestID,...(!readOnly?{provider:"codex",purpose:"merge_conflict"}:{})})
-          }).then(result=>{
-            if(version!==gitVersion.current)return
-            if(result.session){
-              dlg.close()
-              latest.current.onPageOpen({type:"workhub:page-open",snapshot:{route:"/sessions",environment,conversation:{scope:{kind:"project",id,environment},selected:conversationEnvironmentKey(environment,result.session.id),pane:"detail"}}})
-            }else if(result.message)notify(result.message)
-          }).catch(e=>{if(version===gitVersion.current)setGitError(String(e))}).finally(()=>{if(version===gitVersion.current)setGitProgress("")})
+          void request<{session?: Session; message?: string}>(
+            readOnly ? "/api/sessions/merge-terminal" : "/api/sessions/new",
+            {
+              method: "POST",
+              environment,
+              body: JSON.stringify({
+                project_id: id,
+                cwd: tree.path,
+                merge_head: tree.merge_head,
+                request_id: requestID,
+                ...(!readOnly ? {provider: "codex", purpose: "merge_conflict"} : {}),
+              }),
+            },
+          )
+            .then((result) => {
+              if (version !== gitVersion.current) return
+              if (result.session) {
+                dlg.close()
+                latest.current.onPageOpen({
+                  type: "workhub:page-open",
+                  snapshot: {
+                    route: "/sessions",
+                    environment,
+                    conversation: {
+                      scope: {kind: "project", id, environment},
+                      selected: conversationEnvironmentKey(environment, result.session.id),
+                      pane: "detail",
+                    },
+                  },
+                })
+              } else if (result.message) notify(result.message)
+            })
+            .catch((e) => {
+              if (version === gitVersion.current) setGitError(String(e))
+            })
+            .finally(() => {
+              if (version === gitVersion.current) setGitProgress("")
+            })
         } else if (action === "git-merge-abort") {
           if (window.confirm(uiText("中止当前合并？此次冲突解决过程中尚未提交的修改也可能被撤销。"))) {
             void runGitAction({action: "merge_abort"}, uiText("正在中止合并"))
@@ -1245,10 +1327,14 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     return q ? projects.filter((p) => `${p.name} ${p.path}`.toLowerCase().includes(q)) : projects
   }, [parsed.detailOpen, projects, search])
 
-  const gitTree = gitOverview?.project.worktrees.find(t=>t.path===gitSelectedPath)
-  const gitProps = gitTree && gitOverview ? {overview:gitOverview,tree:gitTree,environment,request,busy:!!gitProgress,run:runGitAction}:undefined
+  const gitTree = gitOverview?.project.worktrees.find((t) => t.path === gitSelectedPath)
+  const gitProps =
+    gitTree && gitOverview
+      ? {overview: gitOverview, tree: gitTree, environment, request, busy: !!gitProgress, run: runGitAction}
+      : undefined
   const fileKey = JSON.stringify([environment, selectedProject?.id, selectedWorktree?.path])
-  if(selectedWorktree && !positions.current.has(fileKey))positions.current.set(fileKey,{expanded:new Set()})
+  if (selectedWorktree && !positions.current.has(fileKey))
+    positions.current.set(fileKey, {expanded: new Set()})
   const savedFile = fileHistory.current.get(fileKey)
   const status = !loaded ? "loading" : !projects.length ? "empty" : undefined
 
@@ -1441,10 +1527,11 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         selectedWorktree &&
         worktreeUsable &&
         createPortal(
-          <FileBrowser
+          <ProjectFiles
             key={fileKey + fileRevision}
             position={positions.current.get(fileKey)}
-            compactContext
+            active={active}
+            surface={surface}
             initialSplit={split.current}
             onLayout={(value) => {
               split.current = value
@@ -1464,7 +1551,13 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
                   route: "/files",
                   environment,
                   title: file.path?.split(/[\\/]/).pop() || uiText("文件预览"),
-                  file: {projectId: selectedProject.id, cwd: selectedWorktree.path, git: true, ...file, mode: file.mode === "working" || file.mode === "index" ? file.mode : "all"},
+                  file: {
+                    projectId: selectedProject.id,
+                    cwd: selectedWorktree.path,
+                    git: true,
+                    ...file,
+                    mode: file.mode === "working" || file.mode === "index" ? file.mode : "all",
+                  },
                 },
                 placement: "split",
               })
@@ -1612,6 +1705,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         aria-labelledby="gitTitle"
         onClose={() => {
           gitVersion.current++
+          setGitOverview(null)
           setGitProgress("")
           if (parsed.tool === "git" && parsed.projectId) {
             latest.current.onNavigate(`/projects/${encodeURIComponent(parsed.projectId)}`, environment)
@@ -1620,10 +1714,15 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       >
         <GitDialog progress={gitProgress} error={gitError} authHelp={gitAuthHelp} result={gitResult}>
           {gitLoading && <div className="git-loading">{uiText("正在读取分支与远端…")}</div>}
-          {gitOverview && <GitView overview={gitOverview}
-            selection={gitProps && !readOnly && <GitSelection key={gitSelectedPath} {...gitProps} />}
-            comparison={gitProps && <BranchComparison key={gitSelectedPath+gitTree?.head} {...gitProps} />}
-          />}
+          {gitOverview && (
+            <GitView
+              overview={gitOverview}
+              selection={gitProps && !readOnly && <GitSelection key={gitSelectedPath} {...gitProps} />}
+              comparison={
+                gitProps && <BranchComparison key={gitSelectedPath + gitTree?.head} {...gitProps} />
+              }
+            />
+          )}
         </GitDialog>
       </dialog>
 

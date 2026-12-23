@@ -436,7 +436,9 @@ export function DirectoryTable({
                 ? state(tree)
                 : project.refreshing
                   ? uiText("正在发现工作目录…")
-                  : uiText("尚未发现工作目录，请检查项目路径后重新扫描。"))}
+                  : items.length
+                    ? uiText("此工作目录已不存在或不再属于该项目。")
+                    : uiText("尚未发现工作目录，请检查项目路径后重新扫描。"))}
             <Action action="project-refresh" id={project.id}>
               {uiText("重新检查")}
             </Action>

@@ -332,3 +332,5 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
 .direct-projects-page .git-dialog .git-section-title { flex-wrap: wrap; gap: 4px; }
 .direct-projects-page .git-dialog .git-section-title > span { text-align: start; }
 body[data-workspace-native-actions] .direct-projects-page .git-dialog[open] { margin-top: 40px; height: calc(100dvh - 46px); }
+.project-file-reader { display:flex; min-height:0; min-width:0; flex:1; }
+.project-file-reader[data-hide-tree=true] .file-split-layout > :is(.file-tree-pane,.reading-splitter) { display:none; }
