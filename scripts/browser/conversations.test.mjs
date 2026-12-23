@@ -1388,10 +1388,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reuses unchang
   const heading=await resource.locator('.project-detail-heading').elementHandle();
   const filePane=await resource.locator('#projectFilesPane').elementHandle();
   await writeFile(path.join(app.repository, 'README.md'), 'Changed primary checkout\n');
+  await resource.locator(".project-more > summary").click();
   await resource.locator('[data-action="project-refresh"]:visible').first().click();
-  await expect(resource.locator('.directory-changes-row')).toContainText('1');
+  await expect(resource.locator('.matrix-status [data-action=directory-changes]')).toContainText('1');
   for (const node of [heading,filePane]) assert(await node.evaluate(el=>el.isConnected));
-  await resource.locator('[data-action="project-directory-select"]').filter({hasText:'feature/retention'}).click();
+  await resource.locator('.directory-table [data-action="project-directory-select"]').filter({hasText:'feature/retention'}).click();
   await expect(resource.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',worktree);
   await nav.locator(`[data-collection="project"] [data-conversation-session="${app.sessions[0].id}"]`).click();
   await expect(editor).toBeVisible();

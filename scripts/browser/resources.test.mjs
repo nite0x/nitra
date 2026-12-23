@@ -96,7 +96,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
   for(const width of [1440,760]) {
    await page.setViewportSize({width,height:900});
    await expect(heading).toBeVisible();
-   await f.locator('.working-directory-card [data-action="project-directory-files-expand"]').click();
+   await f.locator('.matrix-status [data-action="project-directory-files-expand"]').click();
    await expect(heading).toBeVisible();
    await f.locator('#projectFilesPane [data-action="project-directory-files-expand"]').click();
    const rect=await f.locator('#projectFilesPane').boundingBox();assert(rect&&rect.width>200&&rect.height>150, JSON.stringify(rect));
@@ -104,7 +104,16 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
   await expect(f.locator('[data-files-expanded]')).toHaveCount(0);
   await expect(f.locator('#projectFilesPane')).toBeVisible();
   await page.setViewportSize({width:1440,height:900});
-  await card.locator('.directory-git-row [data-action="git-open"]').click();
+  await f.locator('.matrix-status [data-action=directory-commit]').click();
+  await expect(f.locator('.matrix-commit')).toContainText('Initial fixture');
+  await page.keyboard.press('Escape');
+  await f.locator('.matrix-tools > button').first().click();
+  await expect(f.locator('.matrix-popup')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await f.locator('.project-detail-heading > button[aria-expanded]').click();
+  await expect(f.locator('.directory-table')).toBeHidden();
+  await f.locator('.project-detail-heading > button[aria-expanded]').click();
+  await card.locator(':scope > [data-action="git-open"]:not([data-git-section])').click();
   await expect(f.locator('#gitWorktree')).toHaveValue(app.repository);
   await expect(f.locator('#gitContext')).toContainText('main');
   await expect(f.locator('#gitError')).toBeHidden();
@@ -285,17 +294,17 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project hub fil
  await f.locator('.project-filters [data-action="project-filter"][data-filter="all"]').click();
  await expect(f.locator('[data-action="project-missing-open"]')).toBeVisible({timeout:20000});
  await f.locator('[data-action="project-missing-open"]').click();
- await expect(f.locator('#projectMissingDirectories')).toBeVisible();
- await expect(f.getByRole('button',{name:'一键清理',exact:true})).toBeDisabled();
- await f.locator('[data-action="project-directory-select"]').filter({hasText:'目录丢失'}).click();
+ await expect(f.locator('.directory-table')).toBeVisible();
+ await expect(f.locator('.matrix-line').filter({hasText:'目录丢失'}).locator('[data-action=directory-changes]')).toBeDisabled();
+ await f.locator('.directory-table [data-action="project-directory-select"]').filter({hasText:'目录丢失'}).click();
  await expect(f.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',missing);
  await expect(f.getByRole('button',{name:'在此目录新建对话',exact:true}).first()).toBeDisabled();
- await f.locator('[data-action="project-directory-select"]').filter({hasText:'主工作目录'}).click();
+ await f.locator('.directory-table [data-action="project-directory-select"]').filter({hasText:'主工作目录'}).click();
  await expect(f.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',app.repository);
  for(const width of [1440,760]){
   await page.setViewportSize({width,height:900});
-  await expect(f.locator('.directory-git-row')).toContainText('Git 状态');
-  await expect(f.locator('.directory-changes-row')).toContainText('工作目录干净');
+  await expect(f.locator('.matrix-status')).toContainText('main');
+  await expect(f.locator('.matrix-status')).toContainText('干净');
   const more=f.locator('.project-more > summary');
   await more.click();
   const menu=f.locator('.workspace-project-details-body');
