@@ -1,4 +1,9 @@
 {
+  "最近提交": "Latest commit",
+  "变更": "Changes",
+  "目录、分支或路径": "Directory, branch or path",
+  "搜索工作目录": "Search directories",
+  "没有匹配的工作目录": "No matching directories",
   "修改": "Edit",
   "独立审查": "Independent review",
   "返修": "Repair",

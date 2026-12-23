@@ -237,3 +237,56 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
 }
 .project-list-scroll .project-list-item .project-list-identity { justify-content: flex-start; width: 100%; }
 .project-list-identity .project-list-open { min-width:0; flex:1; padding:0; text-align:start; justify-content:flex-start; height:auto; }
+
+/* Shared project reader. Only the inventory and file surfaces scroll. */
+.project-matrix { overflow: hidden; font-size: 12px; }
+.project-matrix .project-detail-heading { height: 46px; min-height: 46px; padding: 0 12px; gap: 6px; border-bottom: 1px solid var(--border); }
+.project-matrix .project-detail-identity { flex: 0 1 auto; max-width: 34%; margin-right: 6px; }
+.project-matrix .project-detail-identity a svg { width: 15px; }
+.project-matrix .project-detail-heading > input { flex: 0 1 22%; max-width: 280px; min-width: 88px; height: 28px; margin-left: auto; font-size: 12px; }
+.project-matrix :is(.project-detail-heading,.matrix-tools,.matrix-status) button { font-size: 12px; height: 28px; gap: 5px; padding-inline: 7px; }
+.project-matrix button[aria-pressed=true] { background: var(--nitra-selected); color: var(--nitra-primary-ink); }
+.project-matrix .project-detail-workspace { flex-direction: column; }
+.directory-table { flex: none; max-height: max(56px, calc(100% - 280px)); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.matrix-line { display: grid; grid-template-columns: 1.35fr 1.3fr 64px 90px 2fr 60px 118px; min-width: 680px; height: 30px; align-items: center; padding-inline: 8px; border-bottom: 1px solid var(--border); color: var(--nitra-muted-ink); font-variant-numeric: tabular-nums; }
+.matrix-line > * { min-width: 0; padding-inline: 6px; }
+.matrix-line button { font-size: 12px; font-weight: 400; justify-content: start; gap: 6px; overflow: hidden; border-radius: 0; height: 100%; }
+.matrix-line > :is(:first-child,:nth-child(5)) { color: var(--foreground); }
+.matrix-line > :is(:nth-child(3),:nth-child(6)) { justify-content: center; text-align: center; }
+.matrix-line:hover { background: var(--muted); }
+.matrix-line[data-selected=true] { background: var(--nitra-selected); box-shadow: inset 3px 0 var(--nitra-primary-ink); }
+.matrix-line code,.matrix-status code { color: var(--nitra-muted-ink); font-size: 11px; }
+.project-matrix button[data-dirty=true] { color: var(--nitra-primary-ink); font-weight: 600; }
+.matrix-line span,.matrix-tools button span,.matrix-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matrix-heading,.matrix-heading:hover { position: sticky; top: 0; z-index: 1; background: var(--background); height: 26px; font-size: 11px; }
+.matrix-resize { flex: none; height: 5px; cursor: row-resize; touch-action: none; border-bottom: 1px solid var(--border); }
+.matrix-resize:is(:hover,:focus-visible) { background: var(--ring); }
+.matrix-tools,.matrix-status { display: flex; flex: none; align-items: center; gap: 5px; padding: 0 12px; height: 42px; border-bottom: 1px solid var(--border); }
+.matrix-tools > button:nth-child(-n+2) { min-width: 0; flex-shrink: 1; max-width: 30%; }
+.matrix-tools > button:nth-child(3),.matrix-status > span:nth-child(3) { margin-right: auto; }
+.matrix-status { border: 0; border-top: 1px solid var(--border); height: 26px; color: var(--nitra-muted-ink); font-size: 11px; }
+.matrix-status svg { width: 14px; }
+.project-matrix .matrix-status button { height: 24px; }
+.project-matrix:has([data-files-expanded]) > :is(header,.directory-table,.matrix-resize),.project-matrix [data-files-expanded] .matrix-tools { display: none; }
+.matrix-popup { margin: 0; position: fixed; width: min(360px,95vw); max-height: 46vh; overflow: auto; padding: 8px; background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--nitra-elevation-float); }
+.matrix-popup > button { display: block; text-align: left; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.matrix-popup > input { margin-bottom: 6px; }
+.matrix-commit[open] { width: min(900px,90vw); max-height: 80vh; padding: 18px; overflow: auto; overflow-wrap: anywhere; }
+.matrix-commit > pre { white-space: pre-wrap; }
+.matrix-commit .changes-text { height: 45vh; }
+@container project-detail (max-width: 800px) {
+  .project-matrix .project-detail-heading { padding-inline: 6px; gap: 2px; }
+  .project-matrix .project-detail-heading > button span,.matrix-tools > button:nth-child(n+4) span { display: none; }
+  .matrix-tools { gap: 1px; padding-inline: 4px; }
+}
+@container project-detail (max-width: 540px) {
+  .project-matrix .project-detail-heading { height: auto; flex-wrap: wrap; padding-block: 4px; }
+  .project-matrix .project-detail-heading > input { order: 1; width: 100%; }
+  .matrix-tools { flex-wrap: wrap; height: auto; min-height: 40px; }
+}
+.project-matrix .file-browser .file-preview-path { white-space: normal; overflow-wrap: anywhere; }
+.project-matrix .matrix-line > button:not(:nth-child(3),:nth-child(6)) { justify-content: flex-start; }
+.project-matrix .matrix-line > button { height: 100%; min-width: 0; padding-inline: 6px; }
+.project-matrix .project-detail-heading { justify-content: flex-start; }
+.project-matrix .project-detail-heading > input { margin-inline-start: auto; }
+#gitDialog [hidden], .project-matrix [hidden] { display: none !important; }

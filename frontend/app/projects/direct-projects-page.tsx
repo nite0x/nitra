@@ -8,7 +8,8 @@ import type {Session} from "@/entities/conversations/catalog"
 import type {GitOverview, Project, Worktree} from "@/entities/projects/model"
 import {SourceOptions, type ProjectOpenTool} from "@/entities/projects/presentation"
 import {createSessionRequests} from "@/features/conversations/list/requests"
-import {FileBrowser} from "@/features/files/ui/browser"
+import {ChangesDialog} from "@/features/files/ui/changes"
+import {FileBrowser, FileContent, type BrowserRequest} from "@/features/files/ui/browser"
 import {GitDialog} from "@/features/git/ui/dialog"
 import {GitView} from "@/features/git/ui/git"
 import {scrollToGitSection} from "@/features/git/ui/interactive"
@@ -258,6 +259,15 @@ function syncProjectDialogSource(
 
 function DirectProjectsView(props: DirectProjectsPageContext) {
   const {active, route, environment, surface, initialViewState} = props
+  const stateVersion = useRef(0)
+  const sessionVersion = useRef(0)
+  const gitVersion = useRef(0)
+  const worktreeVersion = useRef(0)
+  const fileHistory = useRef(new Map<string, {file: string; mode: string}>())
+  const split = useRef(true)
+  const [fileRevision, refreshFiles] = useState(0)
+  const [commit, setCommit] = useState<Worktree>()
+  const planDialog = useRef<HTMLDialogElement>(null)
   const latest = useRef(props)
   latest.current = props
   const rootRef = useRef<HTMLDivElement>(null)
@@ -311,10 +321,8 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   })
   const [dirFilter, setDirFilter] = useState<DirectoryFilter>("all")
   const [dirSort, setDirSort] = useState<DirectorySort>("recent")
-  const [selectedDirectory, setSelectedDirectory] = useState<string>("")
   const [missingExpanded, setMissingExpanded] = useState<boolean>(!!initialViewState?.missingExpanded)
   const [filesExpanded, setFilesExpanded] = useState(false)
-  const [filesMode, setFilesMode] = useState<"all" | "working" | "index" | undefined>(undefined)
   const [cards] = useState<Map<string, DirectoryCardState>>(() => new Map())
   const [switcherFilter, setSwitcherFilter] = useState("")
 
@@ -354,9 +362,11 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const loadState = useCallback(
     async (force = false) => {
       try {
+        const version = ++stateVersion.current
         const data = await request<StateResponse>(force ? "/api/state?refresh=1" : "/api/state", {
           environment,
         })
+        if (version !== stateVersion.current || latest.current.environment !== environment) return
         setProjects(Array.isArray(data.projects) ? data.projects : [])
         setRootPath(data.root || "")
         setRefreshing(!!data.status_refreshing)
@@ -416,16 +426,20 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const loadProjectSessions = useCallback(
     async (projectId: string, force = false) => {
       if (!active || !projectId) return
+      const version = ++sessionVersion.current
+      if (!force) setProjectSessions({sessions: [], loading: true})
       if (force) setProjectSessions((prev) => ({...prev, loading: true, error: undefined}))
       try {
         const query = new URLSearchParams({project_id: projectId}).toString()
         const res = await sessionRequests.load((p, o) => request(p, o), environment, query, force)
+        if (version !== sessionVersion.current) return
         setProjectSessions({
           sessions: Array.isArray(res.sessions) ? (res.sessions as unknown as Session[]) : [],
           error: res.error,
           loading: false,
         })
       } catch (cause) {
+        if (version !== sessionVersion.current) return
         setProjectSessions((prev) => ({
           ...prev,
           loading: false,
@@ -449,12 +463,11 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const routeResetKey = `${parsed.projectId || ""}:${parsed.directory}:${parsed.missing ? 1 : 0}`
   useEffect(() => {
     if (!routeResetKey) return
-    if (parsed.directory) setSelectedDirectory(conversationPathKey(parsed.directory))
-    else setSelectedDirectory("")
     if (parsed.missing) setMissingExpanded(true)
     setFilesExpanded(false)
-    setFilesMode(undefined)
-  }, [parsed.directory, parsed.missing, routeResetKey])
+    setCommit(undefined)
+    planDialog.current?.close()
+  }, [parsed.missing, routeResetKey])
 
   const selectedProject = useMemo(
     () => (parsed.detailOpen && parsed.projectId ? projects.find((p) => p.id === parsed.projectId) : undefined),
@@ -478,12 +491,11 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     const mainKey = conversationPathKey(selectedProject.path)
     const routeKey = parsed.directory ? conversationPathKey(parsed.directory) : ""
     return (
-      selectedProject.worktrees.find((t) => conversationPathKey(t.path) === selectedDirectory) ||
       selectedProject.worktrees.find((t) => conversationPathKey(t.path) === routeKey) ||
       selectedProject.worktrees.find((t) => conversationPathKey(t.path) === mainKey) ||
       selectedProject.worktrees[0]
     )
-  }, [parsed.directory, selectedDirectory, selectedProject])
+  }, [parsed.directory, selectedProject])
 
   // Track #projectFilesMount portal target inside ProjectDetail
   const worktreeUsable = !!selectedProject && !selectedProject.error && directoryUsable(selectedWorktree)
@@ -515,6 +527,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     async (projectId: string, path = "", section = "") => {
       const dialog = gitDialogRef.current
       if (!dialog) return
+      const version = ++gitVersion.current
       setGitError("")
       setGitAuthHelp(false)
       setGitProgress("")
@@ -526,6 +539,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         const overview = await request<GitOverview>(`/api/projects/${encodeURIComponent(projectId)}/git`, {
           environment,
         })
+        if (version !== gitVersion.current || !dialog.open) return
         setGitOverview(overview)
         setGitSelectedPath(path || overview.project.path)
         if (section === "branches") {
@@ -535,9 +549,10 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
           })
         }
       } catch (cause) {
+        if (version !== gitVersion.current) return
         setGitError(cause instanceof Error ? cause.message : String(cause))
       } finally {
-        setGitLoading(false)
+        if (version === gitVersion.current) setGitLoading(false)
       }
     },
     [environment, request],
@@ -547,6 +562,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     async (projectId: string) => {
       const dialog = worktreeDialogRef.current
       if (!dialog) return
+      const version = ++worktreeVersion.current
       setWorktreeOverview(null)
       const errEl = dialog.querySelector<HTMLElement>("#worktreeError")
       const form = dialog.querySelector<HTMLFormElement>("#worktreeForm")
@@ -554,6 +570,9 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       if (errEl) errEl.hidden = true
       if (form) {
         form.reset()
+        const branch = form.querySelector<HTMLInputElement>("#worktreeBranch")
+        if (branch) delete branch.dataset.edited
+        syncWorktreeMode(form)
         form.hidden = true
       }
       if (loading) loading.hidden = false
@@ -562,6 +581,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         const overview = await request<GitOverview>(`/api/projects/${encodeURIComponent(projectId)}/git`, {
           environment,
         })
+        if (version !== worktreeVersion.current || !dialog.open) return
         setWorktreeOverview(overview)
         const title = dialog.querySelector("#worktreeTitle")
         const proj = dialog.querySelector("#worktreeProject")
@@ -587,6 +607,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         if (form) form.hidden = false
         if (loading) loading.hidden = true
       } catch (cause) {
+        if (version !== worktreeVersion.current) return
         if (loading) loading.hidden = true
         if (errEl) {
           errEl.textContent = cause instanceof Error ? cause.message : String(cause)
@@ -653,7 +674,9 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   }, [environment, environments, gitOverview, gitSelectedPath])
 
   useEffect(() => {
-    if (gitOverview) requestAnimationFrame(syncGitControls)
+    if (!gitOverview) return
+    const frame = requestAnimationFrame(syncGitControls)
+    return () => cancelAnimationFrame(frame)
   }, [gitOverview, syncGitControls])
 
   const runGitAction = useCallback(
@@ -662,6 +685,16 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       const id = gitOverview.project.id
       const path = (body.path as string) || gitSelectedPath || gitOverview.project.path
       const t = gitOverview.project.worktrees.find((w) => w.path === path)
+      const version = gitVersion.current
+      const selectedPath = gitDialogRef.current?.querySelector<HTMLSelectElement>("#gitWorktree")?.value
+      if (
+        !t ||
+        gitProgress ||
+        selectedPath !== path ||
+        latest.current.environment !== environment ||
+        parseProjectRoute(latest.current.route).projectId !== id
+      )
+        return
       const payload = {
         ...body,
         ...(body.action !== "fetch" && body.action !== "fetch_terminal" && body.action !== "create_branch" && body.action !== "fast_forward"
@@ -676,21 +709,27 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
           `/api/projects/${encodeURIComponent(id)}/git`,
           {method: "POST", environment, body: JSON.stringify(payload)},
         )
+        if (latest.current.environment !== environment) return
+        void loadState(false)
+        if (version !== gitVersion.current) return
+        if (path === (parseProjectRoute(latest.current.route).directory || gitOverview.project.path))
+          refreshFiles((v) => v + 1)
         setGitResult({title: res.message || uiText("Git 操作已完成"), output: res.output || ""})
         const updated = await request<GitOverview>(`/api/projects/${encodeURIComponent(id)}/git`, {
           environment,
         })
+        if (version !== gitVersion.current) return
         setGitOverview(updated)
-        void loadState(false)
       } catch (cause) {
+        if (version !== gitVersion.current) return
         const err = cause as Error & {code?: string}
         setGitError(err.message || String(cause))
         setGitAuthHelp(err.code === "authentication_required")
       } finally {
-        setGitProgress("")
+        if (version === gitVersion.current) setGitProgress("")
       }
     },
-    [environment, gitOverview, gitSelectedPath, loadState, request],
+    [environment, gitOverview, gitProgress, gitSelectedPath, loadState, request],
   )
 
   const handlePickAddProjectDirectory = useCallback(async () => {
@@ -853,8 +892,26 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         void loadState(true)
         return
       }
-      if (action === "project-directory-select" && id && itemPath) {
-        setSelectedDirectory(conversationPathKey(itemPath))
+      if (action === "project-commit-plan" && itemPath) {
+        const plan = planDialog.current
+        const context = plan?.querySelector("#changesPlanContext")
+        if (plan && context) {
+          context.textContent = itemPath
+          plan.showModal()
+        }
+        return
+      }
+      if (action === "directory-commit") {
+        setCommit(selectedProject?.worktrees.find((t) => t.path === itemPath))
+        return
+      }
+      if ((action === "project-directory-select" || action === "directory-changes") && id && itemPath) {
+        if (action === "directory-changes") {
+          fileHistory.current.set(JSON.stringify([environment, id, itemPath]), {mode: "working", file: ""})
+          if (parsed.directory === itemPath || (!parsed.directory && selectedProject?.path === itemPath))
+            refreshFiles((v) => v + 1)
+        }
+        gitDialogRef.current?.close()
         setFilesExpanded(false)
         latest.current.onNavigate(projectRouteWithDirectory(id, itemPath), environment)
         return
@@ -872,6 +929,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         return
       }
       if (action === "project-conversations" && id) {
+        actionEl.closest<HTMLElement>("[popover]")?.hidePopover()
         const sessId = actionEl.dataset.session
         latest.current.onPageOpen({
           type: "workhub:page-open",
@@ -955,7 +1013,11 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
             },
           })
         } else {
-          setFilesMode((actionEl.dataset.mode as "all" | "working" | "index") || "working")
+          fileHistory.current.set(JSON.stringify([environment, id, itemPath]), {
+            mode: actionEl.dataset.mode || "working",
+            file: "",
+          })
+          refreshFiles((v) => v + 1)
           setFilesExpanded(true)
         }
         return
@@ -1077,7 +1139,8 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     request,
     runGitAction,
     search,
-    selectedProject?.id,
+    selectedProject,
+    parsed.directory,
     surface,
   ])
 
@@ -1086,6 +1149,8 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     return q ? projects.filter((p) => `${p.name} ${p.path}`.toLowerCase().includes(q)) : projects
   }, [parsed.detailOpen, projects, search])
 
+  const fileKey = JSON.stringify([environment, selectedProject?.id, selectedWorktree?.path])
+  const savedFile = fileHistory.current.get(fileKey)
   const status = !loaded ? "loading" : !projects.length ? "empty" : undefined
 
   useEffect(() => {
@@ -1176,7 +1241,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const handleWorktreeFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const dlg = worktreeDialogRef.current
-    if (!dlg || !worktreeOverview) return
+    if (!dlg?.open || !worktreeOverview || worktreeOverview.project.id !== parsed.projectId) return
     const errEl = dlg.querySelector<HTMLElement>("#worktreeError")
     if (errEl) errEl.hidden = true
     const mode = dlg.querySelector<HTMLSelectElement>("#worktreeMode")?.value || "new"
@@ -1245,12 +1310,12 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
           filter={projectFilter}
           detailOpen={parsed.detailOpen}
           detailView={{
+            interactive: true,
             filter: dirFilter,
             sort: dirSort,
             cards,
             conversations: projectSessions,
             directory: parsed.directory ? conversationPathKey(parsed.directory) : undefined,
-            selectedDirectory: selectedDirectory || undefined,
             missingExpanded,
             readOnly,
           }}
@@ -1261,19 +1326,38 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         />
       </div>
 
+      <dialog ref={planDialog} className="shadcn-scope" aria-labelledby="changesTitle">
+        <ChangesDialog planOnly />
+      </dialog>
+      {commit && selectedProject && (
+        <CommitDialog
+          tree={commit}
+          project={selectedProject.id}
+          request={request}
+          environment={environment}
+          close={() => setCommit(undefined)}
+        />
+      )}
       {filesMountNode &&
         selectedProject &&
         selectedWorktree &&
         worktreeUsable &&
         createPortal(
           <FileBrowser
-            key={`${environment}:${selectedProject.id}:${selectedWorktree.path}:${filesMode || ""}`}
+            key={fileKey + fileRevision}
+            compactContext
+            initialSplit={split.current}
+            onLayout={(value) => {
+              split.current = value
+            }}
+            initialFile={savedFile?.file}
+            onSelectFile={(file, mode) => fileHistory.current.set(fileKey, {file, mode})}
             project={selectedProject.id}
             path={selectedWorktree.path}
             environment={environment}
             request={request}
             idPrefix="projectFiles"
-            initialMode={filesMode || (selectedWorktree.dirty ? "working" : "all")}
+            initialMode={savedFile?.mode || (selectedWorktree.dirty ? "working" : "all")}
             onOpenInPane={(file) => {
               latest.current.onPageOpen({
                 type: "workhub:page-open",
@@ -1383,6 +1467,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
         className="shadcn-scope"
         aria-labelledby="worktreeTitle"
         onClose={() => {
+          worktreeVersion.current++
           if (parsed.tool === "worktrees" && parsed.projectId) {
             latest.current.onNavigate(`/projects/${encodeURIComponent(parsed.projectId)}`, environment)
           }
@@ -1394,6 +1479,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
             if (!dlg || !worktreeOverview) return
             const target = e.target as HTMLElement
             const branchInput = dlg.querySelector<HTMLInputElement>("#worktreeBranch")
+            if (target.id === "worktreeMode") syncWorktreeMode(dlg)
             if (target.id === "worktreeBranch" && branchInput) branchInput.dataset.edited = "1"
             const slug = dlg.querySelector<HTMLInputElement>("#worktreeSlug")?.value.trim() || ""
             if (branchInput && !branchInput.dataset.edited) branchInput.value = slug ? `codex/${slug}` : ""
@@ -1409,36 +1495,34 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       <dialog
         ref={gitDialogRef}
         id="gitDialog"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const form = event.target as HTMLFormElement
+          if (form.id === "gitCreateForm")
+            void runGitAction(
+              {
+                action: "create_branch",
+                name: form.querySelector<HTMLInputElement>("#gitBranchName")?.value,
+                source: form.querySelector<HTMLSelectElement>("#gitBranchSource")?.value,
+                track: form.querySelector<HTMLInputElement>("#gitTrack")?.checked,
+              },
+              uiText("创建本地分支"),
+            )
+        }}
         className="git-dialog shadcn-scope"
         aria-labelledby="gitTitle"
         onClose={() => {
+          gitVersion.current++
+          setGitProgress("")
           if (parsed.tool === "git" && parsed.projectId) {
             latest.current.onNavigate(`/projects/${encodeURIComponent(parsed.projectId)}`, environment)
           }
         }}
       >
-        <GitDialog />
-        {gitProgress && <div className="git-progress p-3 text-xs text-muted-foreground">{gitProgress}</div>}
-        {gitError && (
-          <div className="p-3 text-xs text-destructive" role="alert">
-            {gitError}
-          </div>
-        )}
-        {gitAuthHelp && (
-          <div className="p-3 text-xs">
-            {uiText("在终端完成一次登录，接入的凭证助手会保存并供页面复用。")}
-          </div>
-        )}
-        {gitResult && (
-          <div className="git-result mx-6 my-2">
-            <strong>{gitResult.title}</strong>
-            {gitResult.output && <pre>{gitResult.output}</pre>}
-          </div>
-        )}
-        <div id="gitContent">
+        <GitDialog progress={gitProgress} error={gitError} authHelp={gitAuthHelp} result={gitResult}>
           {gitLoading && <div className="git-loading">{uiText("正在读取分支与远端…")}</div>}
           {gitOverview && <GitView overview={gitOverview} />}
-        </div>
+        </GitDialog>
       </dialog>
 
       <dialog ref={switcherDialogRef} id="resourceSwitcher" className="shadcn-scope" aria-label={uiText("切换项目")}>
@@ -1498,4 +1582,80 @@ export function unmountProjectsPage(container: HTMLElement) {
 export function disposeProjectsPages() {
   for (const root of roots.values()) root.unmount()
   roots.clear()
+}
+
+function CommitDialog({
+  tree,
+  project,
+  environment,
+  request,
+  close,
+}: {
+  tree: Worktree
+  project: string
+  environment: string
+  request: BrowserRequest
+  close: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  type Detail = {author: string; time: string; message: string; text: string; truncated: boolean}
+  const [data, setData] = useState<Detail>()
+  const [error, setError] = useState("")
+  useEffect(() => {
+    const abort = new AbortController()
+    dialog.current?.showModal()
+    const params = new URLSearchParams({path: tree.path, commit: tree.head || ""})
+    void request<Detail>(`/api/projects/${encodeURIComponent(project)}/changes?${params}`, {
+      environment,
+      signal: abort.signal,
+    })
+      .then((value) => {
+        if (!abort.signal.aborted) setData(value)
+      })
+      .catch((cause) => {
+        if (!abort.signal.aborted) setError(String(cause))
+      })
+    return () => abort.abort()
+  }, [tree, project, environment, request])
+  return (
+    <dialog
+      className="matrix-commit shadcn-scope"
+      ref={dialog}
+      onClose={close}
+      aria-labelledby="commitHeading"
+    >
+      <ModalHeader id="commitHeading" title={uiText("最近提交")} />
+      <code>{tree.head}</code>
+      {data ? (
+        <>
+          <p>
+            {data.author} · {new Date(data.time).toLocaleString()}
+          </p>
+          <pre>{data.message}</pre>
+          {data.truncated && <p>{uiText("差异超过 256 KiB，已显示部分纯文本；请在 IDE 中查看完整内容。")}</p>}
+          {data.text && (
+            <FileContent
+              id="commitPatch"
+              split={false}
+              preview={{...data, format: "patch", name: tree.head || ""}}
+            />
+          )}
+        </>
+      ) : (
+        <p>{error || "…"}</p>
+      )}
+    </dialog>
+  )
+}
+
+function syncWorktreeMode(root: HTMLElement) {
+  const existing = root.querySelector<HTMLSelectElement>("#worktreeMode")?.value === "existing"
+  for (const field of root.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+    "#worktreeBranch,#worktreeSource,#worktreeExisting",
+  )) {
+    field.disabled = field.id === "worktreeExisting" ? !existing : existing
+  }
+  for (const group of root.querySelectorAll<HTMLElement>("#worktreeExistingField,#worktreeNewFields")) {
+    group.hidden = group.id === "worktreeExistingField" ? !existing : existing
+  }
 }
