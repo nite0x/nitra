@@ -1,9 +1,9 @@
 import { redactExecution } from "@/entities/conversations/execution"
 import { Check, ChevronRight, FileCode2, Terminal } from "lucide-react"
-import { useCallback, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { uiText as t, uiLocale } from "@/shared/i18n"
 import { Button } from "@/shared/ui/primitives/button"
-import { Mark, type Controls } from "./common"
+import type { Controls } from "./common"
 import { reviewFiles } from "./detail-model"
 import { failed, stateName, stepName, totals, type Run } from "./model"
 
@@ -46,38 +46,10 @@ export function RunFiles({ row, controls, review }: { row: Run; controls: Contro
   )
 }
 
-export function Topology({ row, onStep }: { row: Run; onStep: (id: string) => void }) {
-  if (!row.children?.length) return <small>{t("暂无子活动")}</small>
-  return (
-    <div className="rc-topology">
-      <div><Mark row={row} />{t("主 Agent")}</div>
-      <ul>
-        {row.children.map(child => {
-          const step = row.steps?.find(s => s.id === child.step_id)
-          const body = <>
-            <strong title={redactExecution(child.id)}>{redactExecution(child.path || child.id)}</strong>
-            {child.model && <small>{redactExecution(child.model)}</small>}
-            {step && <span>{stepName(step)}</span>}
-            <small>{stateName(child.status)}{step && <ChevronRight aria-hidden="true" />}</small>
-          </>
-          return <li key={child.id}>{step ?
-            <button type="button" onClick={() => onStep(step.id)}>{body}</button> :
-            <div>{body}</div>}</li>
-        })}
-      </ul>
-    </div>
-  )
-}
-
-export function Records({ row, focus, limit }: { row: Run; focus?: string; limit?: number }) {
+export function Records({ row, limit }: { row: Run; limit?: number }) {
   const steps = row.steps || []
   const entries = new Map(row.entries?.map(e => [`${e.turn_id}|${e.id}`, e]))
-  const [initial] = useState(focus || steps.at(-1)?.id)
-  const focusStep = useCallback((element: HTMLElement | null) => {
-    if (!element) return
-    element.scrollIntoView({ block: "nearest" })
-    element.querySelector("summary")?.focus({ preventScroll: true })
-  }, [])
+  const [initial] = useState(steps.at(-1)?.id)
   if (!steps.length) return <small>{t("暂无执行记录")}</small>
   return (
     <section className="rc-records">
@@ -96,9 +68,9 @@ export function Records({ row, focus, limit }: { row: Run; focus?: string; limit
           {duration != null && duration > 0 && <small>{duration} ms</small>}
         </>
         if (!started && !text && !entry?.output && !entry?.cwd && entry?.exit_code == null)
-          return <div key={step.id} className="rc-record" ref={step.id === focus ? focusStep : undefined}>{summary}</div>
+          return <div key={step.id} className="rc-record">{summary}</div>
         return (
-          <details key={step.id} open={step.id === initial} ref={step.id === focus ? focusStep : undefined}>
+          <details key={step.id} open={step.id === initial}>
             <summary className="rc-record">{summary}</summary>
             {started != null && started > 0 && <time>{new Date(started).toLocaleString(uiLocale())}</time>}
             {entry?.cwd && <p>{redactExecution(entry.cwd)}</p>}

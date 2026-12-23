@@ -316,12 +316,13 @@ func (a *App) assistantSendMessageHandler(w http.ResponseWriter, r *http.Request
 	var body struct {
 		Text      string `json:"text"`
 		NewTopic  bool   `json:"new_topic"`
+		ReadOnly  bool   `json:"read_only"`
 		RequestID string `json:"request_id"`
 	}
 	if !httpx.DecodeLimit(w, r, &body, 128*1024) {
 		return
 	}
-	userItem, replyItem, err := a.Assistant.SendRequest(r.Context(), body.Text, body.NewTopic, body.RequestID)
+	userItem, replyItem, err := a.Assistant.SendWithPolicy(r.Context(), body.Text, body.NewTopic, body.RequestID, body.ReadOnly)
 	if err != nil {
 		status := http.StatusBadRequest
 		if strings.Contains(err.Error(), "忙碌") || strings.Contains(err.Error(), "正在处理") {

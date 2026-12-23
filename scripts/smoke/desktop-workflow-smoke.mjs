@@ -22,7 +22,7 @@ const log = path.join(directory, 'codex-calls.jsonl');
 const shellQuote = s => "'" + s.replaceAll("'", "'\"'\"'") + "'";
 await mkdir(bin);
 await mkdir(fixtureHome);
-const fixtureScript = fileURLToPath(new URL('fixtures/desktop-codex.cjs', import.meta.url));
+const fixtureScript = fileURLToPath(new URL('../fixtures/desktop-codex.cjs', import.meta.url));
 await writeFile(path.join(bin, 'codex'), '#!/bin/sh\nexec ' + [process.execPath, fixtureScript, fixtureFile].map(shellQuote).join(' ') + ' "$@"\n', { mode: 0o700 });
 const env = { ...process.env, HOME: fixtureHome, PATH: bin + path.delimiter + '/usr/bin:/bin', CODEX_HOME: path.join(directory, 'codex-home'), GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_SYSTEM: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
 const socket = path.join(directory, 's');

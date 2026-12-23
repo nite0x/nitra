@@ -10,7 +10,7 @@ import { DetailHeader } from "@/shared/ui/layout/workspace"
 import { Button } from "@/shared/ui/primitives/button"
 import { RunActions } from "./actions"
 import { type Controls, Mark, type Panel, RunTime } from "./common"
-import { Records, RunFiles, Topology } from "./detail-records"
+import { Records, RunFiles } from "./detail-records"
 import { History, Ports, ServiceControls, Services } from "./detail-resources"
 import { RunLog } from "./logs"
 import { agentName, envName, keyOf, phase, phaseName, projectName, type Run, waiting } from "./model"
@@ -43,7 +43,7 @@ function Pulse({ row }: { row: Run }) {
   </span>
 }
 
-function Overview({ row, controls, onStep }: Pick<DetailProps, "row" | "controls"> & { onStep: (id: string) => void }) {
+function Overview({ row, controls }: Pick<DetailProps, "row" | "controls">) {
   return (
     <div className="rc-overview">
       {row.kind === "agent" && (
@@ -54,13 +54,12 @@ function Overview({ row, controls, onStep }: Pick<DetailProps, "row" | "controls
         </div>
       )}
       {row.summary && <p className="rc-summary">{redactExecution(row.summary)}</p>}
-      {!!row.children?.length && <Topology row={row} onStep={onStep} />}
       {!!row.steps?.length && <>
         <h3>{t("最近活动")}</h3>
         <Records row={row} limit={5} />
       </>}
       {!!row.files?.length && <RunFiles row={row} controls={controls} />}
-      {!row.children?.length && !row.steps?.length && !row.summary && !row.files?.length && <small>{t("暂无子活动")}</small>}
+      {!row.steps?.length && !row.summary && !row.files?.length && <small>{t("暂无子活动")}</small>}
     </div>
   )
 }
@@ -104,11 +103,10 @@ function Details({ row, panel, controls, close, onDetachedSuccess }: DetailProps
       </div>}
       {!decision && <div className="rc-detail-panel">
         {panel === "files" ? <RunFiles row={row} controls={controls} />
-          : panel === "topology" ? <Topology row={row} onStep={() => controls.conversation(row)} />
           : panel === "plan" ? <p className="rc-summary">{redactExecution(row.plan || "")}</p>
           : panel === "log" || row.has_log ? <RunLog row={row} />
           : snapshot && panel === "steps" ? <Records row={row} />
-          : snapshot && <Overview row={row} controls={controls} onStep={() => controls.select(row,"steps")} />}
+          : snapshot && <Overview row={row} controls={controls} />}
       </div>}
     </>
   )
@@ -150,7 +148,7 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
     if (dialog) dialog.scrollTop = 0
   }, [scope, panel, ready])
   const title = panel === "history" ? t("运行历史") : panel === "services" ? t("后台服务")
-    : panel === "files" ? t("文件变更") : panel === "topology" ? t("执行拓扑")
+    : panel === "files" ? t("文件变更")
     : panel === "log" ? t("日志") : panel === "handle" ? t("待处理")
     : panel === "retry" ? t("重试本轮") : panel === "stop" ? t("停止本轮运行") : t("运行快照")
   return (

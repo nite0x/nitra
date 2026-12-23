@@ -94,6 +94,7 @@ function protocol(fixtureFile) {
         result = { data: turns, nextCursor: null };
         break;
       }
+      case 'turn/steer': result = {turnId:params.expectedTurnId}; break;
       case 'turn/start': {
         const id = 'fixture-turn-' + ++nextTurn;
         const threadId = params.threadId;
@@ -101,11 +102,13 @@ function protocol(fixtureFile) {
         const titleRequest = !!params.outputSchema?.properties?.title;
         const text = String(params.input?.[0]?.text || '');
         const title = titleRequest ? String(JSON.parse(text.split('\n').at(-1)).user).split(/\s+/).slice(0, 4).join(' ').slice(0, 28) : '';
+        const runLink = text.includes('[run-link]') && text.match(/#\/sessions\?session=[^\s]+/)?.[0];
         const statusReply = text.includes('[assistant-status]') && data.assistantLink;
         const reply = { id: id + '-reply', type: 'agentMessage', text: titleRequest ? JSON.stringify({ title })
           : text.includes("[preview-report]") ? `[Report](./bin/qa/index.html) · [Verification](<${path.join(path.dirname(fixtureFile),'verification.txt')}>)`
           : text.includes('[path-table]') ? '| Project | Path |\n| --- | --- |\n| crm-user-app | `/Users/nite/project/crm-user-app` |'
           : text.includes('[bot-markdown]') ? '**Reviewed** the selected directory.\n\n- `composer`'
+          : runLink ? `Reviewed the selected directory. [Run](${runLink})`
           : statusReply ? `[Open fixture worktree](${data.assistantLink})` : 'Reviewed the selected directory.' };
         result = { turn };
         const recordedItems = [];

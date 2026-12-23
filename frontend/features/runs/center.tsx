@@ -10,7 +10,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shar
 import { RunCenterPopover, useRunPreview } from "./popover"
 import { Board } from "./board"
 import { groupKey } from "./board-model"
-import { Canvas, type CanvasView } from "./canvas"
+import { BotDock } from "./bot"
+import { InternalTrees } from "./internal-tree"
+import { projectCards, relations } from "./relations"
 import { type Controls, type Panel, request } from "./common"
 import { Inspector } from "./detail"
 import { useRuns } from "./feed"
@@ -26,14 +28,16 @@ type Props = {
 
 export function RunCenter({navigate,target,side}: Props) {
   const open = !!target
-  const [view, switchView] = useState<"board"|"canvas">("board")
+  const [stack, setStack] = useState("")
+  const [jump, setJump] = useState<Run>()
+  const references = useState<Run[]>([])
+  const [hidden, setHidden] = useState<Run>()
   const [prefs, update, prefError] = usePreferences()
   const [scope, setScope] = useState<Scope>("all")
   const [search, find] = useState("")
   const [selected, select] = useState("")
   const [expanded, expand] = useState("")
   const [panel, show] = useState<Panel>()
-  const canvasView = useRef<CanvasView | null>(null)
   const [tail, setTail] = useState("")
   const [history, setHistory] = useState(false)
   const [problem, report] = useState("")
@@ -86,7 +90,22 @@ export function RunCenter({navigate,target,side}: Props) {
   const term = search.trim().toLowerCase()
   const range = order.filter(row => matches(row,prefs,term))
   const visible = range.filter(row => (!prefs.detail || prefs.detail === phase(row)) && inScope(row,scope,away))
-  const focused = visible.find(row => keyOf(row) === selected) || visible.find(pending) || visible[0]
+  const {groups,membership} = relations(order)
+  const sortCards = (items:Run[]) => ordered(projectCards(items,membership),prefs,Math.floor(Date.now()/1000))
+  const cards = groups.length ? sortCards(visible) : visible
+  const locate = (row:Run,reset=false) => {
+    const id = keyOf(row)
+    if (!rows.some(item => keyOf(item) === id)) {report(t("运行已结束或不可用"));setHidden(undefined);return}
+    if (!reset && !visible.some(item => keyOf(item) === id)) { setHidden(row); return }
+    const group = membership.get(id)
+    const bucket = groupKey(group?.anchor || row,prefs)
+    if (reset) {find("");setScope("all")}
+    if (reset || prefs.folded.includes(bucket)) update({...(reset ? noFilters : {}),folded:prefs.folded.filter(key => key !== bucket)})
+    setHidden(undefined)
+    select(id)
+    setStack(group?.key || "")
+    setJump({...row})
+  }
   const drawer = !!panel && panel !== "services" && panel !== "history"
   const current = drawer ? feed.rows.find(row => keyOf(row) === selected) : undefined
   const detail = drawer ? selected : expanded
@@ -97,7 +116,8 @@ export function RunCenter({navigate,target,side}: Props) {
     setTail(detail)
   }, [detail])
   const owner = useRef<string | undefined>(undefined)
-  const decision = visible.find(row => keyOf(row) === expanded)
+  const decision = rows.find(row => keyOf(row) === expanded && (visible.includes(row) ||
+    membership.get(expanded)?.parent === row && cards.includes(row)))
   const requestID = decision?.request_id
   useEffect(() => {
     if (!expanded) return
@@ -113,6 +133,7 @@ export function RunCenter({navigate,target,side}: Props) {
   const controls = useMemo<Controls>(() => {
     const go: Controls["go"] = (row,snapshot) => {
       dismissPreview()
+      setJump(undefined)
       restore.current = keyOf(row)
       select(restore.current)
       close()
@@ -122,6 +143,7 @@ export function RunCenter({navigate,target,side}: Props) {
     const openConversation = (row: Run, intent?: RunFocus["intent"], edge?: RunFocus["edge"]) => {
       if (!row.session) return
       dismissPreview()
+      setJump(undefined)
       restore.current = keyOf(row)
       select(restore.current)
       close()
@@ -164,7 +186,6 @@ export function RunCenter({navigate,target,side}: Props) {
       },
     }
   }, [close,navigate,refresh,previewing,dismissPreview])
-  const onSelect = useCallback((row:Run) => select(keyOf(row)),[])
   const choose = (scope:Scope) => {
     setScope(scope)
     expand("")
@@ -185,10 +206,10 @@ export function RunCenter({navigate,target,side}: Props) {
     const pinned = prefs.pins.includes(a)
     const group = groupKey(from,prefs)
     if (a === b || pinned !== prefs.pins.includes(b) || group !== groupKey(to,prefs)) return
-    const ids = visible.filter(r => groupKey(r,prefs) === group && pinned === prefs.pins.includes(keyOf(r))).map(keyOf)
+    const ids = cards.filter(r => groupKey(r,prefs) === group && pinned === prefs.pins.includes(keyOf(r))).map(keyOf)
     if (pinned) update({pins:moved(prefs.pins,ids,a,b)})
     else {
-      const all = order.map(keyOf)
+      const all = sortCards(order).map(keyOf)
       const manual = prefs.sort === "manual" ? [...new Set([...prefs.manual,...all])] : all
       update({sort:"manual", manual:moved(manual,ids,a,b)})
     }
@@ -202,13 +223,12 @@ export function RunCenter({navigate,target,side}: Props) {
       selected:null, creating:true, pane:"detail",draftExecution:source?.cloud_environment ? "cloud":"local",
     }})
   }
-  const layout = open && view === "board"
   const previous = useRef(filterKey)
   useLayoutEffect(() => {
     if (previous.current !== filterKey) scroll.current = 0
     previous.current = filterKey
     const area = target?.querySelector<HTMLElement>(".rc-scroll")
-    if (!layout || !area) return
+    if (!open || !area) return
     area.scrollTop = scroll.current
     const row = Array.from(area.querySelectorAll<HTMLElement>(".rc-row")).find(el => el.dataset.key === restore.current)
     if (row) {
@@ -219,7 +239,7 @@ export function RunCenter({navigate,target,side}: Props) {
     const save = () => { scroll.current = area.scrollTop }
     area.addEventListener("scroll", save)
     return () => area.removeEventListener("scroll", save)
-  }, [layout,filterKey,target])
+  }, [open,filterKey,target])
 
   const failures = rows.filter(row => failed(row.status)).length
   const waiting = rows.filter(row => pending(row) && !failed(row.status)).length
@@ -244,7 +264,7 @@ export function RunCenter({navigate,target,side}: Props) {
             {running > 0 && <span aria-hidden="true">{running}</span>}
           </button>
         </TooltipTrigger>}>
-          {items => <Board preview rows={items} preferences={{...prefs,size:"small",group:"none",folded:[]}}
+          {items => <Board preview reveal={row => {locate(row,true);launch()}} rows={items} preferences={{...prefs,size:"small",group:"none",folded:[]}}
             selected="" controls={controls} update={configure} pin={pin} move={move} expanded={previewKey}
             expand={key => preview.setDecision(key ? {key,request:items.find(row => keyOf(row) === key)?.request_id} : undefined)}/>}
         </RunCenterPopover>
@@ -258,24 +278,18 @@ export function RunCenter({navigate,target,side}: Props) {
         if (row?.kind === "agent" && row.session) controls.select(row, "conversation")
         else {
           select(notice.key)
-          switchView("board")
           show(row ? "overview" : "history")
           setHistory(!row)
           navigate({route:"/runs",environment:"local"})
         }
       }}>{notice.text} ↗</button>
     </div>,document.body)}
+    <InternalTrees rows={rows}>
     {target && createPortal(
       <div className="rc-center" ref={container}>
         <Toolbar services={activeServiceCount(feed.rows)} rows={rows} range={range} count={visible.length} prefs={prefs} update={configure}
           search={search} find={find} scope={scope} choose={choose} away={away}
-          clear={() => {feed.clear();choose("all")}} canvas={view==="canvas"}
-          toggle={() => {
-            if (view === "canvas") restore.current = selected
-            else if (focused) select(keyOf(focused))
-            expand("")
-            switchView(view === "board" ? "canvas" : "board")
-          }} start={newTask}
+          clear={() => {feed.clear();choose("all")}} start={newTask}
           show={panel => {setHistory(panel==="history" || panel==="services");show(panel)}}/>
         {error && <div role="alert" className="rc-error">{error}
           <Button variant="ghost" size="xs" onClick={() => {report("");refresh()}}>{t("刷新")}</Button>
@@ -287,17 +301,23 @@ export function RunCenter({navigate,target,side}: Props) {
             update(noFilters); find(""); setScope("all")
           }}>{t("查看全部任务")}</Button>}
         </div>}
-        {view === "board" ? <Board rows={visible} preferences={prefs} selected={selected}
+        {hidden && <div className="rc-error" role="status">{t("筛选已隐藏目标")}
+          <Button size="xs" onClick={() => locate(hidden,true)}>{t("清除筛选并定位")}</Button>
+          <Button size="xs" variant="ghost" onClick={() => setHidden(undefined)}>{t("关闭")}</Button>
+        </div>}
+        <BotDock references={references} rows={rows} groups={groups} locate={locate} navigate={navigate} refresh={refresh}>
+        <Board rows={cards} matches={visible} stacks={groups} stack={stack} setStack={setStack} jump={jump} preferences={prefs} selected={selected}
           controls={controls} update={configure} move={move} pin={pin} expanded={expanded}
           expand={key => {
             owner.current = visible.find(r => keyOf(r) === key)?.request_id
             expand(key)
             if (key) select(key)
-          }}/> : !!visible.length && <Canvas view={canvasView} rows={visible} selected={selected}
-            onSelect={onSelect} controls={controls} filterKey={filterKey} pins={prefs.pins}/>}
+          }}/>
+        </BotDock>
         {panel && <Inspector rows={feed.rows} row={current} panel={panel} controls={controls}
           loading={feed.loading || tail !== detail} error={current ? feed.sourceError(current) : feed.error} close={close}/>}
         {notice && <div className="rc-notice" role="status">{notice.text}</div>}
       </div>,target)}
+    </InternalTrees>
   </>
 }

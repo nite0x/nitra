@@ -8,8 +8,8 @@ import {ChatFileButton} from "./file-preview"
 import {sourceFileReference} from "../model/links"
 import {changePathLabel, summarizeFileChanges, type FileChangeCount, type FileChangePaths} from "../model/change-summary"
 import {ChatActivityTool, ChatExecutionContext, ExecutionChildren} from "./tool-activity"
-import {formatExecutionDuration, type ToolRecord} from "../model/tool-presentation"
-import {redactExecution} from "@/entities/conversations/execution"
+import type {ToolRecord} from "../model/tool-presentation"
+import {formatExecutionDuration, redactExecution} from "@/entities/conversations/execution"
 import type {Entry, TurnExecution} from "../model/messages"
 
 const ChangePathsContext = createContext<FileChangePaths>({projectRoots: []});

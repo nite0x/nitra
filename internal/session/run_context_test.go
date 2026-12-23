@@ -64,3 +64,64 @@ func TestRunContextTerminalStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestProviderChildEvidenceAndTurnIsolation(t *testing.T) {
+	a := testApp(t).Service
+	r := monitoredTurn(t, a, "owner", "current")
+	send := func(turn, item string) {
+		r.handle(codex.Event{Method: "item/completed", Params: []byte(`{"threadId":"owner","turnId":"turn-` + turn + `","item":` + item + `}`)})
+	}
+	send("old", `{"type":"collabAgentToolCall","id":"old","tool":"spawnAgent","receiverThreadIds":["late"]}`)
+	send("current", `{"type":"mcpToolCall","id":"tool","tool":"spawnAgent","receiverThreadIds":["tool"]}`)
+	send("current", `{"type":"collabAgentToolCall","id":"list","tool":"listAgents","agentsStates":{"peer":{"status":"running"}}}`)
+	send("current", `{"type":"subAgentActivity","id":"foreign","agentThreadId":"other","parentThreadId":"peer","kind":"started"}`)
+	if len(snapshots(t, a, RunQuery{Cards: true}, 1)[0].Children) != 0 {
+		t.Fatal("foreign activity or ordinary tools produced children")
+	}
+	spawn := `{"type":"collabAgentToolCall","id":"spawn","tool":"spawnAgent","receiverThreadIds":["worker","worker","owner"],"agentsStates":{"worker":{"status":"running","message":"private draft"}}}`
+	send("current", spawn)
+	send("current", spawn)
+	send("current", `{"type":"subAgentActivity","id":"start","kind":"started","startedAtMs":1500,"agentThreadId":"worker","agentPath":"/Users/private/review"}`)
+	send("current", `{"type":"collabAgentToolCall","id":"wait","tool":"wait","agentsStates":{"worker":{"status":"completed","message":"Checked two files\nPASSWORD=hidden"},"peer":{"status":"completed"}}}`)
+	send("current", `{"type":"subAgentActivity","id":"late","kind":"interacted","agentThreadId":"worker"}`)
+	send("current", `{"type":"subAgentActivity","id":"duration","kind":"completed","agentThreadId":"worker","durationMs":2345}`)
+	check := func(row RunOverview) {
+		t.Helper()
+		if len(row.Children) != 1 {
+			t.Fatalf("unexpected children: %+v", row.Children)
+		}
+		child := row.Children[0]
+		if child.Status != "completed" || child.Summary != "Checked two files" || child.ID != "worker" ||
+			child.StartedAtMs != 1500 || child.Duration != 2345 || child.StepID != "turn-current|spawn" ||
+			child.LatestStepID != "turn-current|wait" || child.Path == "/Users/private/review" {
+			t.Fatalf("wrong public projection: %+v", child)
+		}
+	}
+	check(snapshots(t, a, RunQuery{Cards: true}, 1)[0])
+	r.change(func(s *ChatState) { s.Busy, s.Status = false, "completed" })
+	a.finishRun(r)
+	b := New(a.Execution)
+	defer b.Close()
+	check(snapshots(t, b, RunQuery{History: true}, 1)[0])
+}
+
+func TestProviderChildNativeGoalContinuation(t *testing.T) {
+	r := &ChatRun{session: "owner", state: ChatState{ID: "same-run", TurnID: "one", Busy: true, Status: "running"}}
+	send := func(turn, item string) {
+		r.handle(codex.Event{Method: "item/completed", Params: []byte(`{"threadId":"owner","turnId":"` + turn + `","item":` + item + `}`)})
+	}
+	spawn := `{"type":"collabAgentToolCall","id":"spawn","tool":"spawnAgent","receiverThreadIds":["child"],"agentsStates":{"child":{"status":"running"},"peer":{"status":"completed"}}}`
+	send("one", spawn)
+	send("one", `{"type":"subAgentActivity","id":"done","kind":"completed","agentThreadId":"child","agentPath":"old","durationMs":500}`)
+	r.advanceGoalTurn("two")
+	send("one", `{"type":"collabAgentToolCall","id":"late","tool":"spawnAgent","receiverThreadIds":["late"]}`)
+	old := r.snapshot()
+	if len(old.turn.Children) != 0 || len(old.Entries) != 1 || len(old.Entries[0].Children) != 1 || old.Entries[0].Children[0].Path != "old" {
+		t.Fatalf("goal transition lost history or leaked old children: %+v", old)
+	}
+	send("two", spawn)
+	children := r.snapshot().turn.Children
+	if len(children) != 1 || children[0].Status != "running" || children[0].StepID != "two|spawn" || children[0].Path != "" || children[0].Duration != 0 {
+		t.Fatalf("child ID not scoped to provider turn: %+v", children)
+	}
+}

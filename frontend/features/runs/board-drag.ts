@@ -36,7 +36,7 @@ export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Mo
     if (!source || !grid || !scroll) return
     const group = groups.find(g => g.key === grid.dataset.group)
     if (!group) return
-    const cards = Array.from(grid.querySelectorAll<HTMLElement>(".rc-card"))
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>(":scope > .rc-card"))
     const from = cards.indexOf(source)
     const row = group.items[from]
     if (!row || keyOf(row) !== button.dataset.key) return
@@ -74,7 +74,7 @@ export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Mo
     // A pointer capture also delivers pointerup outside the board. Test the actual
     // drop surface and current membership before accepting a reorder.
     const update = () => {
-      if (!button.isConnected || grid.childElementCount !== cards.length) {
+      if (!button.isConnected || grid.querySelectorAll(":scope > .rc-card").length !== cards.length) {
         clear()
         return
       }
@@ -153,7 +153,8 @@ export function useCardDrag(groups: Batch[], pins: Preferences["pins"], move: Mo
         commit.current.split?.(row,target)
         return
       }
-      if (to === from || cards.some((card,i) => grid.children[i] !== card || card.dataset.pinned !== String(pins.includes(keyOf(group.items[i]))))) return
+      const current = grid.querySelectorAll(":scope > .rc-card")
+      if (to === from || cards.some((card,i) => current[i] !== card || card.dataset.pinned !== String(pins.includes(keyOf(group.items[i]))))) return
       commit.current.move(row,group.items[to])
     }, opts)
     window.addEventListener("pointercancel", clear, opts)

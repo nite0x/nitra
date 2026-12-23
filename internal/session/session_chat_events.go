@@ -170,7 +170,12 @@ func (run *ChatRun) handle(event codex.Event) bool {
 	switch event.Method {
 	case "item/started", "item/completed":
 		if p.Item.Type == "subAgentActivity" || p.Item.Type == "collabAgentToolCall" {
-			run.change(func(_ *ChatState) { run.observeChildren(p.Item) })
+			p.Item.StartedAtMs = providerTimestamp(p.StartedAtMs, p.Item.StartedAtMs)
+			run.change(func(s *ChatState) {
+				if s.TurnID == p.TurnID {
+					run.observeChildren(p.Item)
+				}
+			})
 		}
 		raw := codexHistoryEntry{TurnID: p.TurnID, Item: p.Item, StartedAtMs: p.StartedAtMs, CompletedAtMs: p.CompletedAtMs}
 		if e, ok := liveHistoryEntry(raw, event.Method, revision); ok {

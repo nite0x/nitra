@@ -10,7 +10,11 @@ export interface Entry extends ConversationEntry {
 export type { Approval, Child, Step }
 export { stepName }
 
+// Only derived board anchors carry this symbol. Wire records cannot override
+// the composite identity used by reconciliation or service requests.
+export const batchKey = Symbol("delegation")
 export interface Run {
+  [batchKey]?: string
   environment: string
   environment_name?: string
   cloud_environment?: string
@@ -30,6 +34,15 @@ export interface Run {
   review?: "pending" | "accepted"
   request_kind?: "approval" | "question"
   request_id?: string
+  delegation?: {
+    batch_id: string
+    title: string
+    source: string
+    parent_session?: string
+    parent_run?: string
+    parent_environment?: string
+  }
+  can_steer?: boolean
   can_stop?: boolean
   can_retry?: boolean
   read_only?: boolean
@@ -68,7 +81,7 @@ export interface Run {
   output?: string
   exit_code?: number
 }
-export const keyOf = (r: Run) => JSON.stringify([r.environment, r.kind, r.session, r.id])
+export const keyOf = (r: Run) => r[batchKey] ? JSON.stringify(["delegation",r[batchKey]]) : JSON.stringify([r.environment, r.kind, r.session, r.id])
 export const waiting = (r: Run) => !r.historical && !r.superseded && r.review !== "accepted" && r.status !== "stopping" && r.status !== "unknown" &&
   (!done(r.status) ? !!r.request_kind || !!r.attention?.length || ["waiting", "uncertain", "conflict"].includes(r.status)
     : (r.status === "completed" || r.status === "succeeded") && r.request_kind === "question")

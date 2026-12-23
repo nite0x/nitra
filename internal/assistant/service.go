@@ -22,12 +22,14 @@ import (
 const maxSegmentTurns = 24
 
 type grantEntry struct {
-	ctx    context.Context
-	itemID int64
-	cancel context.CancelFunc
+	readOnly bool
+	ctx      context.Context
+	itemID   int64
+	cancel   context.CancelFunc
 }
 
 type activeRun struct {
+	readOnly bool
 	stopping bool
 
 	// A buffered, single-use reply channel for the currently visible card.
@@ -178,7 +180,8 @@ func (s *Service) issueGrant(ctx context.Context, itemID int64) (string, func())
 
 	token := model.NewID() + model.NewID()
 	s.mu.Lock()
-	s.grants[token] = &grantEntry{ctx: gCtx, itemID: itemID, cancel: cancel}
+	readOnly := s.run != nil && s.run.itemID == itemID && s.run.readOnly
+	s.grants[token] = &grantEntry{ctx: gCtx, itemID: itemID, cancel: cancel, readOnly: readOnly}
 	s.mu.Unlock()
 	return token, func() {
 		cancel()
@@ -250,6 +253,11 @@ func (s *Service) SendTurn(ctx context.Context, text string, newTopic bool) (Tim
 
 // SendRequest deduplicates lost HTTP responses before issuing a new grant.
 func (s *Service) SendRequest(ctx context.Context, text string, newTopic bool, request string) (TimelineItem, TimelineItem, error) {
+	return s.SendWithPolicy(ctx, text, newTopic, request, false)
+}
+
+// SendWithPolicy restricts the turn's tool grant independently of model output.
+func (s *Service) SendWithPolicy(ctx context.Context, text string, newTopic bool, request string, readOnly bool) (TimelineItem, TimelineItem, error) {
 	text = strings.TrimSpace(text)
 	if len(request) > 128 {
 		return TimelineItem{}, TimelineItem{}, errors.New("invalid request_id")
@@ -342,6 +350,7 @@ func (s *Service) SendRequest(ctx context.Context, text string, newTopic bool, r
 	}
 	runCtx, cancel := context.WithCancel(context.Background())
 	run := &activeRun{
+		readOnly: readOnly,
 		itemID:   replyItem.ID,
 		segment:  seg,
 		provider: profile.Provider,
@@ -429,6 +438,15 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 		return nil, 403, errors.New("Bot 工具授权已失效")
 	}
 
+	if grant.readOnly {
+		switch req.Tool {
+		case "list_projects", "get_project", "list_sessions", "get_session_summary", "search_conversations",
+			"agent_list", "agent_status", "agent_result", "agent_runs", "agent_links",
+			"list_tasks", "get_task", "list_issues", "personal_memory_search", "personal_memory_list":
+		default:
+			return nil, 403, errors.New("运行中心查询仅允许读取")
+		}
+	}
 	ctx = WithSource(ctx, grant.itemID-1)
 	// Legacy task and issue queries cannot constrain every related record by environment.
 	switch req.Tool {

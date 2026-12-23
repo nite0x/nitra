@@ -210,3 +210,64 @@ for (const entry of ['browser','desktop-chrome']) test(entry+' Bot MCP approval 
   await expect(bot.getByText('Reviewed the selected directory.')).toBeVisible()
   expect(await app.providerLog()).toContain('"permissionReply":{"action":"accept","content":{}}')
 })
+
+test('Run center follows a persisted Bot plan and keeps provider activity within one target', {timeout:90000}, async t=>{
+  const app=await startBrowserApp(process.env.NITRA_TEST_BINARY)
+  t.after(()=>app.close())
+  const browser=await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined})
+  t.after(()=>browser.close())
+  const page=await browser.newPage({viewport:{width:1920,height:1080},locale:'zh-CN'})
+  await page.goto(app.url)
+  await page.locator('.rc-dock').click()
+  const center=page.locator('.rc-center')
+  const capture=async name=>{
+    if(!process.env.NITRA_TEST_ARTIFACT_DIR) return
+    await expect(center.locator('.rc-notice')).toHaveCount(0,{timeout:15000})
+    await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,'plan-'+name+'.png'),animations:'disabled'})
+  }
+
+  // The edit emits a provider spawn and a real file change. Let both
+  // investigations share the checkout after its write lease is released.
+  const steps=['Update the onboarding guide','Review the install steps','Verify the example links'].map((title,index)=>({
+    id:'step'+index, title, agent:'codex', project_id:app.project.id, environment_id:'local', worktree_id:app.repository,
+    instruction:title+(index?' [hold]':' [run-center]'),stage:index?'investigate':'edit',depends_on:index?['step0']:[],
+  }))
+  const plan=await app.request('/api/assistant/delegation','POST',{
+    tool:'agent_plan',request_id:'docs-plan',input:{title:'Review the onboarding guide',steps},
+  })
+  const runs=async()=>app.request('/api/runs?desk=1&cards=1')
+  await expect.poll(async()=>(await runs()).filter(r=>r.delegation?.batch_id==='local:group:'+plan.id).length,
+    {timeout:25000}).toBe(3)
+  const targets=await runs()
+  expect(new Set(targets.map(row=>row.session)).size).toBe(3)
+  expect(targets.filter(row=>row.children?.length)).toHaveLength(1)
+  await expect(center.locator('.rc-row')).toHaveCount(1)
+  const toggle=center.locator('.rc-stack-toggle')
+  await expect(toggle).toHaveAttribute('aria-expanded','false')
+  await capture('collapsed')
+  await toggle.click()
+  const panel=center.locator('.rc-stack-panel')
+  await expect(panel.locator('.rc-row')).toHaveCount(3)
+  await capture('expanded')
+  await panel.locator('.rc-tree-toggle').click()
+  await expect(panel.locator('.rc-tree-branch')).toContainText('reviewer')
+  await expect(panel.locator('.rc-row')).toHaveCount(3)
+  await capture('nested')
+  await panel.locator('.rc-card:has(.rc-tree) .rc-row').click()
+  await expect(page.locator('[data-slot="conversation-panel"]:visible').first()).toBeVisible()
+  await page.locator('.rc-dock').click()
+  await expect(panel.locator('.rc-tree-toggle')).toHaveAttribute('aria-expanded','true')
+  const message=page.waitForRequest('**/api/assistant/messages')
+  await panel.getByRole('button',{name:'汇总进展'}).click()
+  const query=(await message).postDataJSON()
+  expect(query.read_only).toBe(true)
+  expect(query.text.match(/#\/sessions\?/g)).toHaveLength(3)
+  for(const {session,id} of targets) expect(query.text).toContain(`session=${session}&environment=local&run=${id}`)
+  await expect(center.locator('.rc-bot-tags > span')).toHaveCount(1)
+  await expect(center.locator('.rc-bot-page .nitra-assistant-reply-body').last()).toContainText('Reviewed the selected directory.')
+  await center.locator('.rc-bot-minimize').click()
+  await app.release()
+  await expect.poll(async()=>(await runs()).length,{timeout:15000}).toBe(1)
+  await expect(toggle).toHaveCount(0)
+  await expect(center.locator('.rc-row')).toHaveCount(1)
+})

@@ -56,11 +56,11 @@ export function assistantRequestID() {
     value => value.toString(16).padStart(2, "0")).join("")
 }
 
-export function sendAssistantMessage(csrfToken: string, text: string, newTopic: boolean, request_id: string) {
+export function sendAssistantMessage(csrfToken: string, text: string, newTopic: boolean, request_id: string, readOnly?: boolean) {
   return requestJSON<{user_item: TimelineItem; reply_item: TimelineItem; live: AssistantLiveState}>(
     csrfToken,
     "/api/assistant/messages",
-    {method: "POST", body: JSON.stringify({text,new_topic:newTopic,request_id})},
+    {method: "POST", body: JSON.stringify({text,new_topic:newTopic,request_id,read_only:readOnly})},
   )
 }
 

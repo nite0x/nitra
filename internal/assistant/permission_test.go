@@ -93,3 +93,21 @@ func TestDelegationRequiresLiveTurnGrant(t *testing.T) {
 		t.Fatalf("cancelled grant: %d %v (%d calls)", status, err, calls)
 	}
 }
+
+func TestRunCenterGrantAllowsQueriesOnly(t *testing.T) {
+	svc := newTestService(t)
+	svc.run = &activeRun{itemID: 42, readOnly: true}
+	token, revoke := svc.issueGrant(t.Context(), 42)
+	defer revoke()
+	svc.run = nil
+	var calls int
+	svc.Deps.Delegation = func(context.Context, int64, string, json.RawMessage) (any, error) { calls++; return nil, nil }
+	for _, name := range []string{"agent_delegate", "agent_continue", "agent_control", "agent_plan", "agent_stop", "agent_link", "project_preference", "personal_memory_delete", "personal_memory_upsert", "future_tool"} {
+		if _, code, err := svc.ExecuteTool(t.Context(), token, ToolRequest{Tool: name}); err == nil || code != 403 || calls != 0 {
+			t.Fatal(name, code, calls, err)
+		}
+	}
+	if _, code, err := svc.ExecuteTool(t.Context(), token, ToolRequest{Tool: "agent_runs"}); err != nil || code != 200 || calls != 1 {
+		t.Fatal(code, calls, err)
+	}
+}

@@ -2,6 +2,9 @@ import {uiText as t} from "@/shared/i18n"
 
 // The history and monitor APIs use exactly the same public projection.
 export interface Child {
+  latest_step_id?: string
+  summary?: string
+  started_at_ms?: number
   step_id?: string
   id: string
   path?: string
@@ -74,4 +77,24 @@ export function stepName(step: Step) {
   const title = actionName(step)
   return step.action_count && Number.isSafeInteger(step.action_count) && step.action_count > 1
     ? t("{0}等 {1} 项",title,step.action_count) : title
+}
+
+export function formatExecutionDuration(ms?: number) {
+  if (!ms || !Number.isFinite(ms) || ms <= 0) return ""
+  if (ms < 100) return "<0.1s"
+  if (ms < 60000) return `${Math.round(ms / 100) / 10}s`
+  return `${Math.floor(ms / 60000)}m ${Math.floor(ms % 60000 / 1000)}s`
+}
+
+// Conversations and cards use the same provider identity and public label.
+export function executionChildren(agents: Child[], session?: string) {
+  const unique = new Map<string,Child>()
+  for (const agent of agents) {
+    if (typeof agent?.id !== "string" || !agent.id.trim() || agent.id === session) continue
+    const previous = unique.get(agent.id)
+    if (!previous || ["running","unknown","waiting","pendingInit","retrying"].includes(previous.status)) unique.set(agent.id,agent)
+  }
+  return [...unique.values()].map(agent => ({
+    agent, name:redactExecution(agent.path || agent.model || agent.id), duration:formatExecutionDuration(agent.duration),
+  }))
 }

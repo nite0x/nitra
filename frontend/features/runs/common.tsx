@@ -7,7 +7,7 @@ import { AgentIcon } from "@/entities/conversations/agent-icon"
 import { uiText as t } from "@/shared/i18n"
 import { agentName, active, elapsed, pending, failed, phaseName, type Run } from "./model"
 
-export type Panel = "conversation" | "overview" | "log" | "files" | "steps" | "topology" | "plan" | "review" | "handle" |
+export type Panel = "conversation" | "overview" | "log" | "files" | "steps" | "plan" | "review" | "handle" |
   "services" | "history" | "stop" | "retry"
 export type SplitDirection = "left" | "right" | "top" | "bottom"
 export type Controls = {

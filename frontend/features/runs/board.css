@@ -180,11 +180,10 @@
   position: relative;
   min-width: 0;
 }
-.rc-card-context button + button:not(.rc-card-children) { margin-inline-start:-5px; }
+.rc-card-context button + button { margin-inline-start:-5px; }
 /* In English the compact labels are categories, such as “Files 1”. */
 .rc-card-context:lang(en) button:has(span) svg { order: -2; }
 .rc-card-context:lang(en) button span { order: -1; }
-.rc-card-context .rc-card-children { color: light-dark(#2565b5,#85baff); }
 .rc-card-context .rc-card-preview {
   color: var(--rc-success);
   background: color-mix(in srgb,var(--rc-success) 9%,transparent);

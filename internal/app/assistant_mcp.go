@@ -100,7 +100,7 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 	mcp.AddTool(server, &mcp.Tool{Name: "agent_control", Description: "Stop one step or group, retry one failed step or resume the group. Actions stop, retry, resume."}, func(ctx context.Context, _ *mcp.CallToolRequest, in controlInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "agent_control", in)
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "agent_runs", Description: "Inspect available runs. Request log only for a specified run when needed.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
+	mcp.AddTool(server, &mcp.Tool{Name: "agent_runs", Description: "Inspect available runs. Link each referenced conversation using its open_url. Request log only for a specified run when needed.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
 		Environment string `json:"environment_id,omitempty"`
 		Session     string `json:"session_id,omitempty"`
 		Run         string `json:"run_id,omitempty"`

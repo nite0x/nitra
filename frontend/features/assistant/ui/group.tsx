@@ -26,7 +26,7 @@ const labels: Record<string, string> = {
   question: t("待回答"),
   skipped: t("已跳过"),
 }
-const stageLabel = (s: string) => labels[s] || s
+export const stageLabel = (s: string) => labels[s] || s
 
 export function GroupCard({
   csrfToken,

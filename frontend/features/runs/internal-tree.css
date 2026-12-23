@@ -1,0 +1,92 @@
+.rc-board .rc-card:has(.rc-tree) {
+  height: auto;
+  min-height: var(--rc-height);
+}
+.rc-board .rc-card:has(.rc-tree-toggle[aria-expanded=true]) { content-visibility: visible; }
+.rc-board[data-size=large] .rc-card:has(.rc-tree) .rc-card-notes { max-height: 42px; }
+.rc-board[data-size=large] .rc-card:has(.rc-card-notes) .rc-tree { margin-top: 56px; }
+.rc-tree {
+  position: relative;
+  flex: none;
+  margin-block: 2px;
+  --tree-blue: light-dark(#2565b5,#85baff);
+  font-size: 11px;
+}
+.rc-tree button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  padding: 4px;
+}
+.rc-tree .rc-tree-toggle {
+  padding: 3px 5px;
+  color: var(--tree-blue);
+  background: color-mix(in srgb,currentColor 7%,transparent);
+}
+.rc-tree button:hover { background: color-mix(in srgb,var(--tree-blue) 12%,transparent); }
+.rc-tree button svg { flex: none; }
+.rc-tree button[aria-expanded=true] svg:last-of-type { transform: rotate(90deg); }
+.rc-tree button span:first-of-type { flex: 1; }
+.rc-tree ul {
+  margin: 3px 0;
+  padding: 1px 3px;
+  max-height: 18em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.rc-tree li { position: relative; padding-left: 12px; }
+.rc-tree li::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--branch-color,var(--rc-muted));
+}
+.rc-tree [data-state=complete] { --branch-color:var(--rc-success); }
+.rc-tree [data-state=running] { --branch-color:var(--tree-blue); }
+.rc-tree [data-state=retrying] { --branch-color:var(--nitra-warning); }
+.rc-tree :is([data-state=failed],[data-state=waiting],[data-state=interrupted]) { --branch-color:var(--destructive); }
+.rc-tree strong { color: var(--destructive); }
+.rc-tree .rc-tree-branch { flex-wrap: wrap; row-gap: 0; }
+.rc-tree-branch span:nth-child(2) { color: var(--branch-color); }
+.rc-tree-branch time { font-variant-numeric: tabular-nums; }
+.rc-tree-branch small { flex-basis: 100%; color: var(--rc-muted); font-size: inherit; }
+.rc-tree-details { padding: 2px 6px 6px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+@media (prefers-reduced-motion:no-preference) {
+  .rc-board[data-motion=true] .rc-tree [data-state=running]::before {
+    animation: rc-child-pulse var(--rc-period) ease-in-out infinite alternate;
+  }
+}
+@keyframes rc-child-pulse { to { opacity: .45; } }
+/* Recover the disclosure's space from the footer's empty padding. An open
+   approval keeps the full form, including its own scrollable content. */
+.rc-board[data-size=large] .rc-tree + .rc-card-prompt {
+  height: auto;
+  min-height: calc(var(--rc-decision) - 17px);
+  padding-block: 9px;
+}
+.rc-board[data-size=medium] .rc-tree + .rc-card-prompt {
+  height: auto;
+  min-height: calc(var(--rc-decision) - 25px);
+  padding-block: 6px;
+  gap: 7px;
+}
+.rc-board[data-size=small] .rc-tree + .rc-card-prompt {
+  height: auto;
+  min-height: calc(var(--rc-decision) - 24px);
+  padding-block: 4px;
+}
+.rc-board[data-size=small] .rc-tree + .rc-card-result { min-height: 35px; }
+.rc-board[data-size=small] .rc-tree + .rc-card-activity { height: 31px; }

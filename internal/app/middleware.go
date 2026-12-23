@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -25,6 +26,9 @@ func (a *App) secureHandler(next http.Handler) http.Handler {
 				if err != nil {
 					httpx.WriteError(w, 503, err.Error())
 					return
+				}
+				if r.URL.Path == "/api/runs" {
+					r = r.WithContext(context.WithValue(r.Context(), runOriginKey{}, runOrigin{a.Assistant, id}))
 				}
 				app.handler().ServeHTTP(w, r)
 				return

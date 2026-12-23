@@ -11,15 +11,16 @@ import (
 
 type liveRun struct {
 	session.RunOverview
-	SessionName string `json:"session_name,omitempty"`
-	CanUntrack  bool   `json:"can_untrack,omitempty"`
-	Kind        string `json:"kind"`
-	PID         int    `json:"pid,omitempty"`
-	Ports       []int  `json:"ports,omitempty"`
-	Task        string `json:"task,omitempty"`
-	Attached    bool   `json:"attached,omitempty"`
-	LogError    bool   `json:"log_error,omitempty"`
-	ExitCode    *int   `json:"exit_code,omitempty"`
+	Delegation  *runDelegation `json:"delegation,omitempty"`
+	SessionName string         `json:"session_name,omitempty"`
+	CanUntrack  bool           `json:"can_untrack,omitempty"`
+	Kind        string         `json:"kind"`
+	PID         int            `json:"pid,omitempty"`
+	Ports       []int          `json:"ports,omitempty"`
+	Task        string         `json:"task,omitempty"`
+	Attached    bool           `json:"attached,omitempty"`
+	LogError    bool           `json:"log_error,omitempty"`
+	ExitCode    *int           `json:"exit_code,omitempty"`
 }
 
 func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
@@ -74,6 +75,9 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	if summary {
 		httpx.WriteJSON(w, 200, list)
 		return
+	}
+	if err := a.attachRunDelegations(ctx, list); err != nil {
+		httpx.RequestLogger(ctx).Warn("Could not load run delegations", "error", err)
 	}
 	if a.Tasks != nil {
 		tasks, err := db.QueryContext(ctx, `SELECT r.id,r.task_id,t.title,COALESCE(NULLIF(r.conversation_id,''),c.session_id,''),r.cwd,r.provider,r.status,r.started_at,r.ended_at FROM task_runs r JOIN tasks t ON t.id=r.task_id

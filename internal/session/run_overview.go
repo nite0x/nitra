@@ -9,22 +9,27 @@ import (
 )
 
 type RunChild struct {
-	Duration int64  `json:"duration,omitempty"`
-	StepID   string `json:"step_id,omitempty"`
-	ID       string `json:"id"`
-	Path     string `json:"path,omitempty"`
-	Model    string `json:"model,omitempty"`
-	Status   string `json:"status"`
+	Summary      string `json:"summary,omitempty"`
+	LatestStepID string `json:"latest_step_id,omitempty"`
+	StartedAtMs  int64  `json:"started_at_ms,omitempty"`
+	Duration     int64  `json:"duration,omitempty"`
+	StepID       string `json:"step_id,omitempty"`
+	ID           string `json:"id"`
+	Path         string `json:"path,omitempty"`
+	Model        string `json:"model,omitempty"`
+	Status       string `json:"status"`
 }
 
 func (run *ChatRun) observeChildren(item codexHistoryItem) {
-	if item.SenderID != "" && item.SenderID != run.session {
+	if item.Type != "collabAgentToolCall" && item.Type != "subAgentActivity" ||
+		item.SenderID != "" && item.SenderID != run.session ||
+		item.ParentID != "" && item.ParentID != run.session {
 		return
 	}
 	if run.children == nil {
 		run.children = make(map[string]RunChild)
 	}
-	add := func(id, status string) {
+	add := func(id, status, message string) {
 		if id == "" || id == run.session {
 			return
 		}
@@ -40,17 +45,37 @@ func (run *ChatRun) observeChildren(item codexHistoryItem) {
 			}
 		}
 		child.ID = id
-		if item.Type == "collabAgentToolCall" && item.ID != "" && child.StepID == "" {
-			child.StepID = run.state.TurnID + "|" + item.ID
+		if item.Type == "collabAgentToolCall" && item.ID != "" {
+			child.LatestStepID = run.state.TurnID + "|" + item.ID
+			if child.StepID == "" && (item.Tool == "spawnAgent" || item.Tool == "spawn_agent" || item.Tool == "") {
+				child.StepID = child.LatestStepID
+			}
 		}
-		if status != "" && (!terminalStep(child.Status) || terminalStep(status)) {
+		// A delayed activity notification cannot overwrite an explicit error.
+		// Follow-up calls can deliberately start another pass on the same child.
+		restart := item.Tool == "followupTask" || item.Tool == "resumeAgent"
+		if status != "" && (!terminalStep(child.Status) || restart || terminalStep(status) && (item.Type == "collabAgentToolCall" || child.Status == "interrupted")) {
+			if child.Status != status {
+				child.Summary = ""
+			}
+			if restart && !terminalStep(status) {
+				child.Duration, child.StartedAtMs = 0, 0
+			}
 			child.Status = status
+			// Only a final public prose excerpt is suitable for cards. Avoid
+			// copying prompts, live messages, tool output or command lines.
+			if status == "completed" && message != "" {
+				child.Summary = cardExcerpt(redactExecutionText(message))
+			}
 		}
 		if child.Status == "" {
 			child.Status = "unknown"
 		}
 		if item.AgentPath != "" {
 			child.Path = redactExecutionText(item.AgentPath)
+		}
+		if item.AgentKind == "started" && item.Type == "subAgentActivity" && item.StartedAtMs != nil && *item.StartedAtMs > 0 {
+			child.StartedAtMs = *item.StartedAtMs
 		}
 		if item.DurationMs != nil && *item.DurationMs > 0 && item.Type == "subAgentActivity" {
 			child.Duration = *item.DurationMs
@@ -65,14 +90,19 @@ func (run *ChatRun) observeChildren(item codexHistoryItem) {
 		if status == "started" || status == "interacted" {
 			status = "running"
 		}
-		add(item.AgentThreadID, status)
+		add(item.AgentThreadID, status, "")
 		return
 	}
 	for _, id := range item.ReceiverIDs {
-		add(id, "")
+		add(id, "", "")
 	}
 	for id, st := range item.AgentStates {
-		add(id, st.Status)
+		// A status map can include peers. Only an explicit receiver or
+		// known child establishes parentage when receiver IDs are present.
+		if _, known := run.children[id]; !known && len(item.ReceiverIDs) > 0 {
+			continue
+		}
+		add(id, st.Status, st.Message)
 	}
 }
 
@@ -89,6 +119,7 @@ type RunStep struct {
 }
 
 type RunOverview struct {
+	DispatchRequest    string `json:"-"`
 	roots              []runRoot
 	StepCount          int    `json:"step_count,omitempty"`
 	WaitMs             int64  `json:"wait_ms,omitempty"`
@@ -113,6 +144,7 @@ type RunOverview struct {
 	RequestKind        string              `json:"request_kind,omitempty"`
 	RequestID          string              `json:"request_id,omitempty"`
 	Review             string              `json:"review,omitempty"`
+	CanSteer           bool                `json:"can_steer,omitempty"`
 	CanStop            bool                `json:"can_stop,omitempty"`
 	CanRetry           bool                `json:"can_retry,omitempty"`
 	ReadOnly           bool                `json:"read_only,omitempty"`
@@ -198,6 +230,7 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 	row.Children = state.turn.Children
 	row.ReadOnly = a.Execution != nil && a.Execution.ReadOnlySessions
 	row.CanRetry = !row.ReadOnly && !strings.HasPrefix(row.ID, "task-") && r.canRetryLocked()
+	row.CanSteer = a.canSteerLiveLocked(r, state)
 	row.CanStop = !row.ReadOnly && state.Busy && !r.stopRequested && !r.handoff && (row.Provider != model.ProviderCodexCloud || state.TurnID != "")
 	if state.Busy && !r.stopRequested {
 		for _, approval := range state.Approvals {

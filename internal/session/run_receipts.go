@@ -166,6 +166,7 @@ func (row *RunOverview) restoreReceipt() {
 	for i, child := range row.Children {
 		row.Children[i].Path = redactExecutionText(child.Path)
 		row.Children[i].Model = redactExecutionText(child.Model)
+		row.Children[i].Summary = cardExcerpt(redactExecutionText(child.Summary))
 	}
 	for i, step := range row.Steps {
 		row.Steps[i].Label = redactExecutionText(step.Label)
@@ -235,7 +236,7 @@ func (a *Service) recordRun(r *ChatRun, starting bool) {
 	}
 	row.Title = redactExecutionText(row.Title)
 	row.Branch = redactExecutionText(row.Branch)
-	row.ReadOnly, row.CanRetry, row.CanStop, row.HasLog = false, false, false, false
+	row.ReadOnly, row.CanRetry, row.CanStop, row.CanSteer, row.HasLog = false, false, false, false, false
 	// Search terms and test selectors are transient command arguments.
 	for i, step := range row.Steps {
 		if step.Kind == "command" {
@@ -323,6 +324,7 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 			}
 			row = saved.RunOverview
 			row.restoreReceipt()
+			row.CanSteer = false
 			row.cardText, row.Summary = cardExcerpt(redactExecutionText(row.Summary)), ""
 			if row.Status == "failed" || row.Status == "errored" {
 				row.cardText = cardExcerpt(redactExecutionText(row.Error))
@@ -373,6 +375,7 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 			continue
 		}
 		row.admitted = receipt.Admitted
+		row.DispatchRequest = receipt.DispatchRequest
 		interrupted := row.Status == "interrupted" || row.Status == "canceled" || row.Status == "stopped"
 		superseded := receipt.Historical || r != nil && r.monitor.admitted > receipt.Admitted
 		// Re-evaluate older receipts, including questions answered after a
@@ -388,7 +391,7 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 			continue
 		}
 		if row.Historical {
-			row.CanStop, row.CanRetry, row.ReadOnly = false, false, true
+			row.CanSteer, row.CanStop, row.CanRetry, row.ReadOnly = false, false, false, true
 			row.RequestID, row.RequestKind, row.WaitingSince, row.Attention, row.Approvals = "", "", 0, nil, nil
 			row.Review = ""
 			row.ApprovalNote = ""
