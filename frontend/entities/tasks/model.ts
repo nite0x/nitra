@@ -9,6 +9,7 @@ export interface TaskPageContext {
   active: boolean
   surface?: "main" | "side"
   projects: Project[]
+  closeResource?: () => void
   publishTitle?: (title: string) => void
   navigate: (route: string) => void
   openConversation: (id: string, options?: {placement?: "current" | "split"; dockTask?: {id: string; title: string}}) => void

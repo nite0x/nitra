@@ -188,7 +188,7 @@ export function RightPanel({
                   onClick={() => onActivateTab(tab.id)}
                 >
                   <span className="right-panel-tab-icon" aria-hidden="true">
-                    {(tab.kind === "issue-list" || tab.kind === "issue") ? <Ticket /> : (tab.kind === "task-list" || tab.kind === "task") ? <ListTodo /> : tab.kind === "project" && tab.projectId ? <ProjectIcon identity={"project:"+tab.projectId} environment={tab.environment} size={16}/> : tab.kind === "project-list" ? <FolderGit2 /> : tab.kind === "worktree" || tab.kind === "project-git" ? <GitBranch /> : tab.path ? (
+                    {(tab.kind === "issue-list" || tab.kind === "issue") ? <Ticket /> : tab.kind === "task" ? <ListTodo /> : tab.kind === "project" && tab.projectId ? <ProjectIcon identity={"project:"+tab.projectId} environment={tab.environment} size={16}/> : tab.kind === "project-list" ? <FolderGit2 /> : tab.kind === "worktree" || tab.kind === "project-git" ? <GitBranch /> : tab.path ? (
                       <FileTypeIcon path={tab.path} />
                     ) : tab.mode === "working" || tab.mode === "index" ? (
                       <GitCompareArrows />
@@ -277,7 +277,7 @@ export function RightPanel({
         <RenderBoundary>
           {resourceRegistry[tab.kind].view === "files"
             ? <RightTabContent tab={tab} onSelectFile={onSelectFile} />
-            : <DirectResourcePage tab={tab} active={state.open && tab.id === activeTab?.id} onPageOpen={onPageOpen} onConversationsOpen={onConversationsOpen} onPageState={onPageState} />}
+            : <DirectResourcePage onCloseTab={onCloseTab} tab={tab} active={state.open && tab.id === activeTab?.id} onPageOpen={onPageOpen} onConversationsOpen={onConversationsOpen} onPageState={onPageState} />}
         </RenderBoundary>
       </section>)}
       {!activeTab && (

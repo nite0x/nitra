@@ -74,12 +74,6 @@ async function fixture(view: string, data: Record<string, unknown> = taskContext
       if (w.failCreate) throw new Error("Fixture create failed")
       return {...w.data.task, id: "created-task"}
     }
-    if (path.startsWith("/api/tasks?")) {
-      const archived = new URL(path, "http://localhost").searchParams.get("archived") === "true"
-      return {
-        tasks: [{...w.data.task, archived, title: archived ? "Archived fixture task" : w.data.task.title}],
-      }
-    }
     if (path.endsWith("/delivery/capabilities"))
       return {
         issues: [
@@ -184,27 +178,6 @@ test("saved draft subtasks survive leaving the plan and can be confirmed after r
     await settle()
     assert.equal(mutations[0].body.confirmed, true)
     assert.deepEqual(JSON.parse(JSON.stringify(mutations[0].body.subtasks)), subtasks)
-  } finally {
-    close()
-  }
-})
-
-test("archived task browsing fetches the archived collection and restores the active list", async () => {
-  const {w, requests, close} = await fixture("list")
-  try {
-    assert(requests.some((request) => request.path === "/api/tasks?archived=false"))
-    assert(w.document.querySelector(".task-resource-list").textContent.includes("Fixture task"))
-    const archived = [...w.document.querySelectorAll("label")]
-      .find((label) => label.textContent.includes("已归档"))
-      .querySelector("input")
-    archived.click()
-    await settle()
-    assert(requests.some((request) => request.path === "/api/tasks?archived=true"))
-    assert(w.document.querySelector(".task-resource-list").textContent.includes("Archived fixture task"))
-    archived.click()
-    await settle()
-    assert.equal(requests.filter((request) => request.path === "/api/tasks?archived=false").length, 2)
-    assert(w.document.querySelector(".task-resource-list").textContent.includes("Fixture task"))
   } finally {
     close()
   }
@@ -341,7 +314,7 @@ test("internal task tabs retain unsaved plan and assignment edits without publis
   }
 })
 
-test("retained task collection honors new create scopes and keeps each form draft and request identity", async () => {
+test("retained task creation honors new create scopes and keeps each form draft and request identity", async () => {
   const {w, requests, close} = await fixture("list")
   const activeForm = () =>
     w.document.querySelector(".task-resource-page > div:not([hidden]) > form.task-editor")
@@ -351,8 +324,8 @@ test("retained task collection honors new create scopes and keeps each form draf
       {id: "project-a", name: "Project A", path: "/a", worktrees: []},
       {id: "project-b", name: "Project B", path: "/b", worktrees: []},
     ]
-    const routeA = "/tasks?create=1&project=project-a&conversation=conversation-a"
-    const routeB = "/tasks?create=1&project=project-b&conversation=conversation-b"
+    const routeA = "/tasks/new?project=project-a&conversation=conversation-a"
+    const routeB = "/tasks/new?project=project-b&conversation=conversation-b"
     w.route = routeA
     w.mount("list")
     await settle()

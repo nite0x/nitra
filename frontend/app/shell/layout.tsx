@@ -72,7 +72,6 @@ interface WindowChromeProps extends HistoryProps {
   toggleRightPanel?: () => void
   runTarget?: HTMLElement | null
   openRunResource?: OpenRunResource
-  activeTaskCount?: number
   assistantUnreadCount?: number
 }
 type DockSide = FunctionsMenuProps["side"]
@@ -206,7 +205,7 @@ function WindowChrome(props: WindowChromeProps) {
     </TooltipContent>
   </Tooltip>
   const functions = <FunctionsSlot key={mode} historySlot={historySlot} history={props} botSlot={botSlot} unread={unread} collapseAll={props.canCollapseGroups ? props.collapseAllGroups : undefined} destinationSlot={destinationSlot} report={report} rail={props.projectRail} avoid={props.avoid} setAvoid={props.setAvoid}
-    environment={props.environment} search={props.search} assistantLabel={assistantLabel} canCreate={props.canCreateConversation} sidebarMode={mode} setSidebarMode={selectMode} canDock={props.canDockSidebar} canCompact={props.canCompactSidebar} side={tooltipSide} align="start" ready={props.ready} navigate={view => { dismiss(); props.navigate(view) }} activeView={props.activeView} activeTaskCount={props.activeTaskCount} />
+    environment={props.environment} search={props.search} assistantLabel={assistantLabel} canCreate={props.canCreateConversation} sidebarMode={mode} setSidebarMode={selectMode} canDock={props.canDockSidebar} canCompact={props.canCompactSidebar} side={tooltipSide} align="start" ready={props.ready} navigate={view => { dismiss(); props.navigate(view) }} activeView={props.activeView} />
   const actions = <div className="window-conversation-actions" role="group" aria-label={uiText("快捷操作")}>
     {!minimal && props.search && <Tooltip>
       <TooltipTrigger asChild><button type="button" className="window-utility-button" data-tool="search" aria-label={searchLabel} aria-controls={floating ? "globalSearch" : undefined}
