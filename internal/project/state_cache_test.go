@@ -311,3 +311,34 @@ func TestStateCacheShutdownCancelsActiveJobs(t *testing.T) {
 		t.Fatal("shutdown did not cancel scans")
 	}
 }
+
+func TestDirectoryMutationRejectsStaleInventory(t *testing.T) {
+	a := testApp(t)
+	cachedTestProject(t, a)
+	started, resume := make(chan struct{}), make(chan struct{})
+	var reads atomic.Int32
+	a.cache.discover = func(ctx context.Context, path string) ([]model.Worktree, bool, error) {
+		if reads.Add(1) == 1 {
+			close(started)
+			select {
+			case <-ctx.Done():
+				return nil, false, ctx.Err()
+			case <-resume:
+			}
+			return []model.Worktree{{Path: path, Head: "before"}}, false, nil
+		}
+		return []model.Worktree{{Path: path, Head: "after"}}, false, nil
+	}
+	a.cache.inspect = func(_ context.Context, w model.Worktree) model.Worktree { return w }
+	call(t, a, "GET", "/api/state", nil)
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("inventory did not start")
+	}
+	a.cache.expireDirectory("project", "/project")
+	close(resume)
+	awaitState(t, a, func(s stateSnapshot) bool {
+		return !s.Refreshing && len(s.Projects) == 1 && len(s.Projects[0].Worktrees) == 1 && s.Projects[0].Worktrees[0].Head == "after"
+	})
+}

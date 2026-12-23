@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,14 +23,15 @@ type cachedWorktree struct {
 }
 
 type cachedProject struct {
-	path       string
-	trees      []model.Worktree
-	worktrees  map[string]*cachedWorktree
-	hasMaster  bool
-	error      string
-	updatedAt  string
-	checkedAt  time.Time
-	refreshing bool
+	inventoryVersion uint64
+	path             string
+	trees            []model.Worktree
+	worktrees        map[string]*cachedWorktree
+	hasMaster        bool
+	error            string
+	updatedAt        string
+	checkedAt        time.Time
+	refreshing       bool
 }
 
 // Only in-memory scheduling/publication holds mu. Git and executable discovery
@@ -64,7 +66,41 @@ func discoverProjectState(ctx context.Context, path string) ([]model.Worktree, b
 		return nil, false, err
 	}
 	_, err = execution.Git(ctx, path, "rev-parse", "--verify", "refs/heads/master^{commit}")
-	return ParseWorktrees(raw), err == nil, nil
+	trees := ParseWorktrees(raw)
+	populateSubjects(ctx, path, trees)
+	return trees, err == nil, nil
+}
+
+// Read only the tips, once per inventory, including detached worktrees.
+func populateSubjects(ctx context.Context, path string, trees []model.Worktree) {
+	byHead := map[string][]int{}
+	heads := []string{}
+	for i, t := range trees {
+		if t.Head == "" || strings.Trim(t.Head, "0") == "" || t.Missing || t.Prunable {
+			continue
+		}
+		if len(byHead[t.Head]) == 0 {
+			heads = append(heads, t.Head)
+		}
+		byHead[t.Head] = append(byHead[t.Head], i)
+	}
+	for len(heads) > 0 {
+		n := min(128, len(heads))
+		raw, err := execution.Git(ctx, path, append([]string{"show", "--no-patch", "--no-walk", "--no-show-signature", "--format=%H%x00%cI%x00%s"}, heads[:n]...)...)
+		heads = heads[n:]
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(raw, "\n") {
+			fields := strings.SplitN(line, "\x00", 3)
+			if len(fields) != 3 {
+				continue
+			}
+			for _, i := range byHead[fields[0]] {
+				trees[i].CommittedAt, trees[i].Subject = fields[1], fields[2]
+			}
+		}
+	}
 }
 
 func (c *stateCache) Close() {
@@ -106,10 +142,11 @@ func (c *stateCache) dispatchLocked() {
 
 func (c *stateCache) refreshProjectLocked(id string, p *cachedProject) {
 	p.refreshing = true
+	version := p.inventoryVersion
 	generation := c.generation
 	c.enqueueLocked(func(ctx context.Context) {
 		c.mu.Lock()
-		valid := !c.closed && c.projects[id] == p && generation == c.generation
+		valid := !c.closed && c.projects[id] == p && version == p.inventoryVersion && generation == c.generation
 		if !valid {
 			p.refreshing = false
 		}
@@ -121,7 +158,7 @@ func (c *stateCache) refreshProjectLocked(id string, p *cachedProject) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		p.refreshing = false
-		if c.closed || c.projects[id] != p || generation != c.generation {
+		if c.closed || c.projects[id] != p || version != p.inventoryVersion || generation != c.generation {
 			return
 		}
 		p.checkedAt = time.Now()
@@ -138,6 +175,9 @@ func (c *stateCache) refreshProjectLocked(id string, p *cachedProject) {
 			entry := p.worktrees[tree.Path]
 			if entry == nil || !sameWorktree(entry.value, tree) {
 				entry = &cachedWorktree{value: tree}
+			}
+			if tree.CommittedAt != "" {
+				entry.value.Subject, entry.value.CommittedAt = tree.Subject, tree.CommittedAt
 			}
 			current[tree.Path] = entry
 		}
@@ -252,4 +292,36 @@ func (c *stateCache) snapshot(projects []model.Project, force bool) (bool, strin
 		}
 	}
 	return refreshing, c.updatedAt
+}
+
+// Replace the entry to reject an in-flight status read without expiring siblings.
+func (c *stateCache) expireDirectory(id, path string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p := c.projects[id]
+	if p == nil {
+		return
+	}
+	if path == "" {
+		path = p.path
+	}
+	p.inventoryVersion++
+	p.checkedAt = time.Time{}
+	if entry := p.worktrees[path]; entry != nil {
+		p.worktrees[path] = &cachedWorktree{value: entry.value}
+	}
+}
+
+// Repository-wide ref changes can affect sibling checkouts but need not
+// schedule a scan of every unrelated project in the environment.
+func (c *stateCache) expireProject(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if p := c.projects[id]; p != nil {
+		p.inventoryVersion++
+		p.checkedAt = time.Time{}
+		for path, entry := range p.worktrees {
+			p.worktrees[path] = &cachedWorktree{value: entry.value}
+		}
+	}
 }

@@ -181,3 +181,61 @@ func TestChangesPreviewWorkingImagesAndStagedBinaryDescription(t *testing.T) {
 		t.Fatalf("deleted binary %d %s", code, raw)
 	}
 }
+
+func TestWorktreeCommitSummaryAndStalePreview(t *testing.T) {
+	a := testApp(t)
+	path := repo(t, "repo", "main")
+	id := register(t, a, "Repo", path)
+	commitFile(t, path, "example.txt", "original")
+	trees, _, err := discoverProjectState(t.Context(), path)
+	if err != nil || len(trees) != 1 || trees[0].Subject != "example.txt" || trees[0].CommittedAt == "" {
+		t.Fatalf("%v %+v", err, trees)
+	}
+	endpoint := "/api/projects/" + id + "/changes?path=" + url.QueryEscape(path) + "&commit=" + trees[0].Head
+	code, body := call(t, a, "GET", endpoint, nil)
+	if code != 200 || !strings.Contains(string(body), "+original") {
+		t.Fatalf("%d %s", code, body)
+	}
+	commitFile(t, path, "example.txt", "changed")
+	if code, _ := call(t, a, "GET", endpoint, nil); code != 409 {
+		t.Fatal(code)
+	}
+}
+
+func TestSelectedFilesCommit(t *testing.T) {
+	a := testApp(t)
+	path := repo(t, "repo", "main")
+	id := register(t, a, "Repo", path)
+	for _, name := range []string{"one[1].txt", "one1.txt", "last.txt"} {
+		if err := os.WriteFile(filepath.Join(path, name), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in := GitAction{Path: path, ExpectedBranch: "main", ExpectedHead: testGit(t, path, "rev-parse", "HEAD"), Message: "selected"}
+	check := func(action, file string, want int) {
+		t.Helper()
+		in.Action = action
+		in.Files = []string{file}
+		if code, raw := gitAction(t, a, id, in); code != want {
+			t.Fatalf("%s %d %s", action, code, raw)
+		}
+	}
+	check("stage", "last.txt", 200)
+	check("unstage", "last.txt", 200)
+	if got := testGit(t, path, "diff", "--cached", "--name-only"); got != "" {
+		t.Fatal(got)
+	}
+	check("stage", "last.txt", 200)
+	check("commit", "../outside", 409)
+	check("commit", "one[1].txt", 200)
+	if got := testGit(t, path, "show", "--format=", "--name-only"); got != "one[1].txt" {
+		t.Fatal(got)
+	}
+	if got := testGit(t, path, "diff", "--cached", "--name-only"); got != "last.txt" {
+		t.Fatal(got)
+	}
+	check("commit", "last.txt", 409)
+	in.ExpectedHead = testGit(t, path, "rev-parse", "HEAD")
+	check("commit", "last.txt", 200)
+	check("commit", "one1.txt", 409)
+}

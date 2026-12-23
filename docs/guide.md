@@ -41,6 +41,10 @@ Pi stores the key in plain text in `~/.pi/agent/auth.json` or the directory spec
 
 A project registers a Git repository. Nitra discovers its existing worktrees through Git. A conversation can use a registered project's current checkout, reuse a worktree, or create an independent worktree for parallel development. Projects can have several conversations using different worktrees.
 
+Select a directory row to inspect it without switching branches. Use the change count to open the file diff, the conversation count to find a linked conversation, or the commit description to inspect the current tip. Drag the horizontal divider to resize the table. Double-click the divider to restore five rows.
+
+In **Git operations**, select the files for a batch. Staging and unstaging affect only selected paths. **Generate message** suggests a subject from the selected names. Review the message and confirm the checkout before committing. If a file has both staged and unstaged edits, stage or unstage it first. Other staged files remain available for the next batch.
+
 Use `--root` to choose where Nitra creates new worktrees. The default is `~/workspaces` in the execution environment. Existing checkouts stay at their saved paths. Creating a worktree keeps the original checkout on its branch.
 
 ## Connect an agent over MCP

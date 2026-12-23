@@ -77,6 +77,9 @@ func ScanWorktreeStatus(ctx context.Context, v model.Worktree) model.Worktree {
 		v.Error = err.Error()
 		return v
 	}
+	if v.Head != s.Head {
+		v.Subject, v.CommittedAt = "", ""
+	}
 	v.Branch, v.Head, v.Detached, v.Dirty = s.Branch, s.Head, s.Detached, s.Dirty
 	v.Changes = s.Changes
 	v.Upstream, v.SyncAvailable, v.SyncAhead, v.SyncBehind = s.Upstream, s.SyncAvailable, s.SyncAhead, s.SyncBehind

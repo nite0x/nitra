@@ -20,7 +20,7 @@ function Section({ title, description, children }: { title: string; description:
 }
 
 // Native fields stay mounted while the controller refreshes repository state.
-export function GitView({ overview: v }: { overview: GitOverview }) {
+export function GitView({ overview: v, selection, comparison }: { overview: GitOverview; selection?: ReactNode; comparison?: ReactNode }) {
   const [query, setQuery] = useState("")
   const local = v.branches.filter(b => b.kind === "local")
   const remote = v.branches.filter(b => b.kind === "remote")
@@ -41,6 +41,7 @@ export function GitView({ overview: v }: { overview: GitOverview }) {
       <a href="#git-merge">{uiText("合并")}</a>
     </nav>
     <div className="git-sections">
+      {selection}
       <section id="git-sync" className="git-operation-section" aria-label={uiText("同步")}>
         <Section title={uiText("获取与拉取")} description={uiText("获取更新远端记录；拉取只允许快进")}>
           <div className="git-inline">
@@ -65,6 +66,7 @@ export function GitView({ overview: v }: { overview: GitOverview }) {
           <p id="gitSwitchNote" className="git-help" />
           <small className="git-help">{uiText("有未提交修改、进行中的 Git 操作或分支被其他 Worktree 占用时，不能直接切换。")}</small>
         </Section>
+        {comparison}
         <Section title={uiText("创建本地分支")} description={uiText("创建后保留当前目录的分支")}>
           <form id="gitCreateForm"><div className="form-grid"><Field id="gitBranchName" label={uiText("新分支名称")}><Input id="gitBranchName" required maxLength={160} placeholder="feature/example" /></Field><Field id="gitBranchSource" label={uiText("来源分支")}><NativeSelect id="gitBranchSource" data-searchable-select required><SourceOptions overview={v} /></NativeSelect></Field></div><div className="git-inline"><div className="mr-auto"><Check id="gitTrack" label={uiText("设置远端跟踪关系")} /></div><Button type="submit">{uiText("创建本地分支")}</Button></div><Feedback id="gitSourceExplanation" className="mt-3 bg-muted text-muted-foreground">{uiText("请选择来源分支。")}</Feedback></form>
         </Section>
@@ -73,7 +75,7 @@ export function GitView({ overview: v }: { overview: GitOverview }) {
         </Section> : null}
         <Section title={uiText("全部分支")} description={uiText("{0} 个本地 · {1} 个远端", local.length, remote.length)}>
           <div className="git-branch-search"><Search aria-hidden="true" /><Input id="gitBranchSearch" value={query} onChange={event => setQuery(event.target.value)} type="search" aria-label={uiText("搜索分支、上游或工作目录")} placeholder={uiText("搜索分支、上游或工作目录")} /></div>
-          <DataTable label={uiText("Git 分支")} headers={[uiText("分支 / 提交 / 跟踪"), uiText("占用的 Worktree"), uiText("操作")]}>{matching.length ? matching.map(b => <TableRow key={b.ref}><TableCell className="align-top whitespace-normal"><div className="flex flex-wrap items-center gap-2"><Branch>{b.name}</Branch><StatusBadge tone={b.kind === "remote" ? "neutral" : "accent"}>{b.kind === "remote" ? uiText("远端") : uiText("本地")}</StatusBadge></div><div className="comparison">{b.commit.slice(0, 8)}{b.upstream ? uiText(" · 跟踪 {0}", b.upstream) : ""}</div></TableCell><TableCell className="align-top whitespace-normal">{b.worktrees.length ? b.worktrees.map(path => <div key={path} className="path">{path}</div>) : <span className="quiet">{uiText("未检出")}</span>}</TableCell><TableCell className="align-top"><Action action="git-use-source" data-ref={b.ref}>{uiText("以此创建分支")}</Action></TableCell></TableRow>) : <TableRow><TableCell colSpan={3} className="whitespace-normal">{query ? uiText("没有匹配的分支，试试其他名称。") : uiText("尚无分支记录，请先获取远端或在终端创建初始提交。")}</TableCell></TableRow>}</DataTable>
+          <DataTable label={uiText("Git 分支")} headers={[uiText("分支 / 提交 / 跟踪"), uiText("占用的 Worktree"), uiText("操作")]}>{matching.length ? matching.map(b => <TableRow key={b.ref}><TableCell className="align-top whitespace-normal"><div className="flex flex-wrap items-center gap-2"><Branch>{b.name}</Branch><StatusBadge tone={b.kind === "remote" ? "neutral" : "accent"}>{b.kind === "remote" ? uiText("远端") : uiText("本地")}</StatusBadge></div><div className="comparison">{b.commit.slice(0, 8)}{b.upstream ? uiText(" · 跟踪 {0}", b.upstream) : ""}</div></TableCell><TableCell className="align-top whitespace-normal">{b.worktrees.length ? b.worktrees.map(path => <Action key={path} variant="ghost" action="project-directory-select" id={v.project.id} data-path={path} className="path">{path}</Action>) : <span className="quiet">{uiText("未检出")}</span>}</TableCell><TableCell className="align-top"><Action action="git-use-source" data-ref={b.ref}>{uiText("以此创建分支")}</Action></TableCell></TableRow>) : <TableRow><TableCell colSpan={3} className="whitespace-normal">{query ? uiText("没有匹配的分支，试试其他名称。") : uiText("尚无分支记录，请先获取远端或在终端创建初始提交。")}</TableCell></TableRow>}</DataTable>
         </Section>
       </section>
 

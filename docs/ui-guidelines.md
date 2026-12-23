@@ -172,9 +172,9 @@ The [shared catalog](../frontend/dev/catalog.tsx) demonstrates these controls to
 
 Use `ListCreateButton` for a list's primary creation action and `ListSearch`/`ListFilter` for controller-managed search or popover filtering. The shared conversation sidebar omits its own search, filter and collapse-all toolbar row so the conversation list begins directly beneath the primary navigation destinations; global search (including archived conversations) and conversation creation stay in the fixed sidebar top toolbar, while sidebar list display preferences (Grouped vs. Recent, project icons and project counts) live in **Settings → General**. Standalone Recent mode uses a second line for the project or directory. Keep sidebar names on one line and expose truncated values. Show non-local environment labels where needed. Standalone lists retain the default search and filter controls. Conversation lists use `ConversationList` for selection, timestamps, truncation and focus styling. Put resource identity and essential state in the row. Detail views carry longer explanations and secondary actions.
 
-Use `WorkingDirectoryCard` in project details. Keep directory rows compact: identity, branch, local status and synchronization on the first line, and a copyable actual path and related-conversation count on the second. Disambiguate duplicate worktree leaf names with parent directory segments. Keep the main directory first when it matches the filter and expand it initially. Expanded sections show changes when uncommitted edits exist, or related conversations when clean, with a bounded preview and a link to all conversations. Do not repeat these conversations in a separate project activity list. For a single-directory project, omit the duplicate project path and multi-directory controls. Recent usage and sorting use conversation timestamps.
+Use `DirectoryTable` in the shared project reader. Keep the selected path independent of inventory search and sorting. Use `DirectoryMenu` for directory actions and the shared file browser with compact context. Only request a commit patch after the user selects a SHA.
 
-Project-detail toolbars and directory cards put **New conversation** in their existing overflow menus with the project and directory context preserved. File browsing and expansion remain direct labelled icon actions. Keep menu item labels readable. The project file dock mounts the same `FileBrowser` used beside conversations, scoped to the chosen project, checkout and execution environment. Reuse its directory tree, file content, image and diff readers. Open the dock beside the directory list with the shared keyboard-accessible splitter; let users expand it within the project surface. At narrow content widths show the file pane with a close action returning to the directory list. Preserve the mounted file browser, selected file and reading position during project status refreshes. Changing checkout or execution environment clears the previous preview and cancels its requests. Keep quiet inline text for normal states so changes, divergence and errors stand out. A directory parameter clears the filter, expands the matching card and moves focus to it.
+Keep **New conversation** in the selected directory toolbar. Mount the shared `FileBrowser` below the resizable table and preserve its selection during status refreshes. Changing checkout or execution environment clears the previous preview and cancels its requests. Use the status bar to enter and exit file focus mode.
 
 File previews share the `FileBrowser` surface in conversation docks, project docks, standalone panes and dialogs. Keep the directory context and compact toolbar above an edge-to-edge file tree and reader, separated by a 1px keyboard-resizable divider. Use shared ghost icon actions with accessible names, quiet selects, selected-row palette tokens and a single path header for file content. The component owns spacing, scrolling and narrow-pane stacking; host mounts supply available space without adding card borders, rounding or padding.
 
@@ -339,14 +339,15 @@ Needs cleanup filters. Running counts derive from distinct non-archived project
 conversations using the existing runtime status rules; unavailable catalogs are
 never displayed as zero. Full paths remain available for copying.
 
-Project details use a fixed-width directory navigator beside the selected
-checkout. Pin the registered main directory first, list other present worktrees
-next, and place missing/prunable entries in a collapsed final group. The
-`missing=1` project route opens that group. Directory selection remains in the
-existing `directory` route parameter. Conversations, local changes and Git status
-share the selected checkout canvas and existing file reader. Missing-directory
-cleanup controls remain disabled until the backend supports metadata cleanup;
-the existing safe worktree removal API rejects missing paths.
+Project details show the directory table above the selected checkout. Use a
+46px project header, a sticky 26px table header, 30px rows, a 42px checkout
+toolbar and a 26px footer. Keep the default table height to five rows and
+persist resizing and collapse independently of search. Keep the selected
+checkout in the `directory` route parameter. Show missing and prunable
+entries with their status and disable unsafe actions. The shared file reader
+uses `compactContext` and optional per-checkout reading positions here.
+Open related conversations from the row or toolbar. Git operations and
+whole-file commits use the same Git dialog and checkout lock.
 
 Bot delegation messages reuse the small Run center card identity, timer, activity
 wave and stop command. Waiting cards load the live request for the exact run
