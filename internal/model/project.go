@@ -17,6 +17,8 @@ type Worktree struct {
 	Path             string           `json:"path"`
 	Branch           string           `json:"branch"`
 	Head             string           `json:"head"`
+	Subject          string           `json:"subject,omitempty"`
+	CommittedAt      string           `json:"committed_at,omitempty"`
 	Bare             bool             `json:"bare"`
 	Detached         bool             `json:"detached"`
 	Locked           bool             `json:"locked"`

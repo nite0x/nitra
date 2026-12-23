@@ -181,3 +181,23 @@ func TestChangesPreviewWorkingImagesAndStagedBinaryDescription(t *testing.T) {
 		t.Fatalf("deleted binary %d %s", code, raw)
 	}
 }
+
+func TestWorktreeCommitSummaryAndStalePreview(t *testing.T) {
+	a := testApp(t)
+	path := repo(t, "repo", "main")
+	id := register(t, a, "Repo", path)
+	commitFile(t, path, "example.txt", "original")
+	trees, _, err := discoverProjectState(t.Context(), path)
+	if err != nil || len(trees) != 1 || trees[0].Subject != "example.txt" || trees[0].CommittedAt == "" {
+		t.Fatalf("%v %+v", err, trees)
+	}
+	endpoint := "/api/projects/" + id + "/changes?path=" + url.QueryEscape(path) + "&commit=" + trees[0].Head
+	code, body := call(t, a, "GET", endpoint, nil)
+	if code != 200 || !strings.Contains(string(body), "+original") {
+		t.Fatalf("%d %s", code, body)
+	}
+	commitFile(t, path, "example.txt", "changed")
+	if code, _ := call(t, a, "GET", endpoint, nil); code != 409 {
+		t.Fatal(code)
+	}
+}

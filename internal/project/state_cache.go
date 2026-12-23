@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -64,7 +65,41 @@ func discoverProjectState(ctx context.Context, path string) ([]model.Worktree, b
 		return nil, false, err
 	}
 	_, err = execution.Git(ctx, path, "rev-parse", "--verify", "refs/heads/master^{commit}")
-	return ParseWorktrees(raw), err == nil, nil
+	trees := ParseWorktrees(raw)
+	populateSubjects(ctx, path, trees)
+	return trees, err == nil, nil
+}
+
+// Read only the tips, once per inventory, including detached worktrees.
+func populateSubjects(ctx context.Context, path string, trees []model.Worktree) {
+	byHead := map[string][]int{}
+	heads := []string{}
+	for i, t := range trees {
+		if t.Head == "" || strings.Trim(t.Head, "0") == "" || t.Missing || t.Prunable {
+			continue
+		}
+		if len(byHead[t.Head]) == 0 {
+			heads = append(heads, t.Head)
+		}
+		byHead[t.Head] = append(byHead[t.Head], i)
+	}
+	for len(heads) > 0 {
+		n := min(128, len(heads))
+		raw, err := execution.Git(ctx, path, append([]string{"show", "--no-patch", "--no-walk", "--no-show-signature", "--format=%H%x00%cI%x00%s"}, heads[:n]...)...)
+		heads = heads[n:]
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(raw, "\n") {
+			fields := strings.SplitN(line, "\x00", 3)
+			if len(fields) != 3 {
+				continue
+			}
+			for _, i := range byHead[fields[0]] {
+				trees[i].CommittedAt, trees[i].Subject = fields[1], fields[2]
+			}
+		}
+	}
 }
 
 func (c *stateCache) Close() {

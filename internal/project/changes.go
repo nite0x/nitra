@@ -55,6 +55,20 @@ func (a *Service) ChangesHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 409, err.Error())
 		return
 	}
+	if head := r.URL.Query().Get("commit"); head != "" {
+		if head != t.Head {
+			httpx.WriteError(w, 409, "HEAD 已变化，请刷新")
+			return
+		}
+		preview, err := execution.RunGitPreview(r.Context(), t.Path, "show", "--no-color", "--no-ext-diff", "--no-textconv", "--no-show-signature", "--format=%an%x00%aI%x00%B%x00", t.Head, "--")
+		fields := strings.SplitN(preview.Text, "\x00", 4)
+		if err != nil || len(fields) != 4 {
+			httpx.WriteError(w, 409, "无法读取提交")
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"author": fields[0], "time": fields[1], "message": fields[2], "text": strings.TrimLeft(fields[3], "\n"), "truncated": preview.Truncated})
+		return
+	}
 	file := r.URL.Query().Get("file")
 	if file == "" {
 		files, err := ReadDirectoryChanges(r.Context(), t.Path)
