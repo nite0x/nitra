@@ -18,7 +18,7 @@ import {Label} from "@/shared/ui/primitives/label"
 import {NativeSelect, NativeSelectOption} from "@/shared/ui/primitives/native-select"
 import type {ChatController} from "../runtime/controller"
 import {useChatReading} from "../runtime/use-chat-reading"
-import {cleanText, convertEntries, mergeEntries, questionDraftKey, type Approval} from "../model/messages"
+import {cleanText, convertEntries, questionDraftKey, type Approval} from "../model/messages"
 import {ApprovalForm} from "./approval-fields"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {providerLabel, type SessionEditor, ChatControls, ChatProviderPicker, ChatSearch, ChatSessionMenu, ChatStatus} from "./controls"
@@ -78,8 +78,14 @@ function useParallelLayout(controller: ChatController) {
   const root = pane?.host || document.documentElement
   const events = pane?.host || window
   const [layout,setLayout] = useState(() => readParallelLayout(root))
-  useEffect(() => {
-    const update = () => setLayout(readParallelLayout(root))
+  useLayoutEffect(() => {
+    // A retained pane may have changed layout while its effects were suspended.
+    // Focus alone changes host styling, never the available panel commands.
+    const update = () => {
+      const next = readParallelLayout(root)
+      setLayout(previous => (Object.keys(next) as (keyof typeof next)[]).every(key => previous[key] === next[key]) ? previous : next)
+    }
+    update()
     events.addEventListener("workhub:parallel-layout",update)
     return () => events.removeEventListener("workhub:parallel-layout",update)
   }, [events,root])
@@ -272,8 +278,9 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
     if (previousQuestion.current && !question) panel.current?.querySelector<HTMLTextAreaElement>(uiText("textarea[aria-label=\"对话消息\"]"))?.focus();
     previousQuestion.current = question?.id;
   }, [question]);
-  const entries = useMemo(() => mergeEntries(state.entries, state.chat.entries), [state.entries, state.chat.entries]);
-  const messages = useMemo(() => convertEntries(entries, state.chat), [entries, state.chat]);
+  const entries = controller.mergedEntries(state.entries, state.chat.entries);
+  const {id, turn_id, busy, status: turnStatus} = state.chat;
+  const messages = useMemo(() => convertEntries(entries, {id, turn_id, busy, status: turnStatus}), [entries, id, turn_id, busy, turnStatus]);
   // The server owns a linear history. Replacing a local echo must remove its
   // old repository entry rather than retain it as an alternate branch.
   const messageRepository = useMemo(() => ExportedMessageRepository.fromArray(messages), [messages]);

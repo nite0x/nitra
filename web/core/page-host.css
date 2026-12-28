@@ -59,9 +59,12 @@ html[data-workhub-desktop] .workspace-pages{top:0}
 .workspace-pane-chrome{position:absolute;inset:0;pointer-events:none;z-index:4}
 body[data-workspace-conversations] .workspace-pages{top:0;padding:0}
 body[data-workspace-conversations] .workspace-page{position:absolute;top:0;left:0;width:100%;height:100%;min-width:0}
-.workspace-pages[data-split-resizing] .workspace-page{pointer-events:none}
-.workspace-pages[data-split-resizing="x"]{cursor:col-resize;user-select:none}
-.workspace-pages[data-split-resizing="y"]{cursor:row-resize;user-select:none}
+/* Capture owns the gesture. Keep cursor changes off the inherited styles
+   of every retained message in the workspace. */
+body[data-split-resizing]::after,.workspace-pages[data-split-resizing]::after{
+  content:"";position:fixed;inset:0;z-index:2147483646;cursor:col-resize;user-select:none
+}
+.workspace-pages[data-split-resizing="y"]::after{cursor:row-resize}
 .workspace-pages[data-pane-dragging] .workspace-page:not([data-drag-source="true"]){pointer-events:none}
 html[data-workhub-desktop] body[data-workspace-conversations] .workspace-pages{top:0;padding:0}
 
@@ -81,8 +84,6 @@ html[data-workhub-desktop] .workspace-list-placeholder{top:var(--workspace-pane-
 .workspace-shared-list-resize:hover::after,.workspace-shared-list-resize:focus-visible::after,body[data-split-resizing] .workspace-shared-list-resize::after{background:var(--nitra-primary-border,#939fc5)}
 .workspace-shared-list-resize:focus-visible::after{box-shadow:0 0 0 2px var(--nitra-ring-soft,#818cf84d)}
 html[data-workhub-desktop] .workspace-shared-list-resize{top:var(--workspace-sidebar-toolbar-height,72px)}
-body[data-split-resizing]{cursor:col-resize}
-body[data-split-resizing] .workspace-page,body[data-split-resizing] .workspace-shared-navigation{pointer-events:none}
 
 
 

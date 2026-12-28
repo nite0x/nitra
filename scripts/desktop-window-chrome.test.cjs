@@ -123,6 +123,27 @@ for (const platform of ['macos', 'windows']) test(`${platform} top-20px blank sp
   } finally {dom.window.close();}
 });
 
+test('native gutter hit testing ignores unrelated history and preserves text and controls', () => {
+  const {dom,doc,calls,mouse} = setup();
+  try {
+    const title = doc.querySelector('span'), button = doc.querySelector('button');
+    title.getBoundingClientRect = button.getBoundingClientRect = () => ({left:200,top:0,right:400,bottom:20});
+    const history = doc.createElement('p');
+    history.textContent = 'Offscreen message';
+    doc.body.append(history);
+    let reads = 0;
+    history.getBoundingClientRect = () => { reads++; return {left:0,top:100,right:500,bottom:200}; };
+    for (const hits of [[title,doc.body],[button,doc.body],[doc.body]]) {
+      doc.elementsFromPoint = () => hits;
+      mouse(doc.body, 'pointermove');
+      assert(!doc.body.hasAttribute('data-workhub-window-drag-hover'));
+      mouse(doc.body);
+    }
+    assert.equal(reads,0);
+    assert.deepEqual(calls,['plugin:window|start_dragging']);
+  } finally {dom.window.close();}
+});
+
 test('window dragging uses the global band across ordinary content and nested frame offsets', () => {
   const {dom,doc,calls,mouse} = setup();
   try {

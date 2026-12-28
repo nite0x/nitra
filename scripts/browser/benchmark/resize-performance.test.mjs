@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {chromium, expect} from '@playwright/test';
-import {measureResize, resizeEntries} from '../../fixtures/resize-history.mjs';
+import {measureResize, measurePaneSwitches, resizeEntries} from '../../fixtures/resize-history.mjs';
 import {startBrowserApp} from '../../fixtures/browser-app.mjs';
 
 for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the navigator and split conversations while the pointer is held`, {timeout:60000}, async t => {
@@ -115,6 +115,10 @@ for(const entry of ['browser','desktop-chrome']) test(`${entry} long conversatio
   await expect(readers).toHaveCount(2);
   await expect.poll(()=>readers.nth(1).locator('[data-chat-message-id]').count()).toBeGreaterThanOrEqual(96);
   await page.evaluate(async()=>{await Promise.all([...document.querySelectorAll('.workspace-page:not([hidden])')].map(f=>document.fonts.ready));});
+  const switches=await readers.evaluateAll(measurePaneSwitches);
+  t.diagnostic(JSON.stringify({switches}));
+  assert.equal(switches[0].historyReads,0,'moving across the top gutter must not measure conversation history');
+  assert(switches.every(s=>s.focused && s.ready),'both sets of pane controls stay available on the first frame');
   for(const [label,selector] of [['sidebar','.workspace-shared-list-resize'],['split','.pane-layout-divider']]){
     const handle=page.locator(selector);
     const box=await handle.boundingBox(), x=box.x+box.width/2,y=box.y+box.height/2;

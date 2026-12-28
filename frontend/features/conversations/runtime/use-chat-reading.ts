@@ -65,15 +65,26 @@ export function useChatReading(controller: ConversationReadingController, thread
     };
     // Message roots are in reading order. Probe their live geometry without
     // measuring every preceding message on each scroll through a long thread.
+    let lastIndex = 0;
     const firstVisibleMessage = (top: number) => {
       const {nodes} = messages();
+      // Small scrolls usually stay in the same message. Check both edges
+      // of the ordered interval, including gaps and overlapping margins.
+      const candidate = nodes[lastIndex];
+      if (candidate) {
+        const rect = candidate.getBoundingClientRect();
+        if (rect.bottom > top && (!lastIndex || nodes[lastIndex - 1].getBoundingClientRect().bottom <= top))
+          return {node: candidate, top: rect.top};
+      }
       let start = 0, end = nodes.length;
       while (start < end) {
         const middle = (start + end) >>> 1;
         if (nodes[middle].getBoundingClientRect().bottom > top) end = middle;
         else start = middle + 1;
       }
-      return nodes[start];
+      lastIndex = start;
+      const node = nodes[start];
+      return node && {node, top: node.getBoundingClientRect().top};
     };
     let latestEntries: readonly unknown[] | undefined, latestLiveEntries: readonly unknown[] | undefined, latest = "";
     const latestMessage = () => {
@@ -108,12 +119,12 @@ export function useChatReading(controller: ConversationReadingController, thread
       if (controller.reading.bottom && !bottom && viewport.scrollTop >= controller.reading.top) return;
       const top = readingTop();
       const anchor = firstVisibleMessage(top);
-      controller.reading = {top: viewport.scrollTop, bottom, anchor: anchor?.dataset.chatMessageId || "", offset: anchor ? anchor.getBoundingClientRect().top - top : 0, latest: bottom ? latestMessage() : controller.reading.latest};
+      controller.reading = {top: viewport.scrollTop, bottom, anchor: anchor?.node.dataset.chatMessageId || "", offset: anchor ? anchor.top - top : 0, latest: bottom ? latestMessage() : controller.reading.latest};
       if (bottom) reader.removeAttribute("data-chat-unread");
       controller.readingChanged();
     };
     let held: ReturnType<typeof holdOffscreenMessages>;
-    let resizing = false;
+    let resizing: false | "drag" | "toggle" = false;
     const onScroll = () => {
       // A native scroll caused by restore() can arrive after an offscreen
       // placeholder was measured. Keep the original reader anchor for the
@@ -195,19 +206,24 @@ export function useChatReading(controller: ConversationReadingController, thread
       schedule();
     };
     const resizeHistory = (event: Event) => {
-      if ((event as CustomEvent).detail === "start") {
+      const {phase, continuous = true, afterMeasure} = (event as CustomEvent<{phase: string; continuous?: boolean; afterMeasure?: (write: () => void) => void}>).detail;
+      if (phase === "start") {
         if (resizing || !visible()) return;
-        record(); resizing = true;
+        record(); resizing = continuous ? "drag" : "toggle";
         cancelAnimationFrame(frame); frame = 0;
+        if (!continuous) return;
         const rows = messages().nodes;
         sizes?.disconnect();
-        if (held) held.resume(rows);
-        else held = holdOffscreenMessages(viewport, rows, heights);
+        if (held) held.resume(rows, afterMeasure);
+        else held = holdOffscreenMessages(viewport, rows, heights, afterMeasure);
       } else if (resizing) {
+        const dragged = resizing === "drag";
         resizing = false;
         messages();
-        for (const node of observed) sizes?.observe(node, {box:'border-box'});
-        held?.finish(() => { held = undefined; schedule(); });
+        if (dragged) {
+          for (const node of observed) sizes?.observe(node, {box:'border-box'});
+          held?.finish(() => { held = undefined; schedule(); });
+        }
         schedule();
       }
     };

@@ -585,10 +585,13 @@ test('sidebar reversal preserves the animated edge without stretching the reader
   };
   const initial=parseFloat(stage.style.left);
   h.chrome.at(-1).props.setSidebarMode('compact');
-  assert.equal(motions.find(m=>m.node===stage).start.clipPath,`inset(0 0 0 ${initial-68}px)`);
+  const mask=stage.querySelector('.workspace-sidebar-mask');
+  assert.equal(mask.style.width,`${initial-68}px`);
+  assert.equal(motions.find(m=>m.node===mask).start.transform,'scaleX(1)');
+  assert(!motions.some(m=>m.node===stage));
   h.chrome.at(-1).props.setSidebarMode('docked');
   assert.equal(motions.filter(m=>m.node===edge).at(-1).start.transform,`translateX(${(68-initial)*0.25}px)`);
-  assert.ok(motions.every(m=>!m.start.width && !m.start.transform?.includes('scale')));
+  assert.ok(motions.every(m=>!m.start.width && (m.node===mask || !m.start.transform?.includes('scale'))));
 });
 
 test('sidebar drag saves the starting width before compact and never detaches rightward', t => {
@@ -1461,7 +1464,7 @@ test('resizing a nested split only prepares the readers whose width changes', t 
   const phases = new Map();
   for (const frame of [first,second,third]) {
     phases.set(frame,[]);
-    frame.addEventListener('workhub:reader-resize',event => phases.get(frame).push(event.detail));
+    frame.addEventListener('workhub:reader-resize',event => phases.get(frame).push(event.detail.phase));
   }
   const props = h.layouts.at(-1), outer = props.layout.root, nested = outer.children[1];
   assert.equal(outer.direction,'vertical');

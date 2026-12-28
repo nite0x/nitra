@@ -56,11 +56,15 @@
 /* Retained readers restore real message geometry. Replaying entry transforms
    for every saved message adds animation work and shifts the reading anchor. */
 @layer base {
-  .assistant-chat-scope [data-chat-message-id] { animation: none !important; }
+  .assistant-chat-scope [data-chat-message-id] { animation: none !important; content-visibility: auto; }
+  [data-chat-resize-held] > * { display: none !important; }
   .assistant-chat-scope [data-chat-message-id][data-chat-resize-held] {
     box-sizing: border-box;
     contain: strict;
     flex: none;
+    /* Preserve scroll height without stretching distant rows on every move.
+       Keep a nonzero width so approaching rows still intersect the viewport. */
+    inline-size: 1px;
     block-size: var(--chat-resize-block-size);
     content-visibility: hidden !important;
   }

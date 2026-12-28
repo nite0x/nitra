@@ -62,8 +62,8 @@ export function setupSplitResize(options: SplitOptions) {
     if (event.button !== 0 || drag || !bounds) return
     event.preventDefault(); options.before?.()
     const size = Math.round(measure())
-    options.beforePointer?.(event)
     handle.focus({preventScroll:true})
+    options.beforePointer?.(event)
     drag = {pointer:event, id:event.pointerId, start:coordinate(event), size, bounds, applied:size}
     container.dataset.splitResizing = axis
     handle.setPointerCapture?.(event.pointerId)

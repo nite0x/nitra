@@ -7,7 +7,7 @@ import {TooltipIconButton} from "../components/assistant-ui/elements/tooltip-ico
 import {Button} from "@/shared/ui/primitives/button"
 import {Input} from "@/shared/ui/primitives/input"
 import {NativeSelect, NativeSelectOption} from "@/shared/ui/primitives/native-select"
-import {convertEntries, mergeEntries, newConversationSettings, type AgentProvider, type ChatContext, type PermissionMode} from "../model/messages"
+import {convertEntries, newConversationSettings, type AgentProvider, type ChatContext, type PermissionMode} from "../model/messages"
 import {effortLabel, findChatModel, isFastTier, permissionChoices, serviceTierLabel} from "../model/settings"
 import type {ChatController} from "../runtime/controller"
 import {useChatState} from "../runtime/use-chat-state"
@@ -207,7 +207,7 @@ export function ChatSessionMenu({controller, portal, onSearch, onTrack, editorRe
   const trigger = useRef<HTMLButtonElement>(null);
   const skipMenuFocus = useRef(false);
   const title = useId();
-  const turns = [...new Set(mergeEntries(s.entries, s.chat.entries).filter(e => e.kind === "assistant" && e.turn_id && e.status !== "inProgress").map(e => e.turn_id))];
+  const turns = editor === "fork" && s.provider === "codex" ? [...new Set(controller.mergedEntries(s.entries, s.chat.entries).filter(e => e.kind === "assistant" && e.turn_id && e.status !== "inProgress").map(e => e.turn_id))] : [];
   const readOnly = !!controller.options.readOnly;
   const openEditor = (mode: "rename" | "fork") => {setName(s.session?.name || ""); setTurn(""); setEditor(mode);};
   useImperativeHandle(editorRef,()=>openEditor);
@@ -285,7 +285,7 @@ export function ChatSearch({controller, container, open, onClose}: {controller: 
       return;
     }
     const nodes = [...container.current?.querySelectorAll<HTMLElement>("[data-chat-message-id]") || []];
-    const hitIDs = new Set(convertEntries(mergeEntries(s.entries, s.chat.entries)).filter(message => {
+    const hitIDs = new Set(convertEntries(controller.mergedEntries(s.entries, s.chat.entries)).filter(message => {
       const content = typeof message.content === "string" ? message.content : message.content.map(part => part.type === "text" ? part.text : part.type === "tool-call" ? [part.toolName, part.argsText, JSON.stringify(part.result)].join(" ") : "").join(" ");
       return content.toLocaleLowerCase().includes(text);
     }).map(message => String(message.id)));

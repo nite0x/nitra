@@ -8,7 +8,6 @@ import {ComposerAddAttachment, ComposerAttachments, UserMessageAttachments} from
 import {File, getFileHref} from "./file"
 import {ThreadFollowupSuggestions} from "./follow-up-suggestions.aui"
 import {Image} from "./image"
-import {RetainedMessageRoot} from "./message-body"
 import {MarkdownText} from "./markdown-text"
 import {ToolFallback} from "./tool-fallback.aui"
 import {ToolGroupContent, ToolGroupRoot, ToolGroupTrigger} from "./tool-group.aui"
@@ -633,13 +632,13 @@ export const AssistantMessage: FC = () => {
   const ACTION_BAR_HEIGHT = `min-h-7.5 ${ACTION_BAR_PT}`;
 
   return (
-    <RetainedMessageRoot
+    <MessagePrimitive.Root
       data-slot="aui_assistant-message-root"
       data-turn-id={typeof turnID === "string" ? turnID : undefined}
       data-run-id={typeof runID === "string" ? runID : undefined}
       data-chat-message-id={messageID}
       data-role="assistant"
-      className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
+      className="relative -mb-7.5 pb-7.5 [contain-intrinsic-size:auto_200px]"
     >
       <div
         data-slot="aui_assistant-message-content"
@@ -718,7 +717,7 @@ export const AssistantMessage: FC = () => {
         <BranchPicker />
         <AssistantActionBar />
       </div>
-    </RetainedMessageRoot>
+    </MessagePrimitive.Root>
   );
 };
 
@@ -827,10 +826,10 @@ const UserMessage: FC = () => {
   const messageID = useAuiState(s => s.message.id);
   const {UserText} = useContext(ThreadComponentsContext);
   return (
-    <RetainedMessageRoot
+    <MessagePrimitive.Root
       data-slot="aui_user-message-root"
       data-chat-message-id={messageID}
-      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(18%,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
+      className="grid auto-rows-auto grid-cols-[minmax(18%,1fr)_auto] content-start gap-y-2 px-2 [contain-intrinsic-size:auto_200px]"
       data-role="user"
     >
       <UserMessageAttachments />
@@ -851,7 +850,7 @@ const UserMessage: FC = () => {
         data-slot="aui_user-branch-picker"
         className="col-span-full col-start-1 -me-1 justify-end"
       />
-    </RetainedMessageRoot>
+    </MessagePrimitive.Root>
   );
 };
 

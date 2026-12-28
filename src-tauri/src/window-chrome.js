@@ -72,13 +72,24 @@
     const offset = documentOffset();
     return offset && intersect({left:-offset.left, right:host.innerWidth - offset.left, top:-offset.top, bottom:windowDepth - offset.top}, {left:0, top:0, right:innerWidth, bottom:innerHeight});
   }
-  function dragGeometry(surface, windowOnly = false) {
+  function* dragTextNodes(surface, hits) {
+    if (hits) {
+      for (const element of hits) {
+        for (const node of element.childNodes) if (node.nodeType === Node.TEXT_NODE) yield node;
+      }
+      return;
+    }
+    const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) yield node;
+  }
+  function dragGeometry(surface, windowOnly = false, hits) {
     const band = globalWindowBand();
     const bounds = surface === document.body ? {left:0, top:0, right:innerWidth, bottom:innerHeight} : surface.getBoundingClientRect();
     const box = windowOnly ? band && intersect(bounds, band) : bounds;
     if (!box || box.right <= box.left || box.bottom <= box.top) return null;
     const controls = [], text = [];
-    for (const control of surface.querySelectorAll(interactive + ',[data-no-window-drag],iframe')) {
+    const selector = interactive + ',[data-no-window-drag],iframe';
+    for (const control of hits ? hits.filter(element => element.matches(selector)) : surface.querySelectorAll(selector)) {
       // Child documents own their own global-band slice; never paint over
       // their text/controls from the parent document.
       if (control.hasAttribute('data-no-window-drag') && control.matches(headerSelector)) continue;
@@ -104,8 +115,7 @@
     }
     const inset = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--workspace-native-controls-inset')) || 0;
     if (inset > 0) controls.push({left:Math.max(box.left, box.right - inset), right:box.right, top:box.top, bottom:box.bottom});
-    const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    for (const node of dragTextNodes(surface, hits)) {
       const parent = node.parentElement;
       if (!node.textContent.trim() || !parent || parent.closest(interactive) || getComputedStyle(parent).visibility === 'hidden') continue;
       let clip = intersect(parent.getBoundingClientRect(), box);
@@ -134,7 +144,11 @@
     if (!band || !contains(band, x, y)) return false;
     const header = target.closest(headerSelector), blocked = target.closest('[data-no-window-drag]');
     if (blocked && blocked !== header) return false;
-    const geometry = dragGeometry(header || document.body, true);
+    // Outside a header the surface is the entire document. Hit-test just
+    // this point so crossing the top gutter never forces offscreen history
+    // into layout. The diagnostic overlay still requests the full geometry.
+    const hits = header ? undefined : document.elementsFromPoint?.(x, y);
+    const geometry = dragGeometry(header || document.body, true, hits);
     return !!windowPoint(geometry, x, y);
   }
   function draggable(event) {
@@ -149,7 +163,11 @@
       cursorTarget = null;
     };
     const updateCursor = event => {
-      const target = windowDragTarget(event.target, event.clientX, event.clientY) ? event.target : null;
+      // Only pane headers need their grab cursor overridden. Setting cursor
+      // on a workspace ancestor restyles every retained reader in WebKit.
+      const target = (window !== host || event.clientY < windowDepth) &&
+        event.target instanceof Element && event.target.closest(headerSelector) &&
+        windowDragTarget(event.target, event.clientX, event.clientY) ? event.target : null;
       if (cursorTarget === target) return;
       clearCursor();
       if (target) {
@@ -284,7 +302,7 @@
   // React pane dragging begins on pointerdown, before the native mousedown
   // handler. Keep a blank-header gesture from starting both operations.
   if (overlay) document.addEventListener('pointerdown', event => {
-    if (draggable(event) && event.target.closest(headerSelector)) event.stopPropagation();
+    if (event.target.closest?.(headerSelector) && draggable(event)) event.stopPropagation();
   }, true);
   if (overlay) document.addEventListener('mousedown', event => {
     if (!draggable(event)) return;
@@ -293,7 +311,7 @@
     else { doubleClick = null; run('start_dragging'); }
   });
   if (overlay) document.addEventListener('mouseup', event => {
-    if (draggable(event) && event.detail === 2 && doubleClick &&
+    if (event.detail === 2 && doubleClick && draggable(event) &&
         event.screenX === doubleClick[0] && event.screenY === doubleClick[1]) {
       run('internal_toggle_maximize');
     }

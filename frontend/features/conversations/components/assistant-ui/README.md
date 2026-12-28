@@ -23,7 +23,7 @@ continue to use the registry components.
 The thread uses a shared 56rem reading width for messages and the composer.
 Short interactive conversations sit above the docked composer, keeping the
 latest reply close to the input; history-only views retain top alignment.
-Message spacing is reduced locally. Keep the stable portal in `RetainedMessageRoot` when updating user and assistant message markup. The reader can take a distant message body out of layout during a pane resize while React continues updating the same target.
+Message spacing is reduced locally. Keep user and assistant bodies mounted under their message roots. During pane resizing the reader fixes the height of distant rows and hides their children with CSS so streaming updates can continue without detaching DOM nodes.
 
 The `readOnly` prop reuses the same message, Markdown and tool components for
 explicit history-only mode, hiding the composer and suggestions. Both session

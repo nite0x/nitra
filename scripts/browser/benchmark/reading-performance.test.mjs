@@ -76,7 +76,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} keeps long-thr
       d.querySelectorAll = query;
     }
   });
-  assert(measurements.scrollingRects < 600, `reading anchors must not scan all preceding messages: ${JSON.stringify(measurements)}`);
+  assert(measurements.scrollingRects < 180, `reading anchors must not scan all preceding messages: ${JSON.stringify(measurements)}`);
   assert(measurements.scans <= 3, `message updates must not repeatedly scan unrelated forms: ${JSON.stringify(measurements)}`);
   t.diagnostic(JSON.stringify(measurements));
 

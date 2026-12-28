@@ -44,6 +44,14 @@ body {
   --sidebar-row: var(--sidebar-panel-header-height, var(--panel-header-height));
 }
 html[data-workhub-desktop] body .workspace-pages { background: transparent; }
+.workspace-sidebar-mask {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  background: var(--layout-background);
+  transform-origin: left;
+  transform: scaleX(0);
+}
 html[data-workhub-desktop] body [data-panel] {
   --outer-left: var(--local-edge);
   --outer-right: var(--local-edge);
@@ -117,6 +125,15 @@ body[data-resource-focus] #workspaceRightPanel { left: var(--resource-edge); wid
   align-content: center;
 }
 [data-panel=conversation] { --reader-canvas: transparent; }
+/* Sidebar geometry stops at the pane. Inheriting these changing values into
+   the thread forces WebKit to restyle its entire history on every toggle. */
+[data-panel=conversation] .chat-reading {
+  --outer-left: initial;
+  --workspace-navigation-width: initial;
+  --workspace-sidebar-toolbar-width: initial;
+  --workspace-sidebar-toolbar-height: initial;
+  --workspace-sidebar-footer-height: initial;
+}
 /* Consume the existing centered gutter before shifting or narrowing the thread. */
 [data-reader-toolbar] .chat-reading {
   --needed: max(0px, var(--reader-inset) - var(--conversation-content-gutter, 16px));
@@ -165,7 +182,6 @@ html[data-workhub-desktop] :is(.workspace-shared-list-resize,.workspace-right-pa
 body :is(.workspace-shared-list-resize,.workspace-right-panel-resize):active::after,
 body .pane-layout-divider[data-active]::after { background: var(--nitra-primary); }
 
-body[data-split-resizing] { user-select: none; }
 /* Avoid repainting blurred edges while the divider is moving. Keep
    the panel border and composer focus indicator in place. */
 html[data-workhub-desktop] [data-split-resizing="x"] :is(.workspace-conversation-pane, #workspaceSharedList),

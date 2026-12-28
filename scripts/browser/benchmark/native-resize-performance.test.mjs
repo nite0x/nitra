@@ -7,9 +7,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {startBrowserApp} from '../../fixtures/browser-app.mjs';
-import {measureResize,resizeEntries} from '../../fixtures/resize-history.mjs';
+import {measureResize,measurePaneSwitches,resizeEntries} from '../../fixtures/resize-history.mjs';
 
-async function exerciseNativeReaders(ids, measure) {
+async function exerciseNativeReaders(ids, measure, measureSwitches) {
   const nav=()=>document.querySelector('#workspaceSharedList');
   const readers=()=>[...document.querySelectorAll('.workspace-page:not([hidden])')];
   const wait=async check=>{
@@ -27,6 +27,9 @@ async function exerciseNativeReaders(ids, measure) {
   await wait(()=>readers().length===2 && readers().every(f=>f.querySelectorAll('[data-chat-message-id]').length>=96));
   await document.fonts.ready;
   await new Promise(r=>setTimeout(r,1200));
+  const switches=await measureSwitches(readers());
+  if(switches[0].historyReads)throw Error('Window drag hit testing measured conversation history');
+  if(!switches.every(s=>s.focused && s.ready))throw Error('Pane controls unavailable on focus '+JSON.stringify(switches));
   const results=[];
   for(const selector of ['.workspace-shared-list-resize','.pane-layout-divider']){
     const el=document.querySelector(selector), box=el.getBoundingClientRect(), x=box.x+box.width/2, y=box.y+box.height/2;
@@ -93,19 +96,45 @@ async function exerciseNativeReaders(ids, measure) {
     results[selector==='.workspace-shared-list-resize'?0:1].readingDrift=drift;
   }
   const retained = readers();
+  const anchors=retained.map(p=>p.querySelectorAll('[data-role="assistant"]')[24]);
+  const offsets=anchors.map(row=>row.getBoundingClientRect().top);
+  const checkAnchors=()=>{
+    for(const [i,row] of anchors.entries()){
+      const drift=Math.abs(row.getBoundingClientRect().top-offsets[i]);
+      if(!row.isConnected || drift>2)throw Error('Sidebar moved the reading anchor by '+drift+'px');
+    }
+  };
   const toggle=()=>document.querySelector('.workspace-shared-list-resize').dispatchEvent(new MouseEvent('dblclick'));
   const started=performance.now();
   toggle();
   const collapseMs=performance.now()-started;
-  if(document.body.dataset.sidebarMode!=='compact' || !retained.every(p=>p.querySelector('[data-chat-resize-held]')))
-    throw Error('Collapsing must defer distant messages in both readers');
+  if(document.body.dataset.sidebarMode!=='compact' || retained.some(p=>p.querySelector('[data-chat-resize-held]')))
+    throw Error('A single sidebar toggle must not rewrite distant rows');
   await nextFrame();
+  results[0].firstFrame=Math.round(performance.now()-started);
+  checkAnchors();
   const reversed=performance.now();
   toggle();
   results[0].toggleMs=[collapseMs,performance.now()-reversed].map(Math.round);
   await wait(()=>document.body.dataset.sidebarMode==='docked' && retained.every(p=>
-    p.isConnected && !p.querySelector('[data-chat-resize-held]') && p.querySelectorAll('[data-chat-body-slot] > *').length>=96));
+    p.isConnected && !p.querySelector('[data-chat-resize-held]') && [...p.querySelectorAll('[data-chat-message-id]')].filter(row=>row.firstElementChild).length>=96));
 
+  await nextFrame();
+  checkAnchors();
+  // Also exercise a settled toggle after the toolbar has been mounted once.
+  const settled=()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().duration===180).map(a=>a.finished));
+  await settled();
+  const repeat=performance.now();
+  toggle();
+  await nextFrame();
+  results[0].repeatFrame=Math.round(performance.now()-repeat);
+  await settled();
+  checkAnchors();
+  toggle();
+  await settled();
+  await nextFrame();
+  checkAnchors();
+  await wait(()=>document.querySelector('.window-functions'));
   const visible = selector => document.querySelector(selector)?.getClientRects().length;
   document.querySelector('.window-functions').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
   await wait(()=>visible('.window-functions-menu [data-view="projects"]'));
@@ -121,6 +150,7 @@ async function exerciseNativeReaders(ids, measure) {
   await wait(()=>readers().length===2 && retained.every(pane=>pane.isConnected && !pane.hidden));
   if (document.querySelector('iframe.workspace-page, iframe.workspace-navigation-frame'))
     throw Error('The shared workspace mounted a nested page');
+  results[0].switches=switches;
   return results;
 }
 
@@ -142,12 +172,13 @@ test('native macOS WebKit long conversation drag', {skip:process.platform!=='dar
       const json=await res.json();
       return new Response(JSON.stringify({...json,entries:${JSON.stringify(resizeEntries)},next_cursor:null,has_user_message:true}),{headers:{'Content-Type':'application/json'}});
     };`);
-  await writeFile(scenario,`return JSON.stringify(await (${exerciseNativeReaders})(${JSON.stringify(app.sessions.map(s=>s.id))},${measureResize}))`);
+  await writeFile(scenario,`return JSON.stringify(await (${exerciseNativeReaders})(${JSON.stringify(app.sessions.map(s=>s.id))},${measureResize},${measurePaneSwitches}))`);
   const result=await run(binary,[app.url,setup,scenario],{timeout:90000});
   const metrics=JSON.parse(result.stdout);
-  t.diagnostic(`sidebar synchronous collapse / reversal: ${metrics[0].toggleMs.join(' / ')} ms`);
+  t.diagnostic(JSON.stringify(metrics[0].switches));
+  t.diagnostic(`sidebar synchronous collapse / reversal: ${metrics[0].toggleMs.join(' / ')} ms, next frame after ${metrics[0].firstFrame} ms, repeat ${metrics[0].repeatFrame} ms`);
   for(const [i,m] of metrics.entries()){
-    t.diagnostic(`${i?'split':'sidebar'}: median ${m.p50} ms, p95 ${m.p95} ms, ${m.long}/120 over 50 ms, pointerdown ${Math.round(m.startMs)} ms, pointerup ${Math.round(m.releaseMs)} ms, two frames after release ${Math.round(m.releaseFramesMs)} ms, anchor drift ${m.readingDrift} px`);
+    t.diagnostic(`${i?'split':'sidebar'}: median ${m.p50} ms, p95 ${m.p95} ms, ${m.long}/120 over 50 ms, pointerdown ${Math.round(m.startMs)} ms, pointerup ${Math.round(m.releaseMs)} ms, two frames after release ${Math.round(m.releaseFramesMs)} ms, ${m.updates} updates over ${m.range}px, anchor drift ${m.readingDrift} px`);
   }
   for(const [i,m] of metrics.entries()){
     assert.ok(m.updates>=72 && m.range>=(i?80:40),'reader must follow both sweeps');

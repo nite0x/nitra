@@ -682,7 +682,7 @@ test("identical polling retains message references and typing does not invalidat
   c.connect();
   try {
     await new Promise(resolve=>setImmediate(resolve));
-    const before = c.getSnapshot(), view = c.getViewSnapshot();
+    const before = c.getSnapshot(), view = c.getViewSnapshot(), merged = c.mergedEntries();
     let notifications = 0; c.subscribe(()=>notifications++);
     for(let i=0;i<10;i++) { await c.poll(); await c.history(false, true); }
     assert.equal(notifications,0,'identical status responses must not notify React subscribers');
@@ -694,6 +694,11 @@ test("identical polling retains message references and typing does not invalidat
     c.updateSession({...session,name:'新的名称'});
     assert.notEqual(c.getViewSnapshot(),view);
     assert.equal(c.getSnapshot().entries,before.entries);
+    assert.equal(c.mergedEntries(),merged);
+    entry.text += " updated";
+    await c.poll();
+    assert.notEqual(c.mergedEntries(),merged);
+    assert.equal(c.mergedEntries().at(-1)?.text,entry.text);
   } finally {c.disconnect();}
 });
 

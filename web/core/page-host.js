@@ -133,7 +133,10 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   mainView.className = 'workspace-page workspace-main-view shadcn-scope';
   mainView.tabIndex = -1;
   mainView.hidden = true;
-  pages.append(mainView, paneChrome);
+  const sidebarMask = document.createElement('div');
+  sidebarMask.className = 'workspace-sidebar-mask';
+  sidebarMask.setAttribute('aria-hidden', 'true');
+  pages.append(mainView, paneChrome, sidebarMask);
 
   // Independent right multi-tab panel (lives at host shell level, outside conversation splits).
   const rightPanelContainer = Panel('resource');
@@ -210,14 +213,19 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   // Only notify mounted, visible readers, once at each end of the gesture.
   let resizingReaders = [];
-  function startReaderResize(subtree) {
+  function startReaderResize(subtree, continuous = true) {
     endReaderResize();
     const candidates = subtree ? layoutEngine.listPanes(subtree).map(pane => panePages.get(pane.id)) : [...panePages.values()];
     resizingReaders = candidates.filter(page => page && !page.isTerminalPane && !page.element.hidden && page.restored).map(page => page.element);
-    for (const reader of resizingReaders) reader.dispatchEvent(new CustomEvent('workhub:reader-resize', {detail:'start'}));
+    // Measure every pane before changing any row styles. Otherwise WebKit
+    // lays out the previous pane synchronously when the next checks visibility.
+    const writes = [];
+    const detail = {phase:'start', continuous, afterMeasure: write => writes.push(write)};
+    for (const reader of resizingReaders) reader.dispatchEvent(new CustomEvent('workhub:reader-resize', {detail}));
+    for (const write of writes) write();
   }
   function endReaderResize() {
-    for (const reader of resizingReaders) reader.dispatchEvent(new CustomEvent('workhub:reader-resize', {detail:'end'}));
+    for (const reader of resizingReaders) reader.dispatchEvent(new CustomEvent('workhub:reader-resize', {detail:{phase:'end'}}));
     resizingReaders = [];
   }
 
@@ -378,7 +386,12 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       return animation;
     }
     const delta = from - navigationWidth();
-    if (delta > 0) enter(pages, {clipPath:`inset(0 0 0 ${delta}px)`}, {clipPath:'inset(0)'});
+    // Animate only the newly exposed strip. Clipping the entire workspace
+    // makes WebKit composite both long conversations on every collapse.
+    if (delta > 0) {
+      sidebarMask.style.width = delta + 'px';
+      enter(sidebarMask, {transform:'scaleX(1)'}, {transform:'scaleX(0)'});
+    }
 
     const toolbar = header.querySelector('.floating-toolbar');
     if (sidebarMode() === 'floating') {
@@ -410,7 +423,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       renderSidebarChange();
       return;
     }
-    startReaderResize();
+    // The mask animates, but the readers change width only once. Keep
+    // their anchors without rewriting every distant row for a single reflow.
+    startReaderResize(undefined, false);
     const readers = resizingReaders;
     renderSidebarChange();
     if (!sidebarMotion.size) endReaderResize();
@@ -1089,11 +1104,12 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     },
     onResizeStart: (splitId, direction) => {
       resizingPane = {id: splitId, direction, viewport: layoutViewport()};
+      // Chrome reads viewport geometry. Finish it before freezing reader rows.
+      store.setResizingSplit(splitId);
+      renderPaneChrome();
       // Only a change in inline size rewraps message history. Sibling
       // branches and height-only splits keep their readers entirely live.
       if (direction === 'horizontal') startReaderResize(layoutEngine.findNode(visibleLayout().root, splitId));
-      store.setResizingSplit(splitId);
-      renderPaneChrome();
     },
     onResize: (splitId, ratio) => {
       if (resizingPane?.id !== splitId) {

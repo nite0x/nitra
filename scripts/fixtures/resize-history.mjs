@@ -25,3 +25,38 @@ export async function measureResize({selector,x,y}) {
   frames.sort((a,b)=>a-b);
   return {p50:frames[59],p95:frames[113],long:frames.filter(v=>v>50).length,positions:widths.size,updates,range:Math.max(...widths)-Math.min(...widths)};
 }
+
+// Switching focus must not remount the controls or defer them to a later paint.
+export async function measurePaneSwitches(panes) {
+  const buttons=panes.map(p=>p.querySelector('.chat-panel-actions > button[data-zoomed]'));
+  const results=[];
+  // Cross the blank native drag band directly above the pane controls.
+  const rect=Element.prototype.getBoundingClientRect;
+  let historyReads=0;
+  Element.prototype.getBoundingClientRect=function(){
+    if(this.closest('[data-chat-message-id]'))historyReads++;
+    return rect.call(this);
+  };
+  const started=performance.now();
+  try {
+    for(const button of buttons){
+      const x=button.getBoundingClientRect().left;
+      for(const y of [2, 12, 24]){
+        document.elementFromPoint(x,y).dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y}));
+      }
+    }
+  } finally {
+    Element.prototype.getBoundingClientRect=rect;
+  }
+  const hoverMs=Math.round(performance.now()-started);
+  for(const pane of [...panes,...panes]){
+    const start=performance.now();
+    const box=pane.getBoundingClientRect();
+    pane.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,clientX:box.x+80,clientY:box.y+100}));
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    results.push({ms:Math.round(performance.now()-start),focused:pane.hasAttribute('data-workspace-focused'),
+      ready:buttons.every(b=>b?.checkVisibility() && b.nextElementSibling?.checkVisibility() && !b.disabled && !b.nextElementSibling.disabled)});
+  }
+  Object.assign(results[0],{historyReads,hoverMs});
+  return results;
+}

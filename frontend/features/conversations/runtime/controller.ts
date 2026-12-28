@@ -27,7 +27,14 @@ export class ChatController {
   readonly executionExpansion = new Map<string, boolean>()
   reading: DraftRecord['reading'] = {top: 0, bottom: true, anchor: "", offset: 0};
   opening = true;
-  latestMessage = () => latestEntryFingerprint(mergeEntries(this.snapshot.entries, this.snapshot.chat.entries));
+  // Rendering, questions and reading markers share one merge per stream snapshot.
+  private merged?: {saved: Entry[]; live: Entry[]; entries: Entry[]};
+  mergedEntries(saved = this.snapshot.entries, live = this.snapshot.chat.entries) {
+    if (this.merged?.saved !== saved || this.merged.live !== live)
+      this.merged = {saved, live, entries: mergeEntries(saved, live)};
+    return this.merged.entries;
+  }
+  latestMessage = () => latestEntryFingerprint(this.mergedEntries());
   queuedDrafts:string[]=[];
   draftQuote?: import("@assistant-ui/react").QuoteInfo;
   draftAttachments: readonly Attachment[] = [];
@@ -35,11 +42,11 @@ export class ChatController {
   questionDrafts = new Map<string, Record<string, QuestionDraft>>();
   private resolvedQuestions = new Set<string>();
   question = () => {
-    const {chat,entries,session} = this.snapshot;
+    const {chat,session} = this.snapshot;
     if (session?.archived || !["idle","running","waiting","completed"].includes(chat.status)) return;
     const blocking = chat.busy && chat.approvals.find(a => a.kind === "questions" && a.questions?.length);
     if (blocking) return blocking;
-    const pending = pendingAsyncQuestion(mergeEntries(entries, chat.entries), this.resolvedQuestions);
+    const pending = pendingAsyncQuestion(this.mergedEntries(), this.resolvedQuestions);
     if (!chat.id && !chat.busy || chat.turn_id === pending?.turn_id) return pending;
   };
   setQuestionDraft = (key: string, draft: Record<string, QuestionDraft>) => {

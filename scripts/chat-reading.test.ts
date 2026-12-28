@@ -63,7 +63,7 @@ function mount(t: {after: (callback: () => void) => void}, observeResize = false
   }})
   w.eval(bundle)
   const bridge = (w as unknown as {ReadingTest: {mount(controller: ConversationReadingController, html: string): () => void}}).ReadingTest
-  const unmount = bridge.mount(controller, `<div data-slot="aui_thread-viewport"><div data-slot="aui_message-group">${Array.from({length:256}, (_, index) => `<div data-chat-message-id="m${index}" data-message-index="${index}"><div data-chat-body-slot><div><p>Message ${index}</p></div></div></div>`).join("")}</div></div>`)
+  const unmount = bridge.mount(controller, `<div data-slot="aui_thread-viewport"><div data-slot="aui_message-group">${Array.from({length:256}, (_, index) => `<div data-chat-message-id="m${index}" data-message-index="${index}"><p>Message ${index}</p></div>`).join("")}</div></div>`)
   const viewport = w.document.querySelector<HTMLElement>('[data-slot="aui_thread-viewport"]')!
   Object.defineProperties(viewport, {clientHeight:{value:500}, scrollHeight:{configurable:true,get:()=>25600 + heightChange}})
   let disposed = false
@@ -171,10 +171,14 @@ test("live resizing holds only distant messages, reveals approaching messages, a
   w.getSelection()!.removeAllRanges()
   w.getSelection()!.addRange(range)
   assert.equal(w.getSelection()!.toString(),selected.textContent)
+  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:{phase:'start',continuous:false}}))
+  assert.equal(observed.size,0,"single-width changes do not park distant rows")
+  assert.equal(viewport.querySelector('[data-chat-resize-held]'),null)
+  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:{phase:'end'}}))
   const beforeDrag = h.counts().rectReads
-  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:'start'}))
+  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:{phase:'start'}}))
   assert.ok(h.counts().rectReads-beforeDrag <= 30, "probe boundaries without measuring all 256 rows")
-  assert.equal(original.isConnected,false)
+  assert.equal(original.isConnected,true, "streamed bodies stay mounted throughout a drag")
   original.textContent='Updated during the drag'
   assert.equal(media.hasAttribute('data-chat-resize-held'),false)
   assert.equal(focused.hasAttribute('data-chat-resize-held'),false)
@@ -186,16 +190,16 @@ test("live resizing holds only distant messages, reveals approaching messages, a
   assert.equal(distant.querySelector('p'),original)
   assert.equal(distant.textContent,'Updated during the drag')
   assert.equal(distant.hasAttribute('data-chat-resize-held'),false)
-  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:'end'}))
+  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:{phase:'end'}}))
   const remaining=observed.size
   assert.ok(remaining>0,'release returns before all distant messages are laid out')
   await new Promise(resolve=>setTimeout(resolve,55))
-  assert.ok(observed.size<remaining && observed.size>0,'offscreen bodies return in batches')
-  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:'start'}))
+  assert.ok(observed.size<remaining && observed.size>0,'offscreen rows resume layout in batches')
+  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:{phase:'start'}}))
   const paused=observed.size
   await new Promise(resolve=>setTimeout(resolve,55))
   assert.equal(observed.size,paused,'another gesture pauses the pending work')
-  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:'end'}))
+  w.dispatchEvent(new w.CustomEvent('workhub:reader-resize',{detail:{phase:'end'}}))
   w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'z'}))
   assert.equal(observed.size,paused,'typing should not have to restore the whole history')
   w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'f',metaKey:true}))
@@ -208,7 +212,7 @@ test("live resizing holds only distant messages, reveals approaching messages, a
 test("width-only callbacks avoid redundant bottom scrolling but still restore a historical anchor", async t => {
   const h = mount(t, true)
   await settle()
-  const resize = (detail: string) => h.w.dispatchEvent(new h.w.CustomEvent('workhub:reader-resize', {detail}))
+  const resize = (detail: string) => h.w.dispatchEvent(new h.w.CustomEvent('workhub:reader-resize', {detail:{phase:detail}}))
   h.scroll(25100)
   resize('start')
   let heightReads = 0
