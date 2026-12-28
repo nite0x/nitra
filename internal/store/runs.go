@@ -40,6 +40,17 @@ func (s *Store) InterruptPreBootRuns(ctx context.Context, boot int64) error {
 }
 
 func (s *Store) RunReceipts(ctx context.Context, session, id string, history, summary bool) ([]RunReceipt, error) {
+	// A visibility dwell or action reads exactly one receipt. Avoid a GROUP BY
+	// over every conversation on this hot path.
+	latest := "SELECT session_id,MAX(admitted) stamp FROM conversation_runs GROUP BY session_id"
+	match := "1"
+	args := []any{summary, session, id, summary}
+	if summary {
+		latest = "SELECT ? session_id,MAX(admitted) stamp FROM conversation_runs WHERE session_id=?"
+		match = "r.session_id=? AND r.run_id=?"
+		args = append(args, session, session, session, id)
+	}
+	args = append(args, session, id, history, summary)
 	rows, err := s.DB.QueryContext(ctx, `SELECT r.session_id,r.run_id,r.admitted,r.snapshot,
  CASE WHEN NOT ? AND r.session_id=? AND r.run_id=? THEN r.preview END,
  r.reviewed_at,r.unread,r.unread_at,r.read_at,r.pinned_at,r.dismissed_at,r.error_ignored,r.verification_ignored, r.admitted<>latest.stamp, s.name,COALESCE(p.id,''),COALESCE(p.name,''),
@@ -48,20 +59,20 @@ func (s *Store) RunReceipts(ctx context.Context, session, id string, history, su
    (SELECT d.run_id FROM conversation_runs d WHERE d.session_id=r.session_id AND d.run_id GLOB 'bot-*'
     ORDER BY d.admitted DESC LIMIT 1),'') ELSE '' END
  FROM conversation_runs r
- JOIN (SELECT session_id,MAX(admitted) stamp FROM conversation_runs GROUP BY session_id) latest ON latest.session_id=r.session_id
+ JOIN (`+latest+`) latest ON latest.session_id=r.session_id
  JOIN sessions s ON s.id=r.session_id
  LEFT JOIN session_organization o ON o.session_id=r.session_id
  LEFT JOIN session_project_bindings b ON b.session_id=r.session_id AND b.role='primary'
  LEFT JOIN projects p ON p.id=b.project_id OR (b.project_id IS NULL AND s.cwd=p.path)
  LEFT JOIN codex_cloud_sessions c ON c.session_id=s.id
  WHERE COALESCE(o.archived,0)=0 AND (s.provider<>'codex-cloud' OR c.account_identity<>'')
- AND (NOT ? OR (r.session_id=? AND r.run_id=?))
+ AND `+match+`
  AND (r.admitted=latest.stamp OR r.pinned_at>0
       OR (r.run_status IN ('failed','errored') AND r.error_ignored=0)
       OR (r.verification_failed=1 AND r.verification_ignored=0)
       OR (r.session_id=? AND r.run_id=?)
       OR (? AND (? OR r.rowid IN (SELECT rowid FROM conversation_runs ORDER BY admitted DESC LIMIT 1000))))
- ORDER BY r.admitted DESC`, summary, session, id, summary, summary, session, id, session, id, history, summary)
+ ORDER BY r.admitted DESC`, args...)
 	if err != nil {
 		return nil, err
 	}

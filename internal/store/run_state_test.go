@@ -119,3 +119,32 @@ func TestRunDecisionsAndPaging(t *testing.T) {
 		t.Fatal(len(rows), err)
 	}
 }
+
+func TestRunHistoryBeyondLegacyLimit(t *testing.T) {
+	st, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if err := st.SaveSession(model.Session{ID: "s", Name: "A"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = st.DB.Exec(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<10000)
+ INSERT INTO conversation_runs(session_id,run_id,admitted,ended_at,run_status,run_title,snapshot)
+ SELECT 's',printf('%05d',i),i,i,'completed','Task '||i,'{}' FROM n`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := st.RunHistoryPage(t.Context(), "", "Task 999", "completed", nil)
+	if err != nil || len(rows) != 11 || rows[10].ID != "00999" {
+		t.Fatal(err, len(rows))
+	}
+	exact, err := st.RunReceipts(t.Context(), "s", "00001", true, true)
+	if err != nil || len(exact) != 1 || !exact[0].Historical || exact[0].ID != "00001" {
+		t.Fatal(err, exact)
+	}
+	rows, err = st.RunHistoryPage(t.Context(), "", "", "", &RunCursor{2, "s", "00002"})
+	if err != nil || len(rows) != 1 || rows[0].ID != "00001" {
+		t.Fatal(err, rows)
+	}
+}
