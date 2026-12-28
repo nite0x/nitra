@@ -10,7 +10,7 @@ function logicalPercent(value) {
   return Number(value.match(/([\d.]+)%/)[1]);
 }
 
-function harness(t, hash = '#/projects', {desktop = false, listWidth, width = 1800, height = 1000, savedLayout, bootstrapLayout} = {}) {
+function harness(t, hash = '#/projects', {desktop = false, listWidth, runPane, width = 1800, height = 1000, savedLayout, bootstrapLayout} = {}) {
   let html = fs.readFileSync(path.join(root,'app.html'),'utf8');
   if (bootstrapLayout) html = html.replace('__PANE_LAYOUT__', bootstrapLayout.replaceAll('"', '&quot;'));
   const dom = new JSDOM(html, {url:'http://localhost:4317/' + hash, runScripts:'outside-only'});
@@ -19,6 +19,7 @@ function harness(t, hash = '#/projects', {desktop = false, listWidth, width = 18
   w.Response = Response;
   Object.defineProperty(w,'innerWidth',{value:width,configurable:true});
   Object.defineProperty(w,'innerHeight',{value:height,configurable:true});
+  if (runPane) w.localStorage.setItem('nitra.run-pane.v1',JSON.stringify(runPane));
   if (listWidth) w.localStorage.setItem('workhub:conversation-list-width:v1',String(listWidth));
   if (savedLayout) w.localStorage.setItem('workhub:pane-layout:v1:default', savedLayout);
   if (desktop) {
@@ -426,6 +427,28 @@ test('pane close and zoom controls operate independently of page navigation', t 
   assert.deepEqual(visible(h),[first]);
   assert.equal(second.isConnected,false);
   assert.equal(h.nav().hidden,false);
+});
+
+test('run center and reader use the collapsed sidebar width in the same layout pass', t => {
+  const h = harness(t, '#/projects', {width:1800, runPane:{side:'left',ratio:0.4}});
+  open(h,conversation('one'));
+  const {document} = h.w;
+  const pages = document.getElementById('workspacePages');
+  openSide(h,{route:'/projects',environment:'local',title:'Projects'});
+  h.rightPanels.at(-1).onSetDocked(false);
+  const panel = h.rightPanels.at(-1);
+  Object.defineProperty(h.w,'innerWidth',{value:910 + panel.state.width});
+  h.w.dispatchEvent(new h.w.Event('resize'));
+  assert.equal(document.body.dataset.sidebarMode,'docked');
+  pages.getBoundingClientRect = () => ({
+    width:h.w.innerWidth - parseFloat(pages.style.left) - panel.state.width, height:h.w.innerHeight,
+  });
+  panel.onSetDocked(true);
+  assert.equal(document.body.dataset.sidebarMode,'compact');
+  assert.ok(document.querySelector('[data-pane-type="runs"]'));
+  const [reader] = visible(h);
+  assert.ok(logicalPercent(reader.style.left) > 0, reader.style.left);
+  assert.notEqual(reader.style.top, '37px');
 });
 
 test('docked resource resize previews compact panes before releasing the divider', t => {

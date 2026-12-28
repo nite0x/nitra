@@ -1609,6 +1609,10 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function renderLayout(includeChrome = true) {
     hydrateEmptyPanes(allowInitialAutoSelect);
     renderRightPanel();
+    if (!navigation) createNavigation();
+    // Docking a resource can collapse the sidebar without a window resize.
+    // Set both edges before measuring the stage for readers and pane chrome.
+    paintConversationListWidth();
     let view = currentView();
     if (narrowRuns && !view.isCompactFocusMode) {
       narrowRuns = false;
@@ -1617,7 +1621,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const split = view.isSplit;
     const shared = sharedLayout();
     const viewport = layoutViewport();
-    if (!navigation) createNavigation();
 
     ensurePagesForVisiblePanes(view, shared);
 
@@ -1648,7 +1651,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         navigation.handle?.setVisible(navVisible);
       }
     }
-    paintConversationListWidth();
     document.body.toggleAttribute('data-workspace-navigation-visible', true);
     document.body.toggleAttribute('data-workspace-conversations', splitVisible);
 

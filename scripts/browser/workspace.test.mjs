@@ -698,6 +698,16 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} run center stay
   await expect(frames).toHaveCount(0);
   await title.dblclick();
   await expect(frames).toHaveCount(1);
+  // The old 260px sidebar leaves too little room for two readers. Once
+  // collapsed, both the run center and the conversation must fit again.
+  await page.setViewportSize({width:910,height:1000});
+  await expect(page.locator('body')).toHaveAttribute('data-sidebar-mode','compact');
+  await expect(pane).toBeVisible();
+  const reader=await frames.boundingBox();
+  const runs=await pane.boundingBox();
+  assert(reader.x+reader.width <= runs.x, 'run center overlaps the conversation after sidebar collapse');
+  await page.setViewportSize({width:1800,height:1000});
+  await expect(page.locator('body')).toHaveAttribute('data-sidebar-mode','docked');
   await drag(title,'bottom');
   await page.reload();
   await expect(pane.locator('.rc-center')).toBeVisible();
