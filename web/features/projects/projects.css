@@ -44,7 +44,6 @@ body[data-workspace-native-actions] .direct-projects-page > #panelToolbar { padd
 .project-detail-identity { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; gap: 6px; }
 .project-detail-identity .resource-breadcrumb-link { font-size: var(--nitra-font-size-compact); font-weight: 500; color: var(--nitra-muted-ink); flex: none; }
 .project-detail-identity .project-breadcrumb-sep { width: 13px; height: 13px; flex: none; color: var(--nitra-faint-ink); }
-.project-detail-identity .resource-icon-edit { flex: none; padding: 2px; border-radius: 7px; }
 .project-detail-heading h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--nitra-font-size-row); font-weight: 600; line-height: 20px; letter-spacing: -.01em; color: var(--nitra-foreground); }
 .project-detail-actions { display: flex; align-items: center; flex-wrap: nowrap; flex: none; gap: 4px; min-width: 0; }
 .project-detail-actions > button { height: 28px; padding-inline: 9px; font-size: var(--nitra-font-size-label); border-radius: 7px; }

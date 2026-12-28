@@ -13,7 +13,7 @@ export function createRequestCache(fetcher: ReadRequest, now = Date.now) {
         return fetcher(path, options).finally(() => reads.clear())
       }
       if (/[?&]refresh=1(?:&|$)/.test(path)) { reads.clear(); return fetcher(path, options) }
-      const cacheable = /^\/api\/(state|environments|resource-icons)(\?|$)/.test(path)
+      const cacheable = /^\/api\/(state|environments)(\?|$)/.test(path)
         || /^\/api\/sessions(?:\?|$|\/search$)/.test(path)
       if (options.signal || ["no-store", "no-cache", "reload"].includes(options.cache || "") || !cacheable) return fetcher(path, options)
       const url = new URL(path, "http://localhost")

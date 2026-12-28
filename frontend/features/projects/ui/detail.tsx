@@ -4,7 +4,7 @@ import {NativeSelect, NativeSelectOption} from "@/shared/ui/primitives/native-se
 import {Action} from "@/shared/ui/actions/button"
 import {Feedback} from "@/shared/ui/feedback/message"
 import type {ProjectOpenTool} from "@/entities/projects/presentation"
-import {ResourceIcon} from "@/shared/ui/resource-icons"
+import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {ResourceSwitcherTrigger} from "@/shared/ui/list-controls"
 import {conversationPathKey} from "@/shared/lib/workspace-identity"
 import {conversationStatusMatches} from "@/entities/conversations/status"
@@ -46,7 +46,7 @@ export function ProjectDetail({project, tool, view,environment}: {environment?:s
   const main = items.find(item => item.primary)
   const selected = items.find(item => conversationPathKey(item.tree.path) === view.selectedDirectory)
     ?? items.find(item => conversationPathKey(item.tree.path) === directory) ?? (view.interactive && directory ? undefined : main ?? items[0])
-  if (view.interactive) return <view.interactive key={JSON.stringify([environment,project.id])} {...{environment,project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} checkout={selected?.tree ?? null} />} />
+  if (view.interactive) return <view.interactive key={JSON.stringify([environment,project.id])} {...{project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} checkout={selected?.tree ?? null} />} />
   const visible = items.filter(({tree, related}) => {
     switch (filter) {
       case "dirty": return directoryUsable(tree) && !!tree.dirty
@@ -81,7 +81,7 @@ export function ProjectDetail({project, tool, view,environment}: {environment?:s
       <div className="project-detail-identity">
         <a href="#/projects" className="resource-breadcrumb-link" data-action="project-list" data-detail-focus="project-list" aria-label={uiText("返回项目列表")}>{uiText("项目")}</a>
         <ChevronRight className="project-breadcrumb-sep" aria-hidden="true" />
-        <ResourceIcon kind="project" id={project.id} name={project.name} environment={environment} size={40} editable />
+        <ProjectIcon active size={24} />
         <h2 tabIndex={-1} data-detail-focus="project-title" title={project.name}>{project.name}</h2>
         <ResourceSwitcherTrigger kind="project" />
       </div>

@@ -56,7 +56,6 @@ async function refreshProjectState(force, revision) {
     if (revision !== environmentRevision) return 'cancelled';
     const changed = !state.loaded || renderStateKey(state) !== renderStateKey(data);
     Object.assign(state, data, {loaded:true});
-    if (changed) void resourceIcons.initialize(activeEnvironment, state.projects).catch(() => {});
     if (typeof data.read_only_sessions === 'boolean') sessionReadOnly = data.read_only_sessions;
     const failures = environmentInventory.filter(e => e.error).map(e => e.name + '：' + e.error);
     $('#offlineBanner').textContent = failures.join('\n');
@@ -204,7 +203,6 @@ function render() {
   if (projectListView) restoreProjectListPosition(returningToProjects || !!focusedProject);
   if (focusedDirectory && !document.body.classList.contains('project-tool-page')) resourceLocation.locate = true;
   locateResourceDirectory();
-  if (typeof renderResourceIcons === 'function') renderResourceIcons();
   refreshProjectConversations();
 }
 

@@ -84,6 +84,9 @@
 .session-browser-workspaces .session-browser-group { min-width: 0; }
 .session-browser-workspaces .session-browser-group + .session-browser-group { margin-top: 2px; }
 .session-browser-workspaces .session-browser-group:has(.session-browser-items) + .session-browser-group { margin-top: 10px; }
+.session-browser-workspaces [data-collection="project"] + .session-browser-group:is([data-collection="cloud"], [data-collection="independent"]) { margin-top: 12px; }
+.session-collection-toggle > .project-icon > svg { width: 16px; height: 16px; color: inherit; }
+.session-collection-toggle > .project-icon { width: 20px; height: 20px; }
 .session-browser-workspaces .session-browser-items { gap: 2px; }
 .session-browser-workspaces [data-collection] .session-browser-items {
   margin-inline-start: max(0px, calc(var(--session-project-indent) - var(--session-agent-column)));
@@ -271,7 +274,7 @@ html[data-workspace-conversation] .ui-narrow-list{display:none!important}
 .session-collection-heading:not(:has(.session-collection-details)) {
   --session-collection-actions-width: calc(var(--session-row-action-size) + var(--session-row-action-inset));
 }
-.session-browser-workspaces .session-workspace-heading > button { gap: 6px; min-height: 30px; padding-block: 4px; padding-inline-start: 6px; border-radius: 7px; }
+.session-browser-workspaces .session-workspace-heading > button { gap: 6px; min-height: 32px; padding-block: 4px; padding-inline-start: 6px; border-radius: 7px; }
 .session-browser-workspaces .session-browser-item-title,
 .parallel-list-item .session-browser-item-title { line-height: var(--session-row-heading-height, 18px); }
 .session-browser-workspaces .session-browser-item-meta { margin-top: 2px; line-height: 15px; }
@@ -281,7 +284,6 @@ html[data-workspace-conversation] .ui-narrow-list{display:none!important}
 .session-collection-heading > .session-collection-toggle { width: auto; padding-inline-end: 6px; }
 .session-collection-heading > :is([data-project-reorder], [data-project-drag]) { cursor: grab; touch-action: none; user-select: none; }
 .session-collection-heading > :is([data-project-reorder], [data-project-drag]):active { cursor: grabbing; }
-.session-collection-toggle .session-collection-fallback-icon { width: 16px; height: 16px; flex: none; }
 .session-collection-actions {
   display: flex; align-items: center; justify-content: flex-end;
   margin-inline-end: var(--session-row-action-inset);
@@ -297,7 +299,7 @@ html[data-workspace-conversation] .ui-narrow-list{display:none!important}
 .session-browser-group[data-project-drop="before"]::after { inset-block-start: -2px; }
 .session-browser-group[data-project-drop="after"]::after { inset-block-end: -2px; }
 [data-hide-project-counts] .session-collection-count,
-[data-hide-project-icons] .session-collection-toggle > :is(.project-icon, .session-collection-fallback-icon) { display: none; }
+[data-hide-project-icons] .session-collection-toggle > .project-icon { display: none; }
 @media (hover: hover) {
   .session-collection-heading { position: relative; }
   .session-collection-heading > .session-collection-toggle {

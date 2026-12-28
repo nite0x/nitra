@@ -2231,8 +2231,9 @@ test("sending multiple project mentions links them once and shows pending access
   try {
     await until(h.input);
     h.type("Check @nitra");
-    const choice = () => [...document.querySelectorAll<HTMLButtonElement>(".session-context-suggestion button")].find(button => button.querySelector("span")?.textContent === "@nitra-web");
+    const choice = () => [...document.querySelectorAll<HTMLButtonElement>(".session-context-suggestion button")].find(button => button.querySelector("span:not([aria-hidden])")?.textContent === "@nitra-web");
     await until(choice);
+    assert(choice()!.querySelector(".project-icon .lucide-folder"));
     assert.equal(calls.some(call => call.method === "POST"),false);
     choice()!.click();
     await until(() => h.input().value.includes("@nitra-web"));

@@ -239,7 +239,7 @@ In a local conversation, **Background tasks** appears above the composer when th
 
 If stdout or stderr is redirected to a user-owned regular `.log` file at registration, **Logs** shows the latest 32 KiB. When the final line is JSON with integer `advanced` and `batch_size` fields, the tray also shows batch progress. If the file is replaced, untrack and register the running process again to detect its new output. The tray refreshes every three seconds while expanded and every fifteen seconds while collapsed.
 
-Project collections retain their execution environment. Click a project icon in the project list or detail header. Choose a symbol and color or upload a PNG, JPEG, WebP or SVG up to 2 MB. Confirm to save the appearance across conversations and worktrees. Escape discards the preview. The success notification offers Undo.
+Project collections retain their execution environment. A folder opens to indicate the selected project. Cloud and inbox icons identify Codex Cloud and unbound conversations.
 
 ## Issues and task execution
 

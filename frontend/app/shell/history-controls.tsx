@@ -1,11 +1,12 @@
+import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {useEffect,useRef,useState} from "react"
 import {DropdownMenu} from "radix-ui"
-import {Activity,Bot,ChevronLeft,ChevronRight,FolderGit2,MessagesSquare,Settings,Ticket,ListTodo,Terminal} from "lucide-react"
+import {Activity,Bot,ChevronLeft,ChevronRight,MessagesSquare,Settings,Ticket,ListTodo,Terminal} from "lucide-react"
 import {IconButton} from "@/shared/ui/actions/button"
 import {useNavigationOverlay} from "@/shared/lib/navigation-overlay"
 import {uiText} from "@/shared/i18n"
 
-const icons = {runs:Activity,assistant:Bot,projects:FolderGit2,issues:Ticket,settings:Settings,tasks:ListTodo,terminals:Terminal,sessions:MessagesSquare}
+const icons = {runs:Activity,assistant:Bot,projects:ProjectIcon,issues:Ticket,settings:Settings,tasks:ListTodo,terminals:Terminal,sessions:MessagesSquare}
 type Item = {index:number; title:string; kind:keyof typeof icons; project?:string}
 export interface HistoryProps {
   historyItems?:(direction:number)=>Item[]
