@@ -1114,6 +1114,17 @@ for (const entry of ["browser", "desktop-chrome"]) {
     await card.getByRole("button",{name:"验收",exact:true}).click()
     const reader = page.locator('.workspace-page:visible [data-slot="conversation-panel"]')
     await expect(reader).toHaveCount(1)
+    const monitor = page.locator('[data-resource-type="runs"]')
+    await expect(monitor).toBeVisible()
+    const sidebar = page.locator('[data-panel="sidebar"]')
+    const gap = async () => {
+      const nav = await sidebar.boundingBox()
+      return (await monitor.boundingBox()).x - nav.x - nav.width
+    }
+    await expect.poll(gap).toBe(4)
+    await page.evaluate(() => document.documentElement.style.setProperty("--layout-gap", "12px"))
+    await expect.poll(gap).toBe(12)
+    await page.evaluate(() => document.documentElement.style.removeProperty("--layout-gap"))
     await expect(composer).toHaveValue("Follow up [run-stream]")
     const accept = reader.getByRole("button",{name:"确认通过"})
     await expect(accept).toBeVisible()

@@ -67,7 +67,7 @@ html[data-workhub-desktop] body [data-panel-active] {
 
 /* The logical viewport still spans the original split ratios. Only leaves inset
    their exposed edges, so an arbitrary tree pays exactly one gap per seam. */
-body[data-sidebar-mode=docked] .workspace-pages > [data-panel] {
+body[data-sidebar-mode=docked] .workspace-pages > :is([data-panel], .workspace-pane-chrome) {
   --outer-left: calc(var(--sidebar-edge) + var(--layout-gap));
 }
 body[data-right-panel-open]:not([data-right-panel-overlay]) .workspace-pages > [data-panel] {
@@ -191,7 +191,7 @@ html[data-workhub-desktop] body .sidebar-conversation-popover #workspaceSharedLi
 @media (prefers-reduced-motion:reduce) { body .workspace-shared-list-resize::after { transition: none; } }
 
 /* The compact column includes both gutters. Leave every pane rectangular. */
-body[data-compact-sidebar] .workspace-pages > [data-panel] { --outer-left: 0px; }
+body[data-compact-sidebar] .workspace-pages > :is([data-panel], .workspace-pane-chrome) { --outer-left: 0px; }
 body[data-compact-sidebar][data-resource-focus] #workspaceRightPanel {
   left: var(--workspace-navigation-width);
 }
@@ -226,4 +226,8 @@ body[data-compact-sidebar] .workspace-shared-list-resize { z-index: 19; }
     animation: sidebar-appear 160ms ease-out;
   }
   @keyframes sidebar-appear { from { opacity: 0; translate: -6px 0; } }
+}
+
+.workspace-pane-chrome [data-workspace-left] > [data-resource-type="runs"] {
+  left: var(--outer-left, var(--panel-edge));
 }
