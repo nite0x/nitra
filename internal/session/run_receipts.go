@@ -16,6 +16,7 @@ import (
 )
 
 type runMonitor struct {
+	recording                                     chan struct{}
 	finalizing                                    <-chan struct{}
 	events                                        *runChanges
 	providerCanceled                              bool
@@ -216,7 +217,30 @@ func (row *RunOverview) restoreReceipt() {
 	}
 }
 
+// A terminal provider event can reach the UI before the receipt's first
+// unread generation is committed. Arm this barrier before any driver events.
+// It is released before optional predictions and again (idempotently) on
+// driver cleanup, even if the store write fails.
+func (a *Service) beginRunRecording(r *ChatRun) func() {
+	r.mu.Lock()
+	r.monitor.recording = make(chan struct{})
+	r.mu.Unlock()
+	return func() { a.finishRun(r) }
+}
+
+func (r *ChatRun) finishRecording() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.monitor.recording != nil {
+		close(r.monitor.recording)
+		r.monitor.recording = nil
+	}
+}
+
 func (a *Service) recordRun(r *ChatRun, starting bool) {
+	if !starting {
+		defer r.finishRecording()
+	}
 	if a.Execution == nil || a.Execution.Store == nil || r.monitor.admitted == 0 || r.handoff {
 		return
 	}
@@ -330,6 +354,30 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 			}
 			if row.ID != receipt.ID {
 				continue
+			}
+			// Only admission placeholders lack both a read time and an
+			// unread bit. Refresh this identity after any in-flight write,
+			// including one completed during the directory scan above.
+			if terminalStep(row.Status) && !receipt.Unread && receipt.ReadAt == 0 {
+				r.mu.Lock()
+				pending := r.monitor.recording
+				r.mu.Unlock()
+				if pending != nil {
+					select {
+					case <-pending:
+					case <-ctx.Done():
+						return nil, ctx.Err()
+					}
+				}
+				latest, err := a.Execution.Store.RunReceipts(ctx, row.Session, row.ID, true, true)
+				if err != nil {
+					return nil, err
+				}
+				if len(latest) != 1 || latest[0].Admitted != receipt.Admitted || latest[0].Identity != receipt.Identity {
+					continue
+				}
+				latest[0].DispatchRequest = receipt.DispatchRequest
+				receipt = latest[0]
 			}
 		} else {
 			var saved savedRun

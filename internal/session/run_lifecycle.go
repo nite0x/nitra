@@ -109,6 +109,10 @@ func (row RunOverview) visible(now int64) bool {
 }
 
 func (a *Service) RunStateHandler(w http.ResponseWriter, r *http.Request) {
+	if a.Execution.ReadOnlySessions {
+		httpx.WriteError(w, http.StatusMethodNotAllowed, "当前环境为只读模式。")
+		return
+	}
 	var in struct {
 		Session   string `json:"session"`
 		ID        string `json:"id"`

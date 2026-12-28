@@ -136,7 +136,7 @@ type codexCreation struct {
 
 func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.LaunchPlan, initial *codexCreation, prompt turnPrompt) {
 	defer traceRun(ctx, run)()
-	defer a.finishRun(run)
+	defer a.beginRunRecording(run)()
 	defer run.finishLocalTurn()
 	var memoryGrant *memory.Grant
 	if initial != nil {

@@ -1,12 +1,14 @@
 package session
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nite0x/nitra/internal/store"
 )
@@ -113,6 +115,10 @@ func TestRunAttentionActionsAndRestart(t *testing.T) {
 			t.Fatalf("%s: %d %s", action, w.Code, w.Body.String())
 		}
 	}
+	a.Execution.ReadOnlySessions = true
+	apply("error", "read", "", 405)
+	apply("error", "pin", "", 405)
+	a.Execution.ReadOnlySessions = false
 	apply("error", "read", "", 200)
 	apply("error", "ignore", "execution_error", 200)
 	apply("error", "dismiss", "", 409)
@@ -154,5 +160,32 @@ func TestRunAttentionActionsAndRestart(t *testing.T) {
 	wire, _ := json.Marshal(r.snapshot())
 	if !strings.Contains(string(wire), `"turn_verification_failures":["turn-error|test"]`) {
 		t.Fatal(string(wire))
+	}
+}
+
+func TestRunCompletionWaitsForReceipt(t *testing.T) {
+	a := testApp(t).Service
+	r := monitoredTurn(t, a, "s", "r")
+	finish := a.beginRunRecording(r)
+	defer finish()
+	r.change(func(s *ChatState) { s.Status, s.Busy = "completed", false })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	query := RunQuery{Agent: "s", ID: "r", Summary: true}
+	result := make(chan []RunOverview, 1)
+	go func() { rows, _ := a.RunSnapshots(ctx, query); result <- rows }()
+	select {
+	case <-time.After(30 * time.Millisecond):
+	case rows := <-result:
+		t.Fatalf("observed an uncommitted result: %+v", rows)
+	}
+	a.recordRun(r, false)
+	select {
+	case rows := <-result:
+		if len(rows) != 1 || !rows[0].Unread || rows[0].Status != "completed" {
+			t.Fatal(rows)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("reader remained blocked after recording")
 	}
 }

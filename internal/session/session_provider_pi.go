@@ -144,7 +144,7 @@ func (a *Service) startPiSession(startup context.Context, key, fingerprint strin
 
 func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.LaunchPlan, initial *piTurnInit, prompt turnPrompt) {
 	defer traceRun(ctx, run)()
-	defer a.finishRun(run)
+	defer a.beginRunRecording(run)()
 	defer run.finishLocalTurn()
 
 	if a.Execution.Remote != nil {

@@ -157,7 +157,7 @@ func (a *Service) launchCloudTurn(record model.Session, thread store.CodexCloudS
 }
 
 func (a *Service) driveCloudTurn(ctx context.Context, run *ChatRun, client *codexcloud.Client, thread store.CodexCloudSession, text, requestID string) {
-	defer a.finishRun(run)
+	defer a.beginRunRecording(run)()
 	turn, err := client.Send(ctx, thread.ThreadID, requestID, text)
 	if err != nil {
 		run.change(func(s *ChatState) {

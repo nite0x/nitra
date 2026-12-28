@@ -311,7 +311,7 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 	if plan.ManagedBindings {
 		plan.AdditionalDirectories = nil
 	}
-	defer a.finishRun(run)
+	defer a.beginRunRecording(run)()
 	defer run.finishLocalTurn()
 
 	c, _ := run.connection.(acp.Client)
