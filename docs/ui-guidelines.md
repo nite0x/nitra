@@ -356,12 +356,18 @@ conversations using the existing runtime status rules; unavailable catalogs are
 never displayed as zero. Full paths remain available for copying.
 
 Project details show the directory table above the selected checkout. Use a
-46px project header, a sticky 26px table header, 30px rows, a 42px checkout
-toolbar and a 26px footer. Keep the default table height to five rows and
+44px project header, a sticky 30px table header, 32px rows and a 40px checkout
+toolbar. Keep the checkout switcher available when the table is collapsed.
+Use a dash for known clean directories and explicit loading and error states
+when status is unavailable. Keep the default table height to five rows and
 persist resizing and collapse independently of search. Keep the selected
 checkout in the `directory` route parameter. Show missing and prunable
-entries with their status and disable unsafe actions. The shared file reader
-uses `compactContext` and optional per-checkout reading positions here.
+entries with their status and disable unsafe actions. Pass the project reader through the detail view’s `files` slot.
+Use `FileBrowser` with `compactContext` for the aligned 36px explorer and
+viewer toolbars. Collapse the tree independently without unmounting the preview.
+Scope reading positions, expanded folders, mode and file selection to the
+environment, project and checkout path. Keep staged and working diffs distinct
+even when they share a path.
 Open related conversations from the row or toolbar. Git operations and
 whole-file commits use the same Git dialog and checkout lock.
 

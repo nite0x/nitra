@@ -170,21 +170,35 @@ function GitSyncStatus({tree, compact = false}: {tree: Worktree; compact?: boole
 }
 
 
-export function DirectoryMenu({tree,primary,project,tool}:{tree:Worktree;primary:boolean;project:string;tool:ProjectOpenTool}){
- const target={id:project,"data-path":tree.path}
- const usable=directoryUsable(tree)
- const issue=directoryHasIssue(tree)
- const name=tree.path
- return <details className="workspace-more directory-more" data-project-open>
-            <summary title={uiText("{0} 更多操作", name)} aria-label={uiText("{0} 更多操作", name)}><MoreHorizontal aria-hidden="true" /></summary>
-            <div className="workspace-more-menu">
-              <Action action={tool === "terminal" ? "project-terminal" : `project-open-${tool}`} {...target} data-project-open-primary disabled={!usable} title={uiText("用 {0} 打开工作目录", projectOpenLabels[tool])} aria-label={uiText("用 {0} 打开工作目录", projectOpenLabels[tool])}>{tool === "terminal" ? <Terminal aria-hidden="true" /> : <CodeXml aria-hidden="true" />}<span data-project-open-label>{uiText("{0} 打开", projectOpenLabels[tool])}</span></Action>
-              {(["vscode", "idea", "terminal"] as const).filter(choice => choice !== tool).map(choice => <Action key={choice} action={choice === "terminal" ? "project-terminal" : `project-open-${choice}`} {...target} data-project-open-choice={choice} disabled={!usable}>{choice === "terminal" ? <Terminal aria-hidden="true" /> : <CodeXml aria-hidden="true" />}{projectOpenLabels[choice]}</Action>)}
-              <Action action="project-open-folder" {...target} disabled={!usable}><FolderOpen aria-hidden="true" />{uiText("在文件管理器中打开")}</Action>
-              <Action action="git-open" {...target} disabled={!usable}>{uiText("Git 操作")}</Action>
-              <Action action="project-commit-plan" {...target} disabled={!usable}><Layers aria-hidden="true" />{uiText("分批提交")}</Action>
-              <Action action="project-open-remote" {...target} disabled={!usable}>{uiText("打开远端仓库")}</Action>
-              {!primary && !tree.bare ? <Action action="remove-worktree" {...target} disabled={issue}>{uiText("移除 Worktree")}</Action> : null}
-            </div>
-          </details>
+type DirectoryMenuProps = {tree: Worktree; primary: boolean; project: string; tool: ProjectOpenTool; compact?: boolean}
+
+export function DirectoryMenu(props: DirectoryMenuProps) {
+  const label = uiText("{0} 更多操作", props.tree.path)
+  return <details className="workspace-more directory-more" data-project-open>
+    <summary title={label} aria-label={label}><MoreHorizontal aria-hidden="true" /></summary>
+    <div className="workspace-more-menu"><DirectoryActions {...props} /></div>
+  </details>
+}
+
+export function DirectoryActions({tree, primary, project, tool, compact}: DirectoryMenuProps) {
+  const target = {id: project, "data-path": tree.path}
+  const usable = directoryUsable(tree)
+  const issue = directoryHasIssue(tree)
+  return <>
+    {compact && <>
+      <Action action="copy-path" data-path={tree.path}><Copy />{uiText("复制目录路径")}</Action>
+      {tree.head && <>
+        <Action action="directory-commit" {...target} disabled={!usable}>{uiText("最近提交")} <code>{tree.head.slice(0, 7)}</code></Action>
+        <Action action="copy-path" data-path={tree.head}><Copy />{uiText("复制提交 SHA")}</Action>
+      </>}
+      <hr />
+    </>}
+    <Action action={tool === "terminal" ? "project-terminal" : `project-open-${tool}`} {...target} data-project-open-primary disabled={!usable} title={uiText("用 {0} 打开工作目录", projectOpenLabels[tool])} aria-label={uiText("用 {0} 打开工作目录", projectOpenLabels[tool])}>{tool === "terminal" ? <Terminal aria-hidden="true" /> : <CodeXml aria-hidden="true" />}<span data-project-open-label>{uiText("{0} 打开", projectOpenLabels[tool])}</span></Action>
+    {(["vscode", "idea", "terminal"] as const).filter(choice => choice !== tool).map(choice => <Action key={choice} action={choice === "terminal" ? "project-terminal" : `project-open-${choice}`} {...target} data-project-open-choice={choice} disabled={!usable}>{choice === "terminal" ? <Terminal aria-hidden="true" /> : <CodeXml aria-hidden="true" />}{projectOpenLabels[choice]}</Action>)}
+    <Action action="project-open-folder" {...target} disabled={!usable}><FolderOpen aria-hidden="true" />{uiText("在文件管理器中打开")}</Action>
+    <Action action="git-open" {...target} disabled={!usable}>{uiText("Git 操作")}</Action>
+    <Action action="project-commit-plan" {...target} disabled={!usable}><Layers aria-hidden="true" />{uiText("分批提交")}</Action>
+    <Action action="project-open-remote" {...target} disabled={!usable}>{uiText("打开远端仓库")}</Action>
+    {!primary && !tree.bare ? <Action action="remove-worktree" {...target} disabled={issue}>{uiText("移除 Worktree")}</Action> : null}
+  </>
 }

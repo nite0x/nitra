@@ -1,11 +1,12 @@
 import {useEffect, useRef, useState} from "react"
-import {Copy, Search, PanelLeft} from "lucide-react"
+import {PanelLeft} from "lucide-react"
 import {FileBrowser, type BrowserProps} from "@/features/files/ui/browser"
 import {uiText} from "@/shared/i18n"
 import {IconButton} from "@/shared/ui/actions/button"
 import {Input} from "@/shared/ui/primitives/input"
 
 export type BrowserPosition = {expanded: Set<string>; treeTop?: number; previewTop?: number}
+const treePreference = "workhub:project-files:hidden:v1"
 type Props = BrowserProps & {position?: BrowserPosition; active: boolean; surface: "side" | "main"}
 
 // Restore after the shared lazy file renderer or nested tree has mounted.
@@ -35,7 +36,13 @@ export function ProjectFiles({position, active, surface, onSelectFile, ...props}
   const host = useRef<HTMLDivElement>(null)
   const [term, search] = useState<string>()
   const [filter, applyFilter] = useState("")
-  const [hidden, hide] = useState(false)
+  const [hidden, hide] = useState(() => {
+    if (props.initialMode === "working" && props.initialFile === "") return false
+    try { return localStorage.getItem(treePreference) === "true" } catch { return false }
+  })
+  useEffect(() => {
+    try { localStorage.setItem(treePreference, String(hidden)) } catch { /* Optional preference. */ }
+  }, [hidden])
   const input = useRef<HTMLInputElement>(null)
   const current = useRef(props.initialFile)
   useEffect(() => {
@@ -53,10 +60,10 @@ export function ProjectFiles({position, active, surface, onSelectFile, ...props}
       applyFilter("")
       return
     }
-    input.current?.focus()
+    if (!hidden) input.current?.focus()
     const timer = setTimeout(() => applyFilter(term.trim()), 200)
     return () => clearTimeout(timer)
-  }, [term])
+  }, [term, hidden])
   useEffect(() => {
     if (!active) return
     const key = (event: KeyboardEvent) => {
@@ -76,7 +83,7 @@ export function ProjectFiles({position, active, surface, onSelectFile, ...props}
       )
         return
       if (surface === "side" && !node.contains(event.target as Node)) return
-      if (!node.querySelector('[data-mode="all"]') || !node.getClientRects().length) return
+      if (!node.getClientRects().length) return
       event.preventDefault()
       hide(false)
       search("")
@@ -98,15 +105,29 @@ export function ProjectFiles({position, active, surface, onSelectFile, ...props}
     >
       <FileBrowser
         {...props}
-        compactContext
         expandedPaths={position?.expanded}
         onSelectFile={(file, mode) => {
           if (position && file !== current.current) position.previewTop = 0
           current.current = file
-          if (mode !== "all") search(undefined)
           onSelectFile?.(file, mode)
         }}
-        treeFilter={{
+        compactContext={{
+          search: () => search(term === undefined ? "" : undefined),
+          reveal: () => {
+            hide(false)
+            search(undefined)
+            applyFilter("")
+          },
+          toggle: (
+            <IconButton
+              size="icon-sm"
+              label={uiText("显示或隐藏文件列表")}
+              aria-pressed={hidden}
+              onClick={() => hide(!hidden)}
+            >
+              <PanelLeft />
+            </IconButton>
+          ),
           term: filter,
           field: term !== undefined && (
             <Input
@@ -126,40 +147,6 @@ export function ProjectFiles({position, active, surface, onSelectFile, ...props}
             />
           ),
         }}
-        toolbarActions={(file, mode) => (
-          <>
-            <IconButton
-              size="icon-sm"
-              label={uiText("显示或隐藏文件列表")}
-              aria-pressed={hidden}
-              onClick={() => hide(!hidden)}
-            >
-              <PanelLeft />
-            </IconButton>
-            {mode === "all" && (
-              <IconButton
-                size="icon-sm"
-                label={uiText("查找文件")}
-                onClick={() => {
-                  hide(false)
-                  search(term === undefined ? "" : undefined)
-                }}
-              >
-                <Search />
-              </IconButton>
-            )}
-            {file && (
-              <IconButton
-                size="icon-sm"
-                label={uiText("复制相对路径")}
-                data-action="copy-path"
-                data-path={file}
-              >
-                <Copy />
-              </IconButton>
-            )}
-          </>
-        )}
       />
     </div>
   )

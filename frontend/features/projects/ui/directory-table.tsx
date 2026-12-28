@@ -2,80 +2,53 @@ import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "reac
 import {
   ArrowLeft,
   ChevronDown,
-  ChevronRight,
-  ChevronsUpDown,
-  Copy,
+  ChevronUp,
   Folder,
-  Pin,
-  GitBranch,
   GitPullRequest,
-  Maximize2,
+  MoreHorizontal,
   MessageSquare,
   Plus,
 } from "lucide-react"
-import {uiLocale, uiText} from "@/shared/i18n"
+import {uiText} from "@/shared/i18n"
 import {setupSplitResize} from "@/shared/lib/split-resize"
 import {Action, IconButton} from "@/shared/ui/actions/button"
 import {Button} from "@/shared/ui/primitives/button"
 import {Input} from "@/shared/ui/primitives/input"
 import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {ResourceSwitcherTrigger} from "@/shared/ui/list-controls"
-import type {Project, Worktree} from "@/entities/projects/model"
+import type {Project} from "@/entities/projects/model"
 import type {ProjectOpenTool} from "@/entities/projects/presentation"
-import type {Session} from "@/entities/conversations/catalog"
+import {
+  BranchName, branchTitle, changeCount, DirectoryChanges, DirectoryRow, directoryState, type DirectoryItem as Item,
+} from "./directory-row"
 import {ConversationList} from "@/features/conversations/list/browser"
 import {
-  DirectoryMenu,
+  DirectoryActions,
   directoryBranch,
   directoryUsable,
   ProjectConversationFeedback,
   type ProjectConversations,
 } from "./working-directories"
 
-type Item = {tree: Worktree; primary: boolean; name: string; related: Session[]}
+const rowHeight = 32
+const headingHeight = 30
+const minimum = rowHeight + headingHeight
+const defaultHeight = headingHeight + rowHeight * 5
 const preference = "workhub:project-table:v1"
 function layout() {
   try {
     const saved = JSON.parse(localStorage.getItem(preference) || "{}")
     return {
-      height: Number.isFinite(saved.height) ? Math.max(56, saved.height) : 176,
+      height: Number.isFinite(saved.height) ? Math.max(minimum, saved.height) : defaultHeight,
       folded: saved.folded === true,
     }
   } catch {
-    return {height: 176, folded: false}
+    return {height: defaultHeight, folded: false}
   }
-}
-function sync(tree: Worktree) {
-  if (!directoryUsable(tree)) return "—"
-  if (!tree.upstream) return uiText("未设置上游")
-  return tree.sync_available ? `↑${tree.sync_ahead}  ↓${tree.sync_behind}` : uiText("暂不可用")
-}
-function activity({tree, related}: Item) {
-  const latest = related[0]
-  const time = Math.max(
-    Date.parse(tree.committed_at || "") || 0,
-    (latest?.updated_at || latest?.updatedAt || 0) * 1000,
-  )
-  return time
-    ? new Date(time).toLocaleString(uiLocale(), {
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
-    : "—"
 }
 function matches({tree, name}: Item, text: string) {
   return [name, tree.branch, tree.path].join(" ").toLowerCase().includes(text.trim().toLowerCase())
 }
-function state(tree: Worktree) {
-  if (tree.missing || tree.prunable) return uiText("目录丢失")
-  if (tree.error) return uiText("暂不可用")
-  if (tree.bare) return uiText("裸仓库")
-  return directoryUsable(tree) ? tree.operation : "…"
-}
-
 export function DirectoryTable({
   project,
   items,
@@ -84,7 +57,11 @@ export function DirectoryTable({
   tool,
   readOnly,
   conversations,
+  files,
+  filesExpanded,
 }: {
+  files?: ReactNode
+  filesExpanded?: boolean
   project: Project
   items: Item[]
   selected?: Item
@@ -94,7 +71,18 @@ export function DirectoryTable({
   conversations: ProjectConversations
 }) {
   const [{height, folded}, setLayout] = useState(layout)
-  const [expanded, expand] = useState(false)
+  const [menu, setMenu] = useState<{path: string; x: number; y: number}>()
+  const menuItem = menu && items.find((item) => item.tree.path === menu.path)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const openMenu = (item: Item, x: number, y: number) => setMenu({path: item.tree.path, x, y})
+  useLayoutEffect(() => {
+    const node = menuRef.current
+    if (!menu || !node) return
+    node.showPopover()
+    node.style.left = `${Math.max(6, Math.min(menu.x, window.innerWidth - node.offsetWidth - 6))}px`
+    node.style.top = `${Math.max(6, Math.min(menu.y, window.innerHeight - node.offsetHeight - 6))}px`
+    node.querySelector("button")?.focus()
+  }, [menu])
   const [query, search] = useState("")
   const [dirty, filter] = useState(false)
   const [sort, order] = useState(0)
@@ -120,11 +108,14 @@ export function DirectoryTable({
       container,
       panel: table,
       axis: "y",
-      bounds: () => ({min: 56, max: Math.max(56, container.clientHeight - 280)}),
-      resize: (value) => {
-        expand(false)
-        setLayout({height: value, folded: false})
+      bounds: () => table.hidden ? null : {
+        min: minimum,
+        max: Math.max(minimum, Math.min(headingHeight + (table.children.length - 1) * rowHeight, container.clientHeight - 280)),
       },
+      resize: (value) => {
+        table.style.height = `${value}px`
+      },
+      commit: () => setLayout({height: table.offsetHeight, folded: false}),
     })
   }, [])
   const groups =
@@ -141,7 +132,7 @@ export function DirectoryTable({
           },
         ]
       : []
-  const changed = items.filter(({tree}) => directoryUsable(tree) && tree.dirty)
+  const changed = items.filter(({tree}) => changeCount(tree))
   const rows = (dirty ? changed : items).filter((item) => matches(item, query))
   if (sort)
     rows.sort(
@@ -150,68 +141,42 @@ export function DirectoryTable({
         sort * ((b.tree.dirty ?? 0) - (a.tree.dirty ?? 0)),
     )
   const rowIndex = selected ? rows.indexOf(selected) : -1
-  const size = Math.min(26 + 30 * Math.max(1, rows.length), expanded ? Infinity : height)
+  const size = Math.min(headingHeight + rowHeight * Math.max(1, rows.length), height)
   useLayoutEffect(() => {
     const table = panel.current
-    if (!table || folded || rowIndex < 0 || !size) return
+    if (!table || folded || rowIndex < 0) return
     const reveal = () => {
-      const top = rowIndex * 30
-      table.scrollTop = Math.max(0, Math.min(top, Math.max(table.scrollTop, top + 56 - table.clientHeight)))
+      const top = rowIndex * rowHeight
+      table.scrollTop = Math.max(0, Math.min(top, Math.max(table.scrollTop, top + minimum - table.clientHeight)))
     }
     reveal()
     const observer = new ResizeObserver(reveal)
     observer.observe(table)
     return () => observer.disconnect()
-  }, [folded, rowIndex, size])
+  }, [folded, rowIndex])
   const open = (item: "directories" | Item, button: HTMLElement) => {
     const el = pop.current
     if (!el) return
     show(item === "directories" ? "" : item.tree.path)
     find("")
     const rect = button.getBoundingClientRect()
-    el.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 368)) + "px"
+    el.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 368))}px`
     const above = rect.bottom > window.innerHeight / 2
-    el.style.top = above ? "auto" : rect.bottom + 4 + "px"
-    el.style.bottom = above ? window.innerHeight - rect.top + 4 + "px" : "auto"
+    el.style.top = above ? "auto" : `${rect.bottom + 4}px`
+    el.style.bottom = above ? `${window.innerHeight - rect.top + 4}px` : "auto"
     el.showPopover()
     el.querySelector("input")?.focus()
   }
   const count = (item: Item) =>
     !item.related.length && (conversations.error || conversations.loading) ? "—" : item.related.length
-  const target = (tree: Worktree) => ({id: project.id, "data-path": tree.path})
-  const changes = (tree: Worktree, footer = false) => (
-    <Action
-      variant="ghost"
-      action="directory-changes"
-      {...target(tree)}
-      disabled={!directoryUsable(tree)}
-      data-dirty={!!tree.dirty}
-    >
-      {directoryUsable(tree)
-        ? tree.dirty
-          ? footer
-            ? uiText("{0} 项改动", tree.dirty)
-            : tree.dirty
-          : uiText("干净")
-        : "—"}
-    </Action>
-  )
-  const commit = (tree: Worktree, full = false) => (
-    <Action
-      variant="ghost"
-      className="justify-start"
-      action="directory-commit"
-      {...target(tree)}
-      disabled={!tree.head || !directoryUsable(tree)}
-      title={[tree.head, tree.subject].join(" ")}
-    >
-      <code>{tree.head?.slice(0, 7) || "—"}</code>
-      {full && <span>{tree.subject}</span>}
-    </Action>
-  )
   const tree = selected?.tree
   const usable = directoryUsable(tree) && !project.error
-  const restore = () => setLayout({height, folded: false})
+  const target = {id: project.id, "data-path": tree?.path}
+  const toggle = () => setLayout({height, folded: !folded})
+  const toggleLabel = folded ? uiText("展开工作目录列表") : uiText("收起工作目录列表")
+  const unknown = items.some(({tree}) => !tree.missing && !tree.prunable && !tree.bare && changeCount(tree) === undefined)
+  const summary = uiText("{0} 个有变更", unknown ? "—" : changed.length)
+  const restore = () => { if (folded) setLayout({height, folded: false}) }
   return (
     <div
       ref={host}
@@ -220,34 +185,32 @@ export function DirectoryTable({
     >
       <header className="project-detail-heading desktop-pane-header">
         <div className="project-detail-identity">
-          <a href="#/projects" data-action="project-list" aria-label={uiText("返回项目列表")}>
+          <a href="#/projects" data-action="project-list" title={uiText("返回项目列表")} aria-label={uiText("返回项目列表")}>
             <ArrowLeft />
           </a>
           <ProjectIcon active size={20} />
           <h2 title={project.name}>{project.name}</h2>
           <ResourceSwitcherTrigger kind="project" />
         </div>
-        <Button variant="ghost" aria-expanded={!folded} onClick={() => setLayout({height, folded: !folded})}>
-          {folded ? <ChevronRight /> : <ChevronDown />}
-          <span>{uiText("工作目录")}</span>
-          {items.length || "—"}
-        </Button>
+        <span className="matrix-total">{items.length === 1 ? uiText("1 个工作目录") : uiText("{0} 个工作目录", items.length)}</span>
         <Button
+          className="matrix-filter"
           variant="ghost"
+          title={summary}
+          aria-label={summary}
+          data-dirty={changed.length > 0}
           aria-pressed={dirty}
           onClick={() => {
             filter(!dirty)
             restore()
           }}
         >
-          {uiText("有变更")}{" "}
-          {items.some(({tree}) => !directoryUsable(tree) && !tree.missing && !tree.prunable)
-            ? "—"
-            : changed.length}
+          <span>{summary}</span>
+          <span>{unknown ? "—" : changed.length}</span>
         </Button>
         <Input
           type="search"
-          className="ml-auto"
+          className="ml-auto h-[28px] bg-[var(--nitra-subtle)] dark:bg-[var(--nitra-subtle)] shadow-none text-xs md:text-xs"
           value={query}
           aria-label={uiText("搜索工作目录")}
           placeholder={uiText("目录、分支或路径")}
@@ -257,14 +220,8 @@ export function DirectoryTable({
           }}
         />
         {actions}
-        <IconButton
-          label={expanded ? uiText("还原") : uiText("展开")}
-          onClick={() => {
-            expand(!expanded)
-            restore()
-          }}
-        >
-          <ChevronsUpDown />
+        <IconButton size="icon-sm" label={toggleLabel} aria-expanded={!folded} onClick={toggle}>
+          {folded ? <ChevronDown /> : <ChevronUp />}
         </IconButton>
       </header>
       <div ref={panel} className="directory-table" hidden={folded} style={{height: size}}>
@@ -275,91 +232,37 @@ export function DirectoryTable({
             {uiText("变更")}
             {sort === 1 ? "↓" : sort ? "↑" : ""}
           </Button>
-          <span title={uiText("同步")}>↑ ↓ {uiText("同步")}</span>
+          <span>{uiText("同步")}</span>
           <span>{uiText("最近提交")}</span>
-          <span title={uiText("对话")}>{uiText("对话")}</span>
+          <span className="matrix-chat-heading" title={uiText("对话")}><span>{uiText("对话")}</span><MessageSquare aria-label={uiText("对话")} /></span>
           <span>{uiText("最近活动")}</span>
         </div>
-        {rows.map((item) => {
-          const {tree: t, name} = item
-          const branch = directoryBranch(t)
-          const updated = activity(item)
-          return (
-            <div
-              key={t.path}
-              className="matrix-line"
-              data-selected={item === selected}
-              title={t.error || t.path}
-            >
-              <Action
-                variant="ghost"
-                className="justify-start"
-                action="project-directory-select"
-                {...target(t)}
-                aria-current={item === selected}
-              >
-                {item.primary ? <Pin /> : <Folder />}
-                <span>{name}</span>
-                {state(t) && <small>{state(t)}</small>}
-              </Action>
-              <Action
-                variant="ghost"
-                className="justify-start"
-                action="project-directory-select"
-                {...target(t)}
-                title={branch}
-              >
-                <span>{branch}</span>
-              </Action>
-              {changes(t)}
-              <Action
-                variant="ghost"
-                className="justify-start"
-                action="project-directory-select"
-                {...target(t)}
-                title={t.upstream || sync(t)}
-              >
-                {sync(t)}
-              </Action>
-              {commit(t, true)}
-              <Button
-                variant="ghost"
-                aria-label={uiText("关联对话")}
-                onClick={(e) => open(item, e.currentTarget)}
-              >
-                <MessageSquare />
-                {count(item)}
-              </Button>
-              <Action
-                variant="ghost"
-                className="justify-end"
-                action="project-directory-select"
-                {...target(t)}
-                title={updated}
-              >
-                {updated}
-              </Action>
-            </div>
-          )
-        })}
+        {rows.map((item) => (
+          <DirectoryRow key={item.tree.path} project={project.id} item={item} selected={item === selected}
+            count={count(item)} open={open} menu={openMenu} />
+        ))}
         {!rows.length && <p className="quiet">{uiText("没有匹配的工作目录")}</p>}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: Focusable window splitter with keyboard resizing. */}
       <div
-        hidden={folded}
-        aria-valuenow={size}
+        aria-valuenow={folded ? 0 : size}
+        aria-valuemin={folded ? 0 : minimum}
         ref={handle}
         className="matrix-resize"
         role="separator"
         tabIndex={0}
+        title={toggleLabel}
         aria-label={uiText("工作目录")}
         aria-orientation="horizontal"
-        onDoubleClick={() => {
-          expand(false)
-          setLayout({height: 176, folded: false})
+        onDoubleClick={toggle}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault()
+            toggle()
+          }
         }}
       />
-      <div id="projectDetailWorkspace" className="project-detail-workspace">
+      <div id="projectDetailWorkspace" className="project-detail-workspace" data-files-expanded={(usable && filesExpanded) || undefined} data-files-open={usable || undefined}>
         {selected && tree && (
           <div className="matrix-tools" data-directory-path={tree.path}>
             <Button variant="ghost" title={tree.path} onClick={(e) => open("directories", e.currentTarget)}>
@@ -371,52 +274,50 @@ export function DirectoryTable({
               variant="ghost"
               action="git-open"
               data-git-section="branches"
-              {...target(tree)}
+              {...target}
               disabled={!usable}
-              title={directoryBranch(tree)}
+              title={branchTitle(tree)}
             >
-              <GitBranch />
-              <span>{directoryBranch(tree)}</span>
+              <BranchName tree={tree} />
               <ChevronDown />
             </Action>
-            <Action
-              variant="ghost"
-              action="copy-path"
-              data-path={tree.path}
-              title={tree.path}
-              aria-label={uiText("复制目录路径 {0}", tree.path)}
-            >
-              <Copy />
-            </Action>
+            {usable && <DirectoryChanges project={project.id} tree={tree} toolbar />}
             <Action
               variant="outline"
               action="git-open"
-              {...target(tree)}
+              {...target}
               disabled={!usable}
+              title={uiText("Git 操作")}
               aria-label={uiText("Git 操作")}
             >
               <GitPullRequest />
               <span>{uiText("Git 操作")}</span>
             </Action>
             <Button
+              className="matrix-conversations"
               variant="ghost"
               title={uiText("关联对话")}
+              aria-label={uiText("{0} 条关联对话", count(selected))}
               onClick={(e) => open(selected, e.currentTarget)}
             >
               <MessageSquare />
-              <span>{uiText("关联对话")}</span> {count(selected)}
+              <span>{uiText("已关联对话")}</span> {count(selected)}
             </Button>
             <Action
               variant="default"
               action="project-conversation-new"
-              {...target(tree)}
+              {...target}
               disabled={!usable || readOnly}
+              title={uiText("在此目录新建对话")}
               aria-label={uiText("在此目录新建对话")}
             >
               <Plus />
               <span>{uiText("新建对话")}</span>
             </Action>
-            <DirectoryMenu tree={tree} primary={selected.primary} project={project.id} tool={tool} />
+            <IconButton size="icon-sm" label={uiText("{0} 更多操作", selected.name)} onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect()
+              openMenu(selected, rect.right, rect.bottom)
+            }}><MoreHorizontal /></IconButton>
           </div>
         )}
         {!usable && (
@@ -424,7 +325,7 @@ export function DirectoryTable({
             {project.error ||
               tree?.error ||
               (tree
-                ? state(tree)
+                ? directoryState(tree)
                 : project.refreshing
                   ? uiText("正在发现工作目录…")
                   : items.length
@@ -441,28 +342,18 @@ export function DirectoryTable({
           hidden={!usable}
           aria-label={uiText("文件与改动")}
         >
-          <div id="projectFilesMount" />
-          {tree && (
-            <footer className="matrix-status">
-              <GitBranch />
-              <span title={tree.path}>{directoryBranch(tree)}</span>
-              <Action variant="ghost" action="git-open" {...target(tree)} title={tree.upstream || sync(tree)}>
-                {sync(tree)}
-              </Action>
-              {changes(tree, true)}
-              {commit(tree)}
-              <Action
-                action="project-directory-files-expand"
-                variant="ghost"
-                title={uiText("全屏查看文件")}
-                aria-label={uiText("全屏查看文件")}
-              >
-                <Maximize2 />
-              </Action>
-            </footer>
-          )}
+          <div id="projectFilesMount">{files}</div>
         </aside>
       </div>
+      {menuItem && (
+        <div ref={menuRef} popover="auto" className="matrix-popup matrix-actions" data-project-open
+          onClickCapture={() => menuRef.current?.hidePopover()}
+          onToggle={(event) => {
+            if (event.newState === "closed") setMenu(undefined)
+          }}>
+          <DirectoryActions tree={menuItem.tree} primary={menuItem.primary} project={project.id} tool={tool} compact />
+        </div>
+      )}
       <div
         ref={pop}
         popover="auto"
@@ -499,11 +390,11 @@ export function DirectoryTable({
                       key={item.tree.path}
                       className="justify-start"
                       action="project-directory-select"
-                      {...target(item.tree)}
+                      id={project.id} data-path={item.tree.path}
                       title={item.tree.path}
                       onClick={() => pop.current?.hidePopover()}
                     >
-                      {item.name} · {directoryBranch(item.tree)} {state(item.tree)}
+                      {item.name} · {directoryBranch(item.tree)} {directoryState(item.tree)}
                     </Action>
                   ))}
                 </section>
@@ -541,7 +432,7 @@ export function DirectoryTable({
             <Action
               action="project-conversation-new"
               variant="ghost"
-              {...target(popup.tree)}
+              id={project.id} data-path={popup.tree.path}
               disabled={readOnly || !directoryUsable(popup.tree)}
               onClick={() => pop.current?.hidePopover()}
             >

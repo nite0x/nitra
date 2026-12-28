@@ -1502,7 +1502,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reuses unchang
   await writeFile(path.join(app.repository, 'README.md'), 'Changed primary checkout\n');
   await resource.locator(".project-more > summary").click();
   await resource.locator('[data-action="project-refresh"]:visible').first().click();
-  await expect(resource.locator('.matrix-status [data-action=directory-changes]')).toContainText('1');
+  await expect(resource.locator('.matrix-tools [data-action=directory-changes]')).toContainText('1');
   for (const node of [heading,filePane]) assert(await node.evaluate(el=>el.isConnected));
   await resource.locator('.directory-table [data-action="project-directory-select"]').filter({hasText:'feature/retention'}).click();
   await expect(resource.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',worktree);

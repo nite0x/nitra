@@ -1,6 +1,6 @@
 import {GitSelection, BranchComparison} from "./git-selection"
 import {useCallback, useEffect, useMemo, useRef, useState} from "react"
-import {createPortal, flushSync} from "react-dom"
+import {flushSync} from "react-dom"
 import {renderToStaticMarkup} from "react-dom/server"
 import {Toaster, toast} from "sonner"
 import {createAPIClient} from "@/core/api-client"
@@ -339,7 +339,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const [gitResult, setGitResult] = useState<{title: string; output: string} | null>(null)
   const [worktreeOverview, setWorktreeOverview] = useState<GitOverview | null>(null)
   const [scanResult, setScanResult] = useState<React.ComponentProps<typeof ProjectScanResults> | null>(null)
-  const [filesMountNode, setFilesMountNode] = useState<HTMLElement | null>(null)
 
   const loadState = useCallback(
     async (force = false) => {
@@ -486,31 +485,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     document.addEventListener("keydown",exit)
     return ()=>document.removeEventListener("keydown",exit)
   },[active,filesExpanded])
-  // Track #projectFilesMount portal target inside ProjectDetail
-  const worktreeUsable = !!selectedProject && !selectedProject.error && directoryUsable(selectedWorktree)
-  useEffect(() => {
-    const container = rootRef.current
-    if (!container || !parsed.detailOpen || !worktreeUsable) {
-      setFilesMountNode(null)
-      return
-    }
-    const workspace = container.querySelector<HTMLElement>("#projectDetailWorkspace")
-    const mount = container.querySelector<HTMLElement>("#projectFilesMount")
-    const pane = container.querySelector<HTMLElement>("#projectFilesPane")
-    const dirLabel = container.querySelector<HTMLElement>("#projectFilesDirectory")
-    if (workspace) {
-      workspace.toggleAttribute("data-files-open", true)
-      workspace.toggleAttribute("data-files-expanded", filesExpanded)
-    }
-    if (pane) pane.hidden = false
-    if (dirLabel && selectedWorktree) {
-      dirLabel.textContent =
-        selectedWorktree.branch || selectedWorktree.path.split(/[\\/]/).filter(Boolean).at(-1) || ""
-      dirLabel.title = selectedWorktree.path
-    }
-    setFilesMountNode(mount)
-  }, [filesExpanded, parsed.detailOpen, selectedWorktree, worktreeUsable])
-
   // Load Git or Worktrees tool dialog when route is /projects/:id/git or /worktrees
   const openGitModal = useCallback(
     async (projectId: string, path = "", section = "") => {
@@ -967,7 +941,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       if ((action === "project-directory-select" || action === "directory-changes") && id && itemPath) {
         if (action === "directory-changes") {
           fileHistory.current.set(JSON.stringify([environment, id, itemPath]), {mode: "working", file: ""})
-          if (parsed.directory === itemPath || (!parsed.directory && selectedProject?.path === itemPath))
+          if (selectedWorktree?.path === itemPath)
             refreshFiles((v) => v + 1)
         }
         gitDialogRef.current?.close()
@@ -1292,7 +1266,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
     runGitAction,
     search,
     selectedProject,
-    parsed.directory,
+    selectedWorktree,
     surface,
   ])
 
@@ -1310,6 +1284,45 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   if (selectedWorktree && !positions.current.has(fileKey))
     positions.current.set(fileKey, {expanded: new Set()})
   const savedFile = fileHistory.current.get(fileKey)
+  const files = selectedProject && selectedWorktree && !selectedProject.error && directoryUsable(selectedWorktree) && (
+    <ProjectFiles
+      key={fileKey + fileRevision}
+      position={positions.current.get(fileKey)}
+      active={active}
+      surface={surface}
+      initialSplit={split.current}
+      onLayout={(value) => {
+        split.current = value
+      }}
+      initialFile={savedFile?.file}
+      onSelectFile={(file, mode) => fileHistory.current.set(fileKey, {file, mode})}
+      project={selectedProject.id}
+      path={selectedWorktree.path}
+      changeCount={selectedWorktree.dirty}
+      environment={environment}
+      request={request}
+      idPrefix="projectFiles"
+      initialMode={savedFile?.mode || (selectedWorktree.dirty ? "working" : "all")}
+      onOpenInPane={(file) => {
+        latest.current.onPageOpen({
+          type: "workhub:page-open",
+          snapshot: {
+            route: "/files",
+            environment,
+            title: file.path?.split(/[\\/]/).pop() || uiText("文件预览"),
+            file: {
+              projectId: selectedProject.id,
+              cwd: selectedWorktree.path,
+              git: true,
+              ...file,
+              mode: file.mode === "working" || file.mode === "index" ? file.mode : "all",
+            },
+          },
+          placement: "split",
+        })
+      }}
+    />
+  )
   const status = !loaded ? "loading" : !projects.length ? "empty" : undefined
 
   useEffect(() => {
@@ -1472,6 +1485,8 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
           detailOpen={parsed.detailOpen}
           detailView={{
             interactive: DirectoryTable,
+            files,
+            filesExpanded,
             filter: dirFilter,
             sort: dirSort,
             cards,
@@ -1496,49 +1511,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
           close={() => setCommit(undefined)}
         />
       )}
-      {filesMountNode &&
-        selectedProject &&
-        selectedWorktree &&
-        worktreeUsable &&
-        createPortal(
-          <ProjectFiles
-            key={fileKey + fileRevision}
-            position={positions.current.get(fileKey)}
-            active={active}
-            surface={surface}
-            initialSplit={split.current}
-            onLayout={(value) => {
-              split.current = value
-            }}
-            initialFile={savedFile?.file}
-            onSelectFile={(file, mode) => fileHistory.current.set(fileKey, {file, mode})}
-            project={selectedProject.id}
-            path={selectedWorktree.path}
-            environment={environment}
-            request={request}
-            idPrefix="projectFiles"
-            initialMode={savedFile?.mode || (selectedWorktree.dirty ? "working" : "all")}
-            onOpenInPane={(file) => {
-              latest.current.onPageOpen({
-                type: "workhub:page-open",
-                snapshot: {
-                  route: "/files",
-                  environment,
-                  title: file.path?.split(/[\\/]/).pop() || uiText("文件预览"),
-                  file: {
-                    projectId: selectedProject.id,
-                    cwd: selectedWorktree.path,
-                    git: true,
-                    ...file,
-                    mode: file.mode === "working" || file.mode === "index" ? file.mode : "all",
-                  },
-                },
-                placement: "split",
-              })
-            }}
-          />,
-          filesMountNode,
-        )}
 
       {selectedProject && (
         <dialog key={JSON.stringify([environment, selectedProject.id])} ref={removalDialogRef}

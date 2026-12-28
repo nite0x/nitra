@@ -386,3 +386,171 @@
   .changes-dialog > .dialog-header,
   .changes-dialog > .dialog-footer { padding: 12px 14px; }
 }
+
+/* Project details share the tree and splitter with the read-only dialogs. */
+.project-file-reader .file-tree-pane {
+  display: flex;
+  flex-direction: column;
+  container: project-tree / inline-size;
+  background: color-mix(in srgb, var(--muted) 42%, var(--background));
+  padding: 0;
+}
+.project-file-reader [data-stacked="false"] .file-tree-pane {
+  flex-basis: clamp(184px, var(--file-tree-width), 55%);
+}
+.project-file-reader .file-tree-pane > input {
+  width: auto;
+  height: 28px;
+  margin: 5px;
+  flex: none;
+  font-size: var(--nitra-font-size-label);
+}
+.project-file-reader .browser-files {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  padding: 4px;
+}
+.project-explorer-toolbar,
+.project-explorer-modes,
+.project-explorer-actions {
+  display: flex;
+  align-items: center;
+}
+.project-explorer-toolbar {
+  flex: 0 0 36px;
+  box-sizing: border-box;
+  min-width: 0;
+  gap: 4px;
+  justify-content: space-between;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+.project-explorer-modes {
+  min-width: 0;
+  background: color-mix(in srgb, var(--foreground) 9%, var(--background));
+  border-radius: var(--nitra-radius-sm);
+  padding: 2px;
+}
+.project-explorer-modes span, .project-change-group > button span {
+  color: var(--muted-foreground);
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Shared button sizes come from the important utilities layer. */
+@layer utilities {
+  .project-explorer-modes button {
+    padding: 0 6px !important;
+    height: 24px !important;
+    font-size: var(--nitra-font-size-label) !important;
+    color: var(--muted-foreground) !important;
+    border-radius: var(--nitra-radius-xs) !important;
+  }
+  .project-explorer-modes button:last-child { flex-shrink: 1 !important; min-width: 0; }
+  .project-explorer-modes button[aria-pressed="true"] {
+    color: var(--foreground) !important;
+    background: var(--background) !important;
+  }
+  .project-explorer-toolbar button[data-size="icon-sm"] {
+    width: 26px !important;
+    height: 26px !important;
+    color: var(--muted-foreground) !important;
+  }
+  .project-explorer-toolbar button svg,
+  .project-file-reader .browser-files button svg { width: 14px !important; height: 14px !important; }
+  .project-explorer-toolbar .project-explorer-more { display: none !important; }
+  @container project-tree (width < 236px) {
+    .project-explorer-actions { display: none !important; }
+    .project-explorer-toolbar .project-explorer-more { display: inline-flex !important; }
+  }
+  .project-file-reader .browser-files .browser-tree-entry,
+  .project-file-reader .project-change-group button {
+    min-height: 26px !important;
+    height: 26px !important;
+    min-width: 0;
+    width: 100%;
+    padding-block: 0 !important;
+    padding-inline-end: 6px !important;
+    gap: 5px !important;
+    align-items: center !important;
+    font-size: var(--nitra-font-size-label) !important;
+    justify-content: flex-start !important;
+    white-space: nowrap !important;
+  }
+  .project-change-group .changes-file-list button { font-weight: 400 !important; }
+}
+.project-change-group .changes-file-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.project-change-group .changes-file-list span { text-overflow: ellipsis; overflow: hidden; }
+.project-file-reader .browser-change-status {
+  flex: none;
+  order: 1;
+  margin-inline-start: auto;
+  font: var(--nitra-font-size-label)/1 var(--font-mono, monospace);
+}
+.project-file-reader .file-browser > [role="alert"] {
+  overflow: auto;
+  max-height: 25%;
+  overflow-wrap: anywhere;
+}
+
+/* The project reader shares the underlying file and diff renderers. */
+.project-viewer .file-preview-header {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  gap: 3px;
+  padding: 0 8px;
+}
+.project-viewer .file-preview-path {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 3px;
+  font-family: var(--font-sans, sans-serif);
+  overflow: hidden;
+}
+.viewer-directories,
+.viewer-directories > span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+.viewer-directories > span:not(:first-child):not(:last-child) { flex-shrink: 8; }
+.viewer-directories svg { flex: none; }
+.viewer-directories button:focus-visible { outline: 2px solid var(--ring) !important; outline-offset: -2px; }
+.viewer-filename {
+  color: var(--foreground);
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.project-viewer .file-preview-modes { padding: 2px; border-radius: var(--nitra-radius-sm); background: var(--muted); }
+.viewer-layout { flex: none; }
+.viewer-menu { inset: auto; margin: 0; }
+.viewer-menu:popover-open { display: grid; gap: 2px; }
+.viewer-extra { display: flex; align-items: center; gap: 2px; }
+.viewer-expand { display: grid; }
+[data-files-expanded] .viewer-expand, .viewer-restore { display: none; }
+[data-files-expanded] .viewer-restore { display: flex; }
+.project-viewer .file-markdown-document { max-inline-size: 860px; }
+.project-viewer .file-image-preview { justify-content: safe center; }
+.project-viewer .changes-text[role="status"] { white-space: normal; overflow-wrap: anywhere; }
+
+/* Match the compact action targets over the shared important utility layer. */
+@layer theme {
+  .project-viewer button[data-size="icon-sm"] {
+    height: 27px !important;
+    width: 27px !important;
+  }
+  .project-viewer [data-size="icon-sm"] svg { width: 14px !important; height: 14px !important; }
+  .project-viewer .file-preview-modes button { padding-inline: 6px !important; }
+  .project-viewer .file-preview-modes button[aria-pressed=true] { background: var(--background) !important; color: var(--foreground) !important; }
+  .viewer-layout select { height: 27px !important; padding-left: 6px !important; }
+}

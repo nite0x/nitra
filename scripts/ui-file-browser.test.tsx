@@ -402,3 +402,69 @@ test("diff listing settles when selection rerenders the host with a new callback
     h.close()
   }
 })
+
+test("project breadcrumbs, source and image controls stay scoped to the selected checkout", async () => {
+  const h = fixture()
+  const doc = h.window.document
+  const modes: string[] = []
+  let reveals = 0
+  const file = "src/nested/app.ts"
+  const image = "photo.png"
+  const request: BrowserRequest = (async (path: string) => {
+    const query = new URL(path, "http://localhost").searchParams
+    if (query.has("dir")) return directory(file, image)
+    if (!query.has("file")) return {branch: "main", files: [{path: file, working: "M", index: "M"}]}
+    if (query.get("file") === image) return {format: "image", data_url: "data:image/png;base64,AAAA"}
+    const mode = query.get("mode")
+    modes.push(mode || "")
+    return mode === "all" ? {format: "file", text: "working source"} : {format: "patch", text: mode}
+  }) as BrowserRequest
+  try {
+    h.mount({
+      project: "repo",
+      path: "/work/repo",
+      environment: "local",
+      initialMode: "index",
+      request,
+      compactContext: {
+        term: "",
+        field: null,
+        toggle: null,
+        search() {},
+        reveal() {
+          reveals++
+        },
+      },
+    })
+    const content = () => doc.querySelector("#changesText")?.textContent
+    await until(() => content() === "index")
+    const crumbs = doc.querySelector(".file-preview-path")
+    assert.equal(crumbs.title, "/work/repo/src/nested/app.ts")
+    assert.deepEqual(
+      Array.from(crumbs.querySelectorAll("button"), (el: Element) => el.textContent),
+      ["src", "nested"],
+    )
+    assert.equal(crumbs.querySelector(".viewer-filename").textContent, "app.ts")
+    assert.equal(doc.querySelector(".viewer-menu [data-action=copy-path]").dataset.path, file)
+    doc.querySelector(".file-preview-modes button:last-child").click()
+    await until(() => content() === "working source")
+    assert.equal(doc.querySelector('[data-change-scope="index"]').getAttribute("aria-pressed"), "true")
+    doc.querySelector(".file-preview-modes button:first-child").click()
+    await until(() => content() === "index")
+    assert.deepEqual(modes, ["index", "all", "index"])
+    crumbs.querySelector("button").click()
+    await until(() => doc.querySelector('[data-change-file="photo.png"]'))
+    assert.equal(reveals, 1)
+    doc.querySelector('[data-change-file="photo.png"]').click()
+    await until(() => doc.querySelector(".file-image-preview img"))
+    const img = doc.querySelector(".file-image-preview img")
+    Object.defineProperties(img, {naturalWidth: {value: 1600}, width: {value: 600}})
+    doc.querySelector('[aria-label="缩小"]').click()
+    await until(() => img.style.width === "300px")
+    doc.querySelector('[aria-label="恢复原始尺寸"]').click()
+    await until(() => img.style.width === "1600px")
+    assert.deepEqual(h.errors, [])
+  } finally {
+    h.close()
+  }
+})
