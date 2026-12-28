@@ -1007,7 +1007,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const platform = document.documentElement.getAttribute('data-workhub-platform');
     const nativeActions = platform === 'windows';
     const lights = platform === 'macos' && navigationWidth() === 0;
-    const leftEdge = pages.getBoundingClientRect().left + 76;
+    const workspaceLeft = pages.getBoundingClientRect().left;
+    const leftEdge = workspaceLeft + 76;
     const resourcesOpen = rightPanelVisible();
     const avoid = sidebarMode() === 'floating' && sidebarState.avoid !== false;
     const toolbar = avoid ? header.querySelector('.floating-toolbar') : null;
@@ -1023,6 +1024,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     for (const surface of [rightPanelContainer, ...paneChrome.querySelectorAll('.pane-layout-pane')]) {
       const box = surface.getBoundingClientRect();
       if (surface.dataset.paneType === 'runs') {
+        surface.toggleAttribute('data-workspace-left', Math.abs(box.left - workspaceLeft) < 1);
         surface.toggleAttribute('data-window-actions', nativeActions && !resourcesOpen && box.top < 32 && box.right > innerWidth - 138);
       }
       surface.toggleAttribute('data-traffic-lights', lights && !surface.hidden && box.width > 0 && box.left < leftEdge && box.top < 36);
