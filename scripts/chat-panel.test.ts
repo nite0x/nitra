@@ -2922,3 +2922,81 @@ test("a blocking terminal failure opens once, keeps a manual collapse and hides 
     assert.deepEqual(h.errors,[]);
   } finally {h.dispose()}
 });
+
+test("a plain terminal result is read only after focused exposure and re-entry after manual unread",async()=>{
+  const writes:unknown[]=[]
+  let generation=0
+  const entry:Entry={kind:"assistant",id:"answer",run_id:"run",turn_id:"turn",turn_status:"completed",text:"Final answer"}
+  const h=mount(true,[entry],{request:async(path,init)=>{
+    if(path.includes("/history"))return {session,entries:[entry]} as any
+    if(path.endsWith("/chat"))return idleChat() as any
+    if(path.startsWith("/api/runs?")) return [{kind:"agent",id:"run",session:session.id,turn_id:"turn",status:"completed",unread:true,unread_at:generation}] as any
+    if(path.endsWith("/runs/state")){ writes.push(JSON.parse(String(init?.body)));return {ok:true} as any }
+    return {bindings:[]} as any
+  }})
+  try {
+    const doc=h.w.document
+    let focused=false, covered=true
+    const observed = new Map<Element,(visible:boolean)=>void>()
+    Object.assign(h.w,{IntersectionObserver:class {
+      constructor(private cb:Function){}
+      observe(node:Element){observed.set(node,(visible:boolean)=>this.cb([{target:node,isIntersecting:visible,intersectionRect:{height:visible?28:0}}]))}
+      unobserve(node:Element){observed.delete(node)}
+      disconnect(){}
+    }})
+    await until(()=>doc.querySelector("[data-summary-toggle]"))
+    const button=doc.querySelector<HTMLButtonElement>("[data-summary-toggle]")!
+    assert.match(button.textContent||"",/已完成/)
+    assert.equal(doc.querySelector(".rc-review-bar"),null)
+    assert.doesNotMatch(doc.body.textContent||"",/待验收|未提供测试结果|确认通过/)
+    const viewport=button.closest('[data-slot="aui_thread-viewport"]')!
+    Object.defineProperties(doc.documentElement,{clientWidth:{value:900},clientHeight:{value:600}})
+    doc.hasFocus=()=>focused
+    doc.elementFromPoint=()=>covered?doc.body:button
+    viewport.getBoundingClientRect=button.getBoundingClientRect=()=>({height:28,width:360,top:20,left:50,right:410,bottom:48} as DOMRect)
+    const show=observed.get(button)!
+    show(true)
+    focused=true
+    h.w.dispatchEvent(new h.w.Event("focus"))
+    covered=false
+    show(true)
+    await tick()
+    show(false)
+    await new Promise(resolve=>setTimeout(resolve,780))
+    assert.equal(writes.length,0)
+    show(true)
+    await until(()=>writes.length===1)
+    assert.deepEqual(writes[0],{session:session.id,id:"run",action:"auto_read",unread_at:0})
+    generation=42
+    h.w.dispatchEvent(new h.w.CustomEvent("workhub:run-state",{detail:{environment:"local",id:"run",session:session.id,action:"unread"}}))
+    h.w.dispatchEvent(new h.w.Event("focus"))
+    await new Promise(resolve=>setTimeout(resolve,780))
+    assert.equal(writes.length,1)
+    show(false)
+    show(true)
+    await until(()=>writes.length===2)
+    assert.deepEqual(writes[1],{session:session.id,id:"run",action:"auto_read",unread_at:42})
+    assert.deepEqual(h.errors,[])
+  } finally {h.dispose()}
+})
+
+test("only final verification failures are linked and open their own original tool step",async()=>{
+  const command=(id:string):Entry=>({id,run_id:"r",turn_id:"t",kind:"command",turn_status:"completed",status:"failed",exit_code:1,step:{id,status:"failed",kind:"command",action:"test",label:id}})
+  const entries:Entry[]=[command("recovered"),command("remaining"),{kind:"assistant",text:"Original answer",id:"answer",turn_id:"t",run_id:"r",turn_status:"completed",turn_verification:"failed",turn_verification_failures:["remaining"]}]
+  const h=mount(true,entries)
+  try{
+    const doc=h.w.document
+    await until(()=>doc.querySelector("[data-summary-toggle]"))
+    const button=doc.querySelector<HTMLButtonElement>("[data-summary-toggle]")!
+    assert.match(button.textContent||"",/已完成.*1 项异常/)
+    button.click()
+    await until(()=>doc.querySelector(".chat-turn-body button"))
+    assert.equal(doc.querySelectorAll(".chat-turn-body button").length,1)
+    assert.doesNotMatch(doc.querySelector(".chat-turn-body")?.textContent||"",/recovered|定位第|Original answer/)
+    doc.querySelector<HTMLButtonElement>(".chat-turn-body button")!.click()
+    await until(()=>doc.querySelector('[data-step-id="remaining"][data-result-highlight]'))
+    assert.ok(doc.querySelector(".chat-process[open]"))
+    assert.ok(doc.querySelector('[data-step-id="remaining"] button[aria-expanded=true]'))
+    assert.deepEqual(h.errors,[])
+  } finally {h.dispose()}
+})

@@ -224,7 +224,8 @@ test("stop, retry and review require explicit action and matching receipts", asy
   await until(() => h.state.closed === 1)
   const state = {session:{id:base.session,name:"Session",cwd:base.cwd},chat:{...idleChat(),id:base.id,turn_id:"native-turn"},submitting:false}
   const row = {...base,review:"pending" as const,status:"completed",turn_id:"native-turn",files:[{path:"main.go",additions:1,deletions:0}]}
-  for (const blocked of [{files:[]},{historical:true},{read_only:true},{request_id:"new"},{status:"failed"},{superseded:true},{turn_id:"another"},{kind:"process"}]) {
+  assert.equal(canReview({...row, files:[]},state), true)
+  for (const blocked of [{review:undefined},{historical:true},{read_only:true},{request_id:"new"},{status:"failed"},{superseded:true},{turn_id:"another"},{kind:"process"}]) {
     assert.equal(canReview({...row,...blocked},state),false)
   }
   assert.equal(canReview(row,state),true)

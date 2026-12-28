@@ -17,18 +17,20 @@ import {uiText} from "@/shared/i18n"
 interface ExecutionContext {
   controller: ChatController
   openChild?: (id: string) => void
+  observeResult?: (button:HTMLButtonElement | null) => undefined | (() => void)
   review?: {
     turnID: string
     runID?: string
-    status?: "pending" | "accepted" | "superseded"
+    status?: "pending" | "accepted" | "changes_requested"
     actions?: ReactNode
     durationMs?: number
     tokens?: number
     stepCount?: number
     waitMs?: number
     changeScopeUnknown?: boolean
-    summary?: string
-    failures?: number
+    verification?: string
+    verificationFailures?: string[]
+    error?: string
     files?: NonNullable<Entry["file_changes"]>
   }
 }
@@ -96,7 +98,7 @@ export function ChatToolGroup({group, children}: PropsWithChildren<{group: Threa
     read.size ? uiText("读取 {0} 个文件",read.size) : "",
   ].filter(Boolean).join(" · ") || uiText("执行记录") : toolGroupSummary(parts))
   return <ToolGroupRoot className="chat-execution" {...disclosure}
-    data-execution-block={key} data-turn-id={custom?.turnID} data-run-id={custom?.runID}
+    data-execution-block={key} data-failed-steps={failed ? JSON.stringify(failures.map(item=>item.step?.id)) : undefined} data-turn-id={custom?.turnID} data-run-id={custom?.runID}
     data-execution-state={blocking ? "failed" : current ? "running" : "settled"}>
     <ToolGroupTrigger count={parts.length} title={caption} label={<>
       {current && <span className="chat-execution-wave" aria-hidden="true"><i/><i/><i/><i/><i/></span>}
@@ -192,7 +194,7 @@ export function ChatActivityTool({part,children}: PropsWithChildren<{part:ToolCa
     {group && groupID===part.toolCallId && block && <button type="button" data-merged-actions="" className="chat-execution-trigger chat-execution-group" aria-expanded={!!visible} onClick={()=>block.toggle(groupID)}>
       <ChevronRightIcon aria-hidden="true"/><CheckIcon aria-hidden="true"/>{group.title}
     </button>}
-    {visible && <ToolGroupRoot step {...disclosure} className="chat-tool-activity" data-state={summary.state} data-nested={group ? "" : undefined}>
+    {visible && <ToolGroupRoot step {...disclosure} className="chat-tool-activity" data-step-id={summary.step?.id} data-state={summary.state} data-nested={group ? "" : undefined}>
       <ToolGroupTrigger icon={<Icon aria-hidden="true" className={summary.state==="running" ? "animate-spin motion-reduce:animate-none" : undefined}/>}
         title={title} aria-label={uiText("{0} · {1}",title,status)} label={<span className="chat-execution-label truncate">{title}</span>} duration={time ? <time>{time}</time> : null}/>
       <ToolGroupContent step><ExecutionDetails part={part}>{children}</ExecutionDetails></ToolGroupContent>

@@ -432,10 +432,11 @@
 .chat-change-counts { display: inline-flex; flex-shrink: 0; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chat-change-summary .chat-change-added { color: var(--nitra-success,#00832c); }
 .chat-change-summary .chat-change-deleted { color: var(--nitra-danger,#ce2626); }
-.chat-change-view, .chat-turn-jumps button { flex-shrink: 0; padding: 5px 10px; border-radius: var(--nitra-radius-sm); cursor: pointer; font-size: var(--nitra-font-size-compact); }
-.chat-turn-body { padding: 15px 18px; border-radius: var(--nitra-radius-md); margin-block: 14px; background: var(--muted); }
-.chat-turn-result { margin-block-end: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.chat-turn-jumps { display: flex; flex-wrap: wrap; gap: 4px; }
+.chat-change-view { flex-shrink: 0; padding: 5px 10px; border-radius: var(--nitra-radius-sm); cursor: pointer; font-size: var(--nitra-font-size-compact); }
+.chat-turn-body { padding: 4px 10px; overflow-wrap: anywhere; font-size: var(--nitra-font-size-label); }
+.chat-turn-summary [data-summary-toggle] { flex-wrap: wrap; gap: 4px; }
+.chat-turn-summary [data-summary-toggle] > svg:first-child { transform: none; }
+[data-result-highlight] { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--nitra-radius-sm); }
 .chat-change-file:hover, .chat-turn-body button:not(.rc-review-bar *):hover { background: color-mix(in srgb,var(--foreground) 6%,transparent); }
 .chat-change-files { list-style: none; padding: 4px 0; }
 .chat-change-file { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; padding: 4px 0; cursor: pointer; text-align: left; border-radius: var(--nitra-radius-sm); }
@@ -453,7 +454,6 @@
 .chat-diff-deleted { color: var(--nitra-danger,#b52020); background: var(--nitra-danger-soft,#fff0f0); }
 .chat-diff-hunk { color: var(--muted-foreground); background: var(--muted); }
 @container (max-width: 420px) {
-  .chat-turn-body { padding: 10px; }
   .chat-change-heading, .chat-change-toggle { gap: 4px; }
   .chat-change-view { padding-inline: 6px; }
 }
