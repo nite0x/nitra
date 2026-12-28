@@ -1045,6 +1045,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       surface.toggleAttribute('data-traffic-lights', lights && !surface.hidden && box.width > 0 && box.left < leftEdge && box.top < 36);
     }
     const mainBox = mainView.getBoundingClientRect();
+    // The project table and explorer have controls at both edges of the main view.
+    const toolbarEdge = sidebar.toolbarWidth + 12 + 8;
+    const projectEdge = avoid && rail ? toolbarEdge : 0;
+    mainView.style.setProperty('--project-rail-left', Math.max(0, right ? 0 : projectEdge - mainBox.left) + 'px');
+    mainView.style.setProperty('--project-rail-right', Math.max(0, right ? mainBox.right - innerWidth + projectEdge : 0) + 'px');
     mainView.toggleAttribute('data-traffic-lights', lights && !mainView.hidden && mainBox.left < leftEdge && mainBox.top < 36);
     const mainInset = nativeActions && !resourcesOpen && !mainView.hidden && mainBox.top < 32
       ? Math.max(0, Math.min(138, mainBox.right - (innerWidth - 138))) : 0;
@@ -1059,8 +1064,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       // The edge toolbar is outside the split tree. Only inset the reader
       // that it actually overlaps, leaving adjacent panes at full width.
       if (avoid && !root.hidden && (!rail || (box.top < rail.bottom && box.bottom > rail.top))) {
-        const edge = sidebar.toolbarWidth + 12 + 8;
-        const overlap = right ? box.right - (innerWidth - edge) : edge - box.left;
+        const overlap = right ? box.right - (innerWidth - toolbarEdge) : toolbarEdge - box.left;
         root.style.setProperty('--reader-inset', Math.max(0,overlap) + 'px');
         root.dataset.readerToolbar = right ? 'right' : 'left';
       } else if (root.dataset.readerToolbar) {

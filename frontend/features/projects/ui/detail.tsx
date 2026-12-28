@@ -1,3 +1,4 @@
+import type {ReactNode} from "react"
 import {ChevronDown, ChevronRight, Folder, ListTodo, GitBranchPlus, Maximize2, MoreHorizontal, Plus, RefreshCw, SquarePen, Trash2} from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {NativeSelect, NativeSelectOption} from "@/shared/ui/primitives/native-select"
@@ -18,6 +19,7 @@ import type {DirectoryTable} from "./directory-table"
 export type DirectoryFilter = "all" | "dirty" | "active" | "clean" | "issues"
 export type DirectorySort = "recent" | "name" | "changes"
 export type ProjectDetailView = {
+  files?: ReactNode; filesExpanded?: boolean
   interactive?: typeof DirectoryTable; filter: DirectoryFilter; sort: DirectorySort; cards: Map<string, DirectoryCardState>
   conversations: ProjectConversations; directory?: string; readOnly?: boolean; selectedDirectory?: string; missingExpanded?: boolean
 }
@@ -46,7 +48,7 @@ export function ProjectDetail({project, tool, view,environment}: {environment?:s
   const main = items.find(item => item.primary)
   const selected = items.find(item => conversationPathKey(item.tree.path) === view.selectedDirectory)
     ?? items.find(item => conversationPathKey(item.tree.path) === directory) ?? (view.interactive && directory ? undefined : main ?? items[0])
-  if (view.interactive) return <view.interactive key={JSON.stringify([environment,project.id])} {...{project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} checkout={selected?.tree ?? null} />} />
+  if (view.interactive) return <view.interactive files={view.files} filesExpanded={view.filesExpanded} key={JSON.stringify([environment,project.id])} {...{project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} checkout={selected?.tree ?? null} />} />
   const visible = items.filter(({tree, related}) => {
     switch (filter) {
       case "dirty": return directoryUsable(tree) && !!tree.dirty
@@ -153,7 +155,7 @@ function sessionTimestamp(session?: Session) { return session?.updated_at || ses
 export function ProjectActions({project,readOnly,checkout}:{project:Project;readOnly:boolean;checkout?:Project["worktrees"][number] | null}){
  const main=checkout !== undefined ? checkout : project.worktrees.find(tree=>conversationPathKey(tree.path)===conversationPathKey(project.path))
  return <div className="project-detail-actions">
-        <Action action="new-worktree" id={project.id} variant="ghost" size={checkout?"sm":"icon-sm"} title={uiText("创建 Worktree")} aria-label={uiText("创建 Worktree")} disabled={!!project.error}><GitBranchPlus aria-hidden="true" />{checkout&&<span>{uiText("新建目录")}</span>}</Action>
+        <Action action="new-worktree" id={project.id} variant={checkout !== undefined ? "outline" : "ghost"} size={checkout !== undefined?"sm":"icon-sm"} title={uiText("创建 Worktree")} aria-label={uiText("创建 Worktree")} disabled={!!project.error}><GitBranchPlus aria-hidden="true" />{checkout !== undefined&&<span>{uiText("新建目录")}</span>}</Action>
         <details className="workspace-project-details project-more"><summary title={uiText("更多项目操作")} aria-label={uiText("更多项目操作")}><MoreHorizontal aria-hidden="true" /></summary>
           <div className="workspace-project-details-body">
             <Action action="project-conversation-new" id={project.id} data-path={checkout?.path} variant="ghost" disabled={!!project.error || !directoryUsable(main ?? undefined) || readOnly}><Plus aria-hidden="true" />{uiText("新建对话")}</Action>
