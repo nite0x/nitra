@@ -1,13 +1,5 @@
 import { parseFileChanges } from "@/features/conversations/model/change-summary"
-import { phase, envName, projectName, type Run } from "./model"
-
-export function historyRows(rows: Run[], search: string) {
-  const query = search.trim().toLowerCase()
-  return rows.filter(row => (row.historical || phase(row) === "ended") &&
-    [row.title, row.session_name, projectName(row), row.branch, row.cwd, envName(row), row.provider]
-      .join(" ").toLowerCase().includes(query))
-    .sort((a, b) => (b.ended || b.updated || b.started) - (a.ended || a.updated || a.started))
-}
+import type { Run } from "./model"
 
 // Only use captured patches from the selected turn. A later worktree diff can
 // contain unrelated edits. The snapshot's counts survive truncated previews.

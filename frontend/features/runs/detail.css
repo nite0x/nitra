@@ -68,11 +68,23 @@ dialog.rc-inspector .rc-service h3 small {margin-left:auto; flex:none}
 dialog.rc-inspector .rc-service p {color:var(--muted-foreground); font-size:var(--nitra-font-size-label)}
 .rc-service-controls {display:grid; gap:6px; max-width:100%}
 dialog.rc-inspector .rc-history {padding:12px}
-dialog.rc-inspector .rc-history > div {display:flex; align-items:center; gap:6px}
-dialog.rc-inspector .rc-history .ui-resource-item {min-width:0; padding:8px; gap:8px; flex:1}
-dialog.rc-inspector .rc-history .ui-search-field {margin-bottom:8px}
-dialog.rc-inspector .rc-history .ui-resource-copy strong {font-size:var(--nitra-font-size-compact)}
-dialog.rc-inspector .rc-history .ui-resource-copy small {font-size:var(--nitra-font-size-label)}
+dialog.rc-inspector .rc-history-search {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:8px}
+.rc-history-list {overflow:auto;max-height:min(58dvh, calc(100dvh - 180px));overscroll-behavior:contain}
+.rc-history-list h3 {color:var(--muted-foreground);padding:8px;font-size:var(--nitra-font-size-label)}
+.rc-history-entry {position:relative;border-radius:var(--ui-radius,6px)}
+.rc-history-entry:is(:hover,:focus-within) {background:var(--muted)}
+.rc-history-entry>button {padding:8px;width:100%;display:grid;gap:4px;grid-template-columns:minmax(0,1fr);text-align:left}
+.rc-history-entry :is(strong,small) {display:flex;align-items:center;gap:6px}
+.rc-history-entry :is(small,time) {color:var(--muted-foreground);font-size:var(--nitra-font-size-label);font-weight:normal;white-space:nowrap}
+.rc-history-entry :is(strong,small)>span:not(.rc-mark) {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-history-entry i {width:6px;height:6px;border-radius:50%;background:var(--nitra-success)}
+.rc-history-actions {position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;background:var(--muted);opacity:0;pointer-events:none}
+.rc-history-entry:is(:hover,:focus-within) .rc-history-actions {opacity:1;pointer-events:auto}
+@media(hover:none) {
+ .rc-history-entry {display:flex;align-items:center}
+ .rc-history-entry>button {min-width:0}
+ .rc-history-actions {position:static;opacity:1;transform:none;pointer-events:auto;background:transparent}
+}
 dialog.rc-inspector .rc-log {grid-template-columns:minmax(0,1fr)}
 dialog.rc-inspector .rc-log .rc-log-search {grid-column:1}
 dialog.rc-inspector .rc-log .rc-bar {display:flex; flex-wrap:wrap; align-items:center}
