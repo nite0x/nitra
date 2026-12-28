@@ -877,7 +877,7 @@ test("saved and live tool activity uses action summaries, plain output and visib
     {id:'read',turn_id:'turn',kind:'command',command:"cat src/app.ts",command_actions:[{type:'read',path:'src/app.ts'}],status:'completed'},
     {id:'edit',turn_id:'turn',kind:'change',text:'src/app.ts\n@@ -1 +1 @@\n-old\n+new',file_changes:[{path:'src/app.ts',additions:1,deletions:1}],status:'completed'},
     {id:'test',turn_id:'turn',kind:'command',command:'npm test',status:'failed',exit_code:1,output:'<script>failed safely</script>',duration_ms:1234},
-    {id:'view',turn_id:'turn',kind:'activity',activity_type:'imageView',tool:'查看图片',text:image,images:[image],local_images:{[image]:'scoped-preview'},status:'completed'},
+    {id:'view',turn_id:'turn',kind:'activity',activity_type:'imageView',tool:'查看图片',text:image,images:[image,image+'-2'],local_images:{[image]:'scoped-preview',[image+'-2']:'scoped-second'},status:'completed'},
     {id:'tool',turn_id:'turn',kind:'activity',tool:'repo · inspect',text:'',status:'completed'},
   ];
   for (const live of [false,true]) {
@@ -886,11 +886,11 @@ test("saved and live tool activity uses action summaries, plain output and visib
       :path.endsWith('/bindings')?{bindings:[]} as any
       :{...idleChat(),status:'completed',entries:live?entries:[]} as any});
     try {
-      await until(()=>h.w.document.querySelector('.chat-tool-images img'));
+      await until(()=>h.w.document.querySelectorAll('.chat-tool-images img').length===2);
       const trigger=h.w.document.querySelector<HTMLButtonElement>('.aui-tool-group-trigger')!;
       for(const category of ['读取文件','编辑文件','运行命令','查看图片','1 项失败']) assert.ok(trigger.textContent?.includes(category));
       assert.equal(h.w.document.querySelector('.aui-tool-fallback-args'),null);
-      assert.equal(h.w.document.querySelectorAll('.chat-tool-images img').length,1);
+      assert.equal(h.w.document.querySelectorAll('.chat-tool-images img').length,2);
       trigger.click();
       await until(()=>h.w.document.querySelector('.chat-tool-activity[data-state="failed"]'));
       const failed=h.w.document.querySelector<HTMLButtonElement>('.chat-tool-activity[data-state="failed"] .aui-tool-fallback-trigger')!;
@@ -904,7 +904,12 @@ test("saved and live tool activity uses action summaries, plain output and visib
       assert.ok(!h.w.document.body.textContent?.includes('"status":'));
       assert.ok(!h.w.document.body.textContent?.includes('"command":'));
       h.w.document.querySelector<HTMLElement>('.chat-tool-image [role="button"]')!.click();
-      await until(()=>h.w.document.querySelector('[role="dialog"]'));
+      const zoom = () => h.w.document.querySelector('[data-slot="image-zoom-overlay"]')
+      await until(()=>zoom()?.textContent?.includes("1 / 2"))
+      h.w.document.dispatchEvent(new h.w.KeyboardEvent("keydown",{key:"ArrowRight"}))
+      await until(()=>zoom()?.textContent?.includes("2 / 2"))
+      zoom()?.querySelector<HTMLButtonElement>('[aria-label="上一张图片"]')?.click()
+      await until(()=>zoom()?.textContent?.includes("1 / 2"))
       assert.deepEqual(h.errors,[]);
     } finally {h.dispose();}
   }

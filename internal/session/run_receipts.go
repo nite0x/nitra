@@ -424,6 +424,11 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 		row.Title = redactExecutionText(row.Title)
 		row.Branch = redactExecutionText(row.Branch)
 		row.Project = redactExecutionText(row.Project)
+		if q.Agent != row.Session || q.ID != row.ID {
+			for i := range row.Files {
+				row.Files[i].Patch = ""
+			}
+		}
 		if row.StepCount == 0 {
 			row.StepCount = len(row.Steps)
 		}

@@ -117,3 +117,21 @@ func TestRunActivityACP(t *testing.T) {
 		}
 	}
 }
+
+func TestCardCommandDetails(t *testing.T) {
+	code := 22
+	for raw, want := range map[string]string{
+		"zsh -lc 'curl https://example.com'":     "curl",
+		"curl -H 'Authorization: Bearer secret'": "",
+		"/usr/bin/python3 script.py":             "python3",
+		"private-tool secret":                    "",
+		"git status && echo secret":              "",
+		"echo $TOKEN":                            "",
+	} {
+		step := executionStep(HistoryEntry{Kind: "command", Command: raw, ExitCode: &code})
+		data, err := json.Marshal(step)
+		if err != nil || step.Program != want || step.Status != "failed" || step.ExitCode == nil || *step.ExitCode != code || strings.Contains(string(data), "secret") || strings.Contains(string(data), "private") {
+			t.Fatalf("%s: %s", raw, data)
+		}
+	}
+}

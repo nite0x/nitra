@@ -24,18 +24,46 @@ type configuredDirectory struct {
 }
 
 type fileSnapshot struct {
+	text        map[string]string
+	changes     map[string]HistoryFileChange
 	latestWrite time.Time
 	files       map[string]string
+	working     map[string]string
+	head        string
 	err         string
 	git         bool
 }
 
 func (s fileSnapshot) retainedBytes() int {
-	size := len(s.err)
+	size := len(s.err) + len(s.head)
+	for _, text := range s.text {
+		size += len(text) + 64
+	}
+	for _, change := range s.changes {
+		size += len(change.Patch) + 128
+	}
+	for _, digest := range s.working {
+		size += 64 + len(digest)
+	}
 	for name, digest := range s.files {
 		size += 64 + len(name) + len(digest)
 	}
 	return size
+}
+
+func (root runRoot) workingFileChanged(name string) bool {
+	if !root.before.git {
+		return true
+	}
+	before, dirty := root.before.working[name]
+	after, pending := root.after.working[name]
+	if dirty && pending {
+		// Staging an existing edit changes the index but not its contents.
+		return before != "" && after != "" && before != after
+	}
+	// A commit can remove pre-existing edits from status without touching
+	// their contents. Only infer clean/dirty transitions on the same HEAD.
+	return root.before.head == root.after.head
 }
 
 func writableRoots(plan model.LaunchPlan) []string {
@@ -75,6 +103,8 @@ func collectDirectorySnapshot(ctx context.Context, dir string) fileSnapshot {
 	top, err := execution.Git(ctx, dir, "rev-parse", "--show-toplevel")
 	if err == nil && platform.SameWorkspacePath(dir, strings.TrimSpace(top)) {
 		snapshot.git = true
+		snapshot.head, _ = execution.Git(ctx, dir, "rev-parse", "--verify", "HEAD")
+		snapshot.working = map[string]string{}
 		files, err := project.ReadDirectoryChanges(ctx, dir)
 		if err != nil {
 			snapshot.err = err.Error()
@@ -102,28 +132,52 @@ func collectDirectorySnapshot(ctx context.Context, dir string) fileSnapshot {
 				}
 			}
 		}
+		// Hash in the execution environment without storing Git objects or
+		// running filters. Rewriting identical bytes must not count as an edit.
+		var names []string
+		remaining := int64(128 << 20)
 		for _, f := range files {
 			if ctx.Err() != nil {
 				snapshot.err = ctx.Err().Error()
 				return snapshot
 			}
 			signature := f.Index + f.Working + f.Previous + index[f.Path]
+			snapshot.working[f.Path] = "deleted"
 			if info, err := execution.Stat(ctx, platform.JoinWorkspacePath(dir, f.Path), false); err == nil {
 				if info.ModTime().After(snapshot.latestWrite) {
 					snapshot.latestWrite = info.ModTime()
 				}
-				fingerprint := fmt.Sprintf(":%d:%d", info.Size(), info.ModTime().UnixNano())
-				if info.Mode().IsRegular() && info.Size() < 64<<10 {
-					if preview, err := execution.BrowseWorkspace(ctx, dir, f.Path, true); err == nil {
-						// A reverted edit changes mtime without changing content.
-						fingerprint = fmt.Sprintf(":%o:%d:%x", info.Mode().Perm(), info.Size(), sha256.Sum256([]byte(fmt.Sprint(preview))))
-					}
+				fingerprint := fmt.Sprintf(":%o:%d", info.Mode(), info.Size())
+				hashContent := info.Mode().IsRegular() && info.Size() <= remaining
+				if hashContent {
+					remaining -= info.Size()
+					names = append(names, f.Path)
+				} else {
+					fingerprint += fmt.Sprintf(":%d", info.ModTime().UnixNano())
 				}
 				signature += fingerprint
+				snapshot.working[f.Path] = fingerprint
+				if info.Mode().IsRegular() && !hashContent {
+					// A path may cross the hashing budget between snapshots.
+					// Never compare a timestamp with a content digest.
+					snapshot.working[f.Path] = ""
+				}
 			}
 			snapshot.files[f.Path] = signature
 		}
 
+		if len(names) > 0 {
+			raw, err := execution.Git(ctx, dir, append([]string{"hash-object", "--no-filters", "--"}, names...)...)
+			hashes := strings.Fields(raw)
+			if err != nil || len(hashes) != len(names) {
+				snapshot.err = "无法核实工作区文件内容"
+				return snapshot
+			}
+			for i, name := range names {
+				snapshot.files[name] += ":" + hashes[i]
+				snapshot.working[name] += ":" + hashes[i]
+			}
+		}
 		return snapshot
 	}
 	if execution.RemoteClient(ctx) != nil {
@@ -180,11 +234,40 @@ func collectDirectorySnapshot(ctx context.Context, dir string) fileSnapshot {
 	return snapshot
 }
 
+func (a *Service) capturePlanDirectories(ctx context.Context, run *ChatRun, plan model.LaunchPlan) {
+	bindings := plan.Bindings
+	if len(bindings) == 0 && plan.Cwd != "" && !plan.ManagedBindings {
+		bindings = []model.SessionProjectBinding{{Directory: plan.Cwd}}
+	}
+	inspect, cancel := context.WithTimeout(ctx, 5*time.Second)
+	a.captureRunDirectories(inspect, run, bindings)
+	cancel()
+	run.mu.Lock()
+	run.configured = map[string]configuredDirectory{}
+	for _, b := range bindings {
+		run.configured[b.Directory] = configuredDirectory{id: b.ID, access: b.Access, updatedAt: b.UpdatedAt}
+	}
+	run.mu.Unlock()
+}
+
+// Register the barrier before processing provider events. A completed turn
+// can reach subscribers before its final directory scan has finished.
+func (a *Service) directoryFinalizer(run *ChatRun) func() {
+	done := make(chan struct{})
+	run.mu.Lock()
+	run.monitor.finalizing = done
+	run.mu.Unlock()
+	return func() {
+		defer close(done)
+		a.freezeRunDirectories(run)
+	}
+}
+
 func (a *Service) captureRunDirectories(ctx context.Context, run *ChatRun, bindings []model.SessionProjectBinding) {
 	ctx = execution.WithClient(ctx, a.Execution.Remote)
 	baseline := map[string]fileSnapshot{}
 	for _, binding := range bindings {
-		baseline[binding.Directory] = collectDirectorySnapshot(ctx, binding.Directory)
+		baseline[binding.Directory] = captureTurnBaseline(ctx, binding.Directory)
 	}
 	run.mu.Lock()
 	run.baseline = baseline
@@ -208,6 +291,25 @@ func (a *Service) freezeRunDirectories(run *ChatRun) {
 		final[dir] = collectDirectorySnapshot(ctx, dir)
 	}
 	run.mu.Lock()
+	roots := run.runRootsLocked(run.cwd)
+	hasCommands := false
+	for _, entry := range run.state.Entries {
+		if entry.Kind == "command" {
+			hasCommands = true
+			break
+		}
+	}
+	run.mu.Unlock()
+	if hasCommands {
+		diffCtx, stop := context.WithTimeout(execution.WithClient(context.Background(), a.Execution.Remote), 5*time.Second)
+		defer stop()
+		freezeTurnDiffs(diffCtx, roots, final)
+	}
+	run.mu.Lock()
+	for dir, before := range run.baseline {
+		before.text = nil
+		run.baseline[dir] = before
+	}
 	run.finalSnapshots = final
 	run.mu.Unlock()
 }

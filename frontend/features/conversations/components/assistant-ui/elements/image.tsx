@@ -3,7 +3,8 @@
 import {memo, useState, useEffect, useCallback, useRef, type PropsWithChildren} from "react"
 import {createPortal} from "react-dom"
 import {cva, type VariantProps} from "class-variance-authority"
-import {CopyIcon, DownloadIcon, ImageIcon, ImageOffIcon, Loader2Icon, RefreshCwIcon, ShieldAlertIcon, XIcon} from "lucide-react"
+import {uiText} from "@/shared/i18n"
+import {ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, ImageIcon, ImageOffIcon, Loader2Icon, RefreshCwIcon, ShieldAlertIcon, XIcon} from "lucide-react"
 import type {ImageMessagePart, ImageMessagePartComponent} from "@assistant-ui/react"
 import {cn} from "@/shared/lib/utils"
 import {hostOf, safeHref} from "../utils/href"
@@ -381,9 +382,21 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
 
-  const handleOpen = useCallback(() => setIsOpen(true), []);
+  const [gallery, setGallery] = useState<string[]>([])
+  const [index, setIndex] = useState(0)
+  const handleOpen = () => {
+    const group = triggerRef.current?.closest("[data-image-gallery]")
+    const images = Array.from(group?.querySelectorAll("img") ?? [])
+    setGallery(images.map(image => image.src))
+    setIndex(Math.max(0,images.findIndex(image => triggerRef.current?.contains(image))))
+    setIsOpen(true)
+  }
+  const move = useCallback((delta:number) => {
+    if (gallery.length > 1) setIndex(i => (i + delta + gallery.length) % gallery.length)
+  },[gallery.length])
   const handleClose = useCallback(() => {
     setIsOpen(false);
+    setGallery([]);
     triggerRef.current?.focus();
   }, []);
 
@@ -393,6 +406,11 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
       if (e.key === "Escape") {
         handleClose();
         return;
+      }
+      if (gallery.length > 1 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.preventDefault()
+        move(e.key === "ArrowLeft" ? -1 : 1)
+        return
       }
       if (e.key !== "Tab") return;
       const focusables = overlayRef.current?.querySelectorAll<HTMLElement>(
@@ -411,7 +429,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, handleClose]);
+  }, [isOpen, handleClose, gallery.length, move]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -464,11 +482,16 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
           >
             <img
               data-slot="image-zoom-content"
-              src={src}
+              src={gallery[index] ?? src}
               alt={alt}
               className="aui-image-zoom-content fade-in zoom-in-95 animate-in max-h-[90%] max-w-[90%] cursor-zoom-out object-contain duration-200"
 
             />
+            {gallery.length > 1 && <>
+              <button type="button" className="absolute left-4 rounded-full bg-background p-2 text-foreground" aria-label={uiText("上一张图片")} onClick={e=>{e.stopPropagation();move(-1)}}><ChevronLeftIcon /></button>
+              <span className="absolute bottom-4 text-white" aria-live="polite">{index+1} / {gallery.length}</span>
+              <button type="button" className="absolute right-4 rounded-full bg-background p-2 text-foreground" aria-label={uiText("下一张图片")} onClick={e=>{e.stopPropagation();move(1)}}><ChevronRightIcon /></button>
+            </>}
             <button
               ref={closeRef}
               type="button"

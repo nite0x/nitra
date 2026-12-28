@@ -13,7 +13,7 @@ const bundle = {absWorkingDir: root, bundle: true, minify: true, format: "esm", 
   }}],
 };
 const results = await Promise.all([
-  build({...bundle, entryPoints: ["frontend/entrypoints/conversation.tsx"], outfile: "web/chat/assistant.js"}),
+  build({...bundle, charset: "utf8", entryPoints: ["frontend/entrypoints/conversation.tsx"], outfile: "web/chat/assistant.js"}),
   build({...bundle, entryPoints: {mermaid: "frontend/features/conversations/components/assistant-ui/elements/mermaid-renderer.ts"}, outdir: "web/chat", splitting: true, chunkNames: "diagrams/[name]-[hash]"}),
   build({...bundle, entryPoints: ["frontend/features/conversations/components/assistant-ui/elements/code-highlight.ts"], outdir: "web/chat/highlight", splitting: true}),
 ]);

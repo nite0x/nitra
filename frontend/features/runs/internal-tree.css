@@ -3,7 +3,7 @@
   min-height: var(--rc-height);
 }
 .rc-board .rc-card:has(.rc-tree-toggle[aria-expanded=true]) { content-visibility: visible; }
-.rc-board[data-size=large] .rc-card:has(.rc-tree) .rc-card-notes { max-height: 42px; }
+.rc-board[data-size=large] .rc-card:has(.rc-tree) .rc-card-notes { max-height: 50px; }
 .rc-board[data-size=large] .rc-card:has(.rc-card-notes) .rc-tree { margin-top: 56px; }
 .rc-tree {
   position: relative;

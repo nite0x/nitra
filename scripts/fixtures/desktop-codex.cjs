@@ -106,6 +106,7 @@ function protocol(fixtureFile) {
         const statusReply = text.includes('[assistant-status]') && data.assistantLink;
         const reply = { id: id + '-reply', type: 'agentMessage', text: titleRequest ? JSON.stringify({ title })
           : text.includes("[preview-report]") ? `[Report](./bin/qa/index.html) · [Verification](<${path.join(path.dirname(fixtureFile),'verification.txt')}>)`
+          : text.includes('[image-table]') ? '| Screenshot |\n| --- |\n| ![Light](./shots/browser-light.png) |'
           : text.includes('[path-table]') ? '| Project | Path |\n| --- | --- |\n| crm-user-app | `/Users/nite/project/crm-user-app` |'
           : text.includes('[bot-markdown]') ? '**Reviewed** the selected directory.\n\n- `composer`'
           : runLink ? `Reviewed the selected directory. [Run](${runLink})`
@@ -134,10 +135,15 @@ function protocol(fixtureFile) {
               const file = path.join(checkout, 'README.md');
               const previous = fs.readFileSync(file, 'utf8').trimEnd();
               const next = 'new ' + id;
-              fs.writeFileSync(file, next + '\n');
-              recordedItems.push({id:'file', type:'fileChange', status:'completed', changes:[
-                {path:'README.md', diff:'@@ -1 +1 @@\n-' + previous + '\n+' + next},
-              ]});
+              if (text.includes('[shell-only]')) {
+                fs.writeFileSync(file, previous.replace('old line', 'new line\nextra line') + '\n');
+                recordedItems.push({id:'shell', type:'commandExecution', command:'sed -i ... README.md', status:'completed', exitCode:0});
+              } else {
+                fs.writeFileSync(file, next + '\n');
+                recordedItems.push({id:'file', type:'fileChange', status:'completed', changes:[
+                  {path:'README.md', diff:'@@ -1 +1 @@\n-' + previous + '\n+' + next},
+                ]});
+              }
             }
 
             if (text.includes('[run-blocks]')) recordedItems.unshift(

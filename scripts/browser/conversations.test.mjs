@@ -1071,6 +1071,50 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} composer activi
   await expect(page.locator('.composer-activity')).toHaveCount(0);
 });
 
+for (const entry of ['browser', 'desktop-chrome']) test(`${entry} composer previews pasted images`, {timeout:60000}, async t => {
+  assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(() => app.close());
+  const browser = await (process.env.NITRA_WEBKIT ? webkit : chromium).launch({headless:true, ...(!process.env.NITRA_WEBKIT && process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const context = await browser.newContext({viewport:{width:1440,height:900}, locale:'zh-CN'});
+  if (entry === 'desktop-chrome') {
+    const chrome = await readFile(new URL('../../src-tauri/src/window-chrome.js', import.meta.url), 'utf8');
+    await context.addInitScript({content:chrome + '("macos");'});
+  }
+  const page = await context.newPage();
+  await page.goto(app.url);
+  const reader = page.locator('.workspace-page:visible');
+  const editor = reader.locator('textarea.aui-composer-input');
+  await expect(editor).toBeVisible();
+  await editor.evaluate(async node => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 180;
+    canvas.getContext('2d').fillRect(0, 0, 320, 180);
+    const png = await new Promise(resolve => canvas.toBlob(resolve));
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([png], 'image.png', {type:'image/png'}));
+    node.dispatchEvent(new ClipboardEvent('paste', {bubbles:true, cancelable:true, clipboardData}));
+  });
+  const tile = reader.locator('.aui-attachment-tile');
+  const preview = page.locator('.aui-attachment-preview img');
+  const checkPreview = async () => {
+    await expect(tile.locator('img')).toBeVisible();
+    await tile.click({position:{x:10,y:30}});
+    await expect(preview).toHaveJSProperty('naturalWidth', 320);
+    await expect(preview).toHaveCSS('opacity', '1');
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+  };
+  await checkPreview();
+  await page.setViewportSize({width:900,height:700});
+  await page.locator('.window-sidebar-settings').click();
+  await expect(page.locator('#workspaceMainView')).toBeVisible();
+  await page.locator('.window-sidebar-settings').click();
+  await checkPreview();
+});
+
 for (const entry of ['browser', 'desktop-chrome']) test(`${entry} composer accepts file drops and keeps draft text out of titles`, {timeout:60000}, async t => {
   assert(process.env.NITRA_TEST_BINARY, 'Set NITRA_TEST_BINARY to the built Go executable.');
   const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
@@ -1466,4 +1510,37 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' fits project p
   await expect.poll(lines).toBeGreaterThan(1);
   await handle.press('Home');
   await expect.poll(lines).toBe(1);
+});
+
+for (const entry of ['browser', 'desktop-chrome']) test(entry + ' loads relative Markdown images in tables after navigation', {timeout:60000}, async t => {
+  const app = await startBrowserApp(process.env.NITRA_TEST_BINARY);
+  t.after(() => app.close());
+  await mkdir(path.join(app.repository, 'shots'), {recursive:true});
+  await writeFile(path.join(app.repository, 'shots/browser-light.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1cAAAAASUVORK5CYII=', 'base64'));
+  const browser = await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1680,height:1050},locale:'zh-CN'});
+  if (entry === 'desktop-chrome') await page.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js', import.meta.url),'utf8')+'("macos");'});
+  page.setDefaultTimeout(5000);
+  const requests = [];
+  page.on('request', r => { if (r.url().includes('/shots/')) requests.push(r.url()); });
+  await page.goto(app.url);
+  const [first, second] = app.sessions;
+  const open = session => page.locator(`#workspaceSharedList [data-conversation-session="${session.id}"]`).first().click();
+  await open(first);
+  const pane = page.locator('.workspace-conversation-pane:visible').first();
+  await pane.locator('textarea.aui-composer-input').fill('[image-table]');
+  await pane.locator('.aui-composer-send').click();
+  const image = pane.locator('td img[alt="Light"]');
+  await expect(image).toHaveJSProperty('naturalWidth', 1);
+  await open(second);
+  await expect(image).toHaveCount(0);
+  await open(first);
+  await expect(image).toHaveJSProperty('naturalWidth', 1);
+  await page.reload();
+  await open(first);
+  await splitConversation(pane);
+  await expect(page.locator('.workspace-conversation-pane:visible')).toHaveCount(2);
+  await expect(image).toHaveJSProperty('naturalWidth', 1);
+  assert.deepEqual(requests, []);
 });

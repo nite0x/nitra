@@ -383,11 +383,7 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 		run.fail(err.Error())
 		return
 	}
-	if len(plan.Bindings) > 0 {
-		inspect, cancel := context.WithTimeout(ctx, 5*time.Second)
-		a.captureRunDirectories(inspect, run, plan.Bindings)
-		cancel()
-	}
+	a.capturePlanDirectories(ctx, run, plan)
 	if initial == nil {
 		// Settings discovery and directory snapshots may take time. Recheck the
 		// shared runtime just before sending to catch CLI turns that started
@@ -480,19 +476,8 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 	} else {
 		defer run.change(func(s *ChatState) { s.PredictionPending = false })
 	}
-	run.mu.Lock()
-	if len(run.baseline) > 0 {
-		done := make(chan struct{})
-		run.monitor.finalizing = done
-		defer close(done)
-	}
-	defer a.freezeRunDirectories(run)
+	defer a.directoryFinalizer(run)()
 	defer memoryGrant.Close()
-	run.configured = map[string]configuredDirectory{}
-	for _, b := range plan.Bindings {
-		run.configured[b.Directory] = configuredDirectory{id: b.ID, access: b.Access, updatedAt: b.UpdatedAt}
-	}
-	run.mu.Unlock()
 	var receiptErr error
 	if prompt.receipt != "" {
 		receiptErr = a.Execution.Store.AcceptInput(context.WithoutCancel(ctx), run.session, prompt.receipt)

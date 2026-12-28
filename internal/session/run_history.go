@@ -133,6 +133,7 @@ func (a *Service) attachTurnHistory(ctx context.Context, session string, entries
 	for id, raw := range receipts {
 		var run RunOverview
 		if json.Unmarshal(raw, &run) == nil && run.Session == session && run.TurnID == id {
+			run.restoreReceipt()
 			runs[id] = run
 		}
 	}
@@ -143,8 +144,15 @@ func (a *Service) attachTurnHistory(ctx context.Context, session string, entries
 		turn.ID, turn.TurnID, turn.Status = state.ID, state.TurnID, state.Status
 		active.mu.Unlock()
 		if turn.TurnID != "" && turn.ID != "" {
-			if old, ok := runs[turn.TurnID]; ok && old.ID == turn.ID {
+			if old, ok := runs[turn.TurnID]; ok && old.ID == turn.ID && old.Status == turn.Status {
 				turn.StepCount = old.StepCount
+				turn.Files = old.Files
+			} else if seen[turn.TurnID] && turn.Status == "completed" {
+				// A history refresh can precede the durable receipt. Use the
+				// same finalization barrier as the live review in that window.
+				if row, err := a.overview(ctx, active, false, false); err == nil && row.ID == turn.ID && row.TurnID == turn.TurnID {
+					turn.StepCount, turn.Files = row.StepCount, row.Files
+				}
 			}
 			runs[turn.TurnID] = turn
 		}
@@ -153,6 +161,12 @@ func (a *Service) attachTurnHistory(ctx context.Context, session string, entries
 		entry := &entries[i]
 		if run, ok := runs[entry.TurnID]; ok {
 			attachTurn(entry, run)
+			// Send the frozen list once per turn, not once per command.
+			if entry.Kind == "command" && len(run.Files) > 0 {
+				entry.TurnFiles = run.Files
+				run.Files = nil
+				runs[entry.TurnID] = run
+			}
 		}
 		entry.Children = slices.DeleteFunc(slices.Clone(entry.Children), func(child RunChild) bool { return child.ID == session || child.ID == "" })
 	}

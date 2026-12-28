@@ -2,11 +2,11 @@ import {LinkBot} from "@/entities/conversations/link-bot"
 import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { DropdownMenu } from "radix-ui"
 import {
-  ArrowDown, ArrowUp, ChevronRight, Cloud, Ellipsis, ExternalLink, FileText, GitBranch, List,
+  ArrowDown, ArrowUp, Check, CircleX, Minus, ChevronRight, Cloud, Ellipsis, ExternalLink, FileText, GitBranch, List,
   MessageSquare, Pin, Square,
 } from "lucide-react"
 import { defaults, useComposerActivity } from "@/entities/conversations/composer-activity"
-import { redactExecution } from "@/entities/conversations/execution"
+import { formatExecutionDuration, redactExecution, stepDuration } from "@/entities/conversations/execution"
 import { uiText as t } from "@/shared/i18n"
 import { IconButton } from "@/shared/ui/actions/button"
 import { ResourceIcon } from "@/shared/ui/resource-icons"
@@ -179,7 +179,7 @@ export function Board(props: BoardProps) {
       const group = stacks.get(id)
       const neighbor = (item?: Run) => !props.preview && item && pinned.has(keyOf(item)) === fixed ? item : undefined
       return <Card row={row} key={id} pinned={fixed} selected={id === selected} expanded={id === expanded}
-        controls={controls} handlers={handlers} large={density === "large"} reveal={props.reveal} stack={group && stackFor(group)}
+        controls={controls} handlers={handlers} density={density} reveal={props.reveal} stack={group && stackFor(group)}
         previous={neighbor(items[n-1])} next={neighbor(items[n+1])} />
     })
     const group = active >= 0 && stacks.get(keyOf(items[active]))
@@ -187,7 +187,7 @@ export function Board(props: BoardProps) {
       const stack = stackFor(group)
       cards.splice(after,0,<StackPanel key={group.key} stack={stack} columns={span} column={active % span}>
         {stack.visible.map(row => <Card key={keyOf(row)} row={row} nested pinned={false} controls={controls}
-          selected={keyOf(row) === selected} expanded={keyOf(row) === expanded} handlers={handlers} large={density==="large"}/>)}
+          selected={keyOf(row) === selected} expanded={keyOf(row) === expanded} handlers={handlers} density={density}/>)}
       </StackPanel>)
     }
     return cards
@@ -235,7 +235,7 @@ export function Board(props: BoardProps) {
 
 type CardProps = {
   row: Run; controls: Controls; handlers: ReturnType<typeof useInteractions>["handlers"]; pinned: boolean; selected: boolean
-  reveal?:(row:Run)=>void; nested?:boolean; stack?:Stack; expanded: boolean; large: boolean; previous?: Run; next?: Run
+  reveal?:(row:Run)=>void; nested?:boolean; stack?:Stack; expanded: boolean; density: Exclude<Preferences["size"],"auto">; previous?: Run; next?: Run
 }
 
 function Actions({ row, nested, stack, controls, handlers, pinned, previous, next }: CardProps) {
@@ -306,29 +306,36 @@ function ReviewStats({row}: {row: Run}) {
   </span>
 }
 
-function Notes({row}: {row: Run}) {
-  const recent = recentSteps(row)
+function Notes({row, density}: Pick<CardProps,"row"|"density">) {
+  const recent = recentSteps(row).slice(0, density === "large" ? 3 : density === "medium" ? 2 : 1)
   if (!recent.length) return null
   return <span className="rc-card-notes">
     {recent.map(step => {
       const timestamp = stepTime(step)
+      const clock = timestamp && new Date(timestamp).toTimeString().slice(0,8)
       const failed = step.status === "failed" || step.status === "errored"
-      const label = failed ? `${t("失败")} · ${stepName(step)}` : stepName(step)
-      return <span key={step.id} title={label} data-failed={failed}>
+      const success = ["completed","succeeded"].includes(step.status) || (step.status === "exited" && step.exit_code === 0)
+      const Icon = failed ? CircleX : success ? Check : Minus
+      const duration = formatExecutionDuration(stepDuration(step))
+      const result = failed && step.exit_code ? t("退出码 {0}", step.exit_code) : stateName(step.status)
+      const label = success ? stepName(step) : `${result} · ${stepName(step)}`
+      return <span key={step.id} title={[success && t("已完成"),label,duration,clock].filter(Boolean).join(" · ")} data-failed={failed}>
+        <Icon aria-hidden="true" data-success={success}/>
         <span className="rc-clip">{label}</span>
-        {!!timestamp && <time>{new Date(timestamp).toTimeString().slice(0,8)}</time>}
+        {duration && <span className="rc-step-duration">{duration}</span>}
+        {clock && <time>{clock}</time>}
       </span>
     })}
   </span>
 }
 
-function Footer({ row, controls, handlers, expanded, large }: CardProps) {
+function Footer({ row, controls, handlers, expanded, density }: CardProps) {
   const state = phase(row)
   const close = () => handlers.current.toggleOptions("")
   if (state === "approval" || state === "question" || state === "failed") {
     const failed = state === "failed"
     const prompt = activity(row) || phaseName(row)
-    const note = !failed && large && row.approval_note ? t(redactExecution(row.approval_note)) : ""
+    const note = !failed && density === "large" && row.approval_note ? t(redactExecution(row.approval_note)) : ""
     const conversation = row.kind === "agent" && !!row.session
     if (expanded) return <div className="rc-card-decision">
       <RunActions key={row.request_id} row={row} controls={controls} compact close={close} />
@@ -355,14 +362,17 @@ function Footer({ row, controls, handlers, expanded, large }: CardProps) {
     </div>
   }
   const text = activity(row)
+  const count = !row.delegation && (density !== "large" && row.step_count && row.step_count > 1
+    ? t("共 {0} 步", row.step_count) : stepCountLabel(row))
   return <div className="rc-card-activity">
     {state === "running" && row.status !== "stopping" && <RunWave/>}
-    <span className="rc-clip">{text}</span>
+    <span className="rc-clip" title={text}>{text}</span>
+    {count && <span className="rc-card-count">{count}</span>}
   </div>
 }
 
 const Card = memo(function Card(props: CardProps) {
-  const { row, pinned, selected, handlers, large, controls, expanded, stack } = props
+  const { row, pinned, selected, handlers, density, controls, expanded, stack } = props
   const shell = stack && !stack.group.parent
   const state = phase(row)
   const project = projectName(row)
@@ -381,7 +391,7 @@ const Card = memo(function Card(props: CardProps) {
       onPointerDown={e => !props.nested && handlers.current.drag.start(e)}
       onClick={e => { if (props.nested || handlers.current.drag.clicked(e)) { if (shell) stack.toggle(); else activate() } }}>
       {shell ? <StackIdentity group={stack.group}/> : <RunIdentity row={row}/>}
-      {large && !decision && !stack && <Notes row={row}/>}
+      {!decision && !stack && <Notes row={row} density={density}/>}
       {!shell && <span className="sr-only">{phaseName(row)}</span>}
     </button>
     {stack ? <Pick rows={stack.group.children} group/> : row.kind === "agent" && row.session && <Pick rows={[row]}/>}

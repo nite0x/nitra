@@ -26,6 +26,7 @@ type HistoryEntry struct {
 	TurnWaitMs      int64                  `json:"turn_wait_ms,omitempty"`
 	TurnTokens      int64                  `json:"turn_tokens,omitempty"`
 	TurnStepCount   int                    `json:"turn_step_count,omitempty"`
+	TurnFiles       []HistoryFileChange    `json:"turn_files,omitempty"`
 	CommandActions  []HistoryCommandAction `json:"command_actions,omitempty"`
 	ActivityType    string                 `json:"activity_type,omitempty"`
 	FileChanges     []HistoryFileChange    `json:"file_changes,omitempty"`
@@ -60,6 +61,8 @@ type HistoryCommandAction struct {
 // Keep file identities and counts separate from the bounded text preview.
 // A large patch must not hide the remaining files in the same operation.
 type HistoryFileChange struct {
+	TurnDiff      bool   `json:"turn_diff,omitempty"`
+	Patch         string `json:"patch,omitempty"`
 	delta         bool
 	BindingID     string `json:"binding_id,omitempty"`
 	CountsUnknown bool   `json:"counts_unknown,omitempty"`

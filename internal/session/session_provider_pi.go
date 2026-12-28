@@ -234,6 +234,8 @@ func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.Laun
 	}
 
 	var resp pi.PromptResponse
+	a.capturePlanDirectories(ctx, run, plan)
+	defer a.directoryFinalizer(run)()
 	promptCtx, promptCancel := context.WithTimeout(ctx, 30*time.Second)
 	promptErr := client.Call(promptCtx, cmd, &resp)
 	promptCancel()

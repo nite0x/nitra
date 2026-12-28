@@ -255,7 +255,7 @@ func (a *Service) prepareDirectoryApproval(ctx context.Context, run *ChatRun, pe
 	}
 	snapshotCtx, cancel := context.WithTimeout(fileCtx, 2*time.Second)
 	defer cancel()
-	return directoryApproval{binding: binding, baseline: collectDirectorySnapshot(snapshotCtx, binding.Directory)}, nil
+	return directoryApproval{binding: binding, baseline: captureTurnBaseline(snapshotCtx, binding.Directory)}, nil
 }
 
 // The caller holds the run mutex and, for a grant, the directory admission

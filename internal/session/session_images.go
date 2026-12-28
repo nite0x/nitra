@@ -7,13 +7,14 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"github.com/nite0x/nitra/internal/execution"
+	"github.com/nite0x/nitra/internal/httpx"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/platform"
 	"maps"
 	"net/http"
 	"net/url"
 	"strings"
-	"github.com/nite0x/nitra/internal/execution"
-	"github.com/nite0x/nitra/internal/httpx"
-	"github.com/nite0x/nitra/internal/platform"
 )
 
 // Tokens are minted only for image references in displayable session history.
@@ -67,7 +68,10 @@ func (a *Service) prepareHistoryMedia(session string, entries []HistoryEntry) (r
 			if p, err := url.PathUnescape(source); err == nil {
 				path = p
 			}
-			if !platform.AbsoluteWorkspacePath(path) || len(path) > 4096 || strings.ContainsRune(path, 0) {
+			if path == "" || len(path) > 4096 || strings.ContainsRune(path, 0) || strings.HasPrefix(path, "//") {
+				continue
+			}
+			if !platform.AbsoluteWorkspacePath(path) && strings.ContainsAny(path, `:\?#`) {
 				continue
 			}
 			if e.LocalImages == nil {
@@ -79,7 +83,8 @@ func (a *Service) prepareHistoryMedia(session string, entries []HistoryEntry) (r
 	return retry
 }
 func (a *Service) SessionImageHandler(w http.ResponseWriter, r *http.Request) {
-	if !a.HistorySessionAllowed(w, r) {
+	record, ok := a.requestSession(w, r)
+	if !ok {
 		return
 	}
 	session := r.PathValue("session")
@@ -94,7 +99,7 @@ func (a *Service) SessionImageHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 403, "图片引用无效，请刷新历史")
 		return
 	}
-	ctx, source := r.Context(), string(path)
+	ctx, source := execution.WithClient(r.Context(), a.Execution.Remote), string(path)
 	if key, cached := strings.CutPrefix(source, "generated:"); cached {
 		source, err = a.generatedImagePath(key)
 		if err != nil {
@@ -103,6 +108,19 @@ func (a *Service) SessionImageHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		// This cache lives on the Nitra host, not in a remote execution root.
 		ctx = context.Background()
+	} else if !platform.AbsoluteWorkspacePath(source) {
+		// Resolve in the execution environment, never against the server process cwd.
+		if record.Provider == model.ProviderCodexCloud || !platform.AbsoluteWorkspacePath(record.Cwd) {
+			httpx.WriteError(w, 404, "工作目录不可用")
+			return
+		}
+		file, err := execution.ReadFilePreview(ctx, source, []string{record.Cwd})
+		if err != nil || file.Format != "image" {
+			httpx.WriteError(w, 404, "图片不存在、已移动或格式不受支持")
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"data_url": file.DataURL})
+		return
 	}
 	raw, err := execution.ReadImage(ctx, source)
 	if err != nil {

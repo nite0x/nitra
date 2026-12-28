@@ -25,6 +25,10 @@ function summaryFiles(content: readonly ToolRecord[], evidence: Entry["file_chan
   const recorded = summarizeFileChanges(content)
   if (!evidence) return recorded
   return evidence.map(file=>{
+    if (file.turn_diff) {
+      const line = Number(file.patch?.match(/^@@ -\d+(?:,\d+)? \+(\d+)/)?.[1]) || 1
+      return {...file,line,patches:file.patch ? [file.patch] : []}
+    }
     const matches = recorded.filter(item=> {
       if (item.binding_id && file.binding_id && item.binding_id!==file.binding_id) return false
       return item.path === file.path || changePathLabel(item.path,roots).label === file.path
@@ -38,6 +42,8 @@ function jumpToBlock(button: HTMLButtonElement, key: string) {
   const viewport = button.closest('[data-slot="aui_thread-viewport"]')
   const block = [...(viewport?.querySelectorAll<HTMLElement>("[data-execution-block]") || [])].find(node=>node.dataset.executionBlock === key)
   if (!block) return
+  const process = block.closest("details")
+  if (process) process.open = true
   const trigger = block.querySelector<HTMLButtonElement>('[data-slot="tool-group-trigger"]')
   if (trigger?.getAttribute("aria-expanded")==="false") trigger.click()
   block.scrollIntoView({block:"start",behavior:"instant"})
@@ -62,7 +68,8 @@ export function ChatChangeSummary() {
   const context = useContext(ChatExecutionContext)
   const review = execution && context?.review?.turnID === custom?.turnID && (!custom?.runID || !context?.review?.runID || custom.runID === context.review.runID) ? context?.review : undefined
   const paths = useContext(ChangePathsContext)
-  const files = useMemo(() => summaryFiles(execution?.parts || active || [],review?.files,paths), [execution,active,review?.files,paths])
+  const evidence = review?.files ?? execution?.files
+  const files = useMemo(() => summaryFiles(execution?.parts || active || [],evidence,paths), [execution,active,evidence,paths])
   const [expanded, setExpanded] = useState<string[]>([])
   const [filesOpen, setFilesOpen] = useState(false)
   const filesID = useId()
@@ -84,7 +91,7 @@ export function ChatChangeSummary() {
     data-turn-summary={execution ? "" : undefined} data-turn-id={custom?.turnID} data-run-id={custom?.runID}
     aria-label={execution ? uiText("本轮执行") : uiText("本轮修改的文件")}>
     <header className="chat-change-heading">
-      <button type="button" className="chat-change-toggle" data-summary-toggle={execution ? "" : undefined} aria-expanded={filesOpen} aria-controls={filesID} title={label} onClick={() => setFilesOpen(current => !current)}>
+      <button type="button" className="chat-change-toggle" data-summary-toggle={execution ? "" : undefined} aria-expanded={filesOpen} aria-controls={filesID} onClick={() => setFilesOpen(current => !current)}>
         <ChevronDownIcon aria-hidden="true" className={filesOpen ? "is-open" : ""} />
         <span className="chat-change-title"><strong>{label}</strong>{counted && <ChangeCounts additions={additions} deletions={deletions} />}</span>
         {duration && <time>{duration}</time>}

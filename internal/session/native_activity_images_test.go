@@ -5,12 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/nite0x/nitra/internal/codex"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"github.com/nite0x/nitra/internal/codex"
 )
 
 func TestNativeActivityIsObservedWithoutTakingOver(t *testing.T) {
@@ -98,5 +98,24 @@ func TestSessionImageReferencesAreAuthenticatedBoundedAndScoped(t *testing.T) {
 	code, _ = call(t, a, "GET", endpoint, nil)
 	if code != 404 {
 		t.Fatal(code)
+	}
+}
+
+func TestSessionRelativeImagesStayInConversationDirectory(t *testing.T) {
+	a, q, _, _ := chatFixture(t)
+	png, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1cAAAAASUVORK5CYII=")
+	for _, name := range []string{"light view.png", "../outside.png"} {
+		if err := os.WriteFile(filepath.Join(q.Path, name), png, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for source, want := range map[string]int{"./light%20view.png": 200, "light%20view.png": 200, "%2e%2e/outside.png": 404, "missing.png": 404} {
+		entries := []HistoryEntry{{Kind: "assistant", Text: "![preview](" + source + ")"}}
+		a.prepareHistoryMedia("session", entries)
+		ref := entries[0].LocalImages[source]
+		code, raw := call(t, a, "GET", "/api/sessions/session/image?ref="+url.QueryEscape(ref), nil)
+		if code != want || (want == 200 && !strings.Contains(string(raw), "data:image/png;base64,")) {
+			t.Fatalf("%s: %d %s", source, code, raw)
+		}
 	}
 }

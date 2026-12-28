@@ -13,6 +13,8 @@ export interface Child {
   duration?: number
 }
 export interface Step {
+  program?: string
+  exit_code?: number
   action?: string
   action_count?: number
   started_at_ms?: number
@@ -64,7 +66,8 @@ function actionName(step: Step) {
     case "go-test": return t("运行 Go 测试")
     case "build": return t("构建项目")
     case "edit": return target ? t("修改 {0}", target) : t("修改文件")
-    case "command": return t("执行终端命令")
+    case "command": return step.program && /^[a-z][a-z0-9]{0,15}$/.test(step.program)
+      ? t("运行 {0}", redactExecution(step.program)) : t("执行终端命令")
     case "tool": return target ? t("调用 {0}", target) : t("调用工具")
   }
   // Older hosts can send just an executable. Never display shell arguments.

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/nite0x/nitra/internal/model"
 )
 
 // Resolve replays by provider identity in first-received order. A missing ID
@@ -73,6 +75,7 @@ func executionStep(e HistoryEntry) *RunStep {
 	step := &RunStep{ID: e.TurnID + "|" + e.ID, Kind: e.Kind, Status: e.Status, Duration: e.DurationMs, StartedAtMs: e.StartedAtMs, CompletedAtMs: e.CompletedAtMs}
 	switch e.Kind {
 	case "command":
+		step.ExitCode = e.ExitCode
 	case "activity", "tool":
 		if e.ActivityType == "heartbeat" || e.ActivityType == "transport" || e.Tool == "" && e.Text == "" && e.ActivityType == "" && len(e.FileChanges) == 0 && len(e.CommandActions) == 0 {
 			return nil
@@ -89,6 +92,9 @@ func executionStep(e HistoryEntry) *RunStep {
 		step.Action, step.Label = changeAction(e)
 	} else {
 		step.Action, step.Label, step.ActionCount = executionAction(e)
+		if step.Action == "command" && e.Kind == "command" {
+			step.Program = cardProgram(e.Command, e.argv)
+		}
 	}
 	if step.StartedAtMs != nil && *step.StartedAtMs <= 0 {
 		step.StartedAtMs = nil
@@ -113,7 +119,9 @@ func executionStep(e HistoryEntry) *RunStep {
 }
 
 type runRoot struct {
+	directory     string
 	dir, binding  string
+	readOnly      bool
 	before, after fileSnapshot
 	snapshots     bool
 }
@@ -134,8 +142,10 @@ func (r *ChatRun) runRootsLocked(cwd string) []runRoot {
 		before, b := r.baseline[dir]
 		after, a := r.finalSnapshots[dir]
 		roots = append(roots, runRoot{
-			dir: executionPath(dir), binding: r.configured[dir].id,
-			before: before, after: after,
+			directory: dir,
+			dir:       executionPath(dir), binding: r.configured[dir].id,
+			readOnly: r.configured[dir].access == model.SessionBindingRead,
+			before:   before, after: after,
 			snapshots: b && a && before.err == "" && after.err == "" && before.git == after.git,
 		})
 	}
@@ -173,9 +183,7 @@ func (row *RunOverview) resolveChange(e HistoryEntry, file HistoryFileChange) (H
 			name = path.Join(base, name)
 		}
 	}
-	// No ambient Git diff contributes files. Only successful provider events
-	// can enter this set. Comparable admission/final snapshots may veto a
-	// fully reverted event, never introduce an unrelated working-tree edit.
+	// A nested binding owns its path. Veto fully reverted edits.
 	if absoluteExecutionPath(name) {
 		for _, root := range row.roots {
 			rel, ok := strings.CutPrefix(name, strings.TrimSuffix(root.dir, "/")+"/")
@@ -198,7 +206,7 @@ func (row *RunOverview) resolveChange(e HistoryEntry, file HistoryFileChange) (H
 		return HistoryFileChange{}, false
 	}
 	file.Path = name
-	if file.Additions <= 0 && file.Deletions <= 0 || file.Additions < 0 || file.Deletions < 0 {
+	if !file.TurnDiff && file.Additions == 0 && file.Deletions == 0 || file.Additions < 0 || file.Deletions < 0 {
 		file.Additions, file.Deletions, file.CountsUnknown = 0, 0, true
 	}
 	return file, true
@@ -263,11 +271,36 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 		}
 		row.Steps = append(row.Steps, *step)
 	}
-	if row.Status == "completed" && len(files) == 0 {
+	// Shell tools need not emit fileChange events. Compare frozen working
+	// copies, never the current checkout or the entire diff against HEAD.
+	if row.Status == "completed" && row.Commands > 0 {
 		for _, root := range row.roots {
-			if root.snapshots && len(root.after.files) > 0 {
+			if root.readOnly {
+				continue
+			}
+			if !root.snapshots {
 				row.ChangeScopeUnknown = true
-				break
+				continue
+			}
+			for _, rel := range changedSince(root.before, root.after) {
+				if !root.workingFileChanged(rel) {
+					continue
+				}
+				f, ok := row.resolveChange(HistoryEntry{}, HistoryFileChange{Path: path.Join(root.dir, rel)})
+				if !ok {
+					row.ChangeScopeUnknown = true
+					continue
+				}
+				if f.Path == "" || f.BindingID != root.binding || f.Path != rel {
+					continue
+				}
+				key := [2]string{f.BindingID, f.Path}
+				if net, known := root.after.changes[rel]; known {
+					net.Path, net.BindingID = f.Path, f.BindingID
+					files[key] = net
+				} else if _, exists := files[key]; !exists {
+					files[key] = f
+				}
 			}
 		}
 	}

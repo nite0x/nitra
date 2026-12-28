@@ -603,6 +603,18 @@ const MessageError: FC = () => {
 };
 
 export const AssistantMessage: FC = () => {
+  const execution = useAuiState(s => s.message.metadata.custom?.execution as {status?:string} | undefined)
+  const parts = useAuiState(s => s.message.parts)
+  const lastTool = parts.map(part => part.type).lastIndexOf("tool-call")
+  const history = parts.slice(0,lastTool+1)
+  const fold = execution && (!execution.status || ["completed","succeeded"].includes(execution.status)) &&
+    lastTool >= 0 && parts.slice(lastTool+1).some(part => part.type === "text" && part.text.trim()) &&
+    history.every(part => part.type === "text" || part.type === "tool-call")
+  const process = new Set<typeof parts[number]>(history)
+  const groupBy = (...[part,context]: Parameters<typeof messageGroupBy>) => {
+    const path = messageGroupBy(part,context)
+    return process.has(part) ? ["group-process", ...path] as const : path
+  }
   const turnID = useAuiState(s => s.message.metadata.custom?.turnID)
   const runID = useAuiState(s => s.message.metadata.custom?.runID)
   const messageID = useAuiState(s => s.message.id);
@@ -634,9 +646,15 @@ export const AssistantMessage: FC = () => {
         className="text-foreground px-2 leading-relaxed wrap-break-word"
       >
         {AssistantLabel && <AssistantLabel />}
-        <MessagePrimitive.GroupedParts groupBy={messageGroupBy}>
+        <MessagePrimitive.GroupedParts<"group-process" | "group-tool"> groupBy={groupBy}>
           {({ part, children }) => {
             switch (part.type) {
+              case "group-process":
+                if (!fold) return <div className="chat-progress">{children}</div>
+                return <details className="chat-process">
+                  <summary><ChevronRightIcon aria-hidden="true" />{uiText("执行过程")}</summary>
+                  <div className="chat-process-body">{children}</div>
+                </details>
               case "group-tool":
                 if (ToolGroup) {
                   return <ToolGroup group={part}>{children}</ToolGroup>;
@@ -689,7 +707,6 @@ export const AssistantMessage: FC = () => {
           }}
         </MessagePrimitive.GroupedParts>
         {toolsOnly && <span role="status" className="text-xs text-muted-foreground">{uiText("正在处理，暂未输出正文…")}</span>}
-        {AssistantMessageEnd && <AssistantMessageEnd />}
         <MessageError />
       </div>
 
@@ -697,6 +714,7 @@ export const AssistantMessage: FC = () => {
         data-slot="aui_assistant-message-footer"
         className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
       >
+        {AssistantMessageEnd && <AssistantMessageEnd />}
         <BranchPicker />
         <AssistantActionBar />
       </div>

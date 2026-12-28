@@ -51,9 +51,8 @@ function useLocalImage(source: string) {
 }
 function ChatMarkdownImage({src, alt, title}: ImgHTMLAttributes<HTMLImageElement>) {
   const source = typeof src === "string" ? src : "";
-  const local = source.startsWith("/") || /^[a-z]:[\\/]/i.test(source);
   const loaded = useLocalImage(source);
-  if (!local) return <img src={source || undefined} alt={alt} title={title} className="max-w-full rounded-lg" loading="lazy" />;
+  if (/^(?:https?:)?\/\//i.test(source)) return <img src={source || undefined} alt={alt} title={title} className="max-w-full rounded-lg" loading="lazy" />;
   if (loaded.error || !loaded.ref) return <span className="chat-image-unavailable text-xs text-muted-foreground">{alt || uiText("图片")}{" "}{uiText("· 图片不存在、已移动或暂不可读取")}</span>;
   if (!loaded.image) return <span className="text-xs text-muted-foreground" role="status">{uiText("正在加载")}{alt || uiText("图片")}…</span>;
   return <img src={loaded.image} alt={alt} title={title} className="chat-history-image max-w-full rounded-lg" loading="lazy" />;
@@ -73,5 +72,5 @@ export function ChatToolImage({source}: {source: string}) {
   const image = source.startsWith("data:image/") ? source : loaded.image;
   if (loaded.error || !image && !loaded.ref) return <span className="chat-tool-metadata">{uiText("图片不存在或已移动")}</span>;
   if (!image) return <span className="chat-tool-metadata" role="status">{uiText("正在加载图片…")}</span>;
-  return <Image.Root size="sm" className="chat-tool-image"><Image.Zoom src={image} alt={uiText("已查看的图片")}><Image.Preview src={image} alt={uiText("已查看的图片")} fit="contain" ratio="4:3" /></Image.Zoom></Image.Root>;
+  return <Image.Root size="sm" className="chat-tool-image"><Image.Zoom src={image} alt={uiText("已查看的图片")}><Image.Preview src={image} alt={uiText("已查看的图片")} fit="contain" containerClassName="min-h-0" /></Image.Zoom></Image.Root>;
 }

@@ -437,6 +437,8 @@ func (a *Service) driveACPTurn(ctx context.Context, run *ChatRun, plan model.Lau
 		run.fail("页面对话已停止，请刷新历史检查进展")
 		return
 	}
+	a.capturePlanDirectories(ctx, run, plan)
+	defer a.directoryFinalizer(run)()
 	observeBackground := a.backgroundObserver(ctx, run, plan)
 	observeRepo := a.repoObserver(ctx, run.session, plan)
 	var group *agyPromptGroup

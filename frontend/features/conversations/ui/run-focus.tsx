@@ -8,6 +8,7 @@ import {PendingButton} from "@/shared/ui/actions/button"
 import {Button} from "@/shared/ui/primitives/button"
 import type {Snapshot} from "../runtime/contracts"
 import type {ChatController} from "../runtime/controller"
+import type {Entry} from "../model/messages"
 
 // A receipt is evidence for exactly one turn. It cannot provide messages or
 // reactivate an approval. The conversation owns all reading and writing.
@@ -28,7 +29,7 @@ interface Receipt {
   step_count?: number
   failures?: number
   change_scope_unknown?: boolean
-  files?: {path: string; additions: number; deletions: number; counts_unknown?: boolean; binding_id?: string}[]
+  files?: Entry["file_changes"]
   summary?: string
 }
 
@@ -60,7 +61,7 @@ export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"dr
   // Keep the previous receipt through a cancelled or rejected submission.
   // An admitted follow-up owns its own summary without a second navigation.
   const current = sending.current?.focus === target && chat.id && chat.id !== sending.current?.from ? undefined : target
-  const run = current?.run || (chat.status === "completed" && chat.entries.some(e => e.kind === "change" || e.step?.kind === "change" || e.file_changes?.length) ? chat.id : undefined)
+  const run = current?.run || (chat.status === "completed" && chat.entries.some(e => e.kind === "command" || e.kind === "change" || e.step?.kind === "change" || e.file_changes?.length) ? chat.id : undefined)
   const turn = current?.turn || (run && chat.id === run ? chat.turn_id : undefined)
   const [receipt,setReceipt] = useState<Receipt>()
   const [revision,reload] = useState(0)

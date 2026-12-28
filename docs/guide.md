@@ -223,6 +223,8 @@ Check the requested scope before granting access. When Nitra cannot safely displ
 
 Expand an execution block to see its steps in order. Expand a step for its available command, output and exit status. The turn summary links to each block and records file changes, failures and available test evidence. Opening a file shows its current contents, which may differ from the recorded patch.
 
+For completed turns with terminal commands, Nitra compares directory snapshots taken before and after the turn. Text diffs and line counts reflect the net edits during the turn, including changes to files that already had uncommitted edits. The preview omits unchanged lines. Binary files and files without a complete text snapshot may lack counts. Large patches can exceed the preview limit while retaining their counts. Concurrent writes in the same directory can appear in this comparison. Use independent worktrees to isolate simultaneous edits.
+
 **Review** opens the summary for a completed turn with attributable file changes and no unresolved request. **Accept changes** records your decision for this turn only. It leaves Git, issues and worktrees unchanged. **Continue editing** focuses the existing draft. A follow-up supersedes the previous result once the server accepts the new turn.
 
 **Run history** includes accepted and superseded turns, ordinary replies, read-only analysis and test-only runs. A new message in a historical conversation starts a new turn. Older results can have limited previews. Raw logs and retry inputs expire with the live session cache. **While away** compares snapshots when this tab becomes visible again.

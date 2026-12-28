@@ -91,20 +91,21 @@ export function ChatToolGroup({group, children}: PropsWithChildren<{group: Threa
   const read = new Set(actions.flatMap(action=>action.paths))
   const normalized = actions.some(item=>item.step)
   const caption = current?.title || (normalized ? [
-    uiText("执行 {0} 步",parts.length),
+    [...new Set(actions.filter(action=>action.step && action.kind!=="read").map(action=>action.title))].slice(0,2).join(" · "),
     read.size ? uiText("读取 {0} 个文件",read.size) : "",
-  ].filter(Boolean).join(" · ") : toolGroupSummary(parts))
+  ].filter(Boolean).join(" · ") || uiText("执行记录") : toolGroupSummary(parts))
   return <ToolGroupRoot className="chat-execution" {...disclosure}
     data-execution-block={key} data-turn-id={custom?.turnID} data-run-id={custom?.runID}
     data-execution-state={blocking ? "failed" : current ? "running" : "settled"}>
     <ToolGroupTrigger count={parts.length} title={caption} label={<>
       {current && <span className="chat-execution-wave" aria-hidden="true"><i/><i/><i/><i/><i/></span>}
       <span className="chat-execution-label truncate">{caption}</span>
+      {normalized && !current && <span className="shrink-0">{uiText("{0} 步",parts.length)}</span>}
       {failed > 0 && (normalized || current) && <span className="chat-execution-failures">{uiText("{0} 步失败",failed)}</span>}
       <BlockTime parts={parts} active={!!current}/>
     </>} />
     <ToolGroupContent><BlockSteps parts={parts} blocking={blockingID}>{children}</BlockSteps></ToolGroupContent>
-    {images.length > 0 && <section className="chat-tool-images" aria-label={uiText("已查看的图片")}>{images.map(source => <ChatToolImage key={source} source={source} />)}</section>}
+    {images.length > 0 && <section data-image-gallery="" className="chat-tool-images" aria-label={uiText("已查看的图片")}>{images.map(source => <ChatToolImage key={source} source={source} />)}</section>}
   </ToolGroupRoot>
 }
 

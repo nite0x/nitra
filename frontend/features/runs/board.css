@@ -205,27 +205,52 @@
   inset: calc(var(--rc-top) + 21px + 10px + 21px + 3px + 25px + 9px) var(--rc-pad) auto;
   display: grid;
   grid-template-columns: minmax(0,1fr);
-  gap: 3px;
-  max-height: 68px;
+  gap: 6px;
+  max-height: 84px;
   overflow: hidden;
-  color: var(--rc-muted);
-  font-size: 11.5px;
-  line-height: 1.65;
+  color: var(--rc-ink);
+  font-size: var(--nitra-font-size-label);
+  line-height: 22px;
 }
-.rc-card-notes > span { display: flex; align-items: center; gap: 5px; min-height: 18px; }
-.rc-card-notes > span::before {
-  content: "";
-  background: var(--nitra-border-strong,#c1cad5);
+.rc-card-notes > span { display: flex; align-items: center; gap: 8px; }
+.rc-card-notes svg { flex: none; width: 13px; height: 13px; }
+.rc-card-notes svg[data-success=true] { color: var(--rc-success); }
+.rc-step-duration, .rc-card-count {
   flex: none;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
+  color: var(--rc-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-card-count { margin-inline-start: auto; }
+@container run-card (max-width: 215px) {
+  .rc-card-count { display: none; }
 }
 .rc-card-notes .rc-clip { flex: 1; }
 .rc-card .rc-card-notes time {
   font-size: 10px;
   color: var(--nitra-faint-ink,#778291);
   text-align: right;
+}
+/* Reserve the branch line inside the button so compact history participates
+   in layout, including when an agent tree or origin link follows it. */
+.rc-board:not([data-size=large]) .rc-card-notes {
+  position: relative;
+  inset: auto;
+  gap: 0;
+  font-size: 11.5px;
+  line-height: 17px;
+}
+.rc-board:not([data-size=large]) .rc-card-notes > span { gap: 6px; }
+.rc-board:not([data-size=large]) .rc-card-notes svg { width: 12px; height: 12px; }
+.rc-board[data-size=medium] .rc-card-notes { margin-top: 28px; line-height: 18px; }
+.rc-board[data-size=medium] .rc-card:has(.rc-card-notes) .rc-card-context {
+  position: absolute;
+  inset: 69px var(--rc-pad) auto;
+}
+.rc-board[data-size=medium] .rc-card:has(.rc-card-notes) .rc-card-result { min-height: 47px; }
+.rc-board[data-size=small] .rc-card:has(.rc-card-notes) .rc-card-result { min-height: 43px; }
+@container run-card (max-width: 235px) {
+  .rc-board:not([data-size=large]) .rc-card-notes time { display: none; }
 }
 .rc-card-notes > [data-failed=true] { color: var(--destructive); }
 .rc-board .rc-card-prompt small {

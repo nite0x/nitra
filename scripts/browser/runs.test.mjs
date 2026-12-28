@@ -3,9 +3,57 @@ import {startBrowserApp} from "../fixtures/browser-app.mjs";
 import {trackRunResources} from "../fixtures/run-board-resources.mjs";
 import {chromium, expect} from "@playwright/test";
 import {spawn} from "node:child_process";
-import {open, readFile} from "node:fs/promises";
+import {open, readFile, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {test} from "node:test";
+
+for (const entry of ["browser", "desktop-chrome"]) test(entry + " shows shell edits without pre-existing changes", async t => {
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
+  t.after(() => app.close())
+  await writeFile(path.join(app.repository, "user.txt"), "unsent")
+  await writeFile(path.join(app.repository, "README.md"), "user draft\nold line\n")
+  const browser = await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined})
+  t.after(() => browser.close())
+  const page = await browser.newPage({viewport:{width:1440,height:900},locale:"zh-CN"})
+  page.setDefaultTimeout(8000)
+  if (entry === "desktop-chrome") {
+    const chrome = await readFile(new URL("../../src-tauri/src/window-chrome.js",import.meta.url),"utf8")
+    await page.addInitScript({content:chrome+'("macos");'})
+  }
+  await page.goto(app.url)
+  const openSession = id => page.locator('#workspaceSharedList [data-conversation-session="'+id+'"]').first().click()
+  await openSession(app.sessions[0].id)
+  const pane = page.locator(".workspace-page:visible")
+  await pane.locator("textarea.aui-composer-input").fill("[run-center] [shell-only]")
+  await pane.locator(".aui-composer-send").click()
+  const summary = pane.locator(".chat-change-summary")
+  await expect(summary.locator(".chat-change-title")).toContainText("已编辑 1 个文件")
+  const verifyPatch = async () => {
+    await expect(summary.locator(".chat-change-title .chat-change-added")).toHaveText("+2")
+    await expect(summary.locator(".chat-change-title .chat-change-deleted")).toHaveText("-1")
+    await summary.locator(".chat-change-toggle").click()
+    await expect(summary.locator(".chat-change-path")).toHaveText(["README.md"])
+    await summary.locator(".chat-change-view").click()
+    const patch = summary.locator(".chat-change-preview pre")
+    await expect(patch.locator(".chat-diff-added")).toHaveText(["+new line","+extra line"])
+    await expect(patch.locator(".chat-diff-deleted")).toHaveText(["-old line"])
+    await expect(patch).not.toContainText("user draft")
+    await expect(patch).not.toContainText("Browser regression fixture")
+  }
+  await verifyPatch()
+  await writeFile(path.join(app.repository, "README.md"), "later edit\n")
+  await pane.locator("textarea.aui-composer-input").fill("Follow up")
+  await pane.locator(".aui-composer-send").click()
+  await expect(pane.locator(".aui-user-message-content").last()).toContainText("Follow up")
+  await expect.poll(async () => (await app.request("/api/sessions/"+app.sessions[0].id+"/chat")).status).toBe("completed")
+  await expect(summary.locator(".chat-change-title")).toContainText("已编辑 1 个文件")
+  await openSession(app.sessions[1].id)
+  await page.setViewportSize({width:960,height:720})
+  await page.reload()
+  await openSession(app.sessions[0].id)
+  await expect(summary.locator(".chat-change-title")).toContainText("已编辑 1 个文件")
+  await verifyPatch()
+})
 
 for (const entry of ["browser", "desktop-chrome"])
   test(entry + " run center filters cards, opens logs and returns to the originating pane", {
@@ -324,6 +372,18 @@ for (const entry of ["browser","desktop-chrome"]) {
     await page.goto(app.url)
     await page.locator('#workspaceSharedList [data-conversation-session="'+session+'"]').first().click()
     const composer = page.locator(".aui-composer-input:visible")
+    const processDetails = page.locator(".chat-process").filter({hasText:"I found one changed file."})
+    await expect(processDetails).toHaveCount(1)
+    const interim = processDetails.getByText("I found one changed file.",{exact:true})
+    await expect(interim).toBeHidden()
+    const reply = processDetails.locator("..")
+    await expect(reply.getByText("Reviewed the selected directory.",{exact:true})).toBeVisible()
+    const footer = page.locator('[data-slot="aui_assistant-message-footer"]').filter({has:page.locator("[data-turn-summary]")})
+    await expect(footer.locator(".aui-assistant-action-bar-root")).toBeVisible()
+    await processDetails.locator("summary").click()
+    await expect(interim).toBeVisible()
+    await processDetails.locator("summary").press("Enter")
+    await expect(interim).toBeHidden()
     await composer.fill("Keep this draft")
     await page.locator(".rc-dock").click()
     const board = page.locator(".rc-center")
@@ -337,6 +397,9 @@ for (const entry of ["browser","desktop-chrome"]) {
     await expect(summary.locator("[data-summary-toggle]")).toHaveAttribute("aria-expanded","true")
     await expect(page.locator('[data-execution-block][data-turn-id="'+first+'"]')).toHaveCount(2)
     await expect(button("确认通过")).toBeVisible()
+    await summary.locator(".chat-turn-jumps button").last().click()
+    await expect(interim).toBeVisible()
+    await expect(processDetails.locator('[data-slot="tool-group-trigger"]').last()).toHaveAttribute("aria-expanded","true")
     await expect(board).toBeVisible()
     await button("继续修改").click()
     await expect(composer).toBeFocused()
@@ -708,17 +771,25 @@ test("Run center shares one live feed and clock and retains selection during upd
   await expect(page.locator('.rc-row[aria-pressed="true"]')).toHaveAttribute("data-key",key)
 })
 
-test("large cards show only timed history and isolate an exited process without ports", async t => {
+for (const entry of ["browser","desktop-chrome"]) test(entry+" cards adapt execution history to density and isolate an exited process without ports", async t => {
   const steps = ["git-status","read","git-stat","search"].map((action,i) => ({
     action, kind:"command", id:String(i), label:["","App.tsx","","animationType"][i],
     status:i===3 ? "inProgress" : "completed", started_at_ms:(started+i)*1000,
   }))
-  const data = [{...run(null,0),steps,branch:"long/".repeat(60)}]
+  Object.assign(steps[2], {action:"command", program:"curl", status:"failed", exit_code:22, duration:1250})
+  const data = [{...run(null,0),steps,step_count:4,branch:"long/".repeat(60)}]
   const {page,cards,open,url,click} = await workspace(t,data)
+  if (entry === "desktop-chrome") {
+    const chrome = await readFile(new URL("../../src-tauri/src/window-chrome.js",import.meta.url),"utf8")
+    await page.addInitScript({content:chrome+'("macos");'})
+  }
   await page.goto(url)
   await open()
   const card = cards.first()
   const notes = card.locator(".rc-card-notes")
+  await expect(notes).toContainText("退出码 22 · 运行 curl")
+  await expect(notes.locator(".rc-step-duration")).toHaveText("1.3s")
+  await expect(card.locator(".rc-card-count")).toHaveText("共 4 步")
   await expect(notes.locator("time")).toHaveCount(3)
   await expect(notes.locator("time").first()).toHaveText(new Date((started+2)*1000).toTimeString().slice(0,8))
   await expect(notes).not.toContainText("animationType")
@@ -746,6 +817,15 @@ test("large cards show only timed history and isolate an exited process without 
     await page.locator(".rc-options .ui-filter-group button").filter({hasText:size}).click()
     await click("完成")
     await expect(card).toHaveCSS("height",height+"px")
+    await expect(notes.locator(":scope > span")).toHaveCount(size==="中" ? 2 : 1)
+    await expect(notes).toContainText("运行 curl")
+    await expect(notes.locator(".rc-step-duration")).toHaveText("1.3s")
+    await expect(card.locator(".rc-card-activity")).toContainText("animationType")
+    await expect(card.locator(".rc-card-count")).toBeVisible()
+    const history = await notes.boundingBox()
+    const above = await card.locator(size==="中" ? ".rc-card-context" : ".rc-card-title").boundingBox()
+    expect(history.y).toBeGreaterThanOrEqual(above.y+above.height)
+    expect(history.y+history.height).toBeLessThanOrEqual((await card.locator(".rc-card-activity").boundingBox()).y)
     const top = (await card.boundingBox()).y
     expect(Math.abs((await card.locator(".rc-card-title").boundingBox()).y-top-titleY)).toBeLessThanOrEqual(2)
     expect(Math.abs((await card.locator(".rc-card-activity").boundingBox()).y-top-activityY)).toBeLessThanOrEqual(2)

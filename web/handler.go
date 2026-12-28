@@ -63,7 +63,7 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 			pageName = "index.html"
 			// Only the internal application page may be framed by this origin.
 			// The outer window retains frame-ancestors 'none'.
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
 		}
 		styleNonce := ""
 		if pageName == "app.html" || (r.URL.Query().Get("app-page") != "" && r.URL.Query().Get("app-terminal") == "1") {
@@ -82,7 +82,7 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 			}
 			// WKWebView does not consistently match ws: URLs with connect-src
 			// 'self'. Allow only this loopback host explicitly for terminal I/O.
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-"+styleNonce+"'; img-src 'self' data:; connect-src 'self' ws://"+r.Host+"; frame-ancestors "+ancestors+"; base-uri 'none'; form-action 'self'")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-"+styleNonce+"'; img-src 'self' data: blob:; connect-src 'self' ws://"+r.Host+"; frame-ancestors "+ancestors+"; base-uri 'none'; form-action 'self'")
 		}
 		b, _ := Assets.ReadFile(pageName)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

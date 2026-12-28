@@ -139,9 +139,9 @@
 .chat-tool-source { margin: 0; padding: 8px 10px; max-height: 280px; overflow: auto; border-radius: var(--nitra-chip-radius); background: var(--muted); color: var(--foreground); font: var(--nitra-font-size-label)/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .chat-tool-source:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .chat-tool-metadata { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0; color: var(--muted-foreground); font-size: var(--nitra-font-size-label); overflow-wrap: anywhere; }
-.chat-tool-images { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px 20px; }
-.chat-tool-image { width: 112px; max-width: 100%; }
-.chat-tool-image img { width: 100%; }
+.chat-tool-images { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 6px 0 4px 20px; }
+.chat-tool-image { width: 184px; max-width: 100%; }
+.chat-tool-image img { width: 100%; max-height: 220px; }
 @media (pointer: coarse) {
   .chat-execution-trigger, .chat-change-toggle, .chat-execution-agent { min-height: 44px; }
 }
@@ -361,7 +361,20 @@
 .chat-file-reference:hover { text-decoration-color: currentColor; }
 .chat-file-reference:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
 
-/* The turn overview belongs after the last reply, outside tool disclosures. */
+.chat-retained-view .aui-thread-viewport-footer:not(:has(.draft-project-row)) .aui-composer-input { min-height: 36px; }
+.chat-progress, .chat-process { margin-block: 4px 12px; color: var(--muted-foreground); font-size: var(--nitra-font-size-compact); }
+.chat-process summary { display: flex; align-items: center; gap: 6px; cursor: pointer; width: fit-content; min-height: 28px; padding-inline: 4px 8px; border-radius: 6px; }
+.chat-process summary::-webkit-details-marker { display: none; }
+.chat-process summary:hover { color: var(--foreground); background: var(--muted); }
+.chat-process summary svg { width: 12px; height: 12px; }
+.chat-process[open] summary > svg { transform: rotate(90deg); }
+.chat-process-body { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; margin-inline-start: 9px; }
+.chat-execution [data-slot="tool-group-trigger"], .chat-turn-summary .chat-change-toggle { font-size: var(--nitra-font-size-label); }
+[data-slot="aui_assistant-message-footer"]:has(.chat-turn-summary) { flex-wrap: wrap; margin-inline-end: 8px; gap: 6px; }
+.chat-turn-summary { flex: 1 1 260px; min-width: 0; margin-block: 0; }
+.chat-turn-summary:has(.chat-change-toggle[aria-expanded=true]) { flex-basis: 100%; }
+.chat-turn-summary .chat-change-toggle time { margin-inline-start: 0; }
+@media (pointer: coarse) { .chat-process summary { min-height: 44px; } }
 .chat-change-heading, .chat-turn-records { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .chat-change-toggle { flex: 1; }
 .chat-change-toggle > svg { transform: rotate(-90deg); }
@@ -447,7 +460,7 @@
 .chat-creation-setup .conversation-kind-switch button[aria-pressed=true] {color:var(--nitra-primary-ink,var(--primary));background:var(--nitra-selected,var(--muted));font-weight:600}
 .chat-retained-view .aui-thread-viewport-footer:has(.draft-project-row) .aui-composer-input {min-height:92px!important;font-size:15px!important;line-height:1.6}
 .chat-retained-view .aui-thread-viewport-footer:has(.draft-project-row) {background:transparent}
-.chat-retained-view .assistant-chat-scope [data-slot="aui_composer-shell"] {border-radius:20px;background:var(--nitra-surface);box-shadow:0 6px 25px #2229360a,0 2px 5px #22293605}
+.chat-retained-view .assistant-chat-scope [data-slot="aui_composer-shell"] {border-radius:20px;background:var(--nitra-surface);box-shadow:0 3px 14px #2229360a}
 .chat-retained-view [data-slot="aui_assistant-message-content"] {font-size:14px;line-height:1.75;min-width:0;overflow-wrap:anywhere}
 .chat-agent-label {display:flex;align-items:center;gap:7px;font-size:13px;font-weight:550;margin-bottom:6px}
 .chat-retained-view .aui-user-message-content {overflow-wrap:anywhere;background:var(--nitra-subtle)}

@@ -107,6 +107,8 @@ func (run *ChatRun) observeChildren(item codexHistoryItem) {
 }
 
 type RunStep struct {
+	Program       string `json:"program,omitempty"`
+	ExitCode      *int   `json:"exit_code,omitempty"`
 	ActionCount   int    `json:"action_count,omitempty"`
 	Action        string `json:"action,omitempty"`
 	StartedAtMs   *int64 `json:"started_at_ms,omitempty"`

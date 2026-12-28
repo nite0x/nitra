@@ -119,6 +119,112 @@ func TestRunProjectionPreservesTrustedTimeline(t *testing.T) {
 	}
 }
 
+func TestCommandReviewDirtyTextAndBinary(t *testing.T) {
+	dir := repo(t, "dirty", "main")
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("staged", "staged draft\n")
+	testGit(t, dir, "add", "staged")
+	write("staged", "staged draft\nunstaged draft\n")
+	write("new file", "untracked draft\n")
+	write("binary", "old\x00")
+	before := captureTurnBaseline(t.Context(), dir)
+	write("staged", "staged draft\nunstaged draft\nadded\n")
+	write("new file", "untracked draft\nadded\n")
+	write("binary", "new\x00")
+	final := map[string]fileSnapshot{dir: collectDirectorySnapshot(t.Context(), dir)}
+	freezeTurnDiffs(t.Context(), []runRoot{{directory: dir, before: before}}, final)
+	changes := final[dir].changes
+	if len(changes) != 2 {
+		t.Fatal(changes)
+	}
+	for _, name := range []string{"staged", "new file"} {
+		f := changes[name]
+		if f.Additions != 1 || f.Deletions != 0 || !strings.Contains(f.Patch, "+added") || strings.Contains(f.Patch, "draft") {
+			t.Fatal(f)
+		}
+	}
+}
+
+func TestTurnPatchCountsWithoutPreview(t *testing.T) {
+	change, ok := turnPatch(t.Context(), "unchanged\n--- old\nend", "unchanged\n+++ new\nend\n", 1)
+	if !ok || change.Additions != 2 || change.Deletions != 2 || change.Patch != "" {
+		t.Fatal(change)
+	}
+}
+
+func TestCommandReviewUsesTurnBaseline(t *testing.T) {
+	a := testApp(t).Service
+	dir := repo(t, "commands", "main")
+	r := monitoredTurn(t, a, "s", "shell")
+	r.cwd = dir
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("deleted", "tracked")
+	write("shared", "tracked")
+	testGit(t, dir, "add", "deleted", "shared")
+	testGit(t, dir, "commit", "-m", "base")
+	write("staged", "user")
+	testGit(t, dir, "add", "staged")
+	large := strings.Repeat("user", 32<<10)
+	write("untracked", large)
+	write("stage-only", "user")
+	write("shared", "user edit\nold\n")
+	a.capturePlanDirectories(t.Context(), r, model.LaunchPlan{Cwd: dir, Bindings: []model.SessionProjectBinding{{ID: "main", Directory: dir, Access: model.SessionBindingWrite}}})
+	finish := a.directoryFinalizer(r)
+	write("shared", "user edit\nnew\nextra\n")
+	write("new", "shell")
+	write("mixed", "explicit")
+	write("untracked", "temporary")
+	write("untracked", large)
+	testGit(t, dir, "add", "stage-only")
+	if err := os.Remove(filepath.Join(dir, "deleted")); err != nil {
+		t.Fatal(err)
+	}
+	r.change(func(s *ChatState) {
+		s.Status, s.Busy = "completed", false
+		s.Entries = []HistoryEntry{{ID: "shell", Kind: "command", TurnID: s.TurnID, Status: "completed"}}
+	})
+	finish()
+	write("later", "not part of the turn")
+	row := snapshots(t, a, RunQuery{}, 1)[0]
+	if row.Review != "pending" || len(row.Files) != 4 {
+		t.Fatal(row)
+	}
+	want := [][2]int{{0, 1}, {1, 0}, {1, 0}, {2, 1}}
+	for i, name := range []string{"deleted", "mixed", "new", "shared"} {
+		f := row.Files[i]
+		if f.Path != name || f.BindingID != "main" || f.CountsUnknown || [2]int{f.Additions, f.Deletions} != want[i] {
+			t.Fatal(row.Files)
+		}
+	}
+	checkHistory := func() {
+		t.Helper()
+		entries := []HistoryEntry{{Kind: "command", TurnID: row.TurnID}, {Kind: "command", TurnID: row.TurnID}}
+		if err := a.attachTurnHistory(t.Context(), "s", entries); err != nil || len(entries[0].TurnFiles) != 4 || len(entries[1].TurnFiles) != 0 || entries[0].TurnFiles[3].Patch != "@@ -2 +2,2 @@\n-old\n+new\n+extra\n" {
+			t.Fatal(err, entries)
+		}
+	}
+	checkHistory()
+	r.change(func(s *ChatState) {
+		s.Entries = append(s.Entries, HistoryEntry{ID: "edit", Kind: "change", TurnID: s.TurnID, Status: "completed", FileChanges: []HistoryFileChange{{Path: "mixed", Additions: 7}}})
+	})
+	a.finishRun(r)
+	row = snapshots(t, a, RunQuery{History: true}, 1)[0]
+	checkHistory()
+	if len(row.Files) != 4 || row.Files[1].Additions != 1 || row.Files[1].CountsUnknown {
+		t.Fatal(row.Files)
+	}
+}
+
 func TestRunProjectionReviewComparesActualWorkingTree(t *testing.T) {
 	a := testApp(t).Service
 	dir := repo(t, "review", "main")

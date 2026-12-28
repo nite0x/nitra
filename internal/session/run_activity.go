@@ -222,6 +222,29 @@ func commandAction(raw string, argv []string) (string, string, int) {
 	return action, label, len(groups)
 }
 
+// Generic commands may identify a familiar program on the board. Never
+// forward arbitrary executable names, arguments or paths, even on parse errors.
+func cardProgram(raw string, argv []string) string {
+	groups := parsedCommands(raw, argv)
+	if len(groups) != 1 {
+		return ""
+	}
+	for _, arg := range groups[0][1:] {
+		if activitySecret.MatchString(arg) {
+			return ""
+		}
+	}
+	name := strings.TrimSuffix(strings.ToLower(activityBase(groups[0][0])), ".exe")
+	switch name {
+	case "git", "go", "npm", "pnpm", "yarn", "bun", "make", "cargo", "rustc",
+		"node", "npx", "python", "python3", "pip", "uv", "ruby", "java",
+		"curl", "wget", "docker", "kubectl", "ls", "find", "pwd", "cat",
+		"head", "tail", "sed", "awk", "rg", "grep", "wc", "sort", "jq", "echo":
+		return name
+	}
+	return ""
+}
+
 // The selected record may show recognized programs and familiar subcommands.
 // Never surface arguments of arbitrary executables or private paths.
 func displayCommand(raw string) string {
