@@ -126,9 +126,9 @@ first page. Adjust a budget deliberately with measured output and a reason.
 The conversation entry includes assistant-ui completion adapters, input history,
 quote selection, queued prompts, speech controls and the searchable project and
 Worktree picker. Execution disclosures and keyboard navigation in the image
-viewer share this entry. It measures about 1,321 kB raw and 410 kB gzip,
-with limits of 1,335 kB and 410.5 kB respectively. The conversation stylesheet
-uses about 48.7 kB raw and 9.1 kB gzip against limits of 49 kB and 9.2 kB.
+viewer share this entry. It measures about 1,323 kB raw and 410.7 kB gzip,
+with limits of 1,336 kB and 411 kB respectively. The conversation stylesheet
+uses about 49.7 kB raw and 9.1 kB gzip against limits of 50 kB and 9.2 kB.
 The workspace and host layout both render project identities and include the
 shared registry of selected Lucide icons. Their compressed sizes are about
 295 kB and 155 kB. The three critical scripts total 859.3 kB gzip against 860 kB.
