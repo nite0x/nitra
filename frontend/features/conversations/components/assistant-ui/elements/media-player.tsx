@@ -135,7 +135,7 @@ export function AudioPlayer({
       data-slot="audio-player"
       className={cn(
         paper,
-        "flex w-full max-w-md items-center gap-3 rounded-2xl p-3",
+        "flex w-full max-w-md items-center gap-3 rounded-lg p-3",
         className,
       )}
       {...props}
@@ -246,7 +246,7 @@ export function VideoPlayer({
       className={cn("flex w-full max-w-xl flex-col gap-2", className)}
       {...props}
     >
-      <div className={cn(field, "overflow-hidden rounded-xl", ratioClassName)}>
+      <div className={cn(field, "overflow-hidden rounded-lg", ratioClassName)}>
         {/* biome-ignore lint/a11y/useMediaCaption: User-supplied attachment media has no caption track source; retain playback controls without fabricating captions. */}
 <video
           ref={videoRef}

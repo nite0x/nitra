@@ -1,3 +1,14 @@
+/* Shared by the workspace, standalone pages and the component catalog. */
+:root {
+  --nitra-radius-xs: 4px;
+  --nitra-radius-sm: 6px;
+  --nitra-radius-md: 8px;
+  --nitra-radius-lg: 12px;
+  --nitra-radius-full: 9999px;
+  --nitra-chip-radius: var(--nitra-radius-sm);
+  --nitra-pane-radius: var(--nitra-radius-lg);
+}
+
 /* Optional palette. Existing declarations retain their exact classic fallback.
    Status tokens (--nitra-success/warning/danger…) fall back to the original
    per-rule colors, so only palettes that need different ones define them. */
@@ -161,11 +172,11 @@
 .nitra-choice-menu:popover-open {
   position:fixed; inset:auto; margin:0; padding:5px; box-sizing:border-box;
   width:max-content; max-height:344px; overflow:auto; overscroll-behavior:contain;
-  border:1px solid var(--nitra-border); border-radius:12px; background:var(--nitra-surface);
+  border:1px solid var(--nitra-border); border-radius:var(--nitra-radius-md); background:var(--nitra-surface);
   color:var(--nitra-foreground); box-shadow:0 6px 22px #0002;
   font:400 13px/1.4 var(--font-sans,sans-serif);
 }
-.nitra-choice-menu [role=option] {display:flex; align-items:center; gap:8px; height:34px; padding:0 9px; border-radius:7px; cursor:pointer}
+.nitra-choice-menu [role=option] {display:flex; align-items:center; gap:8px; height:34px; padding:0 9px; border-radius:var(--nitra-radius-sm); cursor:pointer}
 .nitra-choice-menu [role=option] span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .nitra-choice-menu [aria-disabled=true] {opacity:.5;cursor:default}
 .nitra-choice-menu [aria-selected=true]::after {content:'✓';margin-left:auto}

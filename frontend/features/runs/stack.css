@@ -32,7 +32,7 @@
   position:relative; grid-column:1/-1; min-width:0; display:grid; grid-template-rows:1fr;
   background:color-mix(in srgb,var(--nitra-primary) 6%,var(--background));
   border:1px solid color-mix(in srgb,var(--nitra-primary) 20%,var(--border));
-  border-radius:12px; padding:var(--rc-gap);
+  border-radius:var(--nitra-radius-lg); padding:var(--rc-gap);
 }
 .rc-stack-panel::before {
   content:""; position:absolute; top:0; left:var(--rc-pointer); width:12px;height:12px;

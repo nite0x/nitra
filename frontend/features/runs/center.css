@@ -2,9 +2,9 @@
 .rc-lines [data-level="2"],.rc-center [role=alert] {color:var(--destructive)}
 .rc-lines [data-level="1"] {color:light-dark(#975400,#f3b76f)}
 .rc-center summary {padding:6px}
-.rc-lines {background:var(--muted);color:var(--foreground);padding:10px;font:13px/1.75 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:52vh;overflow:auto;border-radius:8px;user-select:text;-webkit-user-select:text}
+.rc-lines {background:var(--muted);color:var(--foreground);padding:10px;font:13px/1.75 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:52vh;overflow:auto;border-radius:var(--nitra-radius-md);user-select:text;-webkit-user-select:text}
 .rc-lines>div {padding-block:2px}
-.rc-toast {position:fixed;bottom:50px;left:14px;z-index:2100;max-width:min(420px,90vw);border-radius:12px;background:var(--background);border:1px solid var(--border);box-shadow:0 8px 32px #0002}
+.rc-toast {position:fixed;bottom:50px;left:14px;z-index:2100;max-width:min(420px,90vw);border-radius:var(--nitra-radius-md);background:var(--background);border:1px solid var(--border);box-shadow:0 8px 32px #0002}
 .rc-toast button {color:var(--foreground);cursor:pointer;white-space:normal;max-height:120px;overflow:auto}
 .rc-empty {padding:36px;text-align:center}
 .rc-log {display:grid;grid-template-columns:1fr minmax(90px,36%);align-items:center;gap:10px}
@@ -58,7 +58,7 @@
 .rc-header .ui-resource-actions > button {
   color:var(--muted-foreground);
   gap:5px;
-  border-radius:7px;
+  border-radius:var(--nitra-radius-sm);
   font-weight:500;
   font-size:var(--nitra-font-size-label);
   min-height:30px;
@@ -73,7 +73,7 @@
   background:color-mix(in srgb,currentColor 9%,var(--background));
   font-weight:550;
 }
-.rc-header .rc-number {background:var(--muted);padding:0 5px;border-radius:5px;font-variant-numeric:tabular-nums}
+.rc-header .rc-number {background:var(--muted);padding:0 5px;border-radius:var(--nitra-radius-xs);font-variant-numeric:tabular-nums}
 .rc-header .rc-number[data-active=true] {
   color:var(--nitra-success,#14795e);
   background:color-mix(in srgb,currentColor 11%,var(--background));
@@ -91,7 +91,7 @@
 }
 .rc-statuses button, .rc-options>div>button:not([data-slot]), .rc-ranges button {
   border:0;
-  border-radius:7px;
+  border-radius:var(--nitra-radius-sm);
   display:inline-flex;
   align-items:center;
   white-space:nowrap;
@@ -130,7 +130,7 @@
 @container run-center (min-width:576px) and (max-width:1100px) {
   .rc-header .rc-search kbd {display:none}
 }
-.rc-header .ui-search-field input {border-radius:7px;background:var(--muted);box-shadow:none;border-color:transparent}
+.rc-header .ui-search-field input {border-radius:var(--nitra-radius-sm);background:var(--muted);box-shadow:none;border-color:transparent}
 .rc-header .ui-search-field input:focus {border-color:var(--ring);background:var(--background)}
 .rc-ranges {display:flex;gap:6px;padding:8px 18px;overflow:auto;flex:none}
 .rc-ranges button {background-color:var(--muted);max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
@@ -140,7 +140,7 @@
   background:var(--background);
   color:var(--foreground);
   border:1px solid var(--border);
-  border-radius:13px;
+  border-radius:var(--nitra-radius-lg);
   padding:12px 15px;
   width:min(304px,95vw);
   max-height:min(80vh,var(--radix-popover-content-available-height));
@@ -162,7 +162,7 @@
 .rc-center > .rc-error {padding:6px 18px;font-size:12px;max-height:90px;overflow:auto;overflow-wrap:anywhere;flex:none}
 .rc-center > .rc-notice {
   position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:5;
-  padding:7px 12px;border-radius:9px;color:var(--background);background:var(--foreground);
+  padding:7px 12px;border-radius:var(--nitra-radius-md);color:var(--background);background:var(--foreground);
   pointer-events:none;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 @container run-center (max-width:1050px) {

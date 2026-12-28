@@ -60,15 +60,15 @@ pre, .changes-text, .changes-text *, .file-preview-path,
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: var(--nitra-radius-xs);
+  --radius-md: var(--nitra-radius-sm);
+  --radius-lg: var(--nitra-radius-md);
+  --radius-xl: var(--nitra-radius-lg);
 }
 
 /* Scope shadcn tokens: legacy --accent/--muted have different meanings. */
 .shadcn-scope {
-  --radius: 0.625rem;
+  --radius: var(--nitra-radius-md);
   --background: var(--nitra-surface,#fff);
   --foreground: var(--nitra-foreground,#334155);
   --card: var(--nitra-surface,#fff);
@@ -105,7 +105,7 @@ pre, .changes-text, .changes-text *, .file-preview-path,
   color: var(--foreground);
   background: var(--background);
   border-color: var(--input);
-  border-radius: 8px;
+  border-radius: var(--nitra-radius-sm);
   font-size: 13px;
 }
 .shadcn-scope .field [data-slot="native-select"] {
@@ -130,7 +130,7 @@ pre, .changes-text, .changes-text *, .file-preview-path,
 /* File types keep the same visual identity in the tree and chat changes. */
 .file-type-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; color: var(--nitra-muted-ink,#64748b); vertical-align: -3px; }
 .file-type-icon svg { width: 16px; height: 16px; }
-.file-type-label { border-radius: 4px; font: 700 9px/1 ui-sans-serif, system-ui, sans-serif; background: color-mix(in srgb, currentColor 12%, transparent); }
+.file-type-label { border-radius: var(--nitra-radius-xs); font: 700 9px/1 ui-sans-serif, system-ui, sans-serif; background: color-mix(in srgb, currentColor 12%, transparent); }
 .file-type-icon[data-file-kind="react"], .file-type-icon[data-file-kind="go"] { color: #0891b2; }
 .file-type-icon[data-file-kind="typescript"] { color: #2476c7; }
 .file-type-icon[data-file-kind="javascript"], .file-type-icon[data-file-kind="json"] { color: #a16c00; }

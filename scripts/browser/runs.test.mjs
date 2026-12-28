@@ -28,6 +28,9 @@ for (const entry of ["browser", "desktop-chrome"]) test(entry + " shows shell ed
   await pane.locator(".aui-composer-send").click()
   const summary = pane.locator(".chat-change-summary")
   await expect(summary.locator(".chat-change-title")).toContainText("已编辑 1 个文件")
+  await expect(summary).toHaveCSS("border-radius", "8px")
+  await expect(pane.locator(".aui-user-message-content").last()).toHaveCSS("border-radius", "8px")
+  await expect(pane.locator('[data-slot="aui_composer-shell"]')).toHaveCSS("border-radius", "12px")
   const verifyPatch = async () => {
     await expect(summary.locator(".chat-change-title .chat-change-added")).toHaveText("+2")
     await expect(summary.locator(".chat-change-title .chat-change-deleted")).toHaveText("-1")
@@ -118,6 +121,9 @@ for (const entry of ["browser", "desktop-chrome"])
     expect((await center.boundingBox()).width).toBeGreaterThan(900)
     await expect(center).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
     await expect(center.locator(".rc-card")).toHaveCount(2)
+    await expect(center.locator(".rc-card").first()).toHaveCSS("border-radius", "8px")
+    await expect(center.locator(".rc-start")).toHaveCSS("border-radius", "6px")
+    await expect(center.locator(".rc-search input")).toHaveCSS("border-radius", "6px")
     for (const name of ["列表", "执行树", "关系图", "并行对比"]) {
       await expect(center.getByRole("button", {name, exact:true})).toHaveCount(0)
     }

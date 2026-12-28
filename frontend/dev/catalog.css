@@ -33,7 +33,7 @@ section {
   padding: 24px;
   margin-bottom: 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--nitra-radius-md);
   background: var(--background);
 }
 form {
@@ -48,7 +48,7 @@ dialog {
   width: min(480px, calc(100% - 32px));
   padding: 24px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--nitra-radius-lg);
   background: var(--background);
   color: var(--foreground);
 }
@@ -87,7 +87,7 @@ dialog::backdrop {
   max-width: min(320px, calc(100vw - 16px));
   padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--nitra-radius-md);
   background: var(--background);
   color: var(--foreground);
 }

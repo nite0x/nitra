@@ -7,7 +7,7 @@
   --layout-separator: transparent;
   --panel-surface: #fff;
   --panel-background: var(--panel-surface);
-  --panel-radius: 10px;
+  --panel-radius: var(--nitra-radius-lg);
   --panel-border-width: 1px;
   --panel-ink: 0 0 0;
   --panel-border-color: rgb(var(--panel-ink) / 5.5%);
@@ -22,8 +22,8 @@
   --panel-header-background: initial;
   --panel-padding: 0px;
   --panel-edge: var(--layout-padding);
-  --selection-radius: 8px;
-  --button-radius: 7px;
+  --selection-radius: var(--nitra-radius-sm);
+  --button-radius: var(--nitra-radius-sm);
 }
 :root[data-color-scheme=dark] {
   --layout-background: color-mix(in srgb, var(--nitra-surface) 72%, black);
@@ -173,7 +173,7 @@ html[data-workhub-desktop] [data-split-resizing="x"] :is(.workspace-conversation
   box-shadow: none;
 }
 body .workspace-shared-list-resize::before { display: none; }
-body .workspace-shared-list-resize::after { opacity: 0; border-radius: 999px; transition: opacity 150ms ease-out; }
+body .workspace-shared-list-resize::after { opacity: 0; border-radius: var(--nitra-radius-full); transition: opacity 150ms ease-out; }
 body .workspace-shared-list-resize:is(:hover,:focus-visible,[data-dragging])::after { opacity: 1; }
 /* The same retained list is temporarily hosted by Radix; no independent window. */
 html[data-workhub-desktop] body .sidebar-conversation-popover #workspaceSharedList {

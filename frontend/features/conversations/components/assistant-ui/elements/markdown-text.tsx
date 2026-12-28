@@ -93,7 +93,7 @@ function CodeHeader({ language, code, children }: CodeHeaderProps & { children?:
   };
 
   return (
-    <div className="aui-code-header-root border-border/50 bg-muted/50 mt-3 flex items-center justify-between gap-2 rounded-t-xl border border-b-0 px-3.5 py-1.5 text-xs">
+    <div className="aui-code-header-root border-border/50 bg-muted/50 mt-3 flex items-center justify-between gap-2 rounded-t-lg border border-b-0 px-3.5 py-1.5 text-xs">
       <span className="aui-code-header-language text-muted-foreground min-w-0 truncate font-medium" title={language}>
         {language || uiText("代码")}
       </span>
@@ -153,7 +153,7 @@ function MarkdownCodeBlock({ code, language }: SyntaxHighlighterProps) {
         {!preview && <WrapCodeButton wrap={wrap} onToggle={() => setWrap(value => !value)} />}
       </CodeHeader>
       {preview ? (
-        <div className="aui-md-preview min-w-0 overflow-x-auto rounded-b-xl border border-t-0 border-border/50 bg-background p-3.5 [overflow-wrap:anywhere]">
+        <div className="aui-md-preview min-w-0 overflow-x-auto rounded-b-lg border border-t-0 border-border/50 bg-background p-3.5 [overflow-wrap:anywhere]">
           <MarkdownDocument {...options}>{code}</MarkdownDocument>
         </div>
       ) : <CodeSource code={code} language={language} wrap={wrap} />}

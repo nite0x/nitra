@@ -7,8 +7,8 @@
   background:color-mix(in srgb,var(--nitra-canvas,var(--muted)) 95%,var(--background));
 }
 .rc-bot > section[hidden],.rc-bot > section > [hidden] { display:none }
-.rc-bot-launch { justify-self:center; border-radius:999px; box-shadow:var(--nitra-elevation-float) }
-.rc-bot-launch span { background:var(--muted); border-radius:999px; padding-inline:6px }
+.rc-bot-launch { justify-self:center; border-radius:var(--nitra-radius-sm); box-shadow:var(--nitra-elevation-float) }
+.rc-bot-launch span { background:var(--muted); border-radius:var(--nitra-radius-full); padding-inline:6px }
 .rc-bot[data-open=true] { height:min(47%,28rem); min-height:0 }
 .rc-bot > section {
   display:flex;
@@ -17,7 +17,7 @@
   width:min(100%,54rem);
   min-height:0;
   border:1px solid var(--border);
-  border-radius:var(--ui-panel-radius,12px);
+  border-radius:var(--ui-panel-radius,var(--nitra-radius-lg));
   background:var(--background);
   overflow:hidden;
   box-shadow:var(--nitra-elevation-float);

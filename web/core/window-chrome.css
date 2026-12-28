@@ -73,7 +73,7 @@ html[data-workhub-platform=macos] body[data-sidebar-mode=docked] .window-header-
   padding: 0 8px;
   justify-content: flex-start;
   gap: 8px;
-  border-radius: 7px;
+  border-radius: var(--nitra-radius-sm);
   font-size: var(--nitra-font-size-compact);
   font-weight: 500;
 }
@@ -98,7 +98,7 @@ html[data-workhub-platform=macos] body[data-sidebar-mode=docked] .window-header-
   min-width: 18px;
   height: 16px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--nitra-radius-full);
   background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 14%, transparent);
   color: var(--nitra-primary-ink, var(--nitra-primary, #1f5f5a));
   font-size: 11px;
@@ -129,7 +129,7 @@ html[data-workhub-platform=macos] body[data-sidebar-mode=docked] .window-header-
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: var(--nitra-chip-radius,8px);
+  border-radius: var(--nitra-chip-radius);
   background: transparent;
   color: var(--nitra-muted-ink);
   font: inherit;
@@ -148,7 +148,7 @@ html[data-workhub-platform=macos] body[data-sidebar-mode=docked] .window-header-
   padding: 0 8px;
   justify-content: flex-start;
   gap: 8px;
-  border-radius: 7px;
+  border-radius: var(--nitra-radius-sm);
   font-size: var(--nitra-font-size-compact);
   font-weight: 500;
 }
@@ -171,7 +171,7 @@ html[data-workhub-platform=macos] body[data-sidebar-mode=docked] .window-header-
 .window-header-tooltip {
   z-index: 40;
   padding: 4px 7px;
-  border-radius: 5px;
+  border-radius: var(--nitra-radius-xs);
   background: var(--nitra-foreground);
   color: var(--nitra-surface);
   box-shadow: var(--nitra-elevation-sm);
@@ -308,7 +308,7 @@ html[data-workspace-sidebar-chrome] .workhub-window-actions {
 .floating-toolbar .window-conversation-actions, .floating-toolbar .window-conversation-slot { display: contents; }
 .floating-toolbar .window-utility-button {
   position: relative; flex: none; width: 36px; height: 36px; padding: 0;
-  border-radius: 8px; justify-content: center; color: inherit;
+  border-radius: var(--nitra-radius-sm); justify-content: center; color: inherit;
   transition: background-color 150ms ease-out;
 }
 .floating-toolbar .window-utility-button svg { stroke-width: 1.5; }
@@ -347,7 +347,7 @@ body[data-compact-sidebar] .rail-projects {
   background: currentColor; border-radius: 2px;
 }
 .rail-status {
-  position: absolute; top: 2px; right: 2px; border-radius: 9px; width: 7px; height: 7px;
+  position: absolute; top: 2px; right: 2px; border-radius: var(--nitra-radius-md); width: 7px; height: 7px;
   background: var(--nitra-primary-ink); box-shadow: 0 0 0 2px var(--panel-background);
 }
 .rail-status[data-status=failed] { background: var(--nitra-danger, #cf4545); }
@@ -357,7 +357,7 @@ body[data-compact-sidebar] .rail-projects {
   width: auto; min-width: 14px; height: 14px; line-height: 14px; padding-inline: 2px;
 }
 .rail-heading { display: flex; align-items: center; gap: 4px; padding: 0 8px; }
-.rail-heading button { background: transparent; color: inherit; border: 0; border-radius: 6px; padding: 6px; cursor: pointer; }
+.rail-heading button { background: transparent; color: inherit; border: 0; border-radius: var(--nitra-radius-sm); padding: 6px; cursor: pointer; }
 .rail-heading button:hover { background: var(--nitra-hover); }
 .rail-heading svg { display: block; width: 16px; height: 16px; }
 .sidebar-conversation-popover .session-browser-list-scroll { scrollbar-width: none; }
@@ -394,7 +394,7 @@ body[data-sidebar-mode=docked] .window-destinations {
   justify-content: flex-start;
   font-size: var(--nitra-font-size-compact);
   font-weight: 500;
-  border-radius: 7px;
+  border-radius: var(--nitra-radius-sm);
   --window-header-icon-size: 16px;
 }
 .window-destinations .window-nav-brand-icon { width: 16px; height: 16px; }

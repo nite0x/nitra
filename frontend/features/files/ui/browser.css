@@ -7,7 +7,7 @@
   gap: 6px;
   cursor: pointer;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--nitra-radius-sm);
   min-height: 32px;
   padding: 0 10px;
   font-size: 13px;
@@ -32,7 +32,7 @@
   display: grid;
   gap: 2px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--nitra-radius-md);
   padding: 5px;
   background: var(--background, var(--nitra-surface, #fff));
   box-shadow: var(--nitra-elevation-float);
@@ -51,7 +51,7 @@
   padding: 0;
   border: 1px solid var(--border);
   border-left: 0;
-  border-radius: 0 7px 7px 0;
+  border-radius: 0 var(--nitra-radius-sm) var(--nitra-radius-sm) 0;
   background: var(--background, var(--nitra-surface, #fff));
   color: var(--foreground);
   cursor: pointer;
@@ -70,7 +70,7 @@
   width: 176px;
   padding: 5px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--nitra-radius-md);
   background: var(--background, var(--nitra-surface, #fff));
   box-shadow: var(--nitra-elevation-float);
 }
@@ -329,7 +329,7 @@
 .file-markdown-document code { font-family: var(--font-mono, monospace); }
 .file-markdown-document :not(pre) > code {
   padding: 2px 4px;
-  border-radius: 4px;
+  border-radius: var(--nitra-radius-xs);
   background: var(--muted);
   font-size: .85em;
 }
