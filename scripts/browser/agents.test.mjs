@@ -43,9 +43,11 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} runs the Cursor
  await page.setViewportSize({width:1440,height:1000});
  await page.getByRole('button',{name:'新建对话',exact:true}).click();
  let pane=page.locator('.workspace-page:visible');
- await pane.locator('.conversation-creation-setup').getByRole('button',{name:/Browser fixture/}).click();
- await pane.getByRole('checkbox',{name:'创建新 Worktree'}).check();
- await expect(pane.getByRole('group',{name:'对话引擎',exact:true}).getByRole('radio',{name:'Cursor',exact:true})).toBeChecked();
+ await pane.locator('.draft-project-row button').first().click();
+ await page.locator('.draft-project-menu button').filter({hasText:'Browser fixture'}).first().click();
+ await pane.locator('.draft-project-row button').last().click();
+ await page.locator('.draft-project-menu').getByRole('button',{name:'创建新 Worktree'}).click();
+ await expect(pane.locator('.chat-provider-bar')).toHaveText('Cursor');
  const editor=()=>pane.locator('textarea.aui-composer-input');
  const creation=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/sessions/new'));
  await editor().fill('Cursor integration [approval]');await editor().press('Enter');

@@ -370,7 +370,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   return {
     send, target, header,
     link: session && data && !session.archived && !session.primary_project_id && !bindings.some(b=>b.role==="primary") && <ProjectChoice controller={controller} disabled={busy} recent={recentProjects(environment)} remember={()=>{}} onLink={(project,directory)=>setPrompt({purpose:uiText("关联项目"),initial:{project_id:project.id,directory,role:"primary",access:"read"}})}/>,
-    choice: <ProjectChoice onCreate={()=>setCreateWorktree(true)} controller={controller} disabled={busy||preparing} recent={recentProjects(environment)} remember={id=>rememberProject(environment,id)}/> ,
+    choice: <ProjectChoice createWorktree={createWorktree} onCreateChange={setCreateWorktree} controller={controller} disabled={busy||preparing} recent={recentProjects(environment)} remember={id=>rememberProject(environment,id)}/> ,
     context: <>
       {directoryList}
       {error && <p className="session-context-error" role="alert">{error}</p>}
@@ -389,7 +389,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
     },
     preparing,
     creation: !session && !readOnly && <>
-      {target.project_id && (createWorktree || !controller.options.pane) && <label className="session-worktree-choice">
+      {target.project_id && !controller.options.pane && <label className="session-worktree-choice">
         <input type="checkbox" checked={createWorktree} disabled={busy || preparing} onChange={event => setCreateWorktree(event.target.checked)} />
         <span>{uiText("创建新 Worktree")}</span>
       </label>}

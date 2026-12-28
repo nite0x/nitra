@@ -2415,6 +2415,8 @@
   "重试中…": "Retrying…",
   "创建聊天分支": "Create chat branch",
   "执行模式": "Execution mode",
+  "新 Worktree": "New Worktree",
+  "发送首条消息时创建新 Worktree": "Create a new Worktree when the first message is sent",
   "创建新 Worktree": "Create a new Worktree",
   "{0}说明": "About {0}",
   "默认 Agent": "Default agent",

@@ -135,8 +135,6 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
     const agent = s.yolu_assistant ? "nitra-assistant" : cloud ? "codex-cloud" : s.provider === "cursor" || s.provider === "agy" || s.provider === "opencode" || s.provider === "pi" ? s.provider : "codex"
     const collection = row?.group.collection
     const showProject = !collection && directoryContext && !!s.context?.project
-    const showProjectDirectory = collection === "project" && !!s.cwd && conversationPathKey(s.cwd) !== conversationPathKey(row?.group.projectPath || "")
-    const showPath = collection === "independent" || showProjectDirectory || !collection && showDirectory && directoryContext && !s.context?.project
     const environmentName = sidebarMode && s.environment_id === "local" ? undefined : s.environment_name
     const isSpecificCloudGroup = collection === "cloud" && row?.group.key !== "codex-cloud"
     const location = cloud ? [collection === "cloud" ? "" : "Codex Cloud", isSpecificCloudGroup ? "" : (s.cloud_environment || s.cwd)].filter(Boolean).join(" · ") : environmentName
@@ -147,6 +145,8 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
     const branch = s.context?.branch || ""
     const differentBranch = !!branch && branch !== s.context?.mainBranch
     const showBranch = collection === "project" && differentBranch
+    const showProjectDirectory = collection === "project" && !showBranch && !!s.cwd && conversationPathKey(s.cwd) !== conversationPathKey(row?.group.projectPath || "")
+    const showPath = collection === "independent" || showProjectDirectory || !collection && showDirectory && directoryContext && !s.context?.project
     const branchMatch = search ? branch.toLowerCase().indexOf(search) : -1
     const pathMatch = search ? s.cwd.toLowerCase().indexOf(search) : -1
     const matchValue = branchMatch >= 0 ? branch : s.cwd

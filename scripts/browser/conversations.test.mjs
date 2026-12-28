@@ -257,6 +257,10 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
   }
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
+  for (let i = 0; i < 10; i++) {
+    await promisify(execFile)('git', ['-C',app.repository,'worktree','add','-b',`picker-${i}`,`${app.repository}-${i}`]);
+  }
+  await expect.poll(async () => (await app.request('/api/state?refresh=1')).projects.find(p => p.id === app.project.id)?.worktrees.length).toBe(11);
   const busy = app.sessions[0].id;
   await expect.poll(async () => (await app.request(`/api/sessions/${busy}/chat`)).busy).toBe(false);
   await app.request(`/api/sessions/${busy}/chat`, 'POST', {text:'[hold]',request_id:'occupy-directory'});
@@ -298,10 +302,24 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
   await choose('Browser fixture');
   await expect(notice).toHaveCount(0);
   await expect(editor).toHaveValue(firstDraft);
-  await draft.locator('.draft-project-row button').last().click();
+  const tree = draft.locator('.draft-project-row button').last();
+  await tree.click();
+  const menu = page.locator('.draft-project-menu');
+  await expect(menu).toHaveAttribute('data-side','bottom');
+  await expect(menu.locator('input')).toBeFocused();
+  await menu.locator('input').fill('picker-9');
+  await expect(menu.locator('button')).toHaveCount(1);
+  await menu.locator('input').fill('');
   await expect(page.locator('.draft-project-menu')).toHaveCSS('background-color', /^rgb\(/);
   await page.getByRole('button',{name:'创建新 Worktree',exact:true}).click();
-  await expect(worktree).toBeChecked();
+  await expect(worktree).toHaveCount(0);
+  await expect(tree).toHaveText('新 Worktree');
+  await tree.click();
+  await menu.locator('button').filter({hasText:'main'}).first().click();
+  await expect(tree).toHaveText('main');
+  await tree.click();
+  await menu.getByRole('button',{name:'创建新 Worktree'}).click();
+  await expect(tree).toHaveText('新 Worktree');
   await expect(notice).toHaveCount(0);
   const creationTraffic = [];
   const relevantCreationRequest = request => /\/api\/(sessions\/new|projects\/[^/]+\/(git|worktrees))$/.test(new URL(request.url()).pathname);
@@ -315,7 +333,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
   const isolatedSend = page.waitForResponse(response => response.url().endsWith('/api/sessions/new'));
   await editor.press('Enter');
   const isolated = await isolatedSend.catch(async error => {
-    t.diagnostic(JSON.stringify({creationTraffic, draft:await editor.inputValue(), worktree:await worktree.isChecked(), setup:await setup.innerText(), alerts:await draft.getByRole('alert').allTextContents()}));
+    t.diagnostic(JSON.stringify({creationTraffic, draft:await editor.inputValue(), worktree:await tree.innerText(), setup:await setup.innerText(), alerts:await draft.getByRole('alert').allTextContents()}));
     throw error;
   });
   assert(isolated.ok(), await isolated.text());

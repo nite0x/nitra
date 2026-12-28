@@ -1,4 +1,4 @@
-import {useState} from "react"
+import {useRef, useState} from "react"
 import {Popover} from "radix-ui"
 import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {Check, ChevronDown, GitBranch, Settings} from "lucide-react"
@@ -31,17 +31,21 @@ export function ProjectChoice({
   recent,
   remember,
   onLink,
-  onCreate,
+  createWorktree,
+  onCreateChange,
 }: {
   controller: ChatController
   disabled: boolean
   recent: string[]
   remember: (id: string) => void
   onLink?: (project: Project, path: string) => void
-  onCreate?: () => void
+  createWorktree?: boolean
+  onCreateChange?: (create: boolean) => void
 }) {
   const {pane, overview, target, environment} = controller.options
   const [menu, setMenu] = useState<"project" | "tree" | null>(null)
+  const treeTrigger = useRef<HTMLButtonElement>(null)
+  const [treeHeight, setTreeHeight] = useState<number>()
   const [query, setQuery] = useState("")
   const [linkProject, setLinkProject] = useState<Project>()
   const projects = [
@@ -73,6 +77,7 @@ export function ProjectChoice({
     if (p && onLink) {
       onLink(p, cwd)
     } else {
+      onCreateChange?.(false)
       pane?.choose(cwd, p?.id)
       if (p) {
         remember(p.id)
@@ -118,16 +123,30 @@ export function ProjectChoice({
   function picker(tree: boolean) {
     const mode = tree ? "tree" : "project"
     const showTrees = tree || !!linkProject
+    function changeOpen(open: boolean) {
+      if (!open) return close()
+      if (tree && treeTrigger.current) {
+        // Fit the list below the trigger before Radix considers flipping it.
+        const space = window.innerHeight - treeTrigger.current.getBoundingClientRect().bottom - 6 - 12
+        setTreeHeight(space >= 144 ? Math.floor(space) : undefined)
+      }
+      setMenu(mode)
+    }
     return (
-      <Popover.Root open={menu === mode} onOpenChange={(open) => (open ? setMenu(mode) : close())}>
+      <Popover.Root open={menu === mode} onOpenChange={changeOpen}>
         <Popover.Trigger asChild>
-          <button type="button" disabled={disabled} title={tree ? path : selected?.path || path}>
+          <button
+            ref={tree ? treeTrigger : undefined}
+            type="button"
+            disabled={disabled}
+            title={tree && createWorktree ? uiText("发送首条消息时创建新 Worktree") : tree ? path : selected?.path || path}
+          >
             {tree ? <GitBranch /> : <ProjectIcon type={onLink || selected || path ? "project" : "independent"} active={!!selected} />}
             <span>
               {onLink
                 ? uiText("关联项目")
                 : tree
-                  ? current?.branch || path.split(/[\\/]/).pop()
+                  ? createWorktree ? uiText("新 Worktree") : current?.branch || path.split(/[\\/]/).pop()
                   : selected?.name ||
                     (target?.project_id || path ? uiText("请重新选择项目") : uiText("无项目"))}
             </span>
@@ -137,6 +156,7 @@ export function ProjectChoice({
         <Popover.Portal container={pane?.host}>
           <Popover.Content
             align="start"
+            style={tree && treeHeight ? {maxHeight: `min(580px, ${treeHeight}px, var(--radix-popover-content-available-height, 100vh))`} : undefined}
             sideOffset={6}
             collisionPadding={12}
             className="shadcn-scope chat-control-overlay draft-project-menu"
@@ -168,16 +188,18 @@ export function ProjectChoice({
             />
             {showTrees && selected ? (
               <>
-                <small>{selected.name}</small>
-                {onCreate && !query && (
+                {onLink && <small>{selected.name}</small>}
+                {onCreateChange && !query && (
                   <button
                     type="button"
                     onClick={() => {
                       close()
-                      onCreate()
+                      onCreateChange(true)
                     }}
                   >
+                    <GitBranch />
                     {uiText("创建新 Worktree")}
+                    {createWorktree && <Check />}
                   </button>
                 )}
                 {trees
@@ -194,7 +216,7 @@ export function ProjectChoice({
                         {t.branch || uiText("工作目录")}
                         <small>{t.path}</small>
                       </span>
-                      {current === t && <Check />}
+                      {!createWorktree && current === t && <Check />}
                     </button>
                   ))}
               </>

@@ -187,6 +187,7 @@ test("grouped list keeps main-branch project rows single-line, aggregates collap
   assert(appGroup.querySelector('.session-collection-actions > button.session-collection-create[data-action="project-conversation-new"]'))
   assert.equal(appGroup.querySelector('[data-conversation-session="main-chat"] .session-browser-item-meta'), null)
   assert(appGroup.querySelector('[data-conversation-session="wt-chat"] .session-browser-item-branch'))
+  assert.equal(appGroup.querySelector('[data-conversation-session="wt-chat"] .session-browser-item-location'), null)
   assert.equal(appGroup.querySelector('[data-conversation-session="shared-chat"] .session-browser-item-branch'), null)
   assert(appGroup.querySelector('[data-conversation-session="shared-chat"] .session-browser-item-location'))
   assert.equal(appGroup.querySelector('[data-conversation-session="other-main-chat"] .session-browser-item-branch')?.textContent, "main")
