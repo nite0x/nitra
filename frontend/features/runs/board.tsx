@@ -9,7 +9,7 @@ import { defaults, useComposerActivity } from "@/entities/conversations/composer
 import { formatExecutionDuration, redactExecution, stepDuration } from "@/entities/conversations/execution"
 import { uiText as t } from "@/shared/i18n"
 import { IconButton } from "@/shared/ui/actions/button"
-import { ResourceIcon } from "@/shared/ui/resource-icons"
+import { ProjectIcon } from "@/shared/ui/resource-icons"
 import { RunActions } from "./actions"
 import { useCardDrag } from "./board-drag"
 import { batches, groupKey, layout } from "./board-model"
@@ -420,7 +420,7 @@ export function RunIdentity({row, detailed = false}: {row: Run; detailed?: boole
   return <>
       <span className="rc-card-top">
         <Mark row={row} />
-        {detailed && row.project_id && <ResourceIcon kind="project" id={row.project_id} name={project} environment={row.environment} size={16}/>}
+        {detailed && row.project_id && <ProjectIcon />}
         <span className="rc-clip" title={`${project} · ${environment}`}>{detailed ? [agentName(row), project, environment, redactExecution(row.branch || "")].filter(Boolean).join(" · ") : project}</span>
         {(envKey(row) !== "local" || row.provider === "codex-cloud") && <span title={environment}><Cloud/></span>}
         <span className="rc-card-time"><RunTime row={row}/></span>

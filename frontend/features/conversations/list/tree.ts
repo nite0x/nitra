@@ -1,10 +1,9 @@
+import type {CollectionKind} from "@/shared/ui/resource-icons"
 import {uiText} from "@/shared/i18n"
 import type {Session} from "@/entities/conversations/catalog"
-import type {ShortcutIcon} from "@/shared/ui/resource-icons"
 import {conversationStatusMatches} from "@/entities/conversations/status"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 
-type CollectionKind = "project" | "independent" | "cloud" | "nitra-assistant"
 export const projectConversationPreview = 5
 export const projectConversationStep = 5
 
@@ -14,9 +13,6 @@ export interface ConversationGroup {
   environment: string
   environmentName?: string
   href?: string
-  icon?: ShortcutIcon
-  identity?: string
-  iconName?: string
   collection?: CollectionKind
   projectID?: string
   projectPath?: string
@@ -34,13 +30,12 @@ export interface ConversationGroup {
 export type ConversationTreeRow = { key: string; group: ConversationGroup } & (
   { kind: "group" } | { kind: "session"; session: Session; projectName?: string } | { kind: "more"; showLess: boolean }
 )
-type NavigatorDirectory = {cwd: string; key: string; environment: string; environmentName?: string; name: string; projectID?: string; projectName?: string; projectRoot?: boolean; rootBranch?: string; appearance?: ShortcutIcon}
+type NavigatorDirectory = {cwd: string; key: string; environment: string; environmentName?: string; name: string; projectID?: string; projectName?: string; projectRoot?: boolean; rootBranch?: string}
 export interface RailProject {
   group: ConversationGroup
   sessions: Session[]
   waiting: number
   focused: boolean
-  appearance?: ShortcutIcon
 }
 interface TreeOptions {
   projects?: RailProject[]
@@ -105,7 +100,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     const name = projectName || directory.name
     const href = projectID ? `#/projects/${encodeURIComponent(projectID)}` : undefined
     projectGroups.set(key, {group: {key, name, environment, environmentName:directory.environmentName, collapsed:options.collapsed.includes(key), total:0, shown:0, showContext:false,
-      collection:"project", projectID, projectPath:cwd, rootBranch:directory.rootBranch, href, icon:directory.appearance, identity:projectID ? `project:${projectID}` : directory.key, iconName:directory.name,
+      collection:"project", projectID, projectPath:cwd, rootBranch:directory.rootBranch, href,
       containsSelection:(options.selectedSession ? matchesDirectory(options.selectedSession) : false) || matching.some(isHighlighted)}, sessions:matching})
   }
   const appendCloudGroups = (checkHighlighted: (session: Session) => boolean) => {
@@ -147,7 +142,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     if (independent.length) {
       const key = "independent"
       const name = uiText("未绑定项目")
-      groups.set(key, {group:{key, name, collection:"independent", environment:"", icon:{icon:"folder", color:"slate"}, identity:key, iconName:name,
+      groups.set(key, {group:{key, name, collection:"independent", environment:"",
         containsSelection:(options.selectedSession ? options.selectedSession.provider !== "codex-cloud" && !options.selectedSession.yolu_assistant && !selectedInProject : false) || independent.some(isHighlighted),
         collapsed:options.collapsed.includes(key), total:0, shown:0, showContext:true}, sessions:independent})
     }
@@ -176,7 +171,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     group.failed = sessions.some(session => session.chat_status === "failed" || !!session.error)
     group.unread = sessions.some(session => conversationStatusMatches(session, "unread"))
     options.projects?.push({
-      group, sessions, appearance:group.icon,
+      group, sessions,
       waiting:sessions.filter(item => conversationStatusMatches(item,"waiting")).length,
       focused:sessions.some(item => sessionIdentity(item) === options.selected),
     })

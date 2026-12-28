@@ -3,7 +3,7 @@ import {FolderOpen, LayoutGrid, List, Plus} from "lucide-react"
 import {Action} from "@/shared/ui/actions/button"
 import {StatusBadge} from "@/shared/ui/data-display/status-badge"
 import type {ProjectOpenTool} from "@/entities/projects/presentation"
-import {ResourceIcon} from "@/shared/ui/resource-icons"
+import {ProjectIcon} from "@/shared/ui/resource-icons"
 import type {Project} from "@/entities/projects/model"
 import {ProjectDetail, type ProjectDetailView} from "./detail"
 import type {ProjectConversations} from "./working-directories"
@@ -39,7 +39,7 @@ export function Projects({environment="local", projects, selectedID, openTool = 
         const usable = directoryUsable(project.worktrees.find(tree => conversationPathKey(tree.path) === conversationPathKey(project.path))) && !project.error
         return <article key={project.id} className="project-list-item" data-id={project.id}>
           <div className="project-list-identity">
-            <span className="project-list-avatar"><ResourceIcon kind="project" id={project.id} name={project.name} environment={environment} size={listMode==="card"?32:24} editable /></span>
+            <span className="project-list-avatar"><ProjectIcon active={selectedID === project.id} size={listMode === "card" ? 24 : 20} /></span>
             <Action action="select-project" id={project.id} variant="ghost" className="project-list-open justify-start h-auto" aria-label={uiText("打开 {0} 的工作目录", project.name)}>
             <span><strong>{project.name}</strong><small title={project.path}>{compactWorkspacePath(project.path)}</small></span>
           </Action></div>

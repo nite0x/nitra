@@ -1,6 +1,7 @@
 import {useState} from "react"
 import {Popover} from "radix-ui"
-import {Check, ChevronDown, Folder, GitBranch, Settings} from "lucide-react"
+import {ProjectIcon} from "@/shared/ui/resource-icons"
+import {Check, ChevronDown, GitBranch, Settings} from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {conversationPathKey as key} from "@/shared/lib/workspace-identity"
 import type {ConversationOverview} from "@/entities/conversations/context"
@@ -102,7 +103,7 @@ export function ProjectChoice({
                 choose(p, preferredTree(environment, p))
               }}
             >
-              <Folder />
+              <ProjectIcon active={selected?.id === p.id} />
               <span>
                 {p.name}
                 <small>{p.path}</small>
@@ -121,7 +122,7 @@ export function ProjectChoice({
       <Popover.Root open={menu === mode} onOpenChange={(open) => (open ? setMenu(mode) : close())}>
         <Popover.Trigger asChild>
           <button type="button" disabled={disabled} title={tree ? path : selected?.path || path}>
-            {tree ? <GitBranch /> : <Folder />}
+            {tree ? <GitBranch /> : <ProjectIcon type={onLink || selected || path ? "project" : "independent"} active={!!selected} />}
             <span>
               {onLink
                 ? uiText("关联项目")
@@ -201,7 +202,7 @@ export function ProjectChoice({
               <>
                 {!onLink && !query && (
                   <button type="button" onClick={() => choose()}>
-                    <Folder />
+                    <ProjectIcon type="independent" />
                     {uiText("无项目")}
                     {!selected && !path && <Check />}
                   </button>

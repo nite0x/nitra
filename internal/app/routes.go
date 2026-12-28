@@ -56,8 +56,6 @@ func (a *App) handler() http.Handler {
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("GET /api/resource-icons", a.resourceIconsHandler)
-	mux.HandleFunc("PUT /api/resource-icons", a.resourceIconsHandler)
 	mux.HandleFunc("GET /api/settings/language", a.languageHandler)
 	mux.HandleFunc("PUT /api/settings/language", a.languageHandler)
 	mux.HandleFunc("GET /api/settings/appearance", a.appearanceHandler)

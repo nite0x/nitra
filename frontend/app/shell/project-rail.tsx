@@ -1,6 +1,4 @@
 type ProjectShortcut = {key:string; anchor:HTMLButtonElement; pinned:boolean; togglePin:()=>void; filter:ProjectRailState["filter"]}
-import {Folder} from "lucide-react"
-import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {uiText} from "@/shared/i18n"
 import type {useRailDensity} from "./rail-density"
@@ -10,7 +8,7 @@ export function ProjectRail({rail,density,openProject,activeProject}:{rail?:Proj
   if (!rail || !density?.projects.length) return null
   const {projects,pinned,togglePin} = density
   return <div className="floating-toolbar-group rail-projects">
-    {projects.map(({group,appearance,waiting,focused},index) => {
+    {projects.map(({group,waiting,focused},index) => {
       const {key,name} = group
       const project = group.collection === "project"
       const status = waiting ? "waiting" : group.failed ? "failed" : group.unread ? "unread" : group.running ? "running" : undefined
@@ -19,7 +17,7 @@ export function ProjectRail({rail,density,openProject,activeProject}:{rail?:Proj
       return <button type="button" key={key} aria-haspopup="dialog" aria-expanded={activeProject===key}
           onClick={event => open(event.currentTarget)} className="window-utility-button rail-project" title={label} aria-label={label}
           aria-pressed={focused} data-member={group.containsSelection || undefined} data-rail-key={key}
-          data-collection={group.collection} data-project-icon-menu={project ? "" : undefined} data-resource-icon={group.identity||key} data-resource-name={name} data-environment={group.environment}
+          data-collection={group.collection}
           onDragStart={event => event.preventDefault()}
           onPointerDown={event => project && rail.beginDrag(event.nativeEvent,event.currentTarget,projects[index],projects.filter(item => item.group.collection==="project" && pinned(item.group.key)===pinned(key)))}
           onKeyDown={event => {
@@ -29,9 +27,7 @@ export function ProjectRail({rail,density,openProject,activeProject}:{rail?:Proj
             const target = neighbor?.collection==="project" && neighbor.key
             if (target && pinned(target)===pinned(key)) {event.preventDefault();rail.move(key,target,down)}
           }}>
-          {group.collection==="cloud" ? <AgentIcon agent="codex-cloud" size={20} decorative/> :
-            project ? <ProjectIcon identity={group.identity || key} name={name} environment={group.environment} appearance={appearance}/> :
-            <Folder aria-hidden="true"/>}
+          <ProjectIcon type={group.collection} active={focused || group.containsSelection} />
           {status && <span className="rail-status" data-status={status}>{waiting || null}</span>}
         </button>
     })}

@@ -105,9 +105,8 @@ function renderResourceSwitcher() {
       name.textContent = item.name;
       const meta = document.createElement('span');
       meta.textContent = item.meta;
-      button.innerHTML = window.WorkHubUI.resourceIconBadge({identity:'project:' + item.id, name:item.name, environment:item.environment, size:20});
+      button.innerHTML = window.WorkHubUI.resourceIconBadge({active:item.key === current});
       button.append(name, meta);
-      window.WorkHubUI.syncProjectIcons(button);
       group.append(button);
     }
     resourceSwitcherResults.append(group);

@@ -1,6 +1,6 @@
 import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {Command} from "cmdk"
-import {File, Folder, FolderGit2, GitBranch, MessageSquare, Search, X} from "lucide-react"
+import {File, Folder, GitBranch, MessageSquare, Search, X} from "lucide-react"
 import {useEffect, useRef, useState, useSyncExternalStore} from "react"
 import {flushSync} from "react-dom"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
@@ -27,7 +27,7 @@ type Read = <T>(path: string, environment: string, options?: RequestInit) => Pro
 
 const resultIdentity = (result: Result) => JSON.stringify([identity(result), result.message?.anchor || ""])
 const names: Record<SearchKind, string> = {project: "项目", conversation: "对话", directory: "工作目录", branch: "Git 分支", file: "文件"}
-const icons = {project: FolderGit2, conversation: MessageSquare, directory: Folder, branch: GitBranch, file: File}
+const icons = {project: ProjectIcon, conversation: MessageSquare, directory: Folder, branch: GitBranch, file: File}
 const resourceKinds = ["directory", "branch", "file"] as const
 
 function resourceTarget(resource: Resource, environment: string): Target {
@@ -200,7 +200,7 @@ function SearchItem({ result, query, showKind, environmentName, select }: { resu
   const Icon = icons[result.kind]
   const detail = [environmentName, result.detail].filter(Boolean).join(" · ")
   return <Command.Item className="global-search-result" value={resultIdentity(result)} onSelect={() => select(result)}>
-    {result.kind==="project"?<ProjectIcon identity={"project:"+result.id} name={result.name} environment={result.environment} size={20}/>:<Icon aria-hidden="true" />}
+    <Icon aria-hidden="true" />
     <span className="global-search-result-text">
       <strong title={result.name}>{result.name}</strong>
       {result.message && <MessagePreview text={result.message.snippet} query={query} />}

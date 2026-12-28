@@ -18,7 +18,8 @@ import {
   type TriggerItem,
   unstable_useTriggerPopoverScopeContext as useTriggerScope,
 } from "@assistant-ui/react"
-import {ChevronRight, ChevronLeft, FileDiff, Folder, FolderOpen, Search, type LucideIcon} from "lucide-react"
+import {ProjectIcon} from "@/shared/ui/resource-icons"
+import {ChevronRight, ChevronLeft, FileDiff, FolderOpen, Search, type LucideIcon} from "lucide-react"
 import {Button} from "@/shared/ui/primitives/button"
 import {uiText} from "@/shared/i18n"
 import {conversationPathKey} from "@/shared/lib/workspace-identity"
@@ -36,7 +37,7 @@ interface Props {
   path: string
 }
 type Item = {
-  icon?: LucideIcon
+  icon?: LucideIcon | typeof ProjectIcon
   group: string
   label: string
   detail?: string
@@ -325,7 +326,7 @@ function Suggestions({
     }
     const ordered = [...projects].sort((a, b) => rank(a.id) - rank(b.id))
     for (const p of category === "recent" ? ordered.slice(0, 3) : ordered) {
-      option({group: uiText("项目"), icon: Folder, label: `@${p.name}`, insert: `@${p.name} `})
+      option({group: uiText("项目"), icon: ProjectIcon, label: `@${p.name}`, insert: `@${p.name} `})
     }
     if (add && category !== "recent")
       option({group: "Nitra", icon: FolderOpen, label: uiText("选择本地目录…"), action: add})

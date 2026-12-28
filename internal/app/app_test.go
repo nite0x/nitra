@@ -88,3 +88,48 @@ var settledState = testutil.SettledState
 
 func (a *App) TestHandler() http.Handler { return a.handler() }
 func (a *App) TestToken() string         { return a.token }
+
+func TestProjectsIgnoreLegacyAppearanceAcrossRestarts(t *testing.T) {
+	a := testApp(t)
+	oldID := register(t, a, "Old", repo(t, "old", "main"))
+	legacy := `{"icons":{"project:` + oldID + `":{"icon":"rocket","color":"blue","logoAssetId":"old"}}}`
+	keys := []string{"resource_icons:local", "shortcut_pins:local"}
+	for _, key := range keys {
+		if _, err := a.Execution.Store.DB.Exec("INSERT INTO settings(key,value) VALUES(?,?)", key, legacy); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restart := func() {
+		t.Helper()
+		data, root := a.Execution.DataDir, a.Execution.Root
+		if err := a.Close(); err != nil {
+			t.Fatal(err)
+		}
+		next, err := openApp(data, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { next.Close() })
+		a = next
+	}
+	restart()
+	newID := register(t, a, "New", repo(t, "new", "main"))
+	restart()
+	code, raw := call(t, a, "GET", "/api/state", nil)
+	var state struct{ Projects []struct{ ID, Name string } }
+	if code != http.StatusOK || json.Unmarshal(raw, &state) != nil {
+		t.Fatalf("state: %d %s", code, raw)
+	}
+	names := map[string]string{}
+	for _, project := range state.Projects {
+		names[project.ID] = project.Name
+	}
+	if names[oldID] != "Old" || names[newID] != "New" {
+		t.Fatalf("unexpected projects: %v", names)
+	}
+	for _, key := range keys {
+		if got, err := a.Execution.Store.Setting(t.Context(), key); err != nil || got != legacy {
+			t.Fatalf("%s changed: %q, %v", key, got, err)
+		}
+	}
+}

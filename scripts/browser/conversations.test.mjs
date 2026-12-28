@@ -757,6 +757,28 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' shows the root
   await expect(toggle).toBeVisible();
   const branch = toggle.locator('.session-project-branch');
   await expect(branch).toHaveText('main');
+  const icon = toggle.locator('.project-icon');
+  await expect(icon).toHaveCSS('width', '20px');
+  await expect(icon.locator('svg')).toHaveCSS('width', '16px');
+  await expect(icon.locator('svg')).toHaveAttribute('stroke-width', '1.6');
+  await expect(list.locator('[data-collection="cloud"] .lucide-cloud')).toBeVisible();
+  await expect(list.locator('[data-collection="independent"] .lucide-inbox')).toBeVisible();
+  const before = await icon.boundingBox();
+  const navigationIcon = await page.locator('.window-destinations .window-nav-item :is(img,svg)').first().boundingBox();
+  assert.equal(before.x + before.width / 2, navigationIcon.x + navigationIcon.width / 2);
+  const name = await toggle.locator('.session-workspace-name').boundingBox();
+  for (const kind of ['cloud', 'independent']) {
+    const group = list.locator(`[data-collection="${kind}"]`).first();
+    assert.equal((await group.locator('.project-icon').boundingBox()).x, before.x);
+    assert.equal((await group.locator('.session-workspace-name').boundingBox()).x, name.x);
+  }
+  await expect(list.locator('[data-collection="cloud"]').first()).toHaveCSS('margin-top', '12px');
+  const shape = await icon.locator('svg').getAttribute('class');
+  await toggle.hover();
+  await expect(toggle.locator('.project-icon svg')).toHaveAttribute('class', shape);
+  assert.deepEqual(await icon.boundingBox(), before);
+  await expect(project.locator('.lucide-panels-top-left')).toBeVisible();
+  await expect(project.locator('.lucide-square-pen')).toBeVisible();
   const fontSize = locator => locator.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
   assert(await fontSize(branch) < await fontSize(project.locator('.session-browser-item-title').first()));
   await toggle.click();
@@ -769,6 +791,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' shows the root
   await rows.first().click();
   await expect(rows.first()).toHaveAttribute('aria-pressed','true');
   await expect(branch).toHaveText('main');
+  await expect(icon.locator('.lucide-folder-open')).toBeVisible();
   await page.locator('.workspace-shared-list-resize').dblclick();
   await page.locator('.window-conversations-trigger').click();
   await expect(page.locator('.sidebar-conversation-popover .session-project-branch')).toHaveText('main');
@@ -858,7 +881,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   const left = locator => locator.first().evaluate(el => el.getBoundingClientRect().left);
   const start = await left(toggle.locator('.project-icon'));
   const titleStart = start + 4 + 12 + 6;
-  assert.equal(await left(list.locator('.session-collection-fallback-icon')), start);
+  assert.equal(await left(list.locator('[data-collection="cloud"] .project-icon')), start);
   for (const group of ['project','cloud']) {
     const section = list.locator(`[data-collection="${group}"]`).first();
     assert.equal(await left(section.locator('.session-browser-item-heading')), start + 4);

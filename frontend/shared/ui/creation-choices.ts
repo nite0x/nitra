@@ -1,3 +1,4 @@
+import type {ProjectIconProps} from "./resource-icons"
 import {uiText} from "@/shared/i18n"
 import {
   creationDirectoryPinned,
@@ -6,6 +7,7 @@ import {
 } from "@/shared/lib/creation-directories"
 
 type Settings = {
+  projectIcon?: (props: ProjectIconProps) => string
   actions?: boolean
   focus?: () => void
   chooseFolder?: () => Promise<void>
@@ -14,6 +16,7 @@ type Settings = {
 }
 type Choice = {
   value: string
+  project: boolean
   name: string
   branch: string
   path: string
@@ -28,6 +31,7 @@ function choice(option: HTMLOptionElement): Choice {
   const [name, ...branch] = (option.textContent || "").split(" · ")
   return {
     value: option.value,
+    project: option.dataset.project === "true",
     name: option.dataset.name || name,
     branch: option.dataset.branch ?? branch.join(" · "),
     path: option.title,
@@ -41,20 +45,26 @@ function span(doc: Document, className: string, text: string) {
   node.textContent = text
   return node
 }
-function label(button: HTMLElement, item: Choice) {
-  const doc = button.ownerDocument
-  button.replaceChildren(
-    span(doc, "creation-directory-icon", ""),
-    span(doc, "creation-choice-name", item.name),
-  )
-  if (item.branch) button.append(span(doc, "creation-choice-branch", `· ${item.branch}`))
-  button.title = [item.label, item.path].filter(Boolean).join("\n")
-}
 function createPicker(source: HTMLSelectElement, container: HTMLElement): Picker {
   const doc = source.ownerDocument
   let quickSignature = ""
   let listSignature = ""
   let settings: Settings = {}
+  function choiceIcon(item: Choice) {
+    if (!settings.projectIcon || (item.value && !item.project)) return span(doc, "creation-directory-icon", "")
+    const template = doc.createElement("template")
+    template.innerHTML = settings.projectIcon({
+      type: item.project ? "project" : "independent",
+      active: item.value === source.value,
+      size: 14,
+    })
+    return template.content
+  }
+  function label(button: HTMLElement, item: Choice) {
+    button.replaceChildren(choiceIcon(item), span(doc, "creation-choice-name", item.name))
+    if (item.branch) button.append(span(doc, "creation-choice-branch", `· ${item.branch}`))
+    button.title = [item.label, item.path].filter(Boolean).join("\n")
+  }
   let items: Choice[] = []
   let top: string[] | undefined
   let active = 0
@@ -161,7 +171,7 @@ function createPicker(source: HTMLSelectElement, container: HTMLElement): Picker
       const heading = doc.createElement("span")
       heading.className = "creation-directory-row-heading"
       heading.append(
-        span(doc, "creation-directory-icon", ""),
+        choiceIcon(item),
         span(doc, "creation-choice-name", item.name),
       )
       if (item.branch) heading.append(span(doc, "creation-directory-branch", item.branch))
