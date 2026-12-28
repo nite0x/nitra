@@ -43,7 +43,7 @@ export interface RunFocus {
   run: string
   turn?: string
   request?: string
-  intent: "active" | "result" | "review" | "continue"
+  intent: "active" | "result" | "review" | "details" | "continue"
   edge?: "left" | "right" | "top" | "bottom"
 }
 export type OpenRunResource = (snapshot: PageSnapshot, focus?: RunFocus) => void

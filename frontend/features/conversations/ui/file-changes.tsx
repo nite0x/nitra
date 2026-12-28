@@ -1,14 +1,15 @@
 import {uiText} from "@/shared/i18n"
 import {createContext, Fragment, useContext, useId, useMemo, useState} from "react"
 import {useAuiState, type ToolCallMessagePartComponent} from "@assistant-ui/react"
-import {ChevronDownIcon} from "lucide-react"
+import {CheckIcon, ChevronDownIcon, SquareIcon, XIcon} from "lucide-react"
 import {ToolFallback} from "../components/assistant-ui/elements/tool-fallback.aui"
 import {FileTypeIcon} from "@/shared/ui/file-type-icon"
 import {ChatFileButton} from "./file-preview"
 import {sourceFileReference} from "../model/links"
 import {changePathLabel, summarizeFileChanges, type FileChangeCount, type FileChangePaths} from "../model/change-summary"
 import {ChatActivityTool, ChatExecutionContext, ExecutionChildren} from "./tool-activity"
-import type {ToolRecord} from "../model/tool-presentation"
+import {locateFailure} from "./result-location"
+import {toolPresentation, type ToolRecord} from "../model/tool-presentation"
 import {formatExecutionDuration, redactExecution} from "@/entities/conversations/execution"
 import type {Entry, TurnExecution} from "../model/messages"
 
@@ -38,31 +39,26 @@ function summaryFiles(content: readonly ToolRecord[], evidence: Entry["file_chan
   })
 }
 
-function jumpToBlock(button: HTMLButtonElement, key: string) {
-  const viewport = button.closest('[data-slot="aui_thread-viewport"]')
-  const block = [...(viewport?.querySelectorAll<HTMLElement>("[data-execution-block]") || [])].find(node=>node.dataset.executionBlock === key)
-  if (!block) return
-  const process = block.closest("details")
-  if (process) process.open = true
-  const trigger = block.querySelector<HTMLButtonElement>('[data-slot="tool-group-trigger"]')
-  if (trigger?.getAttribute("aria-expanded")==="false") trigger.click()
-  block.scrollIntoView({block:"start",behavior:"instant"})
-  viewport?.dispatchEvent(new Event("scroll"))
+function summaryLabel(state?:string) {
+  if (state === "failed" || state === "errored") return uiText("执行失败")
+  if (state === "interrupted") return uiText("已中断")
+  if (state === "canceled" || state === "cancelled" || state === "stopped") return uiText("已停止")
+  if (state === "completed" || state === "succeeded") return uiText("已完成")
+  return uiText("本轮执行")
 }
 
-function summaryLabel(state?:string,status?:string) {
-  if (status === "pending") return uiText("待验收")
-  if (status === "accepted") return uiText("已验收")
-  if (status === "superseded") return uiText("已由后续执行接替")
-  if (state === "failed" || state === "errored") return uiText("失败")
-  if (state === "interrupted") return uiText("已中断")
-  if (state === "canceled" || state === "cancelled" || state === "stopped") return uiText("已取消")
-  return uiText("本轮执行")
+function verificationLabel(status?:string) {
+  switch (status) {
+    case "passed": return uiText("验证通过")
+    case "failed": return uiText("验证失败")
+    case "not_run": return uiText("未执行验证")
+    case "partial": return uiText("部分验证通过")
+    default: return uiText("未提供测试结果")
+  }
 }
 
 export function ChatChangeSummary() {
   const custom = useAuiState(state => state.message.metadata.custom)
-  const content = useAuiState(state => state.message.content)
   const execution = custom?.execution as TurnExecution | undefined
   const active = custom?.activeParts as ToolRecord[] | undefined
   const context = useContext(ChatExecutionContext)
@@ -73,6 +69,7 @@ export function ChatChangeSummary() {
   const [expanded, setExpanded] = useState<string[]>([])
   const [filesOpen, setFilesOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [missing,setMissing] = useState(false)
   const detailsID = useId()
   const filesID = useId()
   if (!execution && !files.length) return null
@@ -84,7 +81,17 @@ export function ChatChangeSummary() {
   const duration = formatExecutionDuration(review?.durationMs || execution?.durationMs)
   const wait = formatExecutionDuration(review?.waitMs || execution?.waitMs)
   const tokens = review?.tokens || execution?.tokens
-  const failures = Math.max(review?.failures || 0,execution?.failures || 0)
+  const verification = review?.verification ?? execution?.verification
+  const failures = review?.verificationFailures ?? execution?.verificationFailures ?? []
+  const failureSteps = detailsOpen && failures.length ? new Map(execution?.parts.map(part=>{
+    const item = toolPresentation(part)
+    return [item.step?.id,item]
+  })) : undefined
+  const failed = execution?.status==="failed" || execution?.status==="errored"
+  const success = execution?.status==="completed" || execution?.status==="succeeded"
+  const StatusIcon = failed ? XIcon : success ? CheckIcon : SquareIcon
+  const reviewLabel = review?.status==="accepted" ? uiText("已验收") : review?.status==="pending" ? uiText("待验收") :
+    review?.status==="changes_requested" ? uiText("已要求修改") : ""
   const stepCount = execution && steps > execution.parts.length ? uiText("最近 {0} 步 · 共 {1} 步",execution.parts.length,steps) : uiText("{0} 步",steps)
   const children = execution?.children.filter(child=>child.id && child.id!==context?.controller.getSnapshot().session?.id)
   const viewFiles = files.length>0 && <button type="button" className="chat-change-view" aria-expanded={allOpen} onClick={() => {setFilesOpen(true); setExpanded(allOpen ? [] : files.map(fileKey))}}>{allOpen ? uiText("收起变更") : uiText("查看变更")}</button>
@@ -121,27 +128,36 @@ export function ChatChangeSummary() {
       })}</ul>
     </section>}
     {execution && <section aria-label={uiText("本轮执行")}>
-      <button type="button" className="chat-change-toggle" data-summary-toggle="" aria-expanded={detailsOpen} aria-controls={detailsID} onClick={() => setDetailsOpen(current => !current)}>
+      <button ref={execution.status && custom?.runID ? context?.observeResult : undefined} key={String(custom?.runID)}
+        type="button" className="chat-change-toggle" data-summary-toggle="" data-run-id={custom?.runID} data-turn-id={custom?.turnID}
+        aria-expanded={detailsOpen} aria-controls={detailsID} onClick={() => setDetailsOpen(current => !current)}>
+        <StatusIcon aria-hidden="true" className={failed ? "chat-execution-failures" : undefined}/>
+        <span className="chat-change-title">{summaryLabel(execution.status)}{steps ? ` · ${stepCount}` : ""}</span>
+        {duration && <time>· {duration}</time>}
+        {failures.length ? <span className="chat-execution-failures">· {uiText("{0} 项异常",failures.length)}</span> :
+          verification && verification!=="unknown" && verification!=="not_run" ? <span>· {verificationLabel(verification)}</span> : null}
+        {reviewLabel && <span>· {reviewLabel}</span>}
         <ChevronDownIcon aria-hidden="true" className={detailsOpen ? "is-open" : ""} />
-        <span className="chat-change-title"><strong>{summaryLabel(execution.status,review?.status)} · {stepCount}</strong></span>
-        {duration && <time>{duration}</time>}
       </button>
+      {review?.actions}
       <div id={detailsID} hidden={!detailsOpen} className="chat-turn-body">
         {detailsOpen && <>
-          {review?.summary && !content.some(part=>part.type==="text" && part.text.trim()===review.summary?.trim()) && <p className="chat-turn-result">{redactExecution(review.summary)}</p>}
+          {failed && review?.error && <p className="chat-execution-failures">{redactExecution(review.error)}</p>}
+          {failures.map(id=>{
+            const step = failureSteps?.get(id)
+            return <button type="button" className="chat-change-toggle chat-execution-failures" key={id} onClick={async event=>{
+              if (context) setMissing(!await locateFailure(event.currentTarget,id,context.controller))
+            }}>{step ? uiText("{0}失败",step.title) : uiText("验证失败")}</button>
+          })}
+          {missing && <p role="status">{uiText("未找到该步骤")}</p>}
           {review?.changeScopeUnknown && <p>{uiText("变更范围未知")} {context?.controller.options.pane && <button type="button" onClick={context.controller.options.pane.files}>{uiText("查看文件")}</button>}</p>}
           <p>{[
-            execution.tests.passed ? uiText("{0} 次测试命令成功",execution.tests.passed) : "",
-            execution.tests.failed ? uiText("{0} 次测试命令失败",execution.tests.failed) : "",
-            !execution.tests.passed && !execution.tests.failed ? uiText("未提供测试结果") : "",
+            verificationLabel(verification),
             children?.length ? uiText("{0} 个子 Agent",children.length) : "",
             wait ? uiText("等待 {0}",wait) : "",
             tokens ? uiText("{0} Token",tokens) : "",
           ].filter(Boolean).join(" · ")}</p>
-          {!!failures && <p className="chat-execution-failures">{uiText("{0} 步失败",failures)}</p>}
           {children?.length ? <ExecutionChildren agents={children}/> : null}
-          <div className="chat-turn-jumps">{execution.blocks.map((key,index)=><button key={key} type="button" onClick={event=>jumpToBlock(event.currentTarget,key)}>{uiText("定位第 {0} 个区块",index+1)}</button>)}</div>
-          {review?.actions}
         </>}
       </div>
     </section>}

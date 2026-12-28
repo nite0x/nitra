@@ -160,13 +160,15 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} recovers the ag
   await page.getByRole('button',{name:'新建对话',exact:true}).click();
   const draft = page.locator('.workspace-page:visible');
   const editor = draft.locator('textarea.aui-composer-input');
-  await draft.locator('.conversation-creation-setup').getByRole('button',{name:/Browser fixture/}).click();
-  const provider = draft.getByRole('radio',{name:'Antigravity',exact:true});
+  await draft.locator('.draft-project-row button').first().click();
+  await page.locator('.draft-project-menu button').filter({hasText:'Browser fixture'}).first().click();
+  const provider = draft.locator('.chat-provider-bar');
+  await provider.locator('button').click();
   await Promise.all([
     page.waitForResponse(r => r.url().includes('/api/agents/chat-options?provider=agy') && r.ok()),
-    draft.getByRole('group',{name:'对话引擎',exact:true}).getByText('Antigravity',{exact:true}).click(),
+    page.getByRole('menuitem',{name:'Antigravity'}).click(),
   ]);
-  await expect(provider).toBeChecked();
+  await expect(provider).toHaveText('Antigravity');
   const keys = [];
   let posts = 0;
   await page.route('**/api/sessions/new', async route => {
@@ -316,7 +318,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} keeps ACP histo
   await row(session.id).click();
   await expect(pane.getByText('正在处理，暂未输出正文…')).toBeVisible();
   await pane.getByRole('button',{name:'查看变更',exact:true}).click();
-  const file=pane.getByRole('button',{name:/example.txt/});
+  const file=pane.locator('.chat-change-file').filter({hasText:'example.txt'});
   await expect(file).toContainText('+1-1');
   const patch=pane.locator('.chat-change-preview pre');
   await expect(patch).toContainText('@@ -1998,4 +1998,4 @@');

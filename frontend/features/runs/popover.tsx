@@ -4,7 +4,7 @@ import { Popover } from "radix-ui"
 import { Maximize2 } from "lucide-react"
 import { uiText as t } from "@/shared/i18n"
 import { IconButton } from "@/shared/ui/actions/button"
-import { keyOf, phase, type Run } from "./model"
+import { keyOf, phase, priority as priorityOf, type Run } from "./model"
 import "./popover.css"
 
 export function useRunPreview(visible: boolean) {
@@ -77,16 +77,14 @@ export function useRunPreview(visible: boolean) {
   return {open:shown && !visible, close, cancel, enter, leave, panel, side, decision, setDecision}
 }
 
-const priorities = new Map([["approval",0],["question",0],["failed",1],["running",2],["review",3]])
-
 function PreviewRows({rows, render}: {rows:Run[]; render:(items:Run[])=>ReactElement}) {
   // Keep the mounted order while interacting, even when the feed changes timestamps.
   const order = useRef(new Map<string,number>())
   const list = useRef<HTMLDivElement>(null)
   const held = list.current?.matches(':hover, :focus-within, :has([aria-expanded=true]), :has([data-dragging])')
-  const items = rows.filter(row => priorities.has(phase(row)))
+  const items = rows.filter(row => phase(row) !== "unknown")
   const rank = (row:Run) => order.current.get(keyOf(row)) ?? order.current.size
-  const priority = (row:Run) => priorities.get(phase(row)) ?? priorities.size
+  const priority = (row:Run) => priorityOf[phase(row)]
   items.sort((a,b) => (!held && priority(a)-priority(b)) || rank(a)-rank(b))
   useLayoutEffect(() => { order.current = new Map(items.map((row,i) => [keyOf(row),i])) })
   return <div ref={list} className="rc-preview-list">

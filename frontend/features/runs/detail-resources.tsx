@@ -1,39 +1,13 @@
 import { ArrowUpRight, MessageSquare, Server, Square } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { redactExecution } from "@/entities/conversations/execution"
-import { sessionTime } from "@/entities/conversations/presentation"
 import { uiText as t } from "@/shared/i18n"
 import { PendingButton } from "@/shared/ui/actions/button"
-import { SearchField } from "@/shared/ui/forms/search-field"
-import { ResourceListItem } from "@/shared/ui/layout/workspace"
 import { Button } from "@/shared/ui/primitives/button"
-import { Mark, request, type Controls } from "./common"
-import { historyRows } from "./detail-model"
+import { request, type Controls } from "./common"
 import { destination, localPorts, service, serviceRows, keyOf, envKey, envName, phaseName, projectName, type Run } from "./model"
 
 type Resources = { rows: Run[]; controls: Controls }
-
-export function History({ rows, controls }: Resources) {
-  const [search, setSearch] = useState("")
-  const visible = historyRows([...rows.filter(row => !service(row)), ...serviceRows(rows)], search)
-  return (
-    <section className="rc-history">
-      <SearchField label={t("搜索历史")} placeholder={t("搜索任务、项目或分支")} value={search} onChange={setSearch} />
-      {!visible.length && <p className="rc-empty">{search ? t("没有匹配的历史任务") : t("暂无运行历史")}</p>}
-      {visible.map(row => (
-        <div key={keyOf(row)}>
-          <ResourceListItem title={redactExecution(row.title)} selected={false} icon={<Mark row={row} />}
-            description={[projectName(row), redactExecution(row.branch || ""), envName(row), phaseName(row),
-              row.ended && sessionTime(row.ended)].filter(Boolean).join(" · ")}
-            onSelect={() => controls.select(row, row.kind === "agent" && row.session ? "conversation" : row.has_log ? "log" : "overview")} />
-          {row.session && (!row.read_only || row.historical) && !service(row) && <Button type="button" size="xs" variant="ghost" onClick={() => controls.conversation(row)}>
-            <MessageSquare />{t("继续对话")}
-          </Button>}
-        </div>
-      ))}
-    </section>
-  )
-}
 
 export function Services({ rows, controls }: Resources) {
   const services = serviceRows(rows)

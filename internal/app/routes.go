@@ -91,6 +91,8 @@ func (a *App) handler() http.Handler {
 	a.backgroundRoutes(mux)
 	mux.HandleFunc("GET /api/runs", a.runsHandler)
 	mux.HandleFunc("GET /api/runs/events", a.Sessions.RunEventsHandler)
+	mux.HandleFunc("GET /api/runs/history", a.Sessions.RunHistory)
+	mux.HandleFunc("POST /api/runs/state", a.Sessions.RunStateHandler)
 	mux.HandleFunc("POST /api/runs/review", a.Sessions.ReviewRunHandler)
 	mux.Handle("/", a.assetsHandler())
 	return httpx.Diagnostics(a.secureHandler(mux))

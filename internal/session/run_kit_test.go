@@ -100,7 +100,13 @@ func TestRunKitReview(t *testing.T) {
 	for _, tc := range kitCases(t, "run") {
 		t.Run(tc.Name, func(t *testing.T) {
 			a := testApp(t).Service
-			r := monitoredTurn(t, a, "s", "run")
+			// Legacy fixtures predate automatic completion. Only explicit
+			// review examples exercise the optional manual policy.
+			policy := "auto"
+			if tc.Input.Accepted || tc.Expected.Destination == "review" {
+				policy = "manual"
+			}
+			r := turnWithPolicy(t, a, "s", "run", policy)
 			r.cwd = t.TempDir()
 			in := tc.Input
 			if in.NetFiles != nil || in.Dirty != nil {
@@ -155,8 +161,12 @@ func TestRunKitReview(t *testing.T) {
 				default:
 					destination = row.Status
 				}
-				if destination != tc.Expected.Destination {
-					t.Errorf("got %s want %s", destination, tc.Expected.Destination)
+				expected := tc.Expected.Destination
+				if expected == "history" && !in.Superseded && in.Status == "completed" {
+					expected = "completed"
+				}
+				if destination != expected {
+					t.Errorf("got %s want %s", destination, expected)
 				}
 				if destination == "review" && len(row.Files) == 1 && row.Files[0].Additions != 1 {
 					t.Error("replayed edit counted twice")

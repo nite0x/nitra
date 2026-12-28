@@ -14,7 +14,7 @@ import { RunActions } from "./actions"
 import { useCardDrag } from "./board-drag"
 import { batches, groupKey, layout } from "./board-model"
 import { request, Mark, RunTime, type Controls } from "./common"
-import { activity, agentName, envKey, envName, keyOf, phase, phaseName, projectName, recentSteps, stateName, stepCountLabel, stepName, stepTime, totals, type Run } from "./model"
+import { activity, agentName, done, envKey, envName, failed, keyOf, parentHandling, pending, phase, verificationFailed, phaseName, projectName, recentSteps, stateName, stepCountLabel, stepName, stepTime, totals, type Run } from "./model"
 import type { Preferences } from "./preferences"
 import { InternalTree, useCollapseInternal } from "./internal-tree"
 import type { RunGroup } from "./relations"
@@ -116,7 +116,7 @@ function useInteractions({ stack, setStack, stacks, matches, jump, preview, pref
       }
       if (event.key !== "j") return
       const items = (matches || groups.flatMap(group => group.items))
-        .filter(row => ["approval", "question", "failed", "review"].includes(phase(row)))
+        .filter(pending)
         .sort((a, b) => Number(phase(a) === "review") - Number(phase(b) === "review"))
       if (!items.length) return
       event.preventDefault()
@@ -186,7 +186,7 @@ export function Board(props: BoardProps) {
     if (group) {
       const stack = stackFor(group)
       cards.splice(after,0,<StackPanel key={group.key} stack={stack} columns={span} column={active % span}>
-        {stack.visible.map(row => <Card key={keyOf(row)} row={row} nested pinned={false} controls={controls}
+        {stack.visible.map(row => <Card key={keyOf(row)} row={row} nested pinned={pinned.has(keyOf(row))} controls={controls}
           selected={keyOf(row) === selected} expanded={keyOf(row) === expanded} handlers={handlers} density={density}/>)}
       </StackPanel>)
     }
@@ -223,7 +223,12 @@ export function Board(props: BoardProps) {
         <section key={key} className="rc-batch" style={{ gridColumn: `span ${spans[i]}` }}>
           {title && <h3><button type="button" aria-expanded={!folded} title={title} onClick={() => toggle(key)}>
             <ChevronRight />{key === "pinned" && <Pin />}<span className="rc-clip">{title}</span><small>{count(items)}</small>
-          </button></h3>}
+          </button>
+            {key === "state:ended" && <RecentMenu controls={controls} pins={pinned}
+              rows={items.flatMap(row => [row,...(stacks.get(keyOf(row))?.children || [])])
+                .filter(row => (!props.matches || matches.has(keyOf(row))) && phase(row) === "ended" &&
+                  !row[parentHandling] && !row.read_only && row.kind === "agent" && row.session)}/>}
+          </h3>}
           {!folded && <div className="rc-grid" data-group={key} style={{gridTemplateColumns: `repeat(${spans[i]},minmax(0,1fr))`}}>
             {renderGrid(items,spans[i])}
           </div>}
@@ -231,6 +236,23 @@ export function Board(props: BoardProps) {
       )}
     </div>
   </div>
+}
+
+function RecentMenu({controls,rows,pins}:{controls:Controls;rows:Run[];pins:Set<string>}) {
+  const unread = rows.filter(row => row.unread)
+  const removable = rows.filter(row => !row.unread && !pins.has(keyOf(row)))
+  return <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Trigger aria-label={t("更多操作")} title={t("更多操作")}><Ellipsis /></DropdownMenu.Trigger>
+    <DropdownMenu.Portal>
+      <DropdownMenu.Content className="rc-card-menu ui-menu-content shadcn-scope" align="end" collisionPadding={8} sideOffset={4} loop>
+        <DropdownMenu.Item className="ui-menu-item" disabled={!unread.length}
+          onSelect={() => controls.change?.(unread,"read")}>{t("全部标为已读")}</DropdownMenu.Item>
+        <DropdownMenu.Item className="ui-menu-item" disabled={!removable.length}
+          onSelect={() => controls.change?.(removable,"dismiss_read")}>{t("移除已读")}</DropdownMenu.Item>
+        <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.history?.()}>{t("查看运行历史")}</DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu.Portal>
+  </DropdownMenu.Root>
 }
 
 type CardProps = {
@@ -245,7 +267,7 @@ function Actions({ row, nested, stack, controls, handlers, pinned, previous, nex
     {row.session && <IconButton size="icon-xs" className={`${iconStyle} text-muted-foreground`} label={t("打开原对话")} onClick={() => controls.conversation(row)}>
       <MessageSquare size={14} className="size-[14px]" />
     </IconButton>}
-    {!nested && <IconButton size="icon-xs" className={`rc-card-pin ${iconStyle} ${pinned ? "text-primary" : "text-muted-foreground"}`} label={pinned ? t("取消固定") : t("固定到顶部")}
+    {(!nested || done(row.status)) && <IconButton size="icon-xs" className={`rc-card-pin ${iconStyle} ${pinned ? "text-primary" : "text-muted-foreground"}`} label={pinned ? t("取消固定") : t("固定到顶部")}
       aria-pressed={pinned} onClick={() => handlers.current.togglePin(row)}>
       <Pin size={14} className="size-[14px]" />
     </IconButton>}
@@ -256,6 +278,23 @@ function Actions({ row, nested, stack, controls, handlers, pinned, previous, nex
           {(!stack || stack.group.parent) && <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.select(row,"steps")}>
             <List/>{t("执行记录")}
           </DropdownMenu.Item>}
+          {row.session && row.kind === "agent" && done(row.status) && !row.read_only && <>
+            <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.change?.([row],row.unread ? "read" : "unread")}>
+              {row.unread ? t("标记为已读") : t("标记为未读")}
+            </DropdownMenu.Item>
+            {failed(row.status) && !row.ignored?.includes("execution_error") &&
+              <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.change?.([row],"ignore","execution_error")}>
+                {t("忽略执行失败提醒")}
+              </DropdownMenu.Item>}
+            {verificationFailed(row) && !row.ignored?.includes("verification_failed") &&
+              <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.change?.([row],"ignore","verification_failed")}>
+                {t("忽略验证失败提醒")}
+              </DropdownMenu.Item>}
+            {!pending(row) && !row[parentHandling] &&
+              <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.change?.([row],"dismiss")}>
+                {pinned ? t("取消固定并移出") : t("移出运行中心")}
+              </DropdownMenu.Item>}
+          </>}
           {row.session && row.kind==="agent" && <LinkBot className="ui-menu-item" session={row.session} run={row.id} environment={row.environment} request={request}/>}
           {previous && <DropdownMenu.Item className="ui-menu-item" onSelect={() => handlers.current.reorder(row,previous)}>
             <ArrowUp/>{t("前移一位")}
@@ -294,9 +333,7 @@ function Context({ row, controls }: Pick<CardProps,"row"|"controls">) {
 }
 
 function ReviewStats({row}: {row: Run}) {
-  // A completed test command is not evidence that every test passed.
-  const test = row.steps?.slice().reverse().find(step => step.action === "test" || step.action === "go-test")
-  const result = test && ["completed","succeeded","failed","errored"].includes(test.status) ? `${stepName(test)} · ${stateName(test.status)}` : ""
+  const result = verificationFailed(row) ? t("验证失败") : row.verification === "passed" ? t("验证通过") : ""
   const [added,removed] = totals(row)
   return <span className="rc-clip" title={result || t("本轮记录的变更")}>
     {result}
@@ -355,6 +392,12 @@ function Footer({ row, controls, handlers, expanded, density }: CardProps) {
       </button>}
     </div>
   }
+  if (state === "verification") {
+    return <div className="rc-card-result">
+      <span className="rc-clip">{stateName(row.status)} · {t("验证失败")}</span>
+      <button type="button" onClick={() => controls.select(row,"steps")}>{t("查看异常")}<ChevronRight /></button>
+    </div>
+  }
   if (state === "review") {
     return <div className="rc-card-result">
       <ReviewStats row={row}/>
@@ -387,7 +430,7 @@ const Card = memo(function Card(props: CardProps) {
     <button type="button" className="rc-row" data-key={keyOf(row)} aria-pressed={selected}
       aria-expanded={shell ? stack.open : undefined}
       title={shell ? stack.group.title : [title, branch, prompt, count].filter(Boolean).join("\n")}
-      aria-label={shell ? stack.group.title : [agentName(row), project, environment, title, branch, phaseName(row), prompt, count].filter(Boolean).join(" · ")}
+      aria-label={shell ? stack.group.title : [agentName(row), project, environment, title, row.unread && t("未读"), branch, phaseName(row), prompt, count].filter(Boolean).join(" · ")}
       onPointerDown={e => !props.nested && handlers.current.drag.start(e)}
       onClick={e => { if (props.nested || handlers.current.drag.clicked(e)) { if (shell) stack.toggle(); else activate() } }}>
       {shell ? <StackIdentity group={stack.group}/> : <RunIdentity row={row}/>}
@@ -420,6 +463,7 @@ export function RunIdentity({row, detailed = false}: {row: Run; detailed?: boole
   return <>
       <span className="rc-card-top">
         <Mark row={row} />
+        {row.unread && <span className="rc-unread" title={t("未读")} />}
         {detailed && row.project_id && <ProjectIcon />}
         <span className="rc-clip" title={`${project} · ${environment}`}>{detailed ? [agentName(row), project, environment, redactExecution(row.branch || "")].filter(Boolean).join(" · ") : project}</span>
         {(envKey(row) !== "local" || row.provider === "codex-cloud") && <span title={environment}><Cloud/></span>}

@@ -12,6 +12,7 @@ export interface Entry {
   started_at_ms?: number; completed_at_ms?: number; step?: Step; children?: Child[];
   turn_status?: string; turn_duration_ms?: number; turn_wait_ms?: number; turn_tokens?: number; turn_step_count?: number;
   turn_files?: Entry["file_changes"];
+  turn_verification?: string; turn_verification_failures?: string[];
   command_actions?: {type: string; path?: string}[];
   activity_type?: string;
   file_changes?: {path: string; additions: number; deletions: number; binding_id?:string; counts_unknown?: boolean; turn_diff?: boolean; patch?: string}[];
@@ -154,6 +155,8 @@ export function convertEntry(entry: Entry): ThreadMessageLike {
 
 export interface TurnExecution {
   files?: Entry["file_changes"]
+  verification?: string
+  verificationFailures?: string[]
   blocks: string[]
   parts: ToolRecord[]
   failures: number
@@ -207,11 +210,13 @@ export function convertEntries(entries: Entry[], chat?: TurnState): ThreadMessag
       turns.set(key,turn)
     }
     turn.live ||= live
-    turn.state = live ? chat.status : entry.turn_status || turn.state
+    turn.state = live ? (chat.status === "interrupted" && entry.turn_status === "stopped" ? "stopped" : chat.status) : entry.turn_status || turn.state
     const summary = turn.summary
     summary.durationMs = entry.turn_duration_ms || summary.durationMs
     summary.waitMs = entry.turn_wait_ms || summary.waitMs
     summary.tokens = entry.turn_tokens || summary.tokens
+    if (entry.turn_verification) summary.verification = entry.turn_verification
+    if (entry.turn_verification_failures) summary.verificationFailures = entry.turn_verification_failures
     if (entry.turn_files) summary.files = entry.turn_files
     summary.steps = Math.max(summary.steps,entry.turn_step_count || 0)
     const message = {...convertEntry(entry)}
@@ -255,7 +260,7 @@ export function convertEntries(entries: Entry[], chat?: TurnState): ThreadMessag
   }
   for (const turn of turns.values()) {
     const {summary, latest, state} = turn
-    if (!latest || (!summary.parts.length && !summary.files?.length)) continue
+    if (!latest || (!summary.parts.length && !summary.files?.length && !(turn.runID && terminal(state)))) continue
     const custom = latest.metadata!.custom!
     summary.status = state
     summary.steps = Math.max(summary.steps,summary.parts.length)

@@ -11,7 +11,8 @@ import { Button } from "@/shared/ui/primitives/button"
 import { RunActions } from "./actions"
 import { type Controls, Mark, type Panel, RunTime } from "./common"
 import { Records, RunFiles } from "./detail-records"
-import { History, Ports, ServiceControls, Services } from "./detail-resources"
+import {History} from "./history"
+import { Ports, ServiceControls, Services } from "./detail-resources"
 import { RunLog } from "./logs"
 import { agentName, envName, keyOf, phase, phaseName, projectName, type Run, waiting } from "./model"
 import "./detail.css"
@@ -115,11 +116,12 @@ function Details({ row, panel, controls, close, onDetachedSuccess }: DetailProps
 type InspectorProps = Omit<DetailProps, "row"> & {
   row?: Run
   rows: Run[]
+  environments: {id:string;name:string}[]
   loading?: boolean
   error?: string
 }
 
-export function Inspector({ row, rows, panel, controls, close, loading, error }: InspectorProps) {
+export function Inspector({ row, rows, environments, panel, controls, close, loading, error }: InspectorProps) {
   const id = useId()
   const ref = useRef<HTMLDialogElement>(null)
   const scope = row ? keyOf(row) : ""
@@ -137,8 +139,18 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
   const ready = !loading && !(error && row)
   useLayoutEffect(() => {
     const dialog = ref.current
+    const trigger = document.activeElement
+    const history = dialog?.dataset.panel==="history"
     dialog?.showModal()
-    return () => dialog?.close()
+    return () => {
+      dialog?.close()
+      if (history) requestAnimationFrame(()=>{
+        if (document.querySelector("dialog[open]")) return
+        const button = trigger instanceof HTMLButtonElement && trigger.isConnected ? trigger :
+          document.querySelector<HTMLButtonElement>(`.rc-center .rc-header button[aria-label="${t("运行历史")}"]`)
+        button?.focus({preventScroll:true})
+      })
+    }
   }, [])
   // biome-ignore lint/correctness/useExhaustiveDependencies: Restore focus only on destination changes, never on streaming refreshes.
   useLayoutEffect(() => {
@@ -154,6 +166,13 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
   return (
     <dialog ref={ref} className="rc-inspector shadcn-scope" data-panel={panel}
       aria-labelledby={id} onCancel={close}
+      onKeyDownCapture={event=>{
+        if (panel==="history" && event.key==="Escape" && !event.nativeEvent.isComposing) {
+          event.preventDefault()
+          event.stopPropagation()
+          close()
+        }
+      }}
       onPointerDown={event => {
         if (event.target !== event.currentTarget) return
         const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect()
@@ -164,9 +183,8 @@ export function Inspector({ row, rows, panel, controls, close, loading, error }:
         <span>{error}</span>
         <Button type="button" size="xs" variant="outline" onClick={controls.refresh}>{t("重试")}</Button>
       </div>}
-      {loading ? <LoadingState className="rc-empty">{t("加载中…")}</LoadingState>
+      {panel === "history" ? <History environments={environments} controls={controls} /> : loading ? <LoadingState className="rc-empty">{t("加载中…")}</LoadingState>
         : !ready || (error && !rows.length) ? null
-        : panel === "history" ? <History rows={rows} controls={controls} />
         : panel === "services" ? <Services rows={rows} controls={controls} />
         : row ? <Details key={scope + panel} onDetachedSuccess={onDetachedSuccess} row={row} panel={panel} controls={controls} close={close} />
         : <p className="rc-empty">{t("此运行已不可用")}</p>}

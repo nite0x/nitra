@@ -14,6 +14,15 @@ import (
 // project the same normalized records. Never sanitize the live provider
 // buffers in place. Approval replies still need the original native payload.
 func (s ChatState) MarshalJSON() ([]byte, error) {
+	if s.ID != "" && reportsChecks(s.Status) {
+		checks := make(verificationChecks)
+		for _, e := range executionEntries(s.Entries) {
+			if e.Kind == "command" {
+				checks.observe(e, *executionStep(e), s.turn.Cwd)
+			}
+		}
+		s.turn.finishChecks(checks)
+	}
 	s.Entries = displayEntries(s.Entries, s.turn)
 	s.Approvals = slices.Clone(s.Approvals)
 	for i, a := range s.Approvals {
@@ -26,7 +35,10 @@ func (s ChatState) MarshalJSON() ([]byte, error) {
 	s.SessionName = redactExecutionText(s.SessionName)
 	if s.ID != "" {
 		run := s.turn
-		run.ID, run.TurnID, run.Status = s.ID, s.TurnID, s.Status
+		run.ID, run.TurnID = s.ID, s.TurnID
+		if run.Status == "" {
+			run.Status = s.Status
+		}
 		for _, e := range s.Entries {
 			if e.Step != nil {
 				run.StepCount++
@@ -34,6 +46,10 @@ func (s ChatState) MarshalJSON() ([]byte, error) {
 		}
 		for i := range s.Entries {
 			attachTurn(&s.Entries[i], run)
+			if s.Entries[i].RunID == run.ID && s.Entries[i].Kind == "command" && len(run.VerificationFailures) > 0 {
+				s.Entries[i].TurnVerificationFailures = run.VerificationFailures
+				run.VerificationFailures = nil
+			}
 		}
 	}
 	type wire ChatState
@@ -78,6 +94,7 @@ func attachTurn(entry *HistoryEntry, run RunOverview) {
 	}
 	entry.RunID = run.ID
 	entry.TurnStatus = run.Status
+	entry.TurnVerification = run.Verification
 	entry.TurnDurationMs = run.DurationMs
 	entry.TurnWaitMs = run.WaitMs
 	entry.TurnTokens = run.Tokens
@@ -141,17 +158,19 @@ func (a *Service) attachTurnHistory(ctx context.Context, session string, entries
 		active.mu.Lock()
 		state := active.state
 		turn := active.turnMetadataLocked()
-		turn.ID, turn.TurnID, turn.Status = state.ID, state.TurnID, state.Status
+		turn.ID, turn.TurnID = state.ID, state.TurnID
 		active.mu.Unlock()
 		if turn.TurnID != "" && turn.ID != "" {
 			if old, ok := runs[turn.TurnID]; ok && old.ID == turn.ID && old.Status == turn.Status {
 				turn.StepCount = old.StepCount
 				turn.Files = old.Files
-			} else if seen[turn.TurnID] && turn.Status == "completed" {
+				turn.Verification, turn.VerificationFailures = old.Verification, old.VerificationFailures
+			} else if seen[turn.TurnID] && reportsChecks(turn.Status) {
 				// A history refresh can precede the durable receipt. Use the
 				// same finalization barrier as the live review in that window.
 				if row, err := a.overview(ctx, active, false, false); err == nil && row.ID == turn.ID && row.TurnID == turn.TurnID {
 					turn.StepCount, turn.Files = row.StepCount, row.Files
+					turn.Verification, turn.VerificationFailures = row.Verification, row.VerificationFailures
 				}
 			}
 			runs[turn.TurnID] = turn
@@ -162,8 +181,10 @@ func (a *Service) attachTurnHistory(ctx context.Context, session string, entries
 		if run, ok := runs[entry.TurnID]; ok {
 			attachTurn(entry, run)
 			// Send the frozen list once per turn, not once per command.
-			if len(run.Files) > 0 && (entry.Kind == "command" || entry.Kind == "change" || entry.Kind == "assistant" && strings.TrimSpace(entry.Text) != "") {
+			if (len(run.Files) > 0 || len(run.VerificationFailures) > 0) && (entry.Kind == "command" || entry.Kind == "change" || entry.Kind == "assistant" && strings.TrimSpace(entry.Text) != "") {
 				entry.TurnFiles = run.Files
+				entry.TurnVerificationFailures = run.VerificationFailures
+				run.VerificationFailures = nil
 				run.Files = nil
 				runs[entry.TurnID] = run
 			}
@@ -174,7 +195,7 @@ func (a *Service) attachTurnHistory(ctx context.Context, session string, entries
 }
 
 func (r *ChatRun) turnMetadataLocked() RunOverview {
-	turn := RunOverview{Session: r.session, Cwd: r.cwd, DurationMs: r.monitor.durationMs, WaitMs: r.monitor.waitingMs, Tokens: r.monitor.tokens}
+	turn := RunOverview{Status: r.resultStatusLocked(), Session: r.session, Cwd: r.cwd, DurationMs: r.monitor.durationMs, WaitMs: r.monitor.waitingMs, Tokens: r.monitor.tokens}
 	if len(r.configured) > 0 || r.cwd != "" {
 		// Preserve event evidence even when a later edit reverted a file.
 		turn.roots = r.runRootsLocked(r.cwd)

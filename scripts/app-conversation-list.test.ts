@@ -49,7 +49,7 @@ test("conversation statuses use inline accessible icons and titles preserve thei
       assert(row.querySelector(".session-browser-unread-dot[title]"))
     } else {
       assert.equal(status.hidden, false)
-      assert.equal(row.querySelector(".session-browser-unread-dot"), null)
+      assert.equal(!!row.querySelector(".session-browser-unread-dot[aria-label]"), !row.hasAttribute("data-conversation-terminal"))
       assert(status.querySelector("svg[aria-hidden=true]"))
       assert(status.getAttribute("aria-label"))
       assert.equal(status.getAttribute("title"), status.getAttribute("aria-label"))

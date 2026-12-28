@@ -196,7 +196,7 @@ func TestCommandReviewUsesTurnBaseline(t *testing.T) {
 	finish()
 	write("later", "not part of the turn")
 	row := snapshots(t, a, RunQuery{}, 1)[0]
-	if row.Review != "pending" || len(row.Files) != 4 {
+	if row.Review != "" || len(row.Files) != 4 {
 		t.Fatal(row)
 	}
 	want := [][2]int{{0, 1}, {1, 0}, {1, 0}, {2, 1}}
@@ -251,7 +251,7 @@ func TestRunProjectionReviewComparesActualWorkingTree(t *testing.T) {
 	})
 	a.freezeRunDirectories(r)
 	row := snapshots(t, a, RunQuery{}, 1)[0]
-	if len(row.Files) != 1 || row.Files[0].BindingID != "main" || row.Files[0].Path != "created.go" || !row.ChangeScopeUnknown || row.Review != "pending" {
+	if len(row.Files) != 1 || row.Files[0].BindingID != "main" || row.Files[0].Path != "created.go" || !row.ChangeScopeUnknown || row.Review != "" {
 		t.Fatal(row)
 	}
 	if err := os.Remove(delivered); err != nil {
@@ -259,7 +259,9 @@ func TestRunProjectionReviewComparesActualWorkingTree(t *testing.T) {
 	}
 	a.freezeRunDirectories(r)
 	a.finishRun(r)
-	snapshots(t, a, RunQuery{}, 0)
+	if row := snapshots(t, a, RunQuery{}, 1)[0]; len(row.Files) > 0 {
+		t.Fatal(row)
+	}
 	if reviewStatus(a, "file") != 409 {
 		t.Fatal("reverted patch remained reviewable")
 	}
@@ -419,7 +421,7 @@ func TestRunProjectionProviderDurationWaitAndTokenOwnership(t *testing.T) {
 	defer b.Close()
 	for _, service := range []*Service{a, b} {
 		row := snapshots(t, service, RunQuery{Agent: "s", ID: "wall", History: true, Summary: true}, 1)[0]
-		if row.DurationMs != 2400 || row.Tokens != 812 || row.WaitMs != waited || waited < 1000 || !row.Historical {
+		if row.DurationMs != 2400 || row.Tokens != 812 || row.WaitMs != waited || waited < 1000 || row.Historical {
 			t.Fatal("provider usage or wall time did not survive restart")
 		}
 	}

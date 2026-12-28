@@ -16,6 +16,7 @@ import (
 )
 
 type runMonitor struct {
+	recording                                     chan struct{}
 	finalizing                                    <-chan struct{}
 	events                                        *runChanges
 	providerCanceled                              bool
@@ -80,6 +81,20 @@ func (a *Service) publishRun(r *ChatRun) error {
 		if err == nil {
 			r.monitor.branch = strings.TrimSpace(branch)
 		}
+	}
+	if !r.handoff && a.Execution != nil && a.Execution.Store != nil && r.reviewPolicy != "manual" {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		previous, err := a.Execution.Store.LatestReviewPolicy(ctx, r.session)
+		if err != nil {
+			return err
+		}
+		if previous == "manual" {
+			r.reviewPolicy = previous
+		}
+	}
+	if r.reviewPolicy == "" {
+		r.reviewPolicy = "auto"
 	}
 	r.monitor.admitted = time.Now().UnixNano()
 	if err := a.chatRuntime.publishRun(r); err != nil {
@@ -202,7 +217,30 @@ func (row *RunOverview) restoreReceipt() {
 	}
 }
 
+// A terminal provider event can reach the UI before the receipt's first
+// unread generation is committed. Arm this barrier before any driver events.
+// It is released before optional predictions and again (idempotently) on
+// driver cleanup, even if the store write fails.
+func (a *Service) beginRunRecording(r *ChatRun) func() {
+	r.mu.Lock()
+	r.monitor.recording = make(chan struct{})
+	r.mu.Unlock()
+	return func() { a.finishRun(r) }
+}
+
+func (r *ChatRun) finishRecording() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.monitor.recording != nil {
+		close(r.monitor.recording)
+		r.monitor.recording = nil
+	}
+}
+
 func (a *Service) recordRun(r *ChatRun, starting bool) {
+	if !starting {
+		defer r.finishRecording()
+	}
 	if a.Execution == nil || a.Execution.Store == nil || r.monitor.admitted == 0 || r.handoff {
 		return
 	}
@@ -317,6 +355,30 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 			if row.ID != receipt.ID {
 				continue
 			}
+			// Only admission placeholders lack both a read time and an
+			// unread bit. Refresh this identity after any in-flight write,
+			// including one completed during the directory scan above.
+			if terminalStep(row.Status) && !receipt.Unread && receipt.ReadAt == 0 {
+				r.mu.Lock()
+				pending := r.monitor.recording
+				r.mu.Unlock()
+				if pending != nil {
+					select {
+					case <-pending:
+					case <-ctx.Done():
+						return nil, ctx.Err()
+					}
+				}
+				latest, err := a.Execution.Store.RunReceipts(ctx, row.Session, row.ID, true, true)
+				if err != nil {
+					return nil, err
+				}
+				if len(latest) != 1 || latest[0].Admitted != receipt.Admitted || latest[0].Identity != receipt.Identity {
+					continue
+				}
+				latest[0].DispatchRequest = receipt.DispatchRequest
+				receipt = latest[0]
+			}
 		} else {
 			var saved savedRun
 			if err = json.Unmarshal(receipt.Snapshot, &saved); err != nil {
@@ -376,24 +438,15 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 		}
 		row.admitted = receipt.Admitted
 		row.DispatchRequest = receipt.DispatchRequest
-		interrupted := row.Status == "interrupted" || row.Status == "canceled" || row.Status == "stopped"
-		superseded := receipt.Historical || r != nil && r.monitor.admitted > receipt.Admitted
-		// Re-evaluate older receipts, including questions answered after a
-		// restart. Old text-only pending receipts have no file evidence.
-		if row.Status == "completed" && row.RequestID == "" && len(row.Files) > 0 {
-			row.Review = "pending"
-		} else {
-			row.Review = ""
-		}
-		row.Superseded = superseded && !receipt.Reviewed && row.Status == "completed"
-		row.Historical = interrupted || superseded || receipt.Reviewed || row.Status == "completed" && row.RequestID == "" && row.Review == ""
+		receipt.Historical = receipt.Historical || r != nil && r.monitor.admitted > receipt.Admitted
+		row.applyLifecycle(receipt)
+		row.Historical = !row.visible(time.Now().Unix())
 		if row.Historical && !q.History {
 			continue
 		}
 		if row.Historical {
 			row.CanSteer, row.CanStop, row.CanRetry, row.ReadOnly = false, false, false, true
 			row.RequestID, row.RequestKind, row.WaitingSince, row.Attention, row.Approvals = "", "", 0, nil, nil
-			row.Review = ""
 			row.ApprovalNote = ""
 		}
 		if q.Summary {
@@ -410,9 +463,7 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 				row.Error = row.cardText
 			}
 		}
-		if receipt.Reviewed {
-			row.Review = "accepted"
-		}
+
 		if row.Title == "" || !row.Historical && receipt.Name != "" {
 			row.Title = receipt.Name
 		}
@@ -502,7 +553,7 @@ func (a *Service) ReviewRunHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, row := range rows {
-		if input.Kind != "" && input.Kind != "agent" || input.TurnID != "" && row.TurnID != input.TurnID || row.Session != input.Session || row.ID != input.ID || len(row.Files) == 0 || row.Review != "pending" || row.ReadOnly || row.Status != "completed" || row.RequestID != "" {
+		if input.Kind != "" && input.Kind != "agent" || input.TurnID != "" && row.TurnID != input.TurnID || row.Session != input.Session || row.ID != input.ID || row.Review != "pending" || row.ReadOnly || row.Status != "completed" || row.RequestID != "" {
 			continue
 		}
 		if current := a.ChatFor(row.Session); current != nil && current.snapshot().ID != row.ID {

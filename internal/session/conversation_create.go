@@ -48,6 +48,9 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 			return CreationResult{}, conversationFailure(503, "", "当前执行环境无法启动 Bot")
 		}
 	}
+	if err := validateReviewPolicy(input.ReviewPolicy); err != nil {
+		return CreationResult{}, err
+	}
 	if err := validateChatImages(input.Images); err != nil {
 		return CreationResult{}, conversationFailure(400, "", err.Error())
 	}

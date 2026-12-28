@@ -1,29 +1,12 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { historyRows, reviewFiles } from "../frontend/features/runs/detail-model"
-import { keyOf, type Entry, type Run } from "../frontend/features/runs/model"
+import { reviewFiles } from "../frontend/features/runs/detail-model"
+import { type Entry, type Run } from "../frontend/features/runs/model"
 
 const base: Run = {
   id: "run", session: "session", kind: "agent", environment: "local", project: "web",
   title: "Fix navigation", status: "completed", started: 50, ended: 150, cwd: "/test", commands: 0, failures: 0,
 }
-
-test("history keeps separate turns and environments, skips active requests and sorts by completion", () => {
-  const rows: Run[] = [
-    {...base, id: "first", branch: "fix/nav", historical: true, review: "accepted"},
-    {...base, id: "second", ended: 180, status: "interrupted"},
-    {...base, id: "first", environment: "wsl", environment_name: "Debian", ended: 160, status: "failed", historical: true},
-    {...base, id: "other", status: "running"},
-    {...base, id: "question", request_kind: "question"},
-    {...base, id: "failed", status: "failed"},
-    {...base, id: "review", review: "pending"},
-  ]
-  assert.deepEqual(historyRows(rows, "").map(keyOf), [rows[1], rows[2], rows[0]].map(keyOf))
-  assert.deepEqual(historyRows(rows, "Fix/nAV"), [rows[0]])
-  assert.deepEqual(historyRows(rows, " debian "), [rows[2]])
-  assert.deepEqual(historyRows(rows, " web ").length, 3)
-  assert.deepEqual(historyRows(rows, "unknown project"), [])
-})
 
 test("review groups captured patches by path, keeps server totals, ignores failed attempts and never invents truncated content", () => {
   const files = [{path:"src/a", additions:12, deletions:2}, {path:"src/b", additions:20, deletions:10}]

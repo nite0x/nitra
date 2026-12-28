@@ -74,6 +74,19 @@ export async function startBrowserApp(binary, fixtureRoot = os.tmpdir(), paths =
       const result = await request('/api/sessions/new','POST',{project_id:project.id,cwd:repository,request_id:`browser-${index}`,text,allow_shared:true});
       sessions.push(result.session);
     }
+    // Seed conversations represent previously viewed work. Keep their exact
+    // receipts available in history without occupying the initial board.
+    for (const session of sessions) {
+      const until = Date.now() + 10000;
+      let row;
+      do {
+        row = (await request('/api/runs')).find(run => run.session === session.id && run.kind === 'agent');
+        if (row?.status === 'completed' && row.ended && row.unread) break;
+        if (Date.now() > until) throw new Error('Seed run did not finish');
+        await new Promise(resolve => setTimeout(resolve, 30));
+      } while (true);
+      for (const action of ['read','dismiss']) await request('/api/runs/state','POST',{session:session.id,id:row.id,action});
+    }
     async function openWithProjectExpanded(page) {
       await page.addInitScript(id => {
         const key = 'workhub:sidebar-expanded-groups:v1';

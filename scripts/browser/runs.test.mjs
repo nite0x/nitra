@@ -72,7 +72,7 @@ for (const entry of ["browser", "desktop-chrome"])
     const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
     t.after(() => app.close())
     const session = app.sessions[0].id
-    // Plain Q&A is historical. Only attributed changes belong on the grid.
+    // New turns must reappear even after dismissing the seed receipts.
     for (const {id} of app.sessions.slice(0,2)) {
       const chat = `/api/sessions/${id}/chat`
       await app.request(chat, "POST", {request_id:"deliver-"+id,text:"[run-center]",allow_shared:true})
@@ -149,7 +149,7 @@ for (const entry of ["browser", "desktop-chrome"])
       allow_shared: true,
     })
     await page.locator(".rc-dock").click()
-    await center.getByRole("button", { name: /待处理 1/ }).click({ timeout: 8000 })
+    await center.locator(".rc-statuses").getByRole("button", { name: /待处理 1/ }).click({ timeout: 8000 })
     const card = center.locator('.rc-card[data-phase="approval"]')
     await card.locator(".rc-tree-toggle").click()
     await expect(card).toContainText("reviewer")
@@ -251,7 +251,7 @@ for (const entry of ["browser","desktop-chrome"]) test(entry+" Run center hover 
   await card.getByRole("button",{name:"授权选项"}).click()
   await expect(card.locator("pre")).toContainText("Read the shared design notes")
   await card.getByRole("button",{name:"拒绝"}).click()
-  await expect(card).toHaveAttribute("data-phase","review")
+  await expect(card).toHaveAttribute("data-phase","ended")
   await expect(composer).toHaveValue("Keep this draft")
   await page.keyboard.press("Escape")
   await expect(panel).toHaveCount(0)
@@ -309,7 +309,7 @@ test("Preview prioritizes attention, scrolls and follows all rail modes", {timeo
     await expect(panel).toBeVisible()
     await expect(panel.locator(".rc-card")).toHaveCount(10)
     expect(await panel.locator(".rc-card").evaluateAll(nodes=>nodes.map(n=>n.dataset.phase))).toEqual(
-      ["question","approval","failed",...Array(6).fill("running"),"review"])
+      ["approval","question","failed","review",...Array(6).fill("running")])
     const box = await panel.boundingBox()
     const anchor = await dock.boundingBox()
     expect(await panel.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)")
@@ -375,7 +375,7 @@ for (const entry of ["browser","desktop-chrome"]) {
     const runs = () => app.request("/api/runs?desk=1&history=1&cards=1")
     await expect.poll(async () => (await runs()).filter(r=>r.kind==="agent" && r.historical).length).toBe(2)
     const send = async (id,text) => {
-      await app.request(path,"POST",{request_id:id,text,allow_shared:true})
+      await app.request(path,"POST",{request_id:id,text,review_policy:"manual",allow_shared:true})
       await expect.poll(async () => (await app.request(path)).status).toBe("completed")
       return (await app.request(path)).turn_id
     }
@@ -421,7 +421,9 @@ for (const entry of ["browser","desktop-chrome"]) {
     await expect(summary.locator("[data-summary-toggle]")).toHaveAttribute("aria-expanded","true")
     await expect(page.locator('[data-execution-block][data-turn-id="'+first+'"]')).toHaveCount(2)
     await expect(button("确认通过")).toBeVisible()
-    await summary.locator(".chat-turn-jumps button").last().click()
+    await expect(summary.locator(".chat-turn-jumps")).toHaveCount(0)
+    await processDetails.locator("summary").click()
+    await processDetails.locator('[data-slot="tool-group-trigger"]').last().click()
     await expect(interim).toBeVisible()
     await expect(processDetails.locator('[data-slot="tool-group-trigger"]').last()).toHaveAttribute("aria-expanded","true")
     await expect(board).toBeVisible()
@@ -435,13 +437,13 @@ for (const entry of ["browser","desktop-chrome"]) {
     await expect(summary.locator(".rc-review-bar")).toHaveCount(0)
     await expect.poll(async () => (await app.request(path)).status).toBe("completed")
     const second = (await app.request(path)).turn_id
-    const summaries = page.locator('[data-turn-summary]')
+    const summaries = page.locator('[data-turn-summary]:not([data-run-id="browser-0"])')
     await expect(summaries).toHaveCount(2)
     expect(await summaries.evaluateAll(nodes=>nodes.map(n=>n.dataset.turnId))).toEqual([first,second])
     await composer.fill("Unsent next turn")
     await expect(board.locator("#rc-search")).toHaveValue("First")
     await button("运行历史").click()
-    await page.locator(".rc-history button").filter({hasText:"First conversation"}).first().click()
+    await page.locator('.rc-history-entry[data-run-id="execution-first"] button[title="查看执行详情"]').click()
     await expect(summary).toHaveCount(1)
     await expect(summary).toBeInViewport()
     await expect(summary.locator(".rc-review-bar")).toHaveCount(0)
@@ -482,7 +484,7 @@ test("a notification, a card and a second reader resolve one receipt across wind
     await page.goto(app.url)
     await expect(page.locator(".rc-dock")).toHaveAccessibleName(/0 个运行中/)
   }
-  await app.request(path,"POST",{text:"[run-center] [run-blocks]",request_id:"cross-window",allow_shared:true})
+  await app.request(path,"POST",{text:"[run-center] [run-blocks]",request_id:"cross-window",review_policy:"manual",allow_shared:true})
   await expect.poll(async () => (await runs()).find(row=>row.id==="cross-window")?.review).toBe("pending")
   const turn = (await app.request(path)).turn_id
   await left.evaluate(()=>window.dispatchEvent(new Event("online")))
@@ -538,13 +540,13 @@ test("narrow navigation retains filters, unavailable turns do not select the lat
   await page.route(/\/api\/runs\?/,async route => {
     const response=await route.fetch()
     const rows=await response.json()
-    for(const row of rows) if(row.id==="narrow") row.turn_id="lost-turn"
+    for(const row of rows.rows || rows) if(row.id==="narrow") row.turn_id="lost-turn"
     await route.fulfill({response,json:rows})
   })
   const updated = page.waitForResponse(r=>r.url().includes("/api/runs?") && r.url().includes("cards=1"))
   await page.evaluate(()=>window.dispatchEvent(new Event("online")))
   await updated
-  await page.getByRole("button",{name:"验收",exact:true}).click()
+  await page.locator(".rc-row").press("Enter")
   await expect(page.getByText("未找到该轮记录",{exact:true})).toBeVisible()
   await expect(page.locator(".rc-review-bar")).toHaveCount(0)
   await expect(page.locator('[data-slot="conversation-panel"]:visible')).toHaveCount(1)
@@ -607,7 +609,7 @@ test("step details are opt-in, bounded and safe to copy while a live reader shar
   await expect.poll(async ()=>(await app.request(path)).status).toBe("completed")
   await expect(blocks.last()).toHaveAttribute("data-execution-state","settled")
   await expect(header).toHaveAttribute("aria-expanded","true")
-  await expect(page.locator("[data-turn-summary]")).toHaveCount(1)
+  await expect(page.locator('[data-turn-summary][data-run-id="safe-reader"]')).toHaveCount(1)
   await expect.poll(resources).toEqual({clocks:0,streams:1})
 })
 
@@ -654,7 +656,7 @@ async function workspace(t, data) {
 test("Run cards keep controls stationary, respect the floating toolbar and persist filtered moves", {timeout:60000}, async t => {
   const data = Array.from({length:10},run)
   const {page,cards,rows,order,click,drag,open,url} = await workspace(t,data)
-  await page.addInitScript(() => localStorage.setItem("run-center.v1", JSON.stringify({layout:{size:"auto"}})))
+  await page.addInitScript(() => localStorage.setItem("run-center.v1", JSON.stringify({layout:{size:"auto",group:"none"}})))
   await page.goto(url)
   await open()
   const original = await order()
@@ -732,6 +734,7 @@ test("Run cards keep controls stationary, respect the floating toolbar and persi
 test("Run center shares one live feed and clock and retains selection during updates at scale", {timeout:90000}, async t => {
   const data = []
   const {page,rows,cards,open,click,order,drag,url} = await workspace(t,data)
+  await page.addInitScript(() => localStorage.setItem("run-center.v1",JSON.stringify({layout:{group:"none"}})))
   const resources = await trackRunResources(page)
   const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("online")))
   await page.goto(url)
@@ -921,7 +924,7 @@ test("Run center keeps concurrent approvals scoped through transport failures, r
   await page.goto(app.url)
   await open(0)
   await Promise.all([
-    app.request(chat(first),"POST",{request_id:"needs-access",text:"[run-center] [request-directory]",allow_shared:true}),
+    app.request(chat(first),"POST",{request_id:"needs-access",review_policy:"manual",text:"[run-center] [request-directory]",allow_shared:true}),
     app.request(chat(second),"POST",{request_id:"streaming",text:"[run-stream]",allow_shared:true}),
   ])
   const approval = page.locator('.rc-card[data-phase="approval"]')
@@ -1011,15 +1014,15 @@ test("Run center keeps concurrent approvals scoped through transport failures, r
     if (req.url().endsWith("/api/runs/review")) accepted.push(req.postDataJSON())
   })
   await button("确认通过").evaluate(el => { el.click(); el.click() })
-  await expect(page.locator(".rc-card")).toHaveCount(0)
+  await expect(page.locator('.rc-card[data-phase="ended"]')).toHaveCount(2)
   expect(accepted).toHaveLength(1)
   expect(accepted[0]).toMatchObject({session:first.id,id:"needs-access",kind:"agent"})
   await button("运行历史").click()
   await expect(page.locator(".rc-history")).toContainText("已验收")
   await expect(page.locator(".rc-history")).toContainText("Second conversation")
-  await page.locator(".rc-history button").filter({hasText:"已验收"}).first().click()
+  await page.locator('.rc-history-entry[data-run-id="needs-access"] button[title="查看执行详情"]').click()
   await expect(page.locator(".rc-inspector")).toHaveCount(0)
-  await expect(reader.locator("[data-turn-summary]")).toContainText("已验收")
+  await expect(reader.locator('[data-turn-summary][data-run-id="needs-access"]')).toContainText("已验收")
   await expect(reader).toContainText("README.md")
   await expect(button("确认通过")).toHaveCount(0)
   expect(errors).toEqual([])
@@ -1067,9 +1070,9 @@ test("Run center handles Cursor ACP multi-select, plans, scoped permission choic
   try {
     await button("执行计划").click()
     await expect.poll(current).toBe("completed")
-    await expect(page.locator(".rc-card")).toHaveCount(0)
-    await expect.poll(async () => (await app.request("/api/runs?history=1"))
-      .find(row => row.id === "rc-acp-plan")?.historical).toBe(true)
+    await expect(page.locator('.rc-card[data-phase="ended"]')).toHaveCount(1)
+    await expect.poll(async () => (await app.request("/api/runs"))
+      .find(row => row.id === "rc-acp-plan")?.status).toBe("completed")
     await expect(button("执行计划")).toHaveCount(0)
   } finally {
     release()
@@ -1109,7 +1112,7 @@ for (const entry of ["browser", "desktop-chrome"]) {
     }
     const session = app.sessions[0].id
     const path = "/api/sessions/"+session+"/chat"
-    await app.request(path,"POST",{request_id:"review-draft",text:"[run-center]",allow_shared:true})
+    await app.request(path,"POST",{request_id:"review-draft",review_policy:"manual",text:"[run-center]",allow_shared:true})
     await expect.poll(async () => (await app.request(path)).status).toBe("completed")
     await app.openWithProjectExpanded(page)
     await page.locator('#workspaceSharedList [data-conversation-session="'+session+'"]').first().click()
@@ -1263,3 +1266,71 @@ for (const entry of ["browser","desktop-chrome"]) {
 }
 
 
+
+test("Recent actions are scoped to visible results and skip pins when removing read cards", {timeout:45000}, async t => {
+  const app = await startBrowserApp(process.env.NITRA_TEST_BINARY)
+  t.after(() => app.close())
+  const browser = await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined})
+  t.after(() => browser.close())
+  const page = await browser.newPage({viewport:{width:1440,height:900},locale:"zh-CN"})
+  page.setDefaultTimeout(7000)
+  for (const [index,{id}] of app.sessions.entries()) {
+    await app.request("/api/sessions/"+id+"/chat","POST",{request_id:"recent-"+index,text:"Reply",allow_shared:true})
+  }
+  await page.goto(app.url)
+  await page.locator(".rc-dock").click()
+  const cards = page.locator('.rc-card[data-phase="ended"]')
+  const first = cards.filter({hasText:"First conversation"})
+  const menu = page.locator('.rc-batch h3 [aria-haspopup]')
+  const choose = name => page.getByRole("menuitem",{name,exact:true}).click()
+  await expect(cards.locator(".rc-unread")).toHaveCount(2)
+  await first.hover()
+  await first.getByRole("button",{name:"固定到顶部"}).click()
+  await expect(first).toHaveAttribute("data-pinned","true")
+  const search = page.locator("#rc-search")
+  await search.fill("First")
+  await menu.click()
+  await choose("全部标为已读")
+  await expect(first.locator(".rc-unread")).toHaveCount(0)
+  await search.clear()
+  await expect(cards.locator(".rc-unread")).toHaveCount(1)
+  await menu.click()
+  await choose("全部标为已读")
+  await expect(cards.locator(".rc-unread")).toHaveCount(0)
+  await menu.click()
+  await choose("移除已读")
+  await expect(cards).toHaveCount(1)
+  await first.hover()
+  await first.getByRole("button",{name:"更多操作"}).click()
+  await choose("标记为未读")
+  await expect(first.locator(".rc-unread")).toHaveCount(1)
+  await first.hover()
+  await first.getByRole("button",{name:"更多操作"}).click()
+  await choose("取消固定并移出")
+  await expect(cards).toHaveCount(0)
+  const history = (await app.request("/api/runs/history")).rows.filter(row=>row.id.startsWith("recent-"))
+  expect(history).toHaveLength(2)
+  expect(history.filter(row=>row.unread).map(row=>row.id)).toEqual(["recent-0"])
+  expect(history.some(row=>row.pinned_at)).toBe(false)
+})
+
+test("expiry waits for an active menu, then removes the result without a server write", async t => {
+  const deadline = Math.floor(Date.now()/1000)+1800
+  const data = [{...run(null,0),status:"completed",ended:deadline-1800,visible_until:deadline,can_stop:false}]
+  const {page,cards,open,url} = await workspace(t,data)
+  const writes = []
+  page.on("request", req => {if (req.url().endsWith("/api/runs/state")) writes.push(req.postData())})
+  await page.goto(url)
+  await open()
+  await cards.hover()
+  await cards.getByRole("button",{name:"更多操作"}).click()
+  await page.locator(".rc-card-menu").hover()
+  await page.clock.setFixedTime(new Date(deadline*1000))
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")))
+  await expect(page.locator(".rc-card-menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await page.mouse.move(0,0)
+  await page.locator("#rc-search").focus()
+  await expect(cards).toHaveCount(0)
+  expect(writes).toEqual([])
+})

@@ -70,6 +70,7 @@ type approvalConnection interface {
 }
 
 type ChatRun struct {
+	reviewPolicy           string
 	seenRequests           map[[2]string]bool
 	completedItems         map[[2]string]bool
 	itemRevisions          map[[2]string]uint64

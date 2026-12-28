@@ -22,6 +22,7 @@ export interface DirectoryBindingInput {
 }
 
 export interface CreateSessionInput {
+  review_policy?: string
   yolu_assistant?: boolean
   cloud_environment?: string
   text?: string

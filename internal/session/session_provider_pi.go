@@ -130,6 +130,7 @@ func (a *Service) startPiSession(startup context.Context, key, fingerprint strin
 	if input.Purpose == "" {
 		run.rememberPrompt(plan, input.Text, input.Images)
 	}
+	run.reviewPolicy = requestedReviewPolicy(ctx, input.ReviewPolicy)
 	if err := a.publishRun(run); err != nil {
 		return nil, 503, err
 	}
@@ -143,7 +144,7 @@ func (a *Service) startPiSession(startup context.Context, key, fingerprint strin
 
 func (a *Service) drivePiTurn(ctx context.Context, run *ChatRun, plan model.LaunchPlan, initial *piTurnInit, prompt turnPrompt) {
 	defer traceRun(ctx, run)()
-	defer a.finishRun(run)
+	defer a.beginRunRecording(run)()
 	defer run.finishLocalTurn()
 
 	if a.Execution.Remote != nil {

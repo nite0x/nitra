@@ -6,6 +6,8 @@ import {redactExecution} from "@/entities/conversations/execution"
 import {uiText as t} from "@/shared/i18n"
 import {PendingButton} from "@/shared/ui/actions/button"
 import {Button} from "@/shared/ui/primitives/button"
+import {resultQuery, type useResultReading} from "../runtime/result-reading"
+import {highlightResult} from "./result-location"
 import type {Snapshot} from "../runtime/contracts"
 import type {ChatController} from "../runtime/controller"
 import type {Entry} from "../model/messages"
@@ -18,7 +20,7 @@ interface Receipt {
   id: string
   turn_id?: string
   status: string
-  review?: "pending" | "accepted"
+  review?: "pending" | "accepted" | "changes_requested"
   historical?: boolean
   read_only?: boolean
   superseded?: boolean
@@ -27,16 +29,17 @@ interface Receipt {
   wait_ms?: number
   tokens?: number
   step_count?: number
-  failures?: number
+  verification?: string
+  verification_failures?: string[]
+  error?: string
   change_scope_unknown?: boolean
   files?: Entry["file_changes"]
-  summary?: string
 }
 
 export function canReview(row: Receipt, state: Pick<Snapshot,"chat" | "submitting" | "session" | "connectionFailure">) {
   return row.kind === "agent" && !!row.id && row.session === state.session?.id && !state.session.archived &&
     !row.historical && !row.read_only && !row.superseded && row.status === "completed" &&
-    row.review === "pending" && !!row.files?.length && !row.request_id && !!row.turn_id &&
+    row.review === "pending" && !row.request_id && !!row.turn_id &&
     !state.connectionFailure && state.chat.status !== "unknown" && !state.chat.busy && !state.submitting && !state.chat.approvals.length &&
     (!state.chat.id || state.chat.id === row.id && (!state.chat.turn_id || state.chat.turn_id === row.turn_id))
 }
@@ -50,7 +53,7 @@ export async function acceptRun(row: Receipt, request: ChatController["options"]
 }
 
 export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"draft">, panel: RefObject<HTMLElement | null>,
-  focus: RunFocus | undefined, focusComposer: () => void) {
+  focus: RunFocus | undefined, focusComposer: () => void, observeResult:ReturnType<typeof useResultReading>) {
   const session = state.session?.id
   const chat = state.chat
   const target = focus?.session === session && focus?.environment === controller.options.environment ? focus : undefined
@@ -61,7 +64,7 @@ export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"dr
   // Keep the previous receipt through a cancelled or rejected submission.
   // An admitted follow-up owns its own summary without a second navigation.
   const current = sending.current?.focus === target && chat.id && chat.id !== sending.current?.from ? undefined : target
-  const run = current?.run || (chat.status === "completed" && chat.entries.some(e => e.kind === "command" || e.kind === "change" || e.step?.kind === "change" || e.file_changes?.length) ? chat.id : undefined)
+  const run = current?.run || (!chat.busy && ["completed","failed","errored","stopped","interrupted","canceled","cancelled"].includes(chat.status) ? chat.id : undefined)
   const turn = current?.turn || (run && chat.id === run ? chat.turn_id : undefined)
   const [receipt,setReceipt] = useState<Receipt>()
   const [revision,reload] = useState(0)
@@ -96,8 +99,7 @@ export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"dr
   useEffect(() => {
     if (!run || !session || busy) return
     const abort = new AbortController()
-    const query = new URLSearchParams({desk:"1", history:"1", cards:"1", summary:"1", agent:session, run})
-    void controller.options.request<Receipt[]>("/api/runs?"+query, {signal:abort.signal, cache:"no-store"}).then(rows => {
+    void controller.options.request<Receipt[]>(resultQuery(session,run), {signal:abort.signal, cache:"no-store"}).then(rows => {
       if (abort.signal.aborted) return
       const row = rows.find(r => r.kind === "agent" && r.session === session && r.id === run && (!turn || turn === r.turn_id))
       setReceipt(row)
@@ -106,7 +108,7 @@ export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"dr
     }).catch(() => {
       if (abort.signal.aborted) return
       setReceipt(undefined)
-      setError(t("连接中断，状态待确认"))
+      if (current) setError(t("连接中断，状态待确认"))
     })
     return () => abort.abort()
   }, [controller,session,run,turn,current,revision,status,latest,busy])
@@ -162,11 +164,12 @@ export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"dr
         return
       }
       const toggle = summary?.querySelector<HTMLButtonElement>("[data-summary-toggle]")
-      if (current.intent === "review" && toggle?.getAttribute("aria-expanded") === "false") toggle.click()
+      if ((current.intent === "review" || current.intent === "details") && toggle?.getAttribute("aria-expanded") === "false") toggle.click()
       frame = requestAnimationFrame(() => {
         if (!target.isConnected) return
         if (!request) controller.reading.bottom = false
-        target.scrollIntoView({block:"nearest", behavior:"instant"})
+        target.scrollIntoView({block:live ? "nearest" : "center", behavior:"instant"})
+        if (!live) highlightResult(target)
         const viewport = target.closest('[data-slot="aui_thread-viewport"]')
         viewport?.dispatchEvent(new Event("scroll"))
       })
@@ -200,14 +203,29 @@ export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"dr
   }
   const writable = row && !controller.options.readOnly && canReview(row,state)
   const review = row && turnID ? {
-    turnID, runID: row.id, status: row.superseded ? "superseded" as const : row.review,
+    turnID, runID: row.id, status: row.review,
     durationMs:row.duration_ms, waitMs:row.wait_ms, tokens:row.tokens, stepCount:row.step_count,
-    failures:row.failures, changeScopeUnknown:row.change_scope_unknown, summary:row.summary, files:row.files || [],
-    actions: writable ? <div className="rc-review-bar mt-3 flex flex-wrap items-center justify-end gap-2">
+    verification:row.verification, verificationFailures:row.verification_failures, error:row.error,
+    changeScopeUnknown:row.change_scope_unknown, files:row.files || [],
+    actions: writable ? <div className="rc-review-bar flex flex-wrap items-center gap-2">
       <Button size="sm" type="button" variant="ghost" disabled={busy} onClick={focusComposer}>{t("继续修改")}</Button>
       <PendingButton size="sm" type="button" pendingLabel={t("提交中…")} pending={busy} onClick={accept}>{t("确认通过")}</PendingButton>
     </div> : undefined,
   } : undefined
+  // A provider may fail before emitting either a turn ID or a message.
+  // Present only its own receipt, without borrowing the last reply or
+  // synthesizing a message in provider history.
+  const failure = row?.status==="failed" || row?.status==="errored"
+  const stopped = row && ["interrupted","stopped","canceled","cancelled"].includes(row.status)
+  const noMessage = row && (failure || stopped) && (problem || !turnID || !current && !loading && !opening &&
+    !controller.mergedEntries().some(entry=>entry.turn_id===turnID && entry.kind!=="user" && (!entry.run_id || entry.run_id===row.id)))
+  if (row && noMessage && current?.intent!=="continue") {
+    const label = failure ? t("执行失败") : row.status==="interrupted" ? t("已中断") : t("已停止")
+    return {historical:row.historical,feedback:<div className="px-3 py-1 text-xs text-muted-foreground" key={row.id}
+      ref={observeResult} data-run-id={row.id} data-turn-id={turnID} role="status">
+      {label}{row.error && (row.id!==chat.id || !chat.error) ? ` · ${redactExecution(row.error)}` : ""}
+    </div>}
+  }
   const alert = problem || error
   const back = current && (alert || failed) && controller.options.pane
   return {review, historical:row?.historical, feedback: alert || back ? <div role={alert ? "alert" : undefined} className="flex items-center justify-center gap-2 p-2 text-xs text-destructive">

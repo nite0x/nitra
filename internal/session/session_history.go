@@ -16,6 +16,9 @@ import (
 // Only user-visible messages and command records cross the HTTP boundary.
 // Do not forward raw thread items (which can contain internal reasoning).
 type HistoryEntry struct {
+	TurnVerification         string   `json:"turn_verification,omitempty"`
+	TurnVerificationFailures []string `json:"turn_verification_failures,omitempty"`
+
 	Revision        uint64 `json:"revision,omitempty"`
 	argv            []string
 	Step            *RunStep               `json:"step,omitempty"`

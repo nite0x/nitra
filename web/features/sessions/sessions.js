@@ -29,7 +29,12 @@ window.addEventListener('storage', event => {
   if (typeof conversationVisible === 'function' && conversationVisible()) renderConversationList();
   else if (typeof updateConversationNavigation === 'function') updateConversationNavigation();
 });
+window.addEventListener('workhub:run-unread', () => {
+  if (typeof conversationVisible === 'function' && conversationVisible()) renderConversationList();
+});
 function sessionWithUnread(session) {
+  const aggregate = window.nitraUnreadRuns?.get(session.environment_id || activeEnvironment);
+  if (aggregate) return {...session, unread: aggregate.has(session.id)};
   const seen = sessionReadProgress(session);
   const open = typeof sessionHistoryState !== 'undefined' && sessionHistoryState?.session === session.id && (!sessionHistoryState.environment || sessionHistoryState.environment === (session.environment_id || activeEnvironment)) && !document.hidden && (typeof conversationReadingSession === 'function' ? conversationReadingSession(session.id, session.environment_id || activeEnvironment) : !document.getElementById('sessionHistoryPanel')?.hidden);
   if (open) saveSessionRead(session);

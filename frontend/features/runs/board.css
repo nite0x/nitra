@@ -46,7 +46,10 @@
   gap: 8px;
   font-size: var(--nitra-font-size-label);
 }
-.rc-batch h3 > button::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.rc-batch h3 { display:flex; align-items:center; gap:6px; }
+.rc-batch h3 > button[aria-haspopup] { width:28px; height:28px; }
+.rc-batch h3 > button[aria-haspopup]:hover { background:var(--muted); }
+.rc-batch h3 > button:first-child::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .rc-batch h3 > button[aria-expanded=true] svg:first-child { transform: rotate(90deg); }
 .rc-batch :is(h3,.rc-card-top,.rc-card-context,.rc-card-tools,.rc-card-result) svg,
 .rc-card-menu svg { width: 14px; height: 14px; flex: none; }
@@ -74,7 +77,10 @@
 }
 .rc-card[data-phase=approval] { --rc-tint: var(--nitra-warning,#c17b1e); }
 .rc-card[data-phase=question] { --rc-tint: light-dark(#8654c6,#c3a2f7); }
-.rc-card[data-phase=failed] { --rc-tint: var(--nitra-danger,#cc5144); }
+.rc-card .rc-unread { width:6px; height:6px; border-radius:50%; background:var(--rc-success); flex:none; }
+.rc-card[data-phase=ended]:has(.rc-unread) .rc-card-activity { color:var(--rc-success); }
+.rc-card[data-phase=verification] .rc-card-result { color:var(--rc-tint); background:transparent; }
+.rc-card[data-phase=verification], .rc-card[data-phase=failed] { --rc-tint: var(--nitra-danger,#cc5144); }
 .rc-card[data-phase=review] { --rc-tint: var(--rc-success); }
 .rc-card[data-decision=true] { border-color: color-mix(in srgb,var(--rc-tint) 32%, var(--border)); }
 .rc-card[data-pinned=true] { border-color: color-mix(in srgb,var(--primary) 40%,var(--border)); }

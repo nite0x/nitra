@@ -229,3 +229,20 @@ func TestDispatchReferenceExclusion(t *testing.T) {
 	}
 	exclude(1, 403)
 }
+
+func TestDispatchVerificationRetries(t *testing.T) {
+	zero, one := 0, 1
+	failed := session.HistoryEntry{Kind: "command", TurnID: "turn", Command: "go test ./...", ExitCode: &one}
+	fixed := failed
+	fixed.ExitCode = &zero
+	state := session.ChatState{TurnID: "turn", Entries: []session.HistoryEntry{failed, fixed}}
+	status, evidence, command := verificationEvidence(assistant.DispatchState{}, state)
+	if status != "passed" || command != fixed.Command || !strings.Contains(evidence, "exit 1") || !strings.Contains(evidence, "exit 0") {
+		t.Fatal(status, evidence, command)
+	}
+	state.Entries[1].Command = "go test ./other"
+	status, _, command = verificationEvidence(assistant.DispatchState{}, state)
+	if status != "failed" || command != "" {
+		t.Fatal("unrelated check cleared a failure", status, command)
+	}
+}

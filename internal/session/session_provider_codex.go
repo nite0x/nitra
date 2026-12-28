@@ -114,6 +114,7 @@ func (a *Service) startCodexSession(startup context.Context, key, fingerprint st
 	if input.Purpose == "" {
 		run.rememberPrompt(plan, input.Text, input.Images)
 	}
+	run.reviewPolicy = requestedReviewPolicy(ctx, input.ReviewPolicy)
 	if err := a.publishRun(run); err != nil {
 		return nil, 503, err
 	}
@@ -135,7 +136,7 @@ type codexCreation struct {
 
 func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.LaunchPlan, initial *codexCreation, prompt turnPrompt) {
 	defer traceRun(ctx, run)()
-	defer a.finishRun(run)
+	defer a.beginRunRecording(run)()
 	defer run.finishLocalTurn()
 	var memoryGrant *memory.Grant
 	if initial != nil {
@@ -472,7 +473,15 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 	// Freeze the completed turn's directory state before waiting for an
 	// optional prediction; suggestions must never keep the turn busy.
 	if prompt.nativeCommand == "" {
-		defer run.predictNextPrompt(ctx, c)
+		defer func() {
+			// A prediction can wait up to 15 seconds. Publish the completed
+			// receipt immediately after freezing the directory snapshot.
+			if state := run.snapshot(); state.PredictionPending && !state.Busy && state.Status == "completed" {
+				a.recordRun(run, false)
+				a.runEvents.notify()
+			}
+			run.predictNextPrompt(ctx, c)
+		}()
 	} else {
 		defer run.change(func(s *ChatState) { s.PredictionPending = false })
 	}

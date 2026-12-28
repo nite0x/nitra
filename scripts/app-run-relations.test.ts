@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { boardRows, keyOf, type Run } from "../frontend/features/runs/model"
-import { projectCards, relations } from "../frontend/features/runs/relations"
+import { boardPhase, boardRows, keyOf, phase, type Run } from "../frontend/features/runs/model"
+import { projectCards, parentManaged, relations } from "../frontend/features/runs/relations"
 import { defaults, parsePreferences } from "../frontend/features/runs/preferences"
 
 function run(session:string,batch?:string,patch:Partial<Run>={}):Run {
@@ -43,4 +43,20 @@ test("a real parent keeps its request, invalid or cyclic edges leave the cards a
 test("obsolete view settings are discarded without losing pin, order or grouping",()=>{
   const expected = {...defaults,group:"project",manual:["a"],folded:["x"],pins:["b"]}
   assert.deepEqual(parsePreferences({...expected,view:"canvas",zoom:2}),expected)
+})
+
+test("a running parent suppresses child errors but never hides a real question",()=>{
+  const parent = run("parent")
+  const child = run("child",undefined,{status:"failed",review_policy:"parent",delegation:{
+    batch_id:"batch",source:"Bot",title:"A",parent_environment:"local",parent_session:"parent",parent_run:"parent"}})
+  const rows = parentManaged([parent,child])
+  assert.equal(phase(rows[1]),"ended")
+  assert.equal(rows[1].status,"failed")
+  assert.equal(boardPhase(relations(rows).groups[0].anchor),"running")
+  assert.equal(phase(parentManaged([{...parent,id:"next"},child])[1]),"failed")
+  const question = {...child,status:"completed",request_kind:"question" as const,request_id:"ask"}
+  const {groups} = relations(parentManaged([parent,question]))
+  assert.equal(boardPhase(groups[0].anchor),"question")
+  assert.equal(phase(groups[0].parent!),"running")
+  assert.equal(groups[0].children[0].request_id,"ask")
 })

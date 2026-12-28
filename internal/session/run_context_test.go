@@ -29,7 +29,7 @@ func TestRunContextConfirmedChangesAndChildren(t *testing.T) {
 		t.Helper()
 		if len(row.Files) != 1 || row.Files[0].Additions != 2 || row.Files[0].Deletions != 1 ||
 			len(row.Children) != 1 || row.Children[0].ID != "child" || row.Children[0].Status != "completed" ||
-			row.BackgroundID != "observed-track" || row.Review != "pending" {
+			row.BackgroundID != "observed-track" || row.Review != "" {
 			t.Fatalf("unexpected context: %+v", row)
 		}
 	}

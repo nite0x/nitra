@@ -8,6 +8,7 @@ import {useChatState} from "../runtime/use-chat-state"
 import {memo, useContext, useId, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from "react"
 import {WebSpeechSynthesisAdapter, makeAssistantToolUI, ExportedMessageRepository, MessageNotSentError, type ThreadMessage} from "@assistant-ui/react"
 import type {RunFocus} from "@/core/page-protocol"
+import {useResultReading} from "../runtime/result-reading"
 import {useRunFocus} from "./run-focus"
 import {FolderOpen, ChevronDownIcon, PlusIcon, TerminalIcon} from "lucide-react"
 import {ConversationPanel, ConversationFeedback, ConversationOccupied, ConversationNotice, ConversationRunIndicator, useConversationRuntime} from "./conversation-panel"
@@ -318,7 +319,8 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
     onCancel: state.connectionFailure || state.chat.external && state.chat.busy ? undefined : controller.stop,
   });
   const reading = useChatReading(controller, runtime.thread);
-  const run = useRunFocus(controller, state, panel, runFocus, focusComposer);
+  const observeResult = useResultReading(controller,state.session?.id)
+  const run = useRunFocus(controller, state, panel, runFocus, focusComposer, observeResult);
   /* biome-ignore lint/correctness/useExhaustiveDependencies: A restored draft explicitly replays persisted attachments into the composer. */
   useEffect(() => {
     const composer = runtime.thread.composer;
@@ -394,7 +396,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
     </div>
   </ConversationWorkingContext>;
   return <VoiceContext.Provider value={voice}><ChatMediaProvider controller={controller} entries={entries}><ChatChangePathsProvider value={changePaths}>
-    <ChatExecutionProvider value={{controller, review:run.review, openChild}}>
+    <ChatExecutionProvider value={{controller, review:run.review, openChild, observeResult}}>
     <ConversationPanel runtime={runtime} panelRef={panel} reading={reading}
       header={<ConversationHeader title={state.session ? state.session.name || uiText("未命名对话") : <ConversationDraftTitle controller={controller} />} titleID={controller.options.pane ? controller.options.pane.host.id+"-title" : "assistantChatTitle"} titleHint={state.session?.name}
         actions={<>
