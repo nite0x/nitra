@@ -1,5 +1,3 @@
-import {syncProjectIcons} from "@/shared/ui/resource-icons"
-import {setupResourceIcons} from "@/shared/ui/project-icon-picker"
 import {renderToStaticMarkup} from "react-dom/server"
 import {createAPIClient} from "@/core/api-client"
 import type {PageSnapshot, ProjectDragContext} from "@/core/page-protocol"
@@ -8,7 +6,6 @@ import {conversationContext, projectRootBranch} from "@/entities/conversations/c
 import {conversationStatusMatches} from "@/entities/conversations/status"
 import type {Project} from "@/entities/projects/model"
 import {uiText} from "@/shared/i18n"
-import {createResourceIcons} from "@/shared/lib/resource-icons"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 import {ConversationList} from "./browser"
 import {createConversationList, patchConversationList} from "./list"
@@ -270,17 +267,6 @@ export function mountSidebarNavigation(
   }
   applyDisplayAttributes()
 
-  const disposePicker=setupResourceIcons(document.body,true)
-  const resourceIcons = createResourceIcons({
-    request: (path, options) => request(path, options),
-    changed: () => {},
-    failed: () => {},
-  })
-  const resourceAppearance = (env: string, id: string, cwd?: string) => {
-    const icons = resourceIcons.icons(env)
-    return icons[id] || (cwd ? icons[`directory:${conversationPathKey(cwd)}`] : undefined)
-  }
-
   const initialScope: ConversationScope = {kind: "all", name: uiText("全部对话")}
   const view: ConversationView = state.viewFor("local", initialScope)
   state.current = view
@@ -446,7 +432,6 @@ export function mountSidebarNavigation(
         projectName: project.name,
         projectRoot: true,
         rootBranch: projectRootBranch(project),
-        appearance: resourceAppearance(entry.id, `project:${project.id}`, project.path),
       })),
     )
     projectGroupOrder = conversationProjectOrder(projectDirectories, projectOrdering.order)
@@ -558,7 +543,6 @@ export function mountSidebarNavigation(
           ? (document.activeElement as HTMLElement | null)?.dataset.conversationListRow
           : null
         patchConversationList(listEl, markup)
-        syncProjectIcons(listEl)
         for (const el of listEl.querySelectorAll<HTMLElement>("[data-list-spacer]")) {
           el.style.height = `${el.dataset.listSpacer === "before" ? before : after}px`
         }
@@ -647,7 +631,6 @@ export function mountSidebarNavigation(
     if (disposed) return "updated"
     void refreshTerminals(force)
     const candidates = environmentList()
-    for (const entry of candidates) void resourceIcons.load(entry.id).catch(() => {})
     if (view.loading || (!force && Date.now() - view.checkedAt < 10000)) return "updated"
     const requestKey = JSON.stringify([view.scope, "", false, ""])
     const query = state.beginQuery(
@@ -670,7 +653,6 @@ export function mountSidebarNavigation(
           const data = await request<{projects?: Project[]}>("/api/state", {environment: env})
           if (!current() || disposed) return
           const projects = Array.isArray(data?.projects) ? data.projects : []
-          void resourceIcons.initialize(env, projects).catch(() => {})
           state.rememberOverview(env, {projects})
           renderList()
           // The first snapshot can arrive before Git has discovered the root worktree.
@@ -1056,9 +1038,6 @@ export function mountSidebarNavigation(
       readMemory.delete(event.key)
       renderList()
     }
-    if (event.key?.startsWith("workhub:resource-icons-updated:")) {
-      void resourceIcons.reload(event.key.slice("workhub:resource-icons-updated:".length)).catch(() => {})
-    }
   }
 
   const onSidebarDisplay = (event: Event) => {
@@ -1092,27 +1071,6 @@ export function mountSidebarNavigation(
     renderList()
   }
 
-  const onResourceIconSave = async (event: Event) => {
-    const detail = (event as CustomEvent).detail as {
-      environment: string
-      key: string
-      value: unknown
-      resolve: () => void
-      reject: (error: unknown) => void
-    }
-    if (!detail) return
-    try {
-      await resourceIcons.save(
-        detail.environment,
-        detail.key,
-        detail.value as Parameters<typeof resourceIcons.save>[2],
-      )
-      detail.resolve()
-    } catch (cause) {
-      detail.reject(cause)
-    }
-  }
-
   const onVisibilityChange = () => {
     if (!document.hidden && (visible || host.onProjects) && !disposed) void refresh(false)
   }
@@ -1124,9 +1082,6 @@ export function mountSidebarNavigation(
   window.addEventListener("workhub:project-drag", onProjectDragEvent)
   window.addEventListener("storage", onStorage)
   window.addEventListener("workhub:sidebar-display", onSidebarDisplay)
-  const refreshIcons=()=>{lastRenderKey="";renderList()}
-  window.addEventListener("nitra:project-icons",refreshIcons)
-  window.addEventListener("workhub:resource-icon-save", onResourceIconSave)
   document.addEventListener("visibilitychange", onVisibilityChange)
 
   const resizeObserver =
@@ -1260,9 +1215,6 @@ export function mountSidebarNavigation(
       window.removeEventListener("workhub:project-drag", onProjectDragEvent)
       window.removeEventListener("storage", onStorage)
       window.removeEventListener("workhub:sidebar-display", onSidebarDisplay)
-      disposePicker()
-      window.removeEventListener("nitra:project-icons",refreshIcons)
-      window.removeEventListener("workhub:resource-icon-save", onResourceIconSave)
       document.removeEventListener("visibilitychange", onVisibilityChange)
       root.remove()
     },

@@ -1,6 +1,5 @@
 import {ListTodo, FolderGit2, MessagesSquare} from "lucide-react"
 import {renderToStaticMarkup} from "react-dom/server"
-import {setupResourceIcons} from "@/shared/ui/project-icon-picker"
 import {mountCodexUsage} from "@/features/conversations/usage/codex-usage"
 
 export function mountWorkspaceSidebar() {
@@ -13,8 +12,7 @@ export function mountWorkspaceSidebar() {
   }
   const unified = document.documentElement.hasAttribute("data-workspace-navigation")
   if (unified) sidebar.querySelector("nav")?.after(document.getElementById("sessionsPage")!)
-  const disposeIcons = setupResourceIcons(document.body)
   const hosted = document.documentElement.hasAttribute("data-workspace-page")
   const disposeUsage = hosted ? () => {} : mountCodexUsage(sidebar)
-  window.addEventListener("pagehide", () => { disposeUsage(); disposeIcons() }, { once: true })
+  window.addEventListener("pagehide", () => { disposeUsage() }, { once: true })
 }

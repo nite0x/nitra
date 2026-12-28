@@ -26,7 +26,6 @@ import {
 } from "@/features/projects/ui/working-directories"
 import {uiText} from "@/shared/i18n"
 import {ProjectIcon} from "@/shared/ui/resource-icons"
-import {createResourceIcons} from "@/shared/lib/resource-icons"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {ListCreateButton, ListSearch} from "@/shared/ui/list-controls"
@@ -342,27 +341,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const [scanResult, setScanResult] = useState<React.ComponentProps<typeof ProjectScanResults> | null>(null)
   const [filesMountNode, setFilesMountNode] = useState<HTMLElement | null>(null)
 
-  const resourceIcons = useMemo(
-    () =>
-      createResourceIcons({
-        request: (path, options) => request(path, options),
-        changed: () => {},
-        failed: (msg) => notify(msg, true),
-      }),
-    [request],
-  )
-
-  useEffect(() => {
-    void resourceIcons.load(environment).catch(() => {})
-    const onStorage = (event: StorageEvent) => {
-      if (event.key?.startsWith("workhub:resource-icons-updated:")) {
-        void resourceIcons.reload(event.key.slice("workhub:resource-icons-updated:".length)).catch(() => {})
-      }
-    }
-    window.addEventListener("storage", onStorage)
-    return () => window.removeEventListener("storage", onStorage)
-  }, [environment, resourceIcons])
-
   const loadState = useCallback(
     async (force = false) => {
       try {
@@ -487,10 +465,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       parsed.detailOpen && selectedProject ? selectedProject.name : uiText("项目"),
     )
   }, [active, parsed.detailOpen, selectedProject])
-
-  useEffect(()=>{
-    void resourceIcons.initialize(environment,projects).catch(()=>{})
-  },[environment,projects,resourceIcons])
 
   // Compute active worktree for inline FileBrowser
   const selectedWorktree = useMemo<Worktree | undefined>(() => {
@@ -1750,7 +1724,7 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
                     latest.current.onNavigate(`/projects/${encodeURIComponent(p.id)}`, environment)
                   }}
                 >
-                  <ProjectIcon identity={"project:"+p.id} environment={environment} name={p.name} size={20}/>
+                  <ProjectIcon active={p.id === parsed.projectId} />
                   <strong>{p.name}</strong>
                   <span>{p.path}</span>
                 </button>

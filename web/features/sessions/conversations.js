@@ -135,47 +135,14 @@ function conversationReadingSession(id, environment = activeEnvironment) {
   return !window.WorkHubPage?.navigationOnly && !document.hidden && window.WorkHubPage?.active !== false && conversationVisible() && !conversationState.current?.creating && conversationState.current?.selected === conversationEnvironmentKey(environment, id) && (conversationState.current.pane === 'detail' || !width || width > 620);
 }
 function conversationItems(environment) { return environment ? conversationState.sessions(environment) : conversationEnvironments().flatMap(e => conversationState.sessions(e.id)); }
-const resourceIcons = window.WorkHubUI.createResourceIcons({
-  request: api,
-  changed: () => { renderResourceIcons(); if (conversationVisible()) renderConversationList(); },
-  failed: message => toast(message, true),
-});
-function resourceAppearance(environment, id, path) {
-  const icons = resourceIcons.icons(environment);
-  return icons[id] || (path ? icons['directory:' + conversationPathKey(path)] : undefined);
-}
-window.addEventListener('nitra:project-icons', () => {
-  renderResourceIcons();
-  if (conversationVisible()) renderConversationList();
-});
-function renderResourceIcons() {
-  for (const node of document.querySelectorAll('[data-resource-icon]')) {
-    const environment = node.dataset.environment || activeEnvironment;
-    node.dataset.environment = environment;
-    const project = node.dataset.resourceIcon.startsWith('project:') && state.projects.find(project => 'project:' + project.id === node.dataset.resourceIcon);
-    const appearance = resourceAppearance(environment, node.dataset.resourceIcon, project?.path);
-    const markup = window.WorkHubUI.resourceIconBadge({name:node.dataset.resourceName, identity:node.dataset.resourceIcon, environment, size:Number(node.dataset.iconSize)||24, appearance});
-    if (node.innerHTML !== markup) node.innerHTML = markup;
-    window.WorkHubUI.syncProjectIcons(node);
-  }
-}
-window.addEventListener('storage', event => {
-  const prefix = 'workhub:resource-icons-updated:';
-  if (event.key?.startsWith(prefix)) resourceIcons.reload(event.key.slice(prefix.length)).catch(() => {});
-});
-window.addEventListener('workhub:resource-icon-save', async event => {
-  const {environment, key, value, resolve, reject} = event.detail;
-  try { await resourceIcons.save(environment, key, value); resolve(); } catch (error) { reject(error); }
-});
 function syncConversationScopePanel() {
   window.WorkHubUI.syncListFilter($('#sessionScopePicker'), conversationVisible());
 }
 function refreshConversationCatalog(force = false) {
   if (window.WorkHubPage?.restoring || window.WorkHubPage?.active === false) return;
   const environments = conversationEnvironments();
-  const icons = environments.map(entry => resourceIcons.load(entry.id));
-  if (document.documentElement?.hasAttribute('data-workspace-conversation')) return Promise.allSettled(icons);
-  return Promise.allSettled([...icons, ...environments.map(entry => refreshConversationEnvironment(entry.id, force))]);
+  if (document.documentElement?.hasAttribute('data-workspace-conversation')) return Promise.resolve([]);
+  return Promise.allSettled(environments.map(entry => refreshConversationEnvironment(entry.id, force)));
 }
 function refreshConversationEnvironment(environment, force = false) {
   const load = conversationState.catalog(environment);
@@ -183,7 +150,6 @@ function refreshConversationEnvironment(environment, force = false) {
   if (!force && Date.now() - load.checkedAt < 10000) return;
   load.loading = true; load.checkedAt = Date.now();
   const revision = load.revision;
-  renderResourceIcons();
   load.pending = (async () => {
     try {
       const result = await conversationRequests.load(api, environment, '', force);
@@ -312,7 +278,6 @@ function updateConversationNavigation() {
   const node = $('#sessionNavigationStatus');
   node.textContent = text; node.hidden = !text;
   node.setAttribute('aria-label', waiting ? uiText("{0} 个对话待确认", waiting) : running ? uiText("{0} 个对话运行中", running) : uiText("{0} 个对话有新消息", unread));
-  renderResourceIcons();
 }
 const conversationStatusMatches = window.WorkHubUI.conversationStatusMatches;
 const patchConversationList = window.WorkHubUI.patchConversationList;
@@ -399,8 +364,7 @@ function renderConversationList() {
   const selected = window.WorkHubPage?.navigationOnly ? window.WorkHubPage.parallelSelected : view.creating ? null : view.selected;
   const projectDirectories = sidebarMode === 'grouped' ? conversationEnvironments().flatMap(entry =>
     conversationOverview(entry.id).projects.map(project => ({cwd:project.path, key:conversationEnvironmentKey(entry.id, conversationPathKey(project.path)),
-      environment:entry.id, environmentName:environmentName(entry.id), name:project.name, projectID:project.id, projectName:project.name, projectRoot:true,
-      appearance:resourceAppearance(entry.id, 'project:' + project.id, project.path)}))) : [];
+      environment:entry.id, environmentName:environmentName(entry.id), name:project.name, projectID:project.id, projectName:project.name, projectRoot:true}))) : [];
   view.projectGroupOrder = window.WorkHubUI.conversationProjectOrder(projectDirectories, conversationProjectOrdering.order);
   view.listItems = sessions;
   view.listRows = window.WorkHubUI.conversationTree(sessions, {
@@ -581,7 +545,7 @@ function renderConversationBrowser() {
   if (showCreationDirectories) {
     const creationDirectories = conversationCreationDirectories(view);
     const source = $('#sessionBrowserNewDirectory');
-    const markup = creationDirectories.map(d => `<option value="${esc(d.key)}" title="${esc(d.cwd)}" data-name="${esc(d.name)}" data-branch="${esc(d.branch)}">${esc(d.label)}</option>`).join('');
+    const markup = creationDirectories.map(d => `<option value="${esc(d.key)}" title="${esc(d.cwd)}" data-project="${!!d.target?.project_id}" data-name="${esc(d.name)}" data-branch="${esc(d.branch)}">${esc(d.label)}</option>`).join('');
     if (creationDirectoryRenderKeys.get(source) !== markup) {
       source.innerHTML = markup;
       creationDirectoryRenderKeys.set(source, markup);
@@ -589,6 +553,7 @@ function renderConversationBrowser() {
     $('#sessionBrowserNewDirectory').value = view.creationDirectory || '';
     $('#sessionBrowserNewDirectory').title = view.target?.cwd || '';
     window.WorkHubUI.renderCreationChoices($('#sessionBrowserNewDirectory'), $('#sessionBrowserDirectoryChoices'), undefined, {
+      projectIcon: window.WorkHubUI.resourceIconBadge,
       focus:focusConversationCreationInput,
       chooseFolder:(view.targetEnvironment || activeEnvironment) === 'local' ? chooseConversationCreationFolder : undefined,
       addDirectory:window.WorkHubAssistant ? () => document.dispatchEvent(new Event('workhub:creation-add-directory')) : undefined
@@ -797,7 +762,6 @@ function closeConversations() {
   $('#sessionScopePicker').open = false;
   syncConversationScopePanel();
   closeSessionHistory(false);
-  renderResourceIcons();
 }
 function suspendConversations() {
   for (const environment of conversationEnvironments()) conversationRequests.invalidate(environment.id);

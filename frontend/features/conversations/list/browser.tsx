@@ -1,7 +1,7 @@
 import {uiText, uiLocale} from "@/shared/i18n"
 import {ConversationCreationIntro} from "@/shared/ui/conversation-surface"
 import {ProjectIcon} from "@/shared/ui/resource-icons"
-import {Search, ArrowLeft, LayoutDashboard, X, ChevronUp, Pin, GitBranch, RotateCw, Folder, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, SquarePen, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
+import {Search, ArrowLeft, PanelsTopLeft, X, ChevronUp, Pin, GitBranch, RotateCw, Folder, MessageSquare, CircleAlert, Files, Maximize2, LoaderCircle, CircleHelp, CircleStop, ArrowRightLeft, CircleCheck, SquarePen, ListFilter as ListFilterIcon, type LucideIcon} from "lucide-react"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {ListCreateButton, ListFilter, ListSearch} from "@/shared/ui/list-controls"
 import {Button} from "@/shared/ui/primitives/button"
@@ -178,7 +178,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
       </span> : (showProject || showPath || showBranch || showEnvironment) && <span className="session-browser-item-meta">
         {showBranch && <span className="session-browser-item-branch" title={branch}><GitBranch aria-hidden="true" /><MiddleTruncate text={branch} /></span>}
         {showProject && <span className="session-browser-item-project" title={`${s.cwd}${s.context?.branch ? `\n${s.context.branch}` : ""}`}>
-          {s.context?.projectID && <ProjectIcon size={16} environment={s.environment_id} identity={"project:"+s.context.projectID} name={s.context.project}/>}
+          {s.context?.projectID && <ProjectIcon active={selected === key} />}
           <span>{s.context?.project}</span>{differentBranch && <span className="session-browser-item-branch"><GitBranch aria-hidden="true" /><MiddleTruncate text={branch} /></span>}
         </span>}
         {showPath && (collection && !general
@@ -229,9 +229,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
           aria-label={collection ? uiText("展开或折叠 {0} 的对话", group.name) : undefined}
           className={collection ? "session-collection-toggle" : undefined}
           title={[group.name, reorderHint].filter(Boolean).join("\n")}>
-          {collection && (group.collection === "cloud"
-            ? <AgentIcon agent="codex-cloud" className="session-collection-fallback-icon" decorative />
-            : group.collection==="project" && group.identity ? <ProjectIcon name={group.iconName || group.name} identity={group.identity} environment={group.environment} appearance={group.icon} size={20}/> : <Folder className="session-collection-fallback-icon" aria-hidden="true" />)}
+          {collection && <ProjectIcon type={group.collection} active={group.containsSelection} />}
           {group.rootBranch ? <span className="session-project-label">
             <span className="session-workspace-name">{group.name}</span>
             <span className="session-project-branch" title={group.rootBranch}>
@@ -251,7 +249,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
         {collection && (group.href || group.collection !== "cloud") && <span className="session-collection-actions">
           {group.href && <Button asChild variant="ghost" size="icon-sm" className="session-collection-details transition-colors">
             <a href={group.href} data-collection-href={group.href} data-collection-environment={group.environment} data-collection-name={group.name}
-              aria-label={uiText("打开项目详情：{0}", group.name)} title={uiText("打开项目详情：{0}", group.name)}><LayoutDashboard aria-hidden="true" /></a>
+              aria-label={uiText("打开项目详情：{0}", group.name)} title={uiText("打开项目详情：{0}", group.name)}><PanelsTopLeft aria-hidden="true" /></a>
           </Button>}
           {group.collection !== "cloud" && <Button type="button" variant="ghost" size="icon-sm" className="session-collection-create transition-colors"
             data-action={group.href ? "project-conversation-new" : undefined}

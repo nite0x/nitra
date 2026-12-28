@@ -10,7 +10,7 @@ const { JSDOM } = require('jsdom');
 const web = path.join(__dirname, '../web');
 const settle = async () => { for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve)); };
 
-async function harness(t, readOnly = true, {origin = 'http://localhost:4317', pins = {}, storage = {}, storageUnavailable = false, projectOrder = [], width = 1024, route = '/projects/app', intercept: initialIntercept, pageHost, desktop = false, sharedNavigation = false} = {}) {
+async function harness(t, readOnly = true, {origin = 'http://localhost:4317', storage = {}, projectOrder = [], width = 1024, route = '/projects/app', intercept: initialIntercept, pageHost, desktop = false, sharedNavigation = false} = {}) {
   const tree = (path, branch) => ({ path, branch, dirty: 0, status_updated_at: '2026-10-23T06:00:00Z' });
   const app = { id: 'app', name: 'App', folder: 'app', path: '/repo/app', worktrees: [tree('/repo/app', 'master'), tree('/workspace/workspace/app', 'feature/workspace')] };
   const backend = { id: 'backend', name: 'Backend', folder: 'backend', path: '/repo/backend', worktrees: [tree('/repo/backend', 'master')] };
@@ -39,7 +39,6 @@ async function harness(t, readOnly = true, {origin = 'http://localhost:4317', pi
   if (pageHost) Object.defineProperty(window, 'parent', {value:pageHost});
   Object.defineProperty(window, 'innerWidth', {value:width, configurable:true, writable:true});
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value);
-  if (storageUnavailable) Object.defineProperty(window, 'localStorage', {get() {throw new Error('Storage unavailable');}});
   const document = window.document;
   if (desktop) document.documentElement.setAttribute('data-workhub-desktop', '');
   Object.assign(window, { TextEncoder, TextDecoder, ReadableStream, WritableStream, TransformStream, CSS: { escape: value => value }, MessageChannel: class extends MessageChannel { constructor() { super(); channels.push(this); } }, scrollTo() {}, confirm: () => true });
@@ -56,13 +55,7 @@ async function harness(t, readOnly = true, {origin = 'http://localhost:4317', pi
     requests.push({ url, options, body });
     if (intercept) { const result = await intercept(url, options, body); if (result) return result; }
     let result;
-    if (url.startsWith('/api/resource-icons?')) {
-      const environment = new URL(url, origin).searchParams.get('environment') || 'local';
-      const saved = pins[environment] ||= {icons:{}};
-      if (options.method === 'PUT') saved.icons = body.defaults ? {...body.defaults,...saved.icons} : {...saved.icons, [body.id]:body.appearance};
-      result = {icons:saved.icons || {}};
-    }
-    else if (url === '/api/environments') result = options.method === 'POST' ? { id: 'wsl-test' } : environments;
+    if (url === '/api/environments') result = options.method === 'POST' ? { id: 'wsl-test' } : environments;
     else if (url === '/api/settings/terminal' && options.method === 'PUT') result = data.terminal = { ...data.terminal, settings: body, launcher: body.path || '/usr/bin/terminal', message: '终端已就绪' };
     else if (url === '/api/settings/default-agent') {
       if (options.method === 'PUT') data.default_agent = body.provider;
@@ -3518,34 +3511,6 @@ test('directory scan invalidates results on input changes and retains failed sca
   h.change('#projectSource','local');
   assert.equal(h.$('#projectName').disabled,false);
   assert.equal(h.$('#projectRescan').hidden,true);
-});
-
-test('resource icons preview, persist without browser storage and roll back failed edits', async t => {
-  const saved = {local:{icons:{'project:app':{icon:'code',color:'blue'}}}};
-  const h = await harness(t, false, {pins:saved, storageUnavailable:true});
-  const trigger = h.$('#projectDetail [data-resource-icon-edit]');
-  trigger.focus();trigger.click();await settle();
-  assert(h.$('.project-icon-picker'));
-  assert.equal(h.document.querySelectorAll('.pi-colors button').length,16);
-  assert(h.document.querySelectorAll('.pi-grid button').length>=64);
-  h.click('.pi-grid [aria-label="火箭"]');await settle();
-  assert.equal(saved.local.icons['project:app'].icon,'code');
-  h.click('.pi-footer button:last-child');await settle();
-  assert.deepEqual(saved.local.icons['project:app'],{icon:'rocket',color:'blue'});
-  assert.equal(h.$('.project-icon-picker'),null);
-  await h.navigate('/projects/backend');
-  h.click('#projectDetail [data-resource-icon-edit]');await settle();
-  const original=h.$('.pi-row .project-icon').dataset.icon;
-  h.click('.pi-grid [aria-label="问题修复"]');await settle();
-  h.setIntercept((url,options)=>url.startsWith('/api/resource-icons') && options.method === 'PUT' ? {ok:false,json:async()=>({error:'Save failed'})}:null);
-  h.click('.pi-footer button:last-child');await settle();
-  assert.match(h.$('.project-icon-picker [role="alert"]').textContent,/Save failed/);
-  assert.equal(h.$('.pi-row .project-icon').dataset.icon,original);
-  h.setIntercept(null);
-  h.click('.pi-grid [aria-label="问题修复"]');await settle();
-  h.click('.pi-footer button:last-child');await settle();
-  assert.equal(saved.local.icons['project:backend'].icon,'bug');
-  assert.equal(saved.local.icons['project:app'].icon,'rocket');
 });
 
 test('creation directory choices show primary repositories and search all roots from a bounded picker', async t => {

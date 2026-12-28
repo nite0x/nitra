@@ -18,7 +18,7 @@ import {setupSplitResize} from "@/shared/lib/split-resize"
 import {Action, IconButton} from "@/shared/ui/actions/button"
 import {Button} from "@/shared/ui/primitives/button"
 import {Input} from "@/shared/ui/primitives/input"
-import {ResourceIcon} from "@/shared/ui/resource-icons"
+import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {ResourceSwitcherTrigger} from "@/shared/ui/list-controls"
 import type {Project, Worktree} from "@/entities/projects/model"
 import type {ProjectOpenTool} from "@/entities/projects/presentation"
@@ -77,7 +77,6 @@ function state(tree: Worktree) {
 }
 
 export function DirectoryTable({
-  environment,
   project,
   items,
   selected,
@@ -86,7 +85,6 @@ export function DirectoryTable({
   readOnly,
   conversations,
 }: {
-  environment?: string
   project: Project
   items: Item[]
   selected?: Item
@@ -225,14 +223,7 @@ export function DirectoryTable({
           <a href="#/projects" data-action="project-list" aria-label={uiText("返回项目列表")}>
             <ArrowLeft />
           </a>
-          <ResourceIcon
-            kind="project"
-            id={project.id}
-            name={project.name}
-            environment={environment}
-            size={24}
-            editable
-          />
+          <ProjectIcon active size={20} />
           <h2 title={project.name}>{project.name}</h2>
           <ResourceSwitcherTrigger kind="project" />
         </div>

@@ -105,22 +105,16 @@ test("unbound conversations are automatically grouped into one collapsible empty
   assert.equal(listed(revealed).some(row => row.session.id === "standalone-5"), true)
 })
 
-test("projects defer defaults to the shared icon and preserve explicit custom icons", () => {
-  const directories = [
-    {...directory("a"), name:"North Market"},
-    {...directory("b"), name:"North Maps", appearance:{icon:"rocket", color:"theme"}},
-    {...directory("c"), name:"North Mail"},
-  ]
-  const options = setup({navigator:{directories}})
-  const badges = (items: Session[]) => conversationTree(items,options).filter(row => row.kind === "group" && row.group.collection === "project").map(row => row.group.icon)
-  const first = session("one","a")
-  const second = session("two","b")
-  const third = session("three","c")
-  const [firstIcon, secondIcon, thirdIcon] = badges([first, second, third])
-  assert.deepEqual(firstIcon, undefined)
-  assert.deepEqual(secondIcon, {icon:"rocket", color:"theme"})
-  assert.deepEqual(thirdIcon, undefined)
-  assert.deepEqual(badges([first]), [firstIcon])
+test("project selection follows the current conversation across collapse and reorder", () => {
+  const items = [session("one", "app"), session("two", "api")]
+  for (const directories of [[directory("app"), directory("api")], [directory("api"), directory("app")]]) {
+    const options = setup({navigator: {directories}, selected: "two"})
+    const groups = conversationTree(items, options).filter(row => row.kind === "group")
+    const selected = groups.filter(row => row.group.containsSelection)
+    assert.deepEqual(selected.map(row => row.group.projectID), ["api"])
+    const collapsed = conversationTree(items, {...options, collapsed: [selected[0].group.key]})
+    assert(collapsed.some(row => row.group.collapsed && row.group.containsSelection && row.group.projectID === "api"))
+  }
 })
 
 test("grouped navigation lists each conversation once and keeps active rows in the preview", () => {

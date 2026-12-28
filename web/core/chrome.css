@@ -165,7 +165,7 @@ input[type="search"][data-slot="input"]:focus-visible { background-image: none; 
 
 /* Floating layers share one elevation and radius. */
 .workspace-tab-menu, .session-action-menu, .session-filter-menu, .codex-quota-popover { border-color: transparent; border-radius: 12px; box-shadow: var(--nitra-elevation-float); }
-dialog, .conversation-picker, .shortcut-icon-dialog { border-color: transparent; border-radius: 16px; box-shadow: var(--nitra-elevation-float); }
+dialog, .conversation-picker { border-color: transparent; border-radius: 16px; box-shadow: var(--nitra-elevation-float); }
 .toast { border-radius: 12px; }
 
 /* The shared navigator owns all navigation in the host. The main page gets the
@@ -264,7 +264,7 @@ html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0;
   scale: 1.5;
 }
 /* The Codex PNG includes a white app tile. Clip to the blue mark, keeping the prompt intact. */
-:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) :is(.session-browser-item-agent, .session-collection-fallback-icon)[src="/agent-codex.png"] {
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item-agent[src="/agent-codex.png"] {
   clip-path: polygon(
     31% 33%, 34% 28%, 39% 24%, 45% 22%, 50% 22%, 56% 26%, 65% 26%,
     70% 29%, 74% 34%, 75% 44%, 78% 49%, 78% 56%, 75% 62%, 68% 68%,

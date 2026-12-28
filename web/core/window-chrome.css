@@ -413,6 +413,6 @@ body[data-sidebar-mode=docked] .window-destinations {
 .navigation-history-menu .ui-menu-item { gap: 8px; }
 .navigation-history-menu small { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-drag-space { flex: 1; align-self: stretch; }
-.sidebar-conversation-popover .session-collection-toggle .session-workspace-name {
+.sidebar-conversation-popover .session-browser-group:not([data-collection="project"]) .session-collection-toggle .session-workspace-name {
   white-space: normal; overflow-wrap: anywhere; text-overflow: clip;
 }
