@@ -769,6 +769,11 @@ test("Run center shares one live feed and clock and retains selection during upd
   await open()
   await expect.poll(resources).toEqual({clocks:base+1,streams:1})
   await expect(page.locator('.rc-row[aria-pressed="true"]')).toHaveAttribute("data-key",key)
+  const selected = cards.filter({has:page.locator('.rc-row[aria-pressed="true"]')})
+  await selected.scrollIntoViewIfNeeded()
+  await expect(selected).toHaveCSS("content-visibility","visible")
+  await expect(selected.locator(".rc-card-title")).toBeInViewport()
+  await expect(selected.locator(".rc-card-activity")).toBeVisible()
 })
 
 for (const entry of ["browser","desktop-chrome"]) test(entry+" cards adapt execution history to density and isolate an exited process without ports", async t => {
