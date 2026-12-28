@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { uiText as t } from "@/shared/i18n"
 import { request } from "./common"
-import { agentName, stepName, duration, envKey, envName, keyOf, pending, phase, projectKey, projectName,
+import { agentName, boardPhase, priority, stepName, duration, envKey, envName, keyOf, pending, phase, projectKey, projectName,
   waitDuration, type Run } from "./model"
 
 export const groups = {
@@ -14,7 +14,7 @@ export const sorts = {
 export const sizes = { auto: t("自动"), small: t("小"), medium: t("中"), large: t("大") }
 export const phases = {
   approval: t("待授权"), question: t("待回答"), failed: t("失败"), running: t("运行中"),
-  review: t("待验收"), ended: t("已结束"), unknown: t("状态未知"),
+  verification:t("验证失败"), review: t("待验收"), ended: t("最近完成"), unknown: t("状态未知"),
 }
 export type Preferences = {
   group: keyof typeof groups
@@ -22,6 +22,7 @@ export type Preferences = {
   size: keyof typeof sizes
   manual: string[]
   pins: string[]
+  pinOrder?: string[]
   folded: string[]
   project: string
   env: string
@@ -29,7 +30,7 @@ export type Preferences = {
   detail: string
 }
 export const noFilters = { project: "", env:"", agent:"", detail:"" }
-export const defaults: Preferences = { group:"none", sort:"default", size:"large", manual:[], pins:[], folded:[], ...noFilters }
+export const defaults: Preferences = { group:"state", sort:"default", size:"large", manual:[], pins:[], folded:[], ...noFilters }
 const key = "run-center.v1"
 const url = "/api/settings/pane-layout?context=" + key
 const validText = (v: unknown): v is string => typeof v === "string" && v.length < 4096
@@ -40,9 +41,10 @@ export function parsePreferences(data: unknown): Preferences {
   if (!data || typeof data !== "object") return defaults
   const value = data as Partial<Preferences>
   return {
-    group:validText(value.group) && Object.hasOwn(groups,value.group) ? value.group : "none",
+    group:validText(value.group) && Object.hasOwn(groups,value.group) ? value.group : defaults.group,
     sort:validText(value.sort) && Object.hasOwn(sorts,value.sort) ? value.sort : "default",
     size:validText(value.size) && Object.hasOwn(sizes,value.size) ? value.size : defaults.size,
+    ...(value.pinOrder ? {pinOrder:keys(value.pinOrder)} : {}),
     manual:keys(value.manual), pins:keys(value.pins), folded:keys(value.folded),
     project:validText(value.project) ? value.project : "",
     agent:validText(value.agent) ? value.agent : "",
@@ -90,24 +92,25 @@ export function usePreferences() {
   return [prefs, update, error] as const
 }
 
-const rank = {failed:0, approval:1, question:2, review:3, running:4, ended:5, unknown:6}
 export function ordered(rows: Run[], prefs: Preferences, now: number) {
   const manual = new Map(prefs.manual.map((v,i) => [v,i]))
   const pins = new Map(prefs.pins.map((v,i) => [v,i]))
   const score = (r: Run, id: string) => {
     switch (prefs.sort) {
       case "manual": return manual.get(id) ?? Infinity
-      case "priority": return rank[phase(r)]
+      case "priority": return priority[boardPhase(r)]
       case "duration": return -(duration(r,now) ?? -1)
       case "waiting": return -(waitDuration(r,now) ?? -1)
       case "recent": return -(r.updated || r.pulse?.at(-1) || r.ended || r.started)
-      default: return 0
+      default: return prefs.group === "state" ? priority[boardPhase(r)] : 0
     }
   }
   return rows.map(row => {
     const id = keyOf(row)
     return {row,id,pin:pins.get(id) ?? Infinity,score:score(row,id)}
   }).sort((a,b) => a.pin-b.pin || a.score-b.score ||
+    (prefs.sort === "default" && boardPhase(a.row) === "ended" && boardPhase(b.row) === "ended"
+      ? Number(!!b.row.unread)-Number(!!a.row.unread) || (b.row.ended || 0)-(a.row.ended || 0) : 0) ||
     (prefs.sort === "priority" ? (waitDuration(b.row,now) ?? -1)-(waitDuration(a.row,now) ?? -1) : 0) ||
     b.row.started-a.row.started || a.id.localeCompare(b.id)).map(item => item.row)
 }
@@ -131,7 +134,7 @@ export function matches(row: Run, prefs: Preferences, search: string) {
       ...(row.files || []).map(f => f.path),...(row.steps || []).map(stepName)]
       .join(" ").toLowerCase().includes(search))
 }
-export type Scope = "all" | "running" | "pending" | "review" | "away"
+export type Scope = "all" | "running" | "pending" | "ended" | "away"
 export function inScope(row: Run, scope: Scope, away: string[]) {
   switch (scope) {
     case "all": return true

@@ -8,7 +8,7 @@ import { SearchField } from "@/shared/ui/forms/search-field"
 import { ResourceListHeader } from "@/shared/ui/layout/resource-list"
 import { Button } from "@/shared/ui/primitives/button"
 import { NativeSelect } from "@/shared/ui/primitives/native-select"
-import { agentName, envKey, envName, failed, projectKey, projectName, type Run } from "./model"
+import { agentName, envKey, envName, phase, projectKey, projectName, type Run } from "./model"
 import { defaults, groups, inScope, noFilters, phases, sizes, sorts, type Preferences, type Scope } from "./preferences"
 
 type Props = {
@@ -69,7 +69,7 @@ export function Toolbar({services,rows,range,count,prefs,update,search,find,scop
     ["detail", t("具体状态"), {"":t("全部"), ...phases} as Record<string,string>],
   ] as const
   const selected = filters.filter(([id]) => prefs[id])
-  const failures = range.filter(row => failed(row.status)).length
+  const failures = range.filter(row => phase(row) === "failed").length
   const awayCount = range.filter(row => inScope(row,"away",away)).length
   const status = (value: Scope,label: string) =>
     <button type="button" aria-pressed={scope === value} onClick={() => choose(value)}>
@@ -79,16 +79,16 @@ export function Toolbar({services,rows,range,count,prefs,update,search,find,scop
     <ResourceListHeader id="runsHeading" title={t("运行中心")} className="rc-header">
       <div className="rc-statuses">
         {status("all",t("全部"))}
-        {status("running",t("运行中"))}
         {status("pending",t("待处理"))}
         {failures > 0 && <button type="button" className="rc-failures" title={t("只看失败任务")}
           aria-pressed={prefs.detail==="failed"} aria-label={t("失败 {0}",failures)}
           onClick={() => update({detail:prefs.detail==="failed"?"":"failed"})}>
           <CircleAlert />{failures}
         </button>}
-        {status("review",t("待验收"))}
+        {status("running",t("运行中"))}
+        {status("ended",t("最近完成"))}
         {(awayCount > 0 || scope === "away") && status("away",t("离开期间"))}
-        {scope === "away" && <button type="button" onClick={clear}>{t("标为已读")}</button>}
+        {scope === "away" && <button type="button" onClick={clear}>{t("清除标记")}</button>}
       </div>
       <Button type="button" variant="ghost" className="rc-start text-[color:var(--rc-start-ink)]" size="sm" onClick={start}>
         <Plus/>{t("新任务")}
@@ -103,7 +103,7 @@ export function Toolbar({services,rows,range,count,prefs,update,search,find,scop
         <Popover.Portal>
           <Popover.Content className="rc-options shadcn-scope" aria-label={t("显示选项")} align="end" collisionPadding={8} sideOffset={6}>
             <div><strong>{t("显示选项")}</strong>
-              <button type="button" onClick={() => {find("");choose("all");update({...defaults,pins:prefs.pins,manual:prefs.manual})}}>{t("恢复默认")}</button>
+              <button type="button" onClick={() => {find("");choose("all");update({...noFilters,group:defaults.group,sort:defaults.sort,size:defaults.size,folded:[]})}}>{t("恢复默认")}</button>
             </div>
             <Select label={t("分组方式")} items={groups} value={prefs.group} change={group => update({group})}/>
             <Select label={t("组内排序")} items={sorts} value={prefs.sort} change={sort => update({sort})}/>
@@ -124,7 +124,7 @@ export function Toolbar({services,rows,range,count,prefs,update,search,find,scop
         <SearchField id="rc-search" label={t("搜索任务")} value={search} onChange={find} />
         {!search && <kbd>{shortcut}</kbd>}
       </div>
-      <IconButton label={t("运行历史")} size="icon-sm" onClick={() => show("history")}><History/></IconButton>
+      <IconButton label={t("运行历史")} title={t("运行历史")} size="icon-sm" onClick={() => show("history")}><History/></IconButton>
     </ResourceListHeader>
     {!!selected.length && <div className="rc-ranges">
       {selected.map(([id,label,items]) =>

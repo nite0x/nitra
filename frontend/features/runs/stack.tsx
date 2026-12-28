@@ -41,7 +41,7 @@ export function StackIdentity({group}:{group:RunGroup}) {
 function Status({items,handle}:{items:Run[];handle:Stack["handle"]}) {
   const first = items[0]
   const label = phaseName(first)+" "+items.length
-  if (!["approval","question","failed","review"].includes(phase(first))) return <span>{label}</span>
+  if (!["approval","question","failed","verification","review"].includes(phase(first))) return <span>{label}</span>
   if (items.length === 1) return <button type="button" onClick={() => handle(first)}>{label}</button>
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger>{label}</DropdownMenu.Trigger>

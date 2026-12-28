@@ -1,5 +1,5 @@
 import { uiText as t } from "@/shared/i18n"
-import { agentName, envKey, envName, keyOf, phase, phaseName, projectKey, projectName, type Run } from "./model"
+import { agentName, envKey, envName, keyOf, boardPhase, projectKey, projectName, type Run } from "./model"
 import type { Preferences } from "./preferences"
 
 type Grouping = Pick<Preferences, "group" | "pins" | "folded">
@@ -8,15 +8,15 @@ type Density = Exclude<Preferences["size"], "auto">
 export type Batch = { key: string; title: string; items: Run[]; folded: boolean }
 
 function bucket(row: Run) {
-  const state = phase(row)
-  return state === "approval" || state === "question" || state === "failed" ? "pending" : state
+  const state = boardPhase(row)
+  return state === "ended" ? "ended" : state === "running" || state === "unknown" ? "running" : "pending"
 }
 
 export function groupKey(row: Run, { group, pins }: Pick<Grouping,"group"|"pins">) {
   // Always use one continuous grid without grouping, including pinned cards.
   if (group === "none") return ""
-  if (pins.includes(keyOf(row))) return "pinned"
   if (group === "state") return `state:${bucket(row)}`
+  if (pins.includes(keyOf(row))) return "pinned"
   if (group === "agent") return `agent:${row.provider || row.kind}`
   if (group === "env") return `env:${envKey(row)}`
   return `project:${projectKey(row)}`
@@ -24,7 +24,7 @@ export function groupKey(row: Run, { group, pins }: Pick<Grouping,"group"|"pins"
 
 function groupTitle(row: Run, key: string, group: Grouping["group"]) {
   if (key === "pinned") return t("已固定")
-  if (group === "state") return bucket(row) === "pending" ? t("待处理") : bucket(row) === "ended" ? t("已结束") : phaseName(row)
+  if (group === "state") return bucket(row) === "pending" ? t("待处理") : bucket(row) === "ended" ? t("最近完成") : t("运行中")
   if (group === "agent") return agentName(row)
   if (group === "env") return envName(row)
   if (group === "project") return projectName(row)
@@ -42,7 +42,7 @@ export function batches(rows: Run[], prefs: Grouping) {
     }
     batch.items.push(row)
   }
-  const rank = ["pinned", "state:pending", "state:review", "state:running", "state:ended", "state:unknown"]
+  const rank = ["state:pending", "state:running", "state:ended"]
   const result = Array.from(groups.values())
   return prefs.group === "state" ? result.sort((a,b) => rank.indexOf(a.key) - rank.indexOf(b.key)) : result
 }

@@ -13,7 +13,11 @@ export { stepName }
 // Only derived board anchors carry this symbol. Wire records cannot override
 // the composite identity used by reconciliation or service requests.
 export const batchKey = Symbol("delegation")
+export const parentHandling = Symbol("parentHandling")
+export const stackPhase = Symbol("stackPhase")
 export interface Run {
+  [parentHandling]?: boolean
+  [stackPhase]?: ReturnType<typeof phase>
   [batchKey]?: string
   environment: string
   environment_name?: string
@@ -31,7 +35,18 @@ export interface Run {
   change_scope_unknown?: boolean
   approval_note?: string
   superseded?: boolean
-  review?: "pending" | "accepted"
+  review?: "pending" | "accepted" | "changes_requested" | "not_required"
+  review_policy?: "manual" | "parent" | "auto"
+  unread?: boolean
+  unread_at?: number
+  read_at?: number
+  reviewed_at?: number
+  pinned_at?: number
+  dismissed_at?: number
+  visible_until?: number
+  verification?: string
+  verification_failures?: string[]
+  ignored?: string[]
   request_kind?: "approval" | "question"
   request_id?: string
   delegation?: {
@@ -82,11 +97,11 @@ export interface Run {
   exit_code?: number
 }
 export const keyOf = (r: Run) => r[batchKey] ? JSON.stringify(["delegation",r[batchKey]]) : JSON.stringify([r.environment, r.kind, r.session, r.id])
-export const waiting = (r: Run) => !r.historical && !r.superseded && r.review !== "accepted" && r.status !== "stopping" && r.status !== "unknown" &&
+export const waiting = (r: Run) => !r.historical && !r.superseded && r.status !== "stopping" && r.status !== "unknown" &&
   (!done(r.status) ? !!r.request_kind || !!r.attention?.length || ["waiting", "uncertain", "conflict"].includes(r.status)
     : (r.status === "completed" || r.status === "succeeded") && r.request_kind === "question")
 export const active = (status: string) =>
-  ["running", "inProgress", "starting", "reserved", "pendingInit", "stopping", "handoff"].includes(status)
+  ["queued", "recovering", "running", "inProgress", "starting", "reserved", "pendingInit", "stopping", "handoff"].includes(status)
 export const failed = (status: string) => ["failed", "errored"].includes(status)
 export const done = (status: string) =>
   ["completed", "succeeded", "exited", "shutdown", "interrupted", "canceled", "cancelled", "stopped"].includes(status) ||
@@ -102,21 +117,29 @@ export const stateName = (status: string) => {
   if (status === "stopped") return t("已停止")
   return done(status) ? t("已完成") : t("状态未知")
 }
+export function verificationFailed(r: Run) {
+  return done(r.status) && (r.verification === "failed" || !!r.verification_failures?.length)
+}
 export function phase(r: Run) {
-  if (r.historical || r.superseded || r.review === "accepted") return "ended"
-  if (failed(r.status)) return "failed"
+  if (r.historical || r.superseded) return "ended"
   if (waiting(r)) return r.request_kind || "approval"
+  if (r[parentHandling]) return "ended"
+  if (failed(r.status) && !r.ignored?.includes("execution_error")) return "failed"
+  if (verificationFailed(r) && !r.ignored?.includes("verification_failed")) return "verification"
   if (r.review === "pending" && (r.status === "completed" || r.status === "succeeded")) return "review"
   if (active(r.status)) return "running"
   return done(r.status) ? "ended" : "unknown"
 }
-export const pending = (r: Run) => phase(r) === "failed" || waiting(r)
+export const boardPhase = (row: Run) => row[stackPhase] || phase(row)
+export const priority = {approval:0, question:1, failed:2, verification:3, review:4, running:5, unknown:6, ended:7}
+export const pending = (r: Run) => ["approval","question","failed","verification","review"].includes(phase(r))
 export function phaseName(r: Run) {
   switch (phase(r)) {
     case "unknown": return r.kind === "agent" && r.status === "unknown" ? t("连接中断，状态待确认") : stateName(r.status)
     case "approval": return r.request_kind ? t("待授权") : t("待处理")
     case "question": return t("待回答")
     case "review": return t("待验收")
+    case "verification": return t("验证失败")
     case "ended": return r.review === "accepted" ? t("已验收") : r.superseded ? t("已由后续执行接替") : stateName(r.status)
     default: return stateName(r.status)
   }
@@ -131,7 +154,7 @@ export function waitDuration(r: Run, now: number) {
     ? now - r.waiting_since : undefined
 }
 export function elapsed(r: Run, now: number) {
-  const value = pending(r) && !failed(r.status) ? waitDuration(r, now) : duration(r, now)
+  const value = waiting(r) ? waitDuration(r, now) : duration(r, now)
   if (value === undefined) return ""
   if (value < 1) return "<1s"
   const seconds = Math.floor(value)
@@ -181,7 +204,11 @@ export function stepCountLabel(row: Run) {
 }
 
 export const service = (row: Run) => row.kind === "process" || row.kind === "terminal"
-export function destination(row: Run) {
+// The server projects the absolute deadline, including review grace periods.
+// A reader may hold an expired row briefly without changing that deadline.
+export function destination(row: Run, now = Date.now()/1000) {
+  if (row.kind === "agent" && phase(row) === "ended" && !row.dismissed_at && !row.historical &&
+    (row.pinned_at || !row.superseded && (row.visible_until || 0) > now)) return "board"
   if (!service(row)) return phase(row) === "ended" ? "history" : "board"
   if (!row.historical && active(row.status)) return "services"
   return row.kind === "terminal" ? "terminalHistory" : "serviceHistory"
@@ -206,10 +233,10 @@ export function localPorts(row: Run) {
   return [...new Set(row.ports?.filter(port => Number.isInteger(port) && port > 0 && port < 65536))]
 }
 
-export function boardRows(rows: Run[]) {
+export function boardRows(rows: Run[], now = Date.now()/1000) {
   const processes = new Map(serviceRows(rows).filter(row => row.kind === "process" && envKey(row) === "local")
     .map(row => [row.id, row]))
-  return rows.filter(row => destination(row) === "board").map(row => {
+  return rows.filter(row => destination(row,now) === "board").map(row => {
     // An agent row itself is never sufficient proof of a local listener.
     const process = row.background_id && processes.get(row.background_id)
     const linked = process && row.kind === "agent" && envKey(row) === "local" && row.provider !== "codex-cloud" &&
@@ -261,8 +288,7 @@ export function agentName(r: Run) {
 }
 export function activity(r: Run) {
   if (phase(r) === "failed") {
-    const lastFailure = r.steps?.slice().reverse().find(step => failed(step.status))
-    return r.error ? redactExecution(r.error) : lastFailure ? `${phaseName(r)} · ${stepName(lastFailure)}` : phaseName(r)
+    return r.error ? redactExecution(r.error) : phaseName(r)
   }
   if (waiting(r)) {
     const label = redactExecution(r.attention?.find(Boolean) || "")
@@ -277,7 +303,11 @@ export function activity(r: Run) {
       name === t("调用工具") ? t("正在调用工具") : name
     return steps.length > 1 ? t("{0} · 另有 {1} 项运行中", title, steps.length - 1) : title
   }
-  return redactExecution(r.summary || phaseName(r))
+  if (phase(r) === "ended") {
+    const note = verificationFailed(r) ? t("验证失败") : r.verification === "passed" ? t("验证通过") : ""
+    return [phaseName(r),note].filter(Boolean).join(" · ")
+  }
+  return phaseName(r)
 }
 export const envKey = (r: Run) => r.cloud_environment
   ? JSON.stringify([r.environment, r.cloud_environment]) : r.environment

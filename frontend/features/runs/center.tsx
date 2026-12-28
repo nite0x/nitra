@@ -16,8 +16,10 @@ import { projectCards, relations } from "./relations"
 import { type Controls, type Panel, request } from "./common"
 import { Inspector } from "./detail"
 import { useRuns } from "./feed"
-import { activeServiceCount, boardRows, done, envKey, failed, keyOf, pending, phase, projectKey, type Run } from "./model"
+import { activeServiceCount, done, envKey, keyOf, pending, phase, projectKey, type Run } from "./model"
 import { inScope, matches, moved, noFilters, ordered, usePreferences, type Preferences, type Scope } from "./preferences"
+import { updateRun } from "./state"
+import { pinTarget, useBoardRows } from "./lifecycle"
 import { Toolbar } from "./toolbar"
 
 type Props = {
@@ -32,7 +34,7 @@ export function RunCenter({navigate,target,side}: Props) {
   const [jump, setJump] = useState<Run>()
   const references = useState<Run[]>([])
   const [hidden, setHidden] = useState<Run>()
-  const [prefs, update, prefError] = usePreferences()
+  const [saved, update, prefError] = usePreferences()
   const [scope, setScope] = useState<Scope>("all")
   const [search, find] = useState("")
   const [selected, select] = useState("")
@@ -79,8 +81,36 @@ export function RunCenter({navigate,target,side}: Props) {
   const preview = useRunPreview(open)
   const feed = useRuns(open || preview.open, open ? tail : preview.decision?.key || "", open && history)
   const {refresh,notice,away} = feed
-  const allRows = feed.rows.filter(row => !row.historical)
-  const rows = boardRows(allRows)
+  const rows = useBoardRows(feed.rows, open ? tail : "", open && side ? selected : "")
+  // The layout owns order and synthetic group pins. Each agent receipt owns
+  // its own pin. Import pre-lifecycle agent keys even when already expired.
+  const migrating = useRef(new Set<string>())
+  const latest = useRef(saved)
+  latest.current = saved
+  useEffect(() => {
+    for (const key of saved.pins) {
+      const target = pinTarget(key)
+      if (!target || !feed.supportsState(target.environment) || migrating.current.has(key)) continue
+      migrating.current.add(key)
+      void updateRun(target,"pin").then(() => {
+        const current = latest.current
+        if (!current.pins.includes(key)) return
+        const patch = {pins:current.pins.filter(id => id !== key),pinOrder:current.pinOrder || current.pins}
+        latest.current = {...current,...patch}
+        update(patch)
+        refresh()
+      }).catch(error => report(redactExecution(String(error))))
+    }
+  },[saved,feed,refresh,update])
+  const activePins = new Set([...saved.pins,...rows.filter(row => row.pinned_at).map(keyOf)])
+  const prefs = {...saved,pins:[...new Set([...(saved.pinOrder || []).filter(key => activePins.has(key)),...activePins])]}
+  const savePins = (pins:string[]) => {
+    const local = pins.filter(key => {
+      const agent = pinTarget(key)
+      return !agent || !feed.supportsState(agent.environment)
+    })
+    update({pins:local,pinOrder:pins})
+  }
   const requestRow = preview.decision && rows.find(row => keyOf(row) === preview.decision?.key)
   const previewKey = requestRow && pending(requestRow) && requestRow.request_id === preview.decision?.request ? keyOf(requestRow) : ""
   useEffect(() => {
@@ -107,7 +137,7 @@ export function RunCenter({navigate,target,side}: Props) {
     setJump({...row})
   }
   const drawer = !!panel && panel !== "services" && panel !== "history"
-  const current = drawer ? feed.rows.find(row => keyOf(row) === selected) : undefined
+  const current = drawer ? feed.rows.find(row => keyOf(row) === selected) || rows.find(row => keyOf(row) === selected) : undefined
   const detail = drawer ? selected : expanded
   const filterKey = JSON.stringify([prefs.project,prefs.env,prefs.agent,prefs.detail,scope,term])
   const error = [feed.error,prefError,problem].filter(Boolean).join(" · ")
@@ -117,7 +147,7 @@ export function RunCenter({navigate,target,side}: Props) {
   }, [detail])
   const owner = useRef<string | undefined>(undefined)
   const decision = rows.find(row => keyOf(row) === expanded && (visible.includes(row) ||
-    membership.get(expanded)?.parent === row && cards.includes(row)))
+    membership.get(expanded)?.parent === row && cards.some(card => keyOf(card) === expanded)))
   const requestID = decision?.request_id
   useEffect(() => {
     if (!expanded) return
@@ -158,6 +188,16 @@ export function RunCenter({navigate,target,side}: Props) {
     }
     return {
       refresh, go,
+      history:() => {setHistory(false);show("history")},
+      change:async (items,action,attention) => {
+        report("")
+        // Bound outstanding mutations to avoid starving the event stream.
+        for (let i=0; i<items.length; i+=6) {
+          await Promise.all(items.slice(i,i+6).map(row => updateRun(row,action,attention)
+            .catch(error => report(redactExecution(String(error))))))
+        }
+        refresh()
+      },
       conversation: row => openConversation(row, row.historical ? "continue" : undefined),
       split: (row,edge) => openConversation(row,undefined,edge),
       select:(row,panel="overview") => {
@@ -173,7 +213,7 @@ export function RunCenter({navigate,target,side}: Props) {
           dismissPreview()
           navigate({route:"/runs",environment:"local"})
         }
-        setHistory(!!row.historical)
+        setHistory(!!row.historical && row.kind !== "agent")
       },
       preview:(row,port) => {
         if (!row.ports?.includes(port) || row.environment !== "local" || !Number.isInteger(port) ||
@@ -198,8 +238,15 @@ export function RunCenter({navigate,target,side}: Props) {
   const pin = (row:Run) => {
     const id = keyOf(row)
     const pins = prefs.pins.includes(id) ? prefs.pins.filter(key => key !== id) : [id,...prefs.pins]
+    if (row.kind === "agent" && row.session && feed.supportsState(row.environment)) {
+      void updateRun(row,row.pinned_at ? "unpin" : "pin").then(() => {
+        const order = (latest.current.pinOrder || latest.current.pins).filter(key => key !== id)
+        update({pinOrder:row.pinned_at ? order : [id,...order]})
+        refresh()
+      }).catch(error => report(redactExecution(String(error))))
+    } else savePins(pins)
     const group = groupKey(row,{...prefs,pins})
-    update({pins,folded:prefs.folded.filter(key => key !== group)})
+    if (prefs.folded.includes(group)) update({folded:prefs.folded.filter(key => key !== group)})
   }
   const move = (from:Run,to:Run) => {
     const a = keyOf(from), b = keyOf(to)
@@ -207,7 +254,7 @@ export function RunCenter({navigate,target,side}: Props) {
     const group = groupKey(from,prefs)
     if (a === b || pinned !== prefs.pins.includes(b) || group !== groupKey(to,prefs)) return
     const ids = cards.filter(r => groupKey(r,prefs) === group && pinned === prefs.pins.includes(keyOf(r))).map(keyOf)
-    if (pinned) update({pins:moved(prefs.pins,ids,a,b)})
+    if (pinned) savePins(moved(prefs.pins,ids,a,b))
     else {
       const all = sortCards(order).map(keyOf)
       const manual = prefs.sort === "manual" ? [...new Set([...prefs.manual,...all])] : all
@@ -241,8 +288,8 @@ export function RunCenter({navigate,target,side}: Props) {
     return () => area.removeEventListener("scroll", save)
   }, [open,filterKey,target])
 
-  const failures = rows.filter(row => failed(row.status)).length
-  const waiting = rows.filter(row => pending(row) && !failed(row.status)).length
+  const failures = rows.filter(row => phase(row)==="failed").length
+  const waiting = rows.filter(pending).length
   const running = rows.filter(row => phase(row) === "running").length
   const title = t("运行中心")
   const dockLabel = feed.loaded ? [title,t("{0} 个运行中",running),t("待处理")+" "+waiting,t("失败")+" "+failures].join(" · ") : title
@@ -279,7 +326,7 @@ export function RunCenter({navigate,target,side}: Props) {
         else {
           select(notice.key)
           show(row ? "overview" : "history")
-          setHistory(!row)
+          setHistory(false)
           navigate({route:"/runs",environment:"local"})
         }
       }}>{notice.text} ↗</button>
@@ -290,7 +337,7 @@ export function RunCenter({navigate,target,side}: Props) {
         <Toolbar services={activeServiceCount(feed.rows)} rows={rows} range={range} count={visible.length} prefs={prefs} update={configure}
           search={search} find={find} scope={scope} choose={choose} away={away}
           clear={() => {feed.clear();choose("all")}} start={newTask}
-          show={panel => {setHistory(panel==="history" || panel==="services");show(panel)}}/>
+          show={panel => {setHistory(panel==="services");show(panel)}}/>
         {error && <div role="alert" className="rc-error">{error}
           <Button variant="ghost" size="xs" onClick={() => {report("");refresh()}}>{t("刷新")}</Button>
         </div>}
@@ -314,7 +361,7 @@ export function RunCenter({navigate,target,side}: Props) {
             if (key) select(key)
           }}/>
         </BotDock>
-        {panel && <Inspector rows={feed.rows} row={current} panel={panel} controls={controls}
+        {panel && <Inspector environments={feed.environments} rows={feed.rows} row={current} panel={panel} controls={controls}
           loading={feed.loading || tail !== detail} error={current ? feed.sourceError(current) : feed.error} close={close}/>}
         {notice && <div className="rc-notice" role="status">{notice.text}</div>}
       </div>,target)}

@@ -5,12 +5,14 @@ import type { PageSnapshot } from "@/core/page-protocol"
 import { useClock } from "@/entities/conversations/use-clock"
 import { AgentIcon } from "@/entities/conversations/agent-icon"
 import { uiText as t } from "@/shared/i18n"
-import { agentName, active, elapsed, pending, failed, phaseName, type Run } from "./model"
+import { agentName, active, elapsed, waiting as waitingForUser, phaseName, type Run } from "./model"
 
 export type Panel = "conversation" | "overview" | "log" | "files" | "steps" | "plan" | "review" | "handle" |
   "services" | "history" | "stop" | "retry"
 export type SplitDirection = "left" | "right" | "top" | "bottom"
 export type Controls = {
+  change?: (rows:Run[], action:"ignore"|"read"|"unread"|"dismiss"|"dismiss_read", attention?:string) => void
+  history?: () => void
   split?: (row: Run, direction: SplitDirection) => void
   select: (row: Run, panel?: Panel) => void
   go: (row: Run, snapshot: PageSnapshot) => void
@@ -40,7 +42,7 @@ export function Mark({ row }: { row: Run }) {
 }
 
 export function RunTime({ row }: { row: Run }) {
-  const waiting = pending(row) && !failed(row.status)
+  const waiting = waitingForUser(row)
   const live = waiting ? !!row.waiting_since : !row.historical && active(row.status) && !row.ended
   const now = useClock(live)
   const text = elapsed(row, now)
