@@ -3000,3 +3000,21 @@ test("only final verification failures are linked and open their own original to
     assert.deepEqual(h.errors,[])
   } finally {h.dispose()}
 })
+
+test("a provider failure before a turn starts never annotates the previous reply",async()=>{
+  const old:Entry={id:"last",turn_id:"previous",run_id:"previous-run",kind:"assistant",turn_status:"completed",text:"Earlier answer"}
+  const h=mount(true,[old],{request:async path=>{
+    if(path.includes("/history"))return {session,entries:[old]} as any
+    if(path.endsWith("/chat"))return {...idleChat(),id:"startup",status:"failed",error:"No provider"} as any
+    if(path.startsWith("/api/runs?"))return [{kind:"agent",session:session.id,id:"startup",status:"failed",error:"No provider"}] as any
+    return {bindings:[]} as any
+  }})
+  try{
+    const doc=h.w.document
+    await until(()=>doc.querySelector('[data-run-id="startup"][role="status"]'))
+    assert.match(doc.querySelector('[data-run-id="startup"]')?.textContent||"",/执行失败/)
+    assert.equal(doc.querySelectorAll('[data-role="assistant"]').length,1)
+    assert.doesNotMatch(doc.querySelector('[data-run-id="previous-run"]')?.textContent||"",/执行失败|No provider/)
+    assert.deepEqual(h.errors,[])
+  } finally {h.dispose()}
+})

@@ -320,7 +320,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
   });
   const reading = useChatReading(controller, runtime.thread);
   const observeResult = useResultReading(controller,state.session?.id)
-  const run = useRunFocus(controller, state, panel, runFocus, focusComposer);
+  const run = useRunFocus(controller, state, panel, runFocus, focusComposer, observeResult);
   /* biome-ignore lint/correctness/useExhaustiveDependencies: A restored draft explicitly replays persisted attachments into the composer. */
   useEffect(() => {
     const composer = runtime.thread.composer;

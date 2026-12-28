@@ -6,6 +6,7 @@ interface Receipt {
   session: string
   id: string
   turn_id?: string
+  read_at?: number
   unread?: boolean
   unread_at?: number
   status: string
@@ -70,7 +71,8 @@ export function useResultReading(controller:ChatController,session?:string) {
             window.dispatchEvent(new CustomEvent("workhub:run-state",{detail:{environment,session,id,action:"read"}}))
             window.dispatchEvent(new Event("workhub:runs-changed"))
           }
-          read.add(id)
+          // The live terminal event can precede its durable receipt.
+          if (row.unread || row.read_at) read.add(id)
         } catch {
           // A stale read cannot supersede a manual unread. Retry on re-entry.
         } finally {
@@ -97,7 +99,7 @@ export function useResultReading(controller:ChatController,session?:string) {
       for (const id of read) if (!inView(id,false)) read.delete(id)
       check()
     })
-    return (button:HTMLButtonElement | null) => {
+    return (button:HTMLElement | null) => {
       if (!button?.dataset.runId) return
       if (!subscriptions) {
         subscriptions = new AbortController()
@@ -109,7 +111,7 @@ export function useResultReading(controller:ChatController,session?:string) {
           loading = next
         })
         signal.addEventListener("abort",unsubscribe,{once:true})
-        for (const event of ["focus","blur","online","pageshow","workhub:reader-resize"]) window.addEventListener(event,check,{signal})
+        for (const event of ["focus","blur","online","pageshow","workhub:reader-resize","workhub:run-unread"]) window.addEventListener(event,check,{signal})
         for (const event of ["visibilitychange","toggle","focusin","scroll","transitionend"]) document.addEventListener(event,check,{signal,capture:true})
         window.addEventListener("workhub:run-state",event=>{
           const detail = (event as CustomEvent).detail

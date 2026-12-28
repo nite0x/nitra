@@ -6,7 +6,7 @@ import {redactExecution} from "@/entities/conversations/execution"
 import {uiText as t} from "@/shared/i18n"
 import {PendingButton} from "@/shared/ui/actions/button"
 import {Button} from "@/shared/ui/primitives/button"
-import {resultQuery} from "../runtime/result-reading"
+import {resultQuery, type useResultReading} from "../runtime/result-reading"
 import {highlightResult} from "./result-location"
 import type {Snapshot} from "../runtime/contracts"
 import type {ChatController} from "../runtime/controller"
@@ -53,7 +53,7 @@ export async function acceptRun(row: Receipt, request: ChatController["options"]
 }
 
 export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"draft">, panel: RefObject<HTMLElement | null>,
-  focus: RunFocus | undefined, focusComposer: () => void) {
+  focus: RunFocus | undefined, focusComposer: () => void, observeResult:ReturnType<typeof useResultReading>) {
   const session = state.session?.id
   const chat = state.chat
   const target = focus?.session === session && focus?.environment === controller.options.environment ? focus : undefined
@@ -212,6 +212,20 @@ export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"dr
       <PendingButton size="sm" type="button" pendingLabel={t("提交中…")} pending={busy} onClick={accept}>{t("确认通过")}</PendingButton>
     </div> : undefined,
   } : undefined
+  // A provider may fail before emitting either a turn ID or a message.
+  // Present only its own receipt, without borrowing the last reply or
+  // synthesizing a message in provider history.
+  const failure = row?.status==="failed" || row?.status==="errored"
+  const stopped = row && ["interrupted","stopped","canceled","cancelled"].includes(row.status)
+  const noMessage = row && (failure || stopped) && (problem || !turnID || !current && !loading && !opening &&
+    !controller.mergedEntries().some(entry=>entry.turn_id===turnID && entry.kind!=="user" && (!entry.run_id || entry.run_id===row.id)))
+  if (row && noMessage && current?.intent!=="continue") {
+    const label = failure ? t("执行失败") : row.status==="interrupted" ? t("已中断") : t("已停止")
+    return {historical:row.historical,feedback:<div className="px-3 py-1 text-xs text-muted-foreground" key={row.id}
+      ref={observeResult} data-run-id={row.id} data-turn-id={turnID} role="status">
+      {label}{row.error && (row.id!==chat.id || !chat.error) ? ` · ${redactExecution(row.error)}` : ""}
+    </div>}
+  }
   const alert = problem || error
   const back = current && (alert || failed) && controller.options.pane
   return {review, historical:row?.historical, feedback: alert || back ? <div role={alert ? "alert" : undefined} className="flex items-center justify-center gap-2 p-2 text-xs text-destructive">
