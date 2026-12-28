@@ -11,7 +11,7 @@ import {uiText} from "@/shared/i18n"
 import type {Root} from "react-dom/client"
 import {createRecoverableRoot as createRoot} from "@/shared/ui/feedback/root"
 import {flushSync} from "react-dom"
-import {PanelRight, Search, Settings, SquarePen, Pin, PinOff} from "lucide-react"
+import {ChevronDown, ChevronRight, PanelRight, Search, Settings, SquarePen, Pin, PinOff} from "lucide-react"
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/shared/ui/primitives/tooltip"
 import {setupSplitResize} from "@/shared/lib/split-resize"
 import {LayoutRoot, type LayoutRootProps} from "@/app/pane-layout/components/layout-root"
@@ -61,8 +61,8 @@ interface WindowChromeProps extends HistoryProps {
   navigate: (view: Destination) => void
   createConversation?: (placement: "current" | "split") => void
   canCreateConversation?: boolean
-  canCollapseGroups?: boolean
-  collapseAllGroups?: () => void
+  groupAction?: "expand" | "collapse" | null
+  toggleAllGroups?: () => void
   canSplitConversation?: boolean
   search?: (trigger: HTMLButtonElement) => void
   appMenu?: (trigger: HTMLButtonElement) => void
@@ -165,6 +165,8 @@ function WindowChrome(props: WindowChromeProps) {
   },[props.sidebarExpanded,props.compactSidebar,props.toolbarPosition])
   const dismiss = () => props.changeConversationPopover?.(false)
   const unread = props.assistantUnreadCount ?? 0
+  const groupLabel = props.groupAction === "collapse" ? uiText("全部收起") : uiText("全部展开")
+  const GroupIcon = props.groupAction === "collapse" ? ChevronDown : ChevronRight
   const assistant = "Nitra Bot"
   const assistantLabel = unread > 0 ? `${assistant} · ${uiText("{0} 条未读", unread)}` : assistant
   const settingsActive = props.activeView === "settings"
@@ -204,7 +206,7 @@ function WindowChrome(props: WindowChromeProps) {
       {floatLabel}{mode !== "floating" && (modifier === "⌘" ? " · ⌘⇧B" : " · Ctrl+Shift+B")}
     </TooltipContent>
   </Tooltip>
-  const functions = <FunctionsSlot key={mode} historySlot={historySlot} history={props} botSlot={botSlot} unread={unread} collapseAll={props.canCollapseGroups ? props.collapseAllGroups : undefined} destinationSlot={destinationSlot} report={report} rail={props.projectRail} avoid={props.avoid} setAvoid={props.setAvoid}
+  const functions = <FunctionsSlot key={mode} historySlot={historySlot} history={props} botSlot={botSlot} unread={unread} destinationSlot={destinationSlot} report={report} rail={props.projectRail} avoid={props.avoid} setAvoid={props.setAvoid}
     environment={props.environment} search={props.search} assistantLabel={assistantLabel} canCreate={props.canCreateConversation} sidebarMode={mode} setSidebarMode={selectMode} canDock={props.canDockSidebar} canCompact={props.canCompactSidebar} side={tooltipSide} align="start" ready={props.ready} navigate={view => { dismiss(); props.navigate(view) }} activeView={props.activeView} />
   const actions = <div className="window-conversation-actions" role="group" aria-label={uiText("快捷操作")}>
     {!minimal && props.search && <Tooltip>
@@ -261,6 +263,10 @@ function WindowChrome(props: WindowChromeProps) {
         <nav className="window-destinations" aria-label={uiText("主导航")}>
           <div className="sidebar-bot-row" ref={botSlot} />
           {run}{functions}
+          <div className="sidebar-list-divider">
+            {props.groupAction && <button type="button" className="window-utility-button" title={groupLabel}
+              aria-label={groupLabel} onClick={props.toggleAllGroups}><GroupIcon aria-hidden="true"/></button>}
+          </div>
         </nav>
       </div>
       <div className="window-sidebar-footer">{settingsButton}{companionButton}{usage}{floatButton}</div>

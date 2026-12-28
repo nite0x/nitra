@@ -223,11 +223,11 @@ function CloudEnvironmentField({controller, selected, disabled}: {controller: Ch
   </div>;
 }
 
-const ChatRunIndicator = memo(function ChatRunIndicator({controller, portal}: {controller: ChatController; portal: React.RefObject<HTMLElement | null>}) {
+const ChatRunIndicator = memo(function ChatRunIndicator({controller, portal, preparing}: {preparing: boolean; controller: ChatController; portal: React.RefObject<HTMLElement | null>}) {
   const state = useChatState(controller, s => ({stopping:s.stopping,submitting:s.submitting,chat:{busy:s.chat.busy,status:s.chat.status,external:s.chat.external,notice:s.chat.notice}}));
   if (controller.options.readOnly || (!state.chat.busy && !state.submitting && !state.stopping)) return null;
   const status = runStatus(state);
-  const labels = {stopping: uiText("正在停止…"), waiting: uiText("等待你的确认"), starting: uiText("正在连接…"), running: state.chat.external ? uiText("Codex 正在运行…") : uiText("进行中…"), sending: uiText("正在发送…")};
+  const labels = {stopping: uiText("正在停止…"), waiting: uiText("等待你的确认"), starting: uiText("正在连接…"), running: state.chat.external ? uiText("Codex 正在运行…") : uiText("进行中…"), sending: preparing ? uiText("正在准备工作目录…") : uiText("正在发送…")};
   return <div className="chat-run-status" data-running={status === "running" && !state.chat.external ? true : undefined}><ConversationRunIndicator status={status} label={labels[status]} />{state.chat.notice && <ConversationNotice message={state.chat.notice} portal={portal} />}</div>;
 });
 
@@ -425,7 +425,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
           {activeTerminalMode && <TerminalCreationTools controller={controller} projectId={directories.target.project_id} cwd={directories.target.cwd} disabled={state.submitting} onBusyChange={setTerminalLaunching} />}
           {!activeTerminalMode && state.cloudEnvironment !== undefined && <CloudEnvironmentField controller={controller} selected={state.cloudEnvironment} disabled={state.submitting} />}
         </ConversationCreationSetup>,
-        composerStatus: !readOnly && !activeTerminalMode && <>{!cloud && !occupied && !question && !state.session?.archived && <ComposerMenu editorRef={editorRef} panel={panel} controller={controller} directories={directories} path={path} />}{!cloud && state.session && !state.session.archived && <><ConversationQueue controller={controller} send={directories.send}/>{controller.options.environment === "local" && <BackgroundTray setTrackProcess={setTrackProcess} key={state.session.id} session={state.session.id} controller={controller}/>}</>}<div className="chat-composer-status">{feedback}<ChatRunIndicator controller={controller} portal={panel} /></div></>,
+        composerStatus: !readOnly && !activeTerminalMode && <>{!cloud && !occupied && !question && !state.session?.archived && <ComposerMenu editorRef={editorRef} panel={panel} controller={controller} directories={directories} path={path} />}{!cloud && state.session && !state.session.archived && <><ConversationQueue controller={controller} send={directories.send}/>{controller.options.environment === "local" && <BackgroundTray setTrackProcess={setTrackProcess} key={state.session.id} session={state.session.id} controller={controller}/>}</>}<div className="chat-composer-status">{feedback}<ChatRunIndicator preparing={directories.preparing} controller={controller} portal={panel} /></div></>,
         composerLeadingControls: !activeTerminalMode && <ChatProviderPicker controller={controller} onSelect={focusComposer} />, components: chatComponents,
         autoFocus: !!controller.options.focusComposer && !readOnly && !activeTerminalMode && !state.session && !document.documentElement.hasAttribute("data-workspace-inactive"), readOnly,
         composer: occupied || activeTerminalMode ? null : question ? <QuestionComposer key={questionDraftKey(question, state.chat.id)} approval={question} controller={controller} /> : undefined,

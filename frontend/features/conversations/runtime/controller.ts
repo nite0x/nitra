@@ -464,7 +464,7 @@ export class ChatController {
     const token=text.trimStart().split(/\s/u,1)[0];
     return s.composer?.native?.find(item=>token===`/${item.name}`)?.name;
   }
-  send = async (text: string, images: string[] = [], restoreDraftOnError = true, update: SessionTarget = {}) => {
+  send = async (text: string, images: string[] = [], restoreDraftOnError = true, update: SessionTarget = {}, prepareWorktree?: () => Promise<string>) => {
     if (this.options.readOnly || this.snapshot.chat.external && (this.snapshot.chat.busy || this.snapshot.chat.status === "unknown")) return;
     text = text.trim();
     if (this.isCloud() && (images.length || this.draftAttachments.length)) throw new Error(uiText("Codex Cloud 对话目前支持文字消息"));
@@ -484,7 +484,7 @@ export class ChatController {
       : before.cloudEnvironment !== undefined ? {cloud_environment:before.cloudEnvironment} : {...this.options.target, ...update};
     const settings = this.isCloud() ? {} : before.settings;
     const createProvider: AgentProvider | undefined = !before.session && !this.isCloud() && before.provider !== "codex" ? before.provider : undefined;
-    const samePending = this.pending?.text === messageText && this.pending.project_id === target.project_id && this.pending.cwd === target.cwd && this.pending.cloud_environment === target.cloud_environment && this.pending.yolu_assistant === target.yolu_assistant
+    const samePending = !prepareWorktree && this.pending?.text === messageText && this.pending.project_id === target.project_id && this.pending.cwd === target.cwd && this.pending.cloud_environment === target.cloud_environment && this.pending.yolu_assistant === target.yolu_assistant
       && this.pending.provider === createProvider && this.pending.access === target.access
       && JSON.stringify(this.pending.bindings) === JSON.stringify(target.bindings)
       && (this.pending.images || []).length === images.length
@@ -513,6 +513,11 @@ export class ChatController {
         if (result.accepted !== pending.request_id) throw new Error(uiText("补充消息未确认，草稿已保留"));
         chat = result.chat;
       } else if (!before.session) {
+        // Show the local message before Git runs. Only send once the isolated directory is ready.
+        if (prepareWorktree) {
+          try { pending.cwd = await prepareWorktree(); }
+          catch (error) { this.pending = undefined; throw error; }
+        }
         const result = await this.options.request<{session: Session; chat: ChatState}>("/api/sessions/new", {method: "POST", body: JSON.stringify(pending satisfies CreateSessionInput)}).catch(async error => {
           // Fetch can reject in the parent frame before agy finishes starting.
           if (createProvider !== "agy" || !["TypeError", "TimeoutError", "NetworkError"].includes(error?.name)) throw error;

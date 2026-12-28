@@ -108,10 +108,10 @@ test('collapsing the last group and reopening one refreshes the sidebar controls
   const h = harness(t, '#/sessions');
   h.settle();
   const navigation = h.callbacks.get(h.nav());
-  for (const expanded of [true, false, true]) {
-    h.sidebar.canCollapseAllGroups = expanded;
-    navigation.onCollapsibleStateChange(expanded);
-    assert.equal(h.chrome.at(-1).props.canCollapseGroups, expanded);
+  for (const action of ["collapse", "expand", null, "collapse"]) {
+    h.sidebar.groupAction = action;
+    navigation.onCollapsibleStateChange();
+    assert.equal(h.chrome.at(-1).props.groupAction, action);
   }
 });
 

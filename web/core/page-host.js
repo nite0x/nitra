@@ -839,8 +839,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       openRunResource,
       assistantUnreadCount,
       canCreateConversation: ready && !!navigator?.canCreateConversation,
-      canCollapseGroups: ready && !!navigator?.canCollapseAllGroups,
-      collapseAllGroups: () => navigator?.collapseAllGroups?.(),
+      groupAction: ready ? navigator?.groupAction : null,
+      toggleAllGroups: () => navigator?.toggleAllGroups?.(),
       canSplitConversation: canSplitActive(),
       createConversation: placement => {
         const current = currentPage();

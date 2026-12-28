@@ -330,8 +330,28 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} uses shared di
     if (relevantCreationRequest(request)) creationTraffic.push({path:new URL(request.url()).pathname, failure:request.failure()});
   });
   await expect(draft.locator('.aui-composer-send')).toBeEnabled();
-  const isolatedSend = page.waitForResponse(response => response.url().endsWith('/api/sessions/new'));
+  const worktreesURL = '**/api/projects/*/worktrees';
+  await page.route(worktreesURL, route => route.fulfill({status:500,json:{error:'Worktree failed'}}), {times:1});
   await editor.press('Enter');
+  await expect(draft.getByText("Worktree failed",{exact:true})).toBeVisible();
+  await expect(editor).toHaveValue(firstDraft);
+  await expect(tree).toHaveText('新 Worktree');
+  await expect(draft.locator('.aui-composer-send')).toBeEnabled();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route(worktreesURL, async route => { await gate; await route.continue(); }, {times:1});
+  await draft.locator('.aui-composer-send').click();
+  try {
+    await expect(draft.getByText(firstDraft,{exact:true})).toBeVisible();
+    await expect(draft.locator('.chat-run-status')).toContainText('正在准备工作目录…');
+    await expect(setup).toBeHidden();
+    assert(!creationTraffic.some(item => item.path.endsWith('/sessions/new')));
+  } catch (error) {
+    release();
+    throw error;
+  }
+  const isolatedSend = page.waitForResponse(response => response.url().endsWith('/api/sessions/new'));
+  release();
   const isolated = await isolatedSend.catch(async error => {
     t.diagnostic(JSON.stringify({creationTraffic, draft:await editor.inputValue(), worktree:await tree.innerText(), setup:await setup.innerText(), alerts:await draft.getByRole('alert').allTextContents()}));
     throw error;
@@ -776,7 +796,32 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' shows the root
   await expect(toggle).toBeVisible();
   const toggles = list.locator('.session-collection-toggle');
   await expect(toggles).toHaveCount(3);
-  await expect(list.locator('[aria-expanded="true"].session-collection-toggle')).toHaveCount(0);
+  const divider = page.locator('.sidebar-list-divider');
+  const expanded = list.locator('[aria-expanded="true"].session-collection-toggle');
+  await expect(expanded).toHaveCount(0);
+  const appsBox = await page.locator('.window-functions').boundingBox();
+  const dividerBox = await divider.boundingBox();
+  const listBox = await list.boundingBox();
+  assert.equal(dividerBox.y, appsBox.y + appsBox.height);
+  assert.equal(dividerBox.height, 16);
+  assert.equal(listBox.y, dividerBox.y + dividerBox.height);
+  const groupButton = divider.getByRole('button');
+  await page.mouse.move(0, 0);
+  await expect(groupButton).toHaveCSS('opacity','0');
+  await divider.hover();
+  await expect(groupButton).toHaveCSS('opacity','1');
+  await expect(groupButton.locator('.lucide-chevron-right')).toBeVisible();
+  await divider.getByRole('button',{name:'全部展开'}).click();
+  await expect(expanded).toHaveCount(3);
+  await expect(groupButton.locator('.lucide-chevron-down')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(groupButton).toHaveCSS('opacity','0');
+  await page.locator('.window-functions').focus();
+  await page.keyboard.press(process.env.NITRA_WEBKIT ? 'Alt+Tab' : 'Tab');
+  await expect(groupButton).toBeFocused();
+  await expect(groupButton).toHaveCSS('opacity','1');
+  await divider.getByRole('button',{name:'全部收起'}).press('Enter');
+  await expect(expanded).toHaveCount(0);
   await toggle.click();
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-expanded','true');
@@ -876,7 +921,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   const composeBox = await compose.boundingBox();
   assert.equal((await grid.boundingBox()).y, composeBox.y);
   await expect(page.locator('.window-sidebar-toggle')).toHaveCount(0);
-  assert.equal((await page.locator('[aria-label="全部收起"]').boundingBox()).x, composeBox.x);
+  await expect(page.locator('.sidebar-list-divider [aria-label="全部收起"]')).toBeVisible();
   const transparent = 'rgba(0, 0, 0, 0)';
   const heading = project.locator('.session-collection-heading');
   for (const target of [compose, heading, heading.locator('.session-collection-actions button').first(), project.locator('.session-browser-item:not([aria-pressed="true"])').first()]) {

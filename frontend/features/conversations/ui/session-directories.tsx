@@ -219,16 +219,19 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
       if(!selected || (target.cwd && !availableTrees(selected).some(t=>conversationPathKey(t.path)===conversationPathKey(target.cwd||"")))) throw new Error(uiText("请重新选择工作目录"))
     }
     let runtimeTarget = target
+    let prepareWorktree: (() => Promise<string>) | undefined
     if (!session && createWorktree && target.project_id) {
-      if (preparing) throw new Error(uiText("正在准备工作目录…"))
-      setPreparing(true)
-      try {
-        if (worktreeRequest.current?.project !== target.project_id) worktreeRequest.current = {project:target.project_id,slug:"session-" + crypto.randomUUID().slice(0, 12)}
-        const planned = worktreeRequest.current
-        const route = `/api/projects/${encodeURIComponent(planned.project)}`
-        const branch = "codex/" + planned.slug
-        // Reuse a worktree after an acknowledged creation or a lost response.
-        if (!planned.path) {
+      if (worktreeRequest.current?.project !== target.project_id) {
+        worktreeRequest.current = {project:target.project_id,slug:"session-" + crypto.randomUUID().slice(0, 12)}
+      }
+      const planned = worktreeRequest.current
+      runtimeTarget = {...target,cwd:planned.path}
+      if (!planned.path) prepareWorktree = async () => {
+        setPreparing(true)
+        try {
+          const route = `/api/projects/${encodeURIComponent(planned.project)}`
+          const branch = "codex/" + planned.slug
+          // Recover the same worktree if a previous response was lost.
           const overview = await request<GitOverview>(route + "/git")
           planned.path = overview.project.worktrees.find(tree => tree.branch === branch && !tree.missing && !tree.prunable && !tree.error)?.path
           if (!planned.path) {
@@ -236,9 +239,9 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
             if (!result.path) throw new Error(uiText("Worktree 已创建，但未返回执行目录。请从项目页选择它。"))
             planned.path = result.path
           }
-        }
-        runtimeTarget = {...target,cwd:planned.path}
-      } finally {setPreparing(false)}
+          return planned.path
+        } finally {setPreparing(false)}
+      }
     }
     let payload: SessionTarget = session ? {} : {...runtimeTarget, bindings:plannedRef.current}
     // Quoted conversation excerpts and literal file paths are reference data.
@@ -289,7 +292,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
       const now=controller.getSnapshot()
       if(now.draft||now.chat.busy||now.chat.external||now.submitting||now.session?.id!==session?.id||controller.draftQuote||controller.draftAttachments.length) throw new Error(uiText("排队消息已暂停"))
     }
-    await controller.send(text, images, false, payload)
+    await controller.send(text, images, false, payload, prepareWorktree)
   }
 
   const changedCount = bindings.filter(bindingHasChanges).length

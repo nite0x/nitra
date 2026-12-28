@@ -41,7 +41,7 @@ export interface ProjectRailState {
 export interface SidebarNavigationHost {
   onProjects?: (rail:ProjectRailState) => void
   onReady?: () => void
-  onCollapsibleStateChange?: (canCollapseAll: boolean) => void
+  onCollapsibleStateChange?: () => void
   onSelectConversation: (snapshot: PageSnapshot, initial?: boolean) => void
   onAddConversation: (snapshot: PageSnapshot) => void
   onOpenPage: (message: {
@@ -66,8 +66,8 @@ export interface SidebarNavigationHost {
 export interface SidebarNavigationHandle {
   historyTarget: (environment:string, route:string, selected?:string) => {available:boolean; project?:string} | undefined
   canCreateConversation: boolean
-  canCollapseAllGroups: boolean
-  collapseAllGroups: () => void
+  groupAction: "expand" | "collapse" | null
+  toggleAllGroups: () => void
   setVisible: (visible: boolean) => void
   setGroupState: (state: SidebarGroupState) => void
   setRoute: (route: string) => void
@@ -213,7 +213,7 @@ export function mountSidebarNavigation(
   let autoSelect = false
   let projectGroupOrder: string[] = []
   let projectGroups: ConversationGroup[] = []
-  let canCollapseAll = false
+  let groupAction: SidebarNavigationHandle["groupAction"] = null
   let lastRenderKey = ""
   let scrollFrame = 0
   let pollTimer: ReturnType<typeof setInterval> | undefined
@@ -428,6 +428,13 @@ export function mountSidebarNavigation(
     renderList()
   }
 
+  function toggleGroups() {
+    const keys = (view.listRows || []).filter(row => row.kind === "group").map(row => row.group.key)
+    const expand = groupAction === "expand"
+    if (projectFilter) projectFilter.collapsed = expand ? [] : keys
+    else setExpanded(keys, expand)
+  }
+
   function renderList() {
     if (disposed) return
     const items = [...view.sessions, ...terminalItems()]
@@ -503,10 +510,10 @@ export function mountSidebarNavigation(
     projectGroups = groups
       .filter((row) => row.group.collection === "project")
       .map((row) => row.group)
-    const nextCanCollapseAll = groups.some((row) => !row.group.collapsed)
-    if (nextCanCollapseAll !== canCollapseAll) {
-      canCollapseAll = nextCanCollapseAll
-      host.onCollapsibleStateChange?.(canCollapseAll)
+    const nextAction = !groups.length ? null : groups.some(row => !row.group.collapsed) ? "collapse" : "expand"
+    if (nextAction !== groupAction) {
+      groupAction = nextAction
+      host.onCollapsibleStateChange?.()
     }
     const {loaded, start, end, before, after, scrollTarget} = listEngine.range(view)
     const showContext = new Set(items.map((item) => conversationPathKey(item.cwd))).size > 1
@@ -890,11 +897,7 @@ export function mountSidebarNavigation(
       view.locateSelection = null
       if (toggle) {
         if (event.altKey) {
-          const allGroupKeys = previous
-            .filter((row) => row.kind === "group")
-            .map((row) => row.group.key)
-          const hasExpanded = previous.some((row) => row.kind === "group" && !row.group.collapsed)
-          setExpanded(allGroupKeys, !hasExpanded)
+          toggleGroups()
         } else {
           setExpanded([key], !expandedGroups.has(key))
         }
@@ -1131,18 +1134,13 @@ export function mountSidebarNavigation(
       }
     },
     canCreateConversation: !readOnly,
-    get canCollapseAllGroups() {
-      return canCollapseAll
+    get groupAction() {
+      return groupAction
     },
-    collapseAllGroups() {
-      if (disposed || listMode !== "grouped") return
-      const groupKeys = (view.listRows || [])
-        .filter((row) => row.kind === "group")
-        .map((row) => row.group.key)
-      if (!groupKeys.length) return
+    toggleAllGroups() {
+      if (disposed || !groupAction) return
       view.locateSelection = null
-      if (projectFilter) projectFilter.collapsed = groupKeys
-      else setExpanded(groupKeys, false)
+      toggleGroups()
       renderList()
       rememberView()
     },
