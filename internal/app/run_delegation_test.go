@@ -41,7 +41,7 @@ func runReceiptForTest(t *testing.T, a *App, sid, id string, admitted int64) {
 	if err := a.Execution.Store.SaveSession(model.Session{ID: sid, Name: "Duplicate title", Cwd: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal(session.RunOverview{ID: id, Session: sid, Provider: "codex", Status: "failed"})
+	raw, err := json.Marshal(session.RunOverview{ID: id, Session: sid, Provider: "codex", ReviewPolicy: "parent", Status: "failed"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ func saveReviewableTurn(t *testing.T, a *App, id, title string) {
 	if err := a.Execution.Store.SaveSession(model.Session{ID: "s", Name: title, Cwd: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal(session.RunOverview{ID: id, Session: "s", Status: "completed", Review: "pending", TurnID: "native-turn", Files: []session.HistoryFileChange{{Path: "edited.go", Additions: 1}}, Provider: "codex", Started: 100, Ended: 130})
+	raw, err := json.Marshal(session.RunOverview{ID: id, Session: "s", Status: "completed", ReviewPolicy: "manual", Review: "pending", TurnID: "native-turn", Files: []session.HistoryFileChange{{Path: "edited.go", Additions: 1}}, Provider: "codex", Started: 100, Ended: 130})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,8 +40,8 @@ func TestRunCenterSidebarAgreesWithRestoredDesk(t *testing.T) {
 	if code, raw := call(t, a, "POST", "/api/runs/review", map[string]string{"session": "s", "id": "restored"}); code != 200 {
 		t.Fatalf("%d %s", code, raw)
 	}
-	if code, raw := call(t, a, "GET", "/api/runs", nil); code != 200 || strings.Contains(string(raw), "restored") {
-		t.Fatalf("reviewed run leaked to sidebar: %d %s", code, raw)
+	if code, raw := call(t, a, "GET", "/api/runs", nil); code != 200 || !strings.Contains(string(raw), `"review":"accepted"`) {
+		t.Fatalf("recent acceptance missing from sidebar: %d %s", code, raw)
 	}
 }
 
@@ -77,8 +77,8 @@ func TestRunCenterKeepsTaskAcceptanceSeparate(t *testing.T) {
 	if code, raw := call(t, a, "POST", "/api/runs/review", map[string]string{"session": "s", "id": id}); code != 200 {
 		t.Fatalf("%d %s", code, raw)
 	}
-	list(false, 0)
-	if row := list(true, 1)[0]; row.Task != goal.ID || row.Review != "accepted" || !row.Historical {
+	list(false, 1)
+	if row := list(true, 1)[0]; row.Task != goal.ID || row.Review != "accepted" || row.Historical {
 		t.Fatal(row)
 	}
 	state, err := a.Tasks.Context(t.Context(), goal.ID)

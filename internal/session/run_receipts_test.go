@@ -20,10 +20,15 @@ import (
 
 func monitoredTurn(t *testing.T, a *Service, session, id string) *ChatRun {
 	t.Helper()
+	return turnWithPolicy(t, a, session, id, "")
+}
+
+func turnWithPolicy(t *testing.T, a *Service, session, id, policy string) *ChatRun {
+	t.Helper()
 	if err := a.Execution.Store.SaveSession(model.Session{ID: session, Cwd: t.TempDir(), Name: session}); err != nil {
 		t.Fatal(err)
 	}
-	r := &ChatRun{session: session, state: ChatState{ID: id, TurnID: "turn-" + id, Busy: true, Status: "running"}, cancel: func() {}, finished: make(chan struct{})}
+	r := &ChatRun{reviewPolicy: policy, session: session, state: ChatState{ID: id, TurnID: "turn-" + id, Busy: true, Status: "running"}, cancel: func() {}, finished: make(chan struct{})}
 	if err := a.publishRun(r); err != nil {
 		t.Fatal(err)
 	}
@@ -95,14 +100,14 @@ func TestRunReceiptsLiveSelectionAndLateEvents(t *testing.T) {
 	r.handle(ask)
 	q.History = true
 	row = selected(q)
-	if row.Status != "completed" || !row.Historical || !row.ReadOnly || row.Ended == 0 || row.CanStop || row.RequestID != "" || row.Review != "" {
+	if row.Status != "completed" || row.Historical || row.VisibleUntil != row.Ended+recentRunSeconds || row.Ended == 0 || row.CanStop || row.RequestID != "" || row.Review != "" {
 		t.Fatal(row)
 	}
 }
 
 func TestRunReceiptsRestartAndReview(t *testing.T) {
 	a := testApp(t).Service
-	r := monitoredTurn(t, a, "s", "one")
+	r := turnWithPolicy(t, a, "s", "one", "manual")
 	complete := func(s *ChatState) {
 		s.Status = "completed"
 		s.Busy = false
@@ -138,9 +143,9 @@ func TestRunReceiptsRestartAndReview(t *testing.T) {
 	if status := reviewStatus(b, "one"); status != 409 {
 		t.Fatal(status)
 	}
-	snapshots(t, b, query, 0)
+	snapshots(t, b, query, 1)
 	query.History = true
-	if got := snapshots(t, b, query, 1)[0]; got.Review != "accepted" || !got.Historical || !got.ReadOnly {
+	if got := snapshots(t, b, query, 1)[0]; got.Review != "accepted" || got.Historical || got.ReviewedAt == 0 {
 		t.Fatal(got)
 	}
 	a.recordRun(r, false)
@@ -260,16 +265,16 @@ func TestRunCenterSelectedEntriesAndInterruptedHistory(t *testing.T) {
 	a.finishRun(r)
 	b := New(a.Execution)
 	defer b.Close()
-	snapshots(t, b, q, 0)
+	snapshots(t, b, q, 1)
 	q.History = true
 	row := snapshots(t, b, q, 1)[0]
-	if !row.Historical || !row.ReadOnly || row.Review != "" {
+	if row.Historical || row.VisibleUntil != row.Ended+stoppedRunSeconds || row.Review != "" {
 		t.Fatal(row)
 	}
 	check(row)
 }
 
-func TestRunReceiptsPlainAnswerGoesToHistory(t *testing.T) {
+func TestRunReceiptsPlainAnswerAppearsInRecentAndHistory(t *testing.T) {
 	a := testApp(t).Service
 	r := monitoredTurn(t, a, "s", "ordinary")
 	r.change(func(s *ChatState) {
@@ -278,10 +283,10 @@ func TestRunReceiptsPlainAnswerGoesToHistory(t *testing.T) {
 	})
 	a.finishRun(r)
 	check := func(service *Service) {
-		snapshots(t, service, RunQuery{Cards: true}, 0)
+		snapshots(t, service, RunQuery{Cards: true}, 1)
 		q := RunQuery{History: true, Agent: "s", ID: "ordinary"}
 		row := snapshots(t, service, q, 1)[0]
-		if !row.Historical || !row.ReadOnly || row.Review != "" || row.Summary != "A plain answer" || reviewStatus(service, "ordinary") != 409 {
+		if row.Historical || !row.Unread || row.Review != "" || row.Summary != "A plain answer" || reviewStatus(service, "ordinary") != 409 {
 			t.Fatal(row)
 		}
 	}
@@ -293,7 +298,7 @@ func TestRunReceiptsPlainAnswerGoesToHistory(t *testing.T) {
 
 func TestRunReceiptsResolveOnlyCurrentQuestion(t *testing.T) {
 	a := testApp(t).Service
-	r := monitoredTurn(t, a, "s", "questions")
+	r := turnWithPolicy(t, a, "s", "questions", "manual")
 	r.change(func(s *ChatState) {
 		s.Status, s.Busy = "completed", false
 		s.Entries = []HistoryEntry{{Kind: "change", ID: "edit", TurnID: s.TurnID, Status: "completed", FileChanges: []HistoryFileChange{{Path: "file.go", Additions: 2}}}, {Kind: "assistant", ID: "ask", TurnID: s.TurnID, Delivery: "async", Questions: []ChatQuestion{{ID: "1", Header: "check"}}}}
@@ -346,7 +351,7 @@ func TestRunReceiptsLegacyDisconnectAndPrivateData(t *testing.T) {
 
 func TestRunReceiptsRestorePendingAnswersInOrder(t *testing.T) {
 	a := testApp(t).Service
-	r := monitoredTurn(t, a, "s", "many")
+	r := turnWithPolicy(t, a, "s", "many", "manual")
 	r.change(func(s *ChatState) {
 		s.Status, s.Busy = "completed", false
 		s.Entries = []HistoryEntry{{ID: "edit", TurnID: s.TurnID, Kind: "change", Status: "completed", FileChanges: []HistoryFileChange{{Path: "work.go", Additions: 1}}}}
@@ -439,7 +444,9 @@ func TestRunReceiptsRejectUnconfirmedChangeEvidence(t *testing.T) {
 		}
 	})
 	a.finishRun(r)
-	snapshots(t, a, RunQuery{}, 0)
+	if row := snapshots(t, a, RunQuery{}, 1)[0]; len(row.Files) > 0 || row.Review != "" {
+		t.Fatal(row)
+	}
 	if reviewStatus(a, "incomplete") != 409 {
 		t.Fatal("unconfirmed edits reached acceptance")
 	}
