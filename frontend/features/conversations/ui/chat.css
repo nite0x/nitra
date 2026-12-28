@@ -143,6 +143,49 @@
 .chat-tool-source { margin: 0; padding: 8px 10px; max-height: 280px; overflow: auto; border-radius: var(--nitra-chip-radius); background: var(--muted); color: var(--foreground); font: var(--nitra-font-size-label)/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .chat-tool-source:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .chat-tool-metadata { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0; color: var(--muted-foreground); font-size: var(--nitra-font-size-label); overflow-wrap: anywhere; }
+/* The zoom portal mounts on body, outside the conversation theme scope. */
+.aui-image-zoom-overlay {
+  --viewer-edge: clamp(12px, 2vmin, 24px);
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: calc(var(--viewer-edge) + 44px) var(--viewer-edge);
+  background: rgb(15 17 21 / 78%);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: white;
+}
+.aui-image-zoom-content {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--nitra-radius-md);
+  box-shadow: 0 12px 48px #0005, 0 0 0 1px #ffffff1a;
+}
+.aui-image-zoom-overlay > button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #ffffff26;
+  border-radius: 50%;
+  background: #ffffff1a;
+  color: white;
+  cursor: pointer;
+}
+.aui-image-zoom-overlay > button:hover { background: #ffffff30; }
+.aui-image-zoom-overlay > button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.aui-image-zoom-overlay > button svg { width: 18px; height: 18px; }
+.aui-image-close { top: var(--viewer-edge); inset-inline-end: var(--viewer-edge); }
+.aui-image-prev, .aui-image-next, .aui-image-position { bottom: var(--viewer-edge); }
+.aui-image-prev { right: calc(50% + 46px); }
+.aui-image-next { left: calc(50% + 46px); }
+.aui-image-position { font-size: var(--nitra-font-size-compact); line-height: 36px; font-variant-numeric: tabular-nums; }
+
 .chat-tool-images { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 6px 0 4px 20px; }
 .chat-tool-image { width: 184px; max-width: 100%; }
 .chat-tool-image img { width: 100%; max-height: 220px; }
