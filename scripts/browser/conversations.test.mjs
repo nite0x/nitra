@@ -855,7 +855,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   sessions.push({id:'independent-entry',name:'Unbound session',provider:'codex',cwd:'/tmp/independent-entry',updated_at:nowSec-20});
   await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
   let statuses = ['running','running','waiting','failed'];
-  await page.route('**/api/runs', route => route.fulfill({json:statuses.map((status,index) => ({
+  await page.route('**/api/runs?lifecycle=1', route => route.fulfill({json:statuses.map((status,index) => ({
     kind:'task', id:String(index), session:app.sessions[0].id, title:'Build', status, started:nowSec,
   }))}));
   await page.goto(app.url);
@@ -868,15 +868,17 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await list.locator('[data-collection="cloud"] .session-collection-toggle').click();
   const grid = page.locator('.window-functions');
   const menu = page.locator('.window-functions-menu');
-  const dock = page.locator('.window-functions-slot + .run-dock .rc-dock');
+  const dock = page.locator('.run-dock .rc-dock');
   const compose = page.locator('.window-conversation-actions [aria-label="新建对话"]');
-  await expect(dock).toHaveText('2');
+  await expect(dock.locator('[aria-hidden=true]:not(svg)')).toHaveText('2');
   await expect(dock).toHaveAttribute('data-status','failed');
-  await expect(dock).toHaveAttribute('aria-label',/运行中心.*2.*待处理 1.*失败 1/);
+  await expect(dock).toHaveAttribute('aria-label',/运行中心.*2.*待处理 2.*失败 1/);
   const composeBox = await compose.boundingBox();
-  assert.equal((await grid.boundingBox()).y, composeBox.y);
+  const runBox = await dock.boundingBox();
+  assert.equal((await grid.boundingBox()).y,runBox.y + runBox.height);
   await expect(page.locator('.window-sidebar-toggle')).toHaveCount(0);
-  assert.equal((await page.locator('[aria-label="全部收起"]').boundingBox()).x, composeBox.x);
+  const collapseBox=await page.locator('[aria-label="全部收起"]').boundingBox();
+  assert.equal(collapseBox.x + collapseBox.width,runBox.x + runBox.width);
   const transparent = 'rgba(0, 0, 0, 0)';
   const heading = project.locator('.session-collection-heading');
   for (const target of [compose, heading, heading.locator('.session-collection-actions button').first(), project.locator('.session-browser-item:not([aria-pressed="true"])').first()]) {
@@ -889,12 +891,12 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await expect(menu).toBeVisible();
   await expect(grid).toBeFocused();
   await menu.locator('[data-view="projects"]').hover();
-  await page.mouse.move(425,175);
+  await page.mouse.move(900,175);
   await expect(menu).toBeHidden();
   await grid.click();
-  await expect(menu.getByRole('menuitem')).toHaveCount(3);
+  await expect(menu.getByRole('menuitem')).toHaveCount(2);
   assert.deepEqual(await nav.boundingBox(), before);
-  await page.mouse.click(425,175);
+  await page.mouse.click(900,175);
   await expect(menu).toBeHidden();
   await grid.press('ArrowDown');
   await expect(menu.locator('[data-view="projects"]')).toBeFocused();
@@ -907,7 +909,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
     statuses = next;
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect.poll(() => dock.getAttribute('data-status')).toBe(status);
-    await expect(dock).toHaveText('');
+    await expect(dock.locator('[aria-hidden=true]:not(svg)')).toHaveCount(0);
     assert.deepEqual(await compose.boundingBox(), composeBox);
   }
   await toggle.click();
@@ -953,7 +955,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await assistant.click();
   await page.mouse.move(500,300);
   await expect(assistant).toHaveAttribute('aria-current','page');
-  await expect(assistant).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(assistant).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await page.getByRole('button', {name:'新建对话',exact:true}).click();
   await expect(page.locator('.workspace-page:visible').locator('.conversation-creation-setup')).toBeVisible();
   await projectRow.click();
@@ -1254,7 +1256,13 @@ test('composer discovery follows agent selection and keeps pane menus independen
     const frame=page.locator(".workspace-page:visible")
     const input=frame.locator("textarea.aui-composer-input")
     const menu=frame.locator(".session-context-suggestion")
-    await frame.locator('label:has(input[value="codex"]):visible').click()
+    const provider = frame.locator(".chat-provider-bar")
+    const chooseAgent = async name => {
+      if ((await provider.innerText()).trim() === name) return
+      await provider.locator("button").click()
+      await page.getByRole("menuitem",{name}).click()
+    }
+    await chooseAgent("Codex")
     await input.fill("/inspect")
     await expect(menu).toContainText("/inspect-codex")
     await expect(menu).toHaveCSS("background-color",/^rgb\(/)
@@ -1271,7 +1279,7 @@ test('composer discovery follows agent selection and keeps pane menus independen
     await expect(menu).toHaveCSS("background-color",/^rgb\(/)
     await input.press("Enter")
     await expect(input).toHaveValue("$fixture-skill ")
-    await frame.getByText("Antigravity",{exact:true}).first().click()
+    await chooseAgent("Antigravity")
     await input.fill("/sample")
     await expect(menu).toContainText("/sample-agy")
     await expect(menu).not.toContainText("codex")
@@ -1294,7 +1302,7 @@ test('composer discovery follows agent selection and keeps pane menus independen
     await expect(menu).toContainText("@Browser fixture")
     await input.press("Tab")
     await expect(input).toHaveValue("@Browser fixture ")
-    await frame.locator('label:has(input[value="cursor"]):visible').click()
+    await chooseAgent("Cursor")
     await input.fill("/sample")
     await expect(menu).toContainText("/sample-cursor")
     await expect(menu).not.toContainText("/sample-agy")
