@@ -78,6 +78,9 @@ CREATE TABLE IF NOT EXISTS conversation_async_answers (
 	if err := migrateSessions(tx); err != nil {
 		return err
 	}
+	if err := migrateRunState(tx); err != nil {
+		return err
+	}
 	if err := migrateSessionBindings(tx); err != nil {
 		return err
 	}

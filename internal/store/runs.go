@@ -10,20 +10,15 @@ import (
 // history remain independent of this cache. Admission order, not the order
 // of cleanup callbacks, determines the current turn.
 type RunReceipt struct {
-	DispatchRequest                           string
-	Session, ID                               string
-	Admitted                                  int64
-	Snapshot, Preview                         []byte
-	Reviewed, Historical                      bool
-	Name, ProjectID, Project, Cloud, Identity string
-}
-
-func (s *Store) SaveRunReceipt(ctx context.Context, r RunReceipt) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO conversation_runs(session_id,run_id,admitted,snapshot,preview) VALUES(?,?,?,?,?)
- ON CONFLICT(session_id,run_id) DO UPDATE SET snapshot=excluded.snapshot,preview=excluded.preview,
- reviewed_at=CASE WHEN admitted=excluded.admitted THEN reviewed_at ELSE 0 END,admitted=excluded.admitted
- WHERE excluded.admitted>=admitted`, r.Session, r.ID, r.Admitted, r.Snapshot, r.Preview)
-	return err
+	Unread                                              bool
+	ReadAt, UnreadAt, ReviewedAt, PinnedAt, DismissedAt int64
+	Ignored                                             []string
+	DispatchRequest                                     string
+	Session, ID                                         string
+	Admitted                                            int64
+	Snapshot, Preview                                   []byte
+	Reviewed, Historical                                bool
+	Name, ProjectID, Project, Cloud, Identity           string
 }
 
 // InterruptPreBootRuns closes only local admission placeholders. A final
@@ -34,7 +29,7 @@ func (s *Store) InterruptPreBootRuns(ctx context.Context, boot int64) error {
 		return nil
 	}
 	_, err := s.DB.ExecContext(ctx, `UPDATE conversation_runs
- SET snapshot=CAST(json_set(CAST(snapshot AS TEXT),'$.status','interrupted') AS BLOB)
+ SET run_status='interrupted',snapshot=CAST(json_set(CAST(snapshot AS TEXT),'$.status','interrupted') AS BLOB)
  WHERE admitted>0 AND admitted<? AND preview IS NULL AND reviewed_at=0
  AND json_valid(CAST(snapshot AS TEXT))
  AND json_extract(CAST(snapshot AS TEXT),'$.status')='unknown'
@@ -47,7 +42,7 @@ func (s *Store) InterruptPreBootRuns(ctx context.Context, boot int64) error {
 func (s *Store) RunReceipts(ctx context.Context, session, id string, history, summary bool) ([]RunReceipt, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT r.session_id,r.run_id,r.admitted,r.snapshot,
  CASE WHEN NOT ? AND r.session_id=? AND r.run_id=? THEN r.preview END,
- r.reviewed_at<>0, r.admitted<>latest.stamp, s.name,COALESCE(p.id,''),COALESCE(p.name,''),
+ r.reviewed_at,r.unread,r.unread_at,r.read_at,r.pinned_at,r.dismissed_at,r.error_ignored,r.verification_ignored, r.admitted<>latest.stamp, s.name,COALESCE(p.id,''),COALESCE(p.name,''),
  COALESCE(c.environment_name,''),COALESCE(c.account_identity,''),
  CASE WHEN NOT ? AND r.admitted=latest.stamp AND r.reviewed_at=0 THEN COALESCE(
    (SELECT d.run_id FROM conversation_runs d WHERE d.session_id=r.session_id AND d.run_id GLOB 'bot-*'
@@ -61,9 +56,12 @@ func (s *Store) RunReceipts(ctx context.Context, session, id string, history, su
  LEFT JOIN codex_cloud_sessions c ON c.session_id=s.id
  WHERE COALESCE(o.archived,0)=0 AND (s.provider<>'codex-cloud' OR c.account_identity<>'')
  AND (NOT ? OR (r.session_id=? AND r.run_id=?))
- AND ((r.admitted=latest.stamp AND r.reviewed_at=0)
+ AND (r.admitted=latest.stamp OR r.pinned_at>0
+      OR (r.run_status IN ('failed','errored') AND r.error_ignored=0)
+      OR (r.verification_failed=1 AND r.verification_ignored=0)
+      OR (r.session_id=? AND r.run_id=?)
       OR (? AND (? OR r.rowid IN (SELECT rowid FROM conversation_runs ORDER BY admitted DESC LIMIT 1000))))
- ORDER BY r.admitted DESC`, summary, session, id, summary, summary, session, id, history, summary)
+ ORDER BY r.admitted DESC`, summary, session, id, summary, summary, session, id, session, id, history, summary)
 	if err != nil {
 		return nil, err
 	}
@@ -71,9 +69,11 @@ func (s *Store) RunReceipts(ctx context.Context, session, id string, history, su
 	var receipts []RunReceipt
 	for rows.Next() {
 		var r RunReceipt
-		if err = rows.Scan(&r.Session, &r.ID, &r.Admitted, &r.Snapshot, &r.Preview, &r.Reviewed, &r.Historical, &r.Name, &r.ProjectID, &r.Project, &r.Cloud, &r.Identity, &r.DispatchRequest); err != nil {
+		var executionIgnored, verificationIgnored bool
+		if err = rows.Scan(&r.Session, &r.ID, &r.Admitted, &r.Snapshot, &r.Preview, &r.ReviewedAt, &r.Unread, &r.UnreadAt, &r.ReadAt, &r.PinnedAt, &r.DismissedAt, &executionIgnored, &verificationIgnored, &r.Historical, &r.Name, &r.ProjectID, &r.Project, &r.Cloud, &r.Identity, &r.DispatchRequest); err != nil {
 			return nil, err
 		}
+		r.decisions(executionIgnored, verificationIgnored)
 		receipts = append(receipts, r)
 	}
 	return receipts, rows.Err()
@@ -83,7 +83,8 @@ func (s *Store) RunReceipts(ctx context.Context, session, id string, history, su
 // A later turn, archive or duplicate submission invalidates the write.
 func (s *Store) ReviewRun(ctx context.Context, r RunReceipt) (bool, error) {
 	result, err := s.DB.ExecContext(ctx, `UPDATE conversation_runs SET reviewed_at=?
- WHERE session_id=? AND run_id=? AND admitted=? AND reviewed_at=0
+ WHERE session_id=? AND run_id=? AND admitted=? AND reviewed_at=0 AND run_status='completed'
+ AND json_extract(CAST(snapshot AS TEXT),'$.review_policy')='manual'
  AND NOT EXISTS(SELECT 1 FROM conversation_runs WHERE session_id=? AND admitted>?)
  AND NOT EXISTS(SELECT 1 FROM session_organization WHERE session_id=? AND archived=1)`,
 		time.Now().Unix(), r.Session, r.ID, r.Admitted, r.Session, r.Admitted, r.Session)
@@ -125,4 +126,14 @@ func (s *Store) TurnReceipts(ctx context.Context, session string, turns []string
 		}
 	}
 	return out, rows.Err()
+}
+
+func (r *RunReceipt) decisions(executionIgnored, verificationIgnored bool) {
+	r.Reviewed = r.ReviewedAt != 0
+	if executionIgnored {
+		r.Ignored = append(r.Ignored, "execution_error")
+	}
+	if verificationIgnored {
+		r.Ignored = append(r.Ignored, "verification_failed")
+	}
 }
