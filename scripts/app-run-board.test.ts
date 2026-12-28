@@ -106,6 +106,9 @@ test("recent actions separate completed steps from current work and preserve dis
   assert.notEqual(activity(run("a",{steps:steps.slice(0,5)})),stepName(steps[4]))
   assert.equal(recentSteps(run("b",{steps:[steps[0]]})).length,1)
   assert.equal(recentSteps(run("b")).length,0)
+  const command = step("7","command","zsh -c hidden","inProgress")
+  assert.equal(activity(run("a",{steps:[command]})), "正在执行命令")
+  assert.equal(activity(run("a",{steps:[{...command,program:"git"}]})), "运行 git")
   assert.doesNotMatch(stepName(step("7","","zsh")),/zsh/)
 })
 
@@ -125,7 +128,7 @@ test("cards preserve calls with distinct IDs, include failures, and follow sourc
   }))
   const row = run("many", {steps})
   assert.deepEqual(recentSteps(row).map(step => step.id), ["104", "103", "102"])
-  assert.equal(activity(row), "正在运行")
+  assert.equal(activity(row), "运行中")
   assert.equal(stepCountLabel({...row,step_count:105,steps:steps.slice(-100)}), "最近 100 步 · 共 105 步")
 })
 

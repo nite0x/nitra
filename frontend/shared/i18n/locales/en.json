@@ -205,7 +205,7 @@
   "运行 {0}": "Run {0}",
   "执行终端命令": "Run terminal command",
   "正在处理请求": "Processing request",
-  "正在执行终端命令": "Running terminal command",
+  "正在执行命令": "Running command",
   "正在调用工具": "Calling tool",
   "暂无后台服务": "No background services",
   "对话输入框": "Conversation composer",

@@ -271,9 +271,9 @@ export function activity(r: Run) {
   if (r.status === "stopping" || r.status === "unknown") return phaseName(r)
   if (phase(r) === "running") {
     const steps = activeSteps(r)
-    if (!steps.length) return t("正在运行")
+    if (!steps.length) return t("运行中")
     const name = stepName(steps[0])
-    const title = name === t("执行终端命令") ? t("正在执行终端命令") :
+    const title = name === t("执行终端命令") ? t("正在执行命令") :
       name === t("调用工具") ? t("正在调用工具") : name
     return steps.length > 1 ? t("{0} · 另有 {1} 项运行中", title, steps.length - 1) : title
   }
