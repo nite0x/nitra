@@ -295,7 +295,7 @@ export function ChatSearch({controller, container, open, onClose}: {controller: 
     setIndex(i => changed ? 0 : Math.max(0, Math.min(i, found.length - 1)));
     for (const node of found) node.setAttribute("data-search-hit", "");
     return () => found.forEach(n => { n.removeAttribute("data-search-hit"); });
-  }, [s.search, s.entries, s.chat.entries, container, open]);
+  }, [s.search, s.entries, s.chat.entries, container, open, controller]);
   const jump = (delta: number) => {if (!matches.current.length) return; const next = (index + delta + matches.current.length) % matches.current.length; setIndex(next); matches.current[next].scrollIntoView({block: "center", behavior: "smooth"});};
   if (!open) return null;
   return <search className="chat-search-bar border-t pt-2" aria-label={uiText("查找消息")} onKeyDown={e => {if (e.key === "Escape") {e.stopPropagation(); onClose();} else if (e.key === "Enter" && e.target instanceof HTMLInputElement) {e.preventDefault(); jump(e.shiftKey ? -1 : 1);}}}>

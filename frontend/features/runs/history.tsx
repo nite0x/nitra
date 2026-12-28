@@ -12,7 +12,7 @@ import {updateRun} from "./state"
 
 type Environment = {id:string;name:string}
 type Page = {rows:Run[];next:string}
-type Source = {env:Environment; buffer:Run[]; cursor?:string}
+type Source = {env:Environment; buffer:Run[]; cursor?:string; error?:string}
 // Restore a short scrollback without eagerly reloading thousands of rows.
 const restoreLimit = 120
 const saved = {search:"",filter:"all",scroll:0,count:40}
@@ -34,11 +34,17 @@ async function nextPage(sources:Source[],q:string,filter:string,signal:AbortSign
       if(source.buffer.length || source.cursor==="") return
       const params=new URLSearchParams({q,filter,cursor:source.cursor||""})
       const {id,name}=source.env
-      const page=await request<Page>("/api/runs/history?"+params,{
-        environment:id,signal:AbortSignal.any([signal,AbortSignal.timeout(15000)]),cache:"no-store",
-      })
-      source.buffer=page.rows.map(row=>({...row,environment:id,environment_name:name}))
-      source.cursor=page.next||""
+      try {
+        const page=await request<Page>("/api/runs/history?"+params,{
+          environment:id,signal:AbortSignal.any([signal,AbortSignal.timeout(15000)]),cache:"no-store",
+        })
+        source.buffer=page.rows.map(row=>({...row,environment:id,environment_name:name}))
+        source.cursor=page.next||""
+      } catch(error) {
+        if(signal.aborted) throw error
+        source.cursor=""
+        source.error=redactExecution(name+" · "+String(error))
+      }
     }))
     const source=sources.filter(s=>s.buffer.length).sort((a,b)=>(b.buffer[0].ended||0)-(a.buffer[0].ended||0))[0]
     const row=source?.buffer.shift()
@@ -90,6 +96,7 @@ export function History({environments,controls}:{environments:Environment[];cont
       try{
         const page=await nextPage(sources,search,filter,signal,first?Math.min(restoreLimit,saved.count):40)
         if (signal.aborted) return
+        report(sources.map(s=>s.error).filter(Boolean).join(" · "))
         const reset=first
         first=false
         setRows(old=>[...new Map([...(reset?[]:old),...page].map(row=>[keyOf(row),row])).values()])
@@ -135,9 +142,9 @@ export function History({environments,controls}:{environments:Environment[];cont
         return <div key={key}>
           {(!index || group!==dateGroup(rows[index-1].ended||0,now)) && <h3>{group}</h3>}
           <div className="rc-history-entry" data-run-id={row.id}>
-            <button type="button" onClick={()=>controls.select(row,"conversation")} title={t("查看执行详情")}>
+            <button type="button" onClick={()=>controls.select(row,"steps")} title={t("查看执行详情")}>
               <strong>{row.unread && <i role="img" aria-label={t("未读")}/>}<span>{row.title||row.session_name||agentName(row)}</span>
-                {stamp && <time title={stamp.toLocaleString()}>{stamp.toLocaleString(undefined,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</time>}
+                {stamp && <time title={stamp.toLocaleString()}>{stamp.toLocaleString(undefined,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</time>}
               </strong>
               <small><Mark row={row}/><span>{[agentName(row),projectName(row),environments.length>1&&row.environment_name,elapsed(row,0)].filter(Boolean).join(" · ")}</span>
                 {row.review==="accepted"?t("已验收"):stateName(row.status)}

@@ -202,7 +202,7 @@ export function RunCenter({navigate,target,side}: Props) {
       split: (row,edge) => openConversation(row,undefined,edge),
       select:(row,panel="overview") => {
         if (row.kind === "agent" && row.session && ["overview","conversation","review","steps"].includes(panel)) {
-          openConversation(row, panel === "review" ? "review" : undefined)
+          openConversation(row, panel === "review" ? "review" : panel === "steps" ? "details" : undefined)
           return
         }
         report("")

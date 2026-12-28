@@ -164,7 +164,7 @@ export function useRunFocus(controller: ChatController, state: Omit<Snapshot,"dr
         return
       }
       const toggle = summary?.querySelector<HTMLButtonElement>("[data-summary-toggle]")
-      if (current.intent === "review" && toggle?.getAttribute("aria-expanded") === "false") toggle.click()
+      if ((current.intent === "review" || current.intent === "details") && toggle?.getAttribute("aria-expanded") === "false") toggle.click()
       frame = requestAnimationFrame(() => {
         if (!target.isConnected) return
         if (!request) controller.reading.bottom = false
