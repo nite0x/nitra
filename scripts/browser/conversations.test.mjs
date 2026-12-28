@@ -1237,11 +1237,12 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} composer accep
 });
 
 test('composer discovery follows agent selection and keeps pane menus independent', {timeout:90000}, async t=>{
-  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
-  t.after(()=>app.close())
   const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE})
   t.after(()=>browser.close())
   for(const desktop of [false,true]){
+    // Each host starts with its own saved provider preference.
+    const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY))
+    t.after(()=>app.close())
     const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}})
     page.setDefaultTimeout(8000)
     page.on("pageerror",error=>t.diagnostic(error.message))
@@ -1258,9 +1259,9 @@ test('composer discovery follows agent selection and keeps pane menus independen
     const menu=frame.locator(".session-context-suggestion")
     const provider = frame.locator(".chat-provider-bar")
     const chooseAgent = async name => {
-      if ((await provider.innerText()).trim() === name) return
       await provider.locator("button").click()
-      await page.getByRole("menuitem",{name}).click()
+      await page.getByRole("menuitem",{name,exact:true}).click()
+      await expect(provider).toHaveText(name)
     }
     await chooseAgent("Codex")
     await input.fill("/inspect")
