@@ -53,7 +53,7 @@ const sizes = {
   small: { pitch: 260, height: 123, gap: 9 },
 }
 
-export function layout(groups: Batch[], { size, group }: Pick<Preferences, "size" | "group">, width: number, height: number) {
+export function layout(groups: Batch[], { size, group }: Pick<Preferences, "size" | "group">, width: number, height: number, fullRows = false) {
   const count = groups.reduce((sum, batch) => sum + batch.items.length, 0)
   const fit = (density: Density) => {
     const spec = sizes[density]
@@ -64,7 +64,7 @@ export function layout(groups: Batch[], { size, group }: Pick<Preferences, "size
     let consumed = 0
     let line = 0
     const spans = groups.map(batch => {
-      const span = group === "project" && batch.key !== "pinned" ? Math.min(batch.items.length, columns) : columns
+      const span = !fullRows && group === "project" && batch.key !== "pinned" ? Math.min(batch.items.length, columns) : columns
       if (used + span > columns) {
         consumed += line + 14
         used = line = 0

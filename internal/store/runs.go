@@ -10,6 +10,7 @@ import (
 // history remain independent of this cache. Admission order, not the order
 // of cleanup callbacks, determines the current turn.
 type RunReceipt struct {
+	DispatchRequest                           string
 	Session, ID                               string
 	Admitted                                  int64
 	Snapshot, Preview                         []byte
@@ -47,7 +48,10 @@ func (s *Store) RunReceipts(ctx context.Context, session, id string, history, su
 	rows, err := s.DB.QueryContext(ctx, `SELECT r.session_id,r.run_id,r.admitted,r.snapshot,
  CASE WHEN NOT ? AND r.session_id=? AND r.run_id=? THEN r.preview END,
  r.reviewed_at<>0, r.admitted<>latest.stamp, s.name,COALESCE(p.id,''),COALESCE(p.name,''),
- COALESCE(c.environment_name,''),COALESCE(c.account_identity,'')
+ COALESCE(c.environment_name,''),COALESCE(c.account_identity,''),
+ CASE WHEN NOT ? AND r.admitted=latest.stamp AND r.reviewed_at=0 THEN COALESCE(
+   (SELECT d.run_id FROM conversation_runs d WHERE d.session_id=r.session_id AND d.run_id GLOB 'bot-*'
+    ORDER BY d.admitted DESC LIMIT 1),'') ELSE '' END
  FROM conversation_runs r
  JOIN (SELECT session_id,MAX(admitted) stamp FROM conversation_runs GROUP BY session_id) latest ON latest.session_id=r.session_id
  JOIN sessions s ON s.id=r.session_id
@@ -59,7 +63,7 @@ func (s *Store) RunReceipts(ctx context.Context, session, id string, history, su
  AND (NOT ? OR (r.session_id=? AND r.run_id=?))
  AND ((r.admitted=latest.stamp AND r.reviewed_at=0)
       OR (? AND (? OR r.rowid IN (SELECT rowid FROM conversation_runs ORDER BY admitted DESC LIMIT 1000))))
- ORDER BY r.admitted DESC`, summary, session, id, summary, session, id, history, summary)
+ ORDER BY r.admitted DESC`, summary, session, id, summary, summary, session, id, history, summary)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +71,7 @@ func (s *Store) RunReceipts(ctx context.Context, session, id string, history, su
 	var receipts []RunReceipt
 	for rows.Next() {
 		var r RunReceipt
-		if err = rows.Scan(&r.Session, &r.ID, &r.Admitted, &r.Snapshot, &r.Preview, &r.Reviewed, &r.Historical, &r.Name, &r.ProjectID, &r.Project, &r.Cloud, &r.Identity); err != nil {
+		if err = rows.Scan(&r.Session, &r.ID, &r.Admitted, &r.Snapshot, &r.Preview, &r.Reviewed, &r.Historical, &r.Name, &r.ProjectID, &r.Project, &r.Cloud, &r.Identity, &r.DispatchRequest); err != nil {
 			return nil, err
 		}
 		receipts = append(receipts, r)

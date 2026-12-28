@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"regexp"
 
 	"github.com/nite0x/nitra/internal/assistant"
@@ -113,6 +114,9 @@ func (a *App) assistantRunsSnapshot(ctx context.Context, p assistant.AccessPolic
 			continue
 		}
 		row := map[string]any{"run_id": r.ID, "session_id": r.Session, "environment_id": in.Environment, "project_id": d.ProjectID, "agent": d.Provider, "title": session.SafeExecutionLog(r.Title), "status": r.Status, "summary": dispatchSummary(r.Summary), "error": dispatchSummary(r.Error), "files": r.Files}
+		row["open_url"] = "#/sessions?" + url.Values{
+			"session": {r.Session}, "environment": {in.Environment}, "run": {r.ID},
+		}.Encode()
 		if in.Log {
 			entries := []map[string]string{}
 			for _, entry := range r.Entries[max(0, len(r.Entries)-16):] {

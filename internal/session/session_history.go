@@ -99,7 +99,8 @@ type codexHistoryItem struct {
 	AgentModel    string   `json:"model"`
 	ReceiverIDs   []string `json:"receiverThreadIds"`
 	AgentStates   map[string]struct {
-		Status string `json:"status"`
+		Message string `json:"message"`
+		Status  string `json:"status"`
 	} `json:"agentsStates"`
 	ID               string                   `json:"id"`
 	Type             string                   `json:"type"`

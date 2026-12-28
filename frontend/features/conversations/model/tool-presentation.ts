@@ -140,10 +140,3 @@ export function blockDuration(parts: readonly ToolRecord[], now?: number) {
   }
   return end > start ? end - start : undefined
 }
-
-export function formatExecutionDuration(ms?: number) {
-  if (!ms || !Number.isFinite(ms) || ms <= 0) return ""
-  if (ms < 100) return "<0.1s"
-  if (ms < 60000) return `${Math.round(ms / 100) / 10}s`
-  return `${Math.floor(ms / 60000)}m ${Math.floor(ms % 60000 / 1000)}s`
-}

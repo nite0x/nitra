@@ -8,7 +8,7 @@ import path from "node:path";
 import {test} from "node:test";
 
 for (const entry of ["browser", "desktop-chrome"])
-  test(entry + " run center switches between cards and canvas, filters, opens logs and returns to the originating pane", {
+  test(entry + " run center filters cards, opens logs and returns to the originating pane", {
     timeout: 60000,
     skip: !["darwin", "linux"].includes(process.platform),
   }, async (t) => {
@@ -67,10 +67,7 @@ for (const entry of ["browser", "desktop-chrome"])
     for (const name of ["列表", "执行树", "关系图", "并行对比"]) {
       await expect(center.getByRole("button", {name, exact:true})).toHaveCount(0)
     }
-    await center.getByRole("button", {name:"画布",exact:true}).click()
-    await expect(center.locator(".rc-map-node")).toHaveCount(2)
-    await center.getByRole("button", {name:"卡片",exact:true}).click()
-    await expect(center.locator(".rc-card")).toHaveCount(2)
+    await expect(center.getByRole("button", {name:"画布",exact:true})).toHaveCount(0)
     await center.getByRole("button", {name:"后台服务",exact:true}).click()
     const service = page.locator(".rc-service").filter({hasText:"API server"})
     await expect(service).toContainText("localhost:")
@@ -94,9 +91,9 @@ for (const entry of ["browser", "desktop-chrome"])
     await page.locator(".rc-dock").click()
     await center.getByRole("button", { name: /待处理 1/ }).click({ timeout: 8000 })
     const card = center.locator('.rc-card[data-phase="approval"]')
-    await card.getByRole("button",{name:"1 个子任务"}).click()
-    await expect(center.locator(".rc-inspector")).toContainText("reviewer")
-    await center.getByRole("button",{name:"关闭",exact:true}).click()
+    await card.locator(".rc-tree-toggle").click()
+    await expect(card).toContainText("reviewer")
+    await card.locator(".rc-tree-toggle").click()
     const files = card.getByRole("button",{name:"1 个变更文件"})
     await files.press("Enter")
     await expect(center.locator(".rc-file")).toContainText("README.md")
@@ -378,7 +375,7 @@ for (const entry of ["browser","desktop-chrome"]) {
   })
 }
 
-test("a notification, canvas and a second reader resolve one receipt across windows", {timeout:55000}, async t => {
+test("a notification, a card and a second reader resolve one receipt across windows", {timeout:55000}, async t => {
   const app = await startBrowserApp(process.env.NITRA_TEST_BINARY)
   t.after(() => app.close())
   const browser = await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined})
@@ -409,10 +406,7 @@ test("a notification, canvas and a second reader resolve one receipt across wind
   await summaries(left).locator("[data-summary-toggle]").click()
   await expect(button(left,"确认通过")).toBeVisible()
   await right.locator(".rc-dock").click()
-  await button(right,"画布").click()
-  await right.locator(".rc-map-node").first().click()
-  await button(right,"放大").click()
-  await right.locator(".rc-map-inspector").getByRole("button",{name:"验收",exact:true}).click()
+  await right.locator(".rc-card-result").getByRole("button",{name:"验收",exact:true}).click()
   await expect(summaries(right)).toBeInViewport()
   await expect(button(right,"确认通过")).toBeVisible()
   expect(posts).toHaveLength(0)
@@ -686,20 +680,8 @@ test("Run center shares one live feed and clock and retains selection during upd
     expect(await scroll()).toBe(top)
   }
   expect(await order()).toEqual(moved)
-  await click("画布")
-  await expect(page.locator(".rc-map-node")).toHaveCount(200)
-  await click("放大")
-  await expect(page.locator(".rc-map-tools")).toContainText("115%")
-  await click("适应窗口")
-  await click("定位当前任务")
-  const node = page.locator(".rc-map-node").nth(4)
-  await node.click()
-  const key = await node.getAttribute("data-key")
-  const title = data.find(r => r.id===JSON.parse(key).at(-1)).title
-  await expect(page.locator(".rc-map-inspector")).toContainText(title)
-  await click("卡片")
-  await expect(page.locator('.rc-row[aria-pressed="true"]')).toHaveAttribute("data-key",key)
-  await page.locator('.rc-row[aria-pressed="true"]').click()
+  const key = await cards.nth(4).locator(".rc-row").getAttribute("data-key")
+  await cards.nth(4).locator(".rc-row").click()
   await expect(page.locator(".rc-inspector")).toHaveCount(0)
   // This load test provides only a list response. There is no backing
   // conversation, so the reader must not silently open the newest message.
@@ -803,15 +785,9 @@ test("port previews do not activate cards, and a service without listeners remai
   await click("预览服务端口 49321")
   await expect.poll(() => previews).toEqual([{url:"http://localhost:49321"}])
   await expect(page.locator('[data-slot="conversation-panel"]:visible,.rc-inspector')).toHaveCount(0)
-  await click("画布")
-  await click("预览端口 49321")
-  await expect.poll(() => previews).toHaveLength(2)
-  await expect(page.locator('[data-slot="conversation-panel"]:visible,.rc-inspector')).toHaveCount(0)
   Object.assign(listener,{status:"exited",revision:2})
   await page.evaluate(() => window.dispatchEvent(new Event("online")))
   await expect(badge).toContainText("1")
-  await expect(page.locator(".rc-map-tip")).toHaveCount(0)
-  await click("卡片")
   await expect(cards.locator(".rc-card-preview")).toHaveCount(0)
 })
 
@@ -844,9 +820,9 @@ test("Run center keeps concurrent approvals scoped through transport failures, r
   await expect(approval).toContainText("First conversation")
   await expect(live).toContainText("Second conversation")
   const revision = (await app.request(chat(second))).revision
-  await approval.getByRole("button",{name:"1 个子任务"}).click()
-  await expect(page.locator(".rc-inspector")).toContainText("reviewer")
-  await page.locator(".rc-inspector").getByRole("button",{name:"关闭",exact:true}).click()
+  await approval.locator(".rc-tree-toggle").click()
+  await expect(approval).toContainText("reviewer")
+  await approval.locator(".rc-tree-toggle").click()
   await expect.poll(async () => (await app.request(chat(second))).revision).toBeGreaterThan(revision)
   const attempts = []
   page.on("request", req => {
@@ -1089,24 +1065,9 @@ test("ten active turns share a clock and a stream across twenty open and close c
   const stable = await Promise.all(nodes.map(node => node.evaluate(el => el.isConnected)))
   expect(stable.every(Boolean)).toBe(true)
   await page.setViewportSize({width:1440,height:630})
-  const button = name => page.getByRole("button",{name,exact:true})
-  await button("画布").click()
-  await button("放大").click()
-  const selection = page.locator(".rc-map-node").nth(8)
-  await selection.click()
-  const key = await selection.getAttribute("data-key")
-  const space = page.locator(".rc-map-space")
-  const top = () => space.evaluate(el => el.scrollTop)
-  await expect.poll(top).toBeGreaterThan(120)
+  const space = page.locator(".rc-scroll")
   await space.evaluate(el => el.scrollTop = 85)
-  await expect.poll(top).toBe(85)
-  await button("卡片").click()
-  await expect(page.locator('.rc-row[aria-pressed="true"]')).toHaveAttribute("data-key",key)
-  await button("画布").click()
-  await expect(page.locator('.rc-map-node[aria-pressed="true"]')).toHaveAttribute("data-key",key)
-  await expect(page.locator(".rc-map-tools")).toContainText("115%")
-  await expect.poll(top).toBe(85)
-  await button("卡片").click()
+  await expect.poll(() => space.evaluate(el => el.scrollTop)).toBe(85)
   await close()
   const base = await resources()
   for (let iteration=1; iteration<=20; iteration++) {

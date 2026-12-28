@@ -48,6 +48,21 @@ export interface RunFocus {
 }
 export type OpenRunResource = (snapshot: PageSnapshot, focus?: RunFocus) => void
 
+export interface AssistantHostContext {
+  runQuery?: {
+    references: () => string
+    summary?: {text: string; consume: () => void}
+  }
+  active: boolean
+  csrfToken: string
+  openProject?: (projectId: string, directory?: string, environment?: string) => void
+  openPage?: (message: {snapshot: PageSnapshot; placement?: "current" | "split"}) => void
+  openSession?: (sessionId: string, environment?: string, run?: string) => void
+  openTask?: (taskId: string) => void
+  onDispatch?: () => void
+  onUnreadChange?: (count: number) => void
+}
+
 export interface PageSnapshot {
   route: string
   resourceView?: ResourceViewState

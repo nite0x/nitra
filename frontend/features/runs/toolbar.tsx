@@ -1,4 +1,4 @@
-import { CircleAlert, History, LayoutGrid, Network, Plus, Server, SlidersHorizontal, X } from "lucide-react"
+import { CircleAlert, History, Plus, Server, SlidersHorizontal, X } from "lucide-react"
 import { Popover } from "radix-ui"
 import { useEffect, useId } from "react"
 import { uiText as t } from "@/shared/i18n"
@@ -24,8 +24,6 @@ type Props = {
   choose: (scope:Scope) => void
   away: string[]
   clear: () => void
-  canvas: boolean
-  toggle: () => void
   start: () => void
   show: (panel:"services"|"history") => void
 }
@@ -42,7 +40,7 @@ function Select<K extends string>({label, value, items, change}:{
 }
 const rangeItems = (rows:Run[], key:(r:Run)=>string, label:(r:Run)=>string) =>
   Object.fromEntries([["",t("全部")], ...rows.map(row => [key(row),label(row)])])
-export function Toolbar({services,rows,range,count,prefs,update,search,find,scope,choose,away,clear,canvas,toggle,start,show}:Props) {
+export function Toolbar({services,rows,range,count,prefs,update,search,find,scope,choose,away,clear,start,show}:Props) {
   useEffect(() => {
     const key = (e:KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || document.querySelector("dialog[open]")) return
@@ -122,9 +120,6 @@ export function Toolbar({services,rows,range,count,prefs,update,search,find,scop
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      <Button type="button" variant="ghost" size="sm" onClick={toggle}>
-        {canvas ? <LayoutGrid/> : <Network/>}{canvas ? t("卡片") : t("画布")}
-      </Button>
       <div className="rc-search">
         <SearchField id="rc-search" label={t("搜索任务")} value={search} onChange={find} />
         {!search && <kbd>{shortcut}</kbd>}

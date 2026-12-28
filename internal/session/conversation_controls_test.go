@@ -369,3 +369,18 @@ func TestNewConversationDraftPersistsPendingProvider(t *testing.T) {
 		t.Fatalf("unsupported engine accepted: %d", code)
 	}
 }
+
+func TestForwardOnlyLiveRun(t *testing.T) {
+	a, _, base, endpoint := chatFixture(t)
+	c := &controlsLive{fakeLiveClient: base}
+	a.openLive = func(context.Context) (codex.LiveClient, error) { return c, nil }
+	startFakeChat(t, a, endpoint)
+	payload := map[string]any{"text": "check", "request_id": "forward1", "turn_id": "turn", "require_live": true}
+	for _, id := range []string{"", "stale", "request1"} {
+		payload["run_id"] = id
+		code, raw := call(t, a, "POST", "/api/sessions/session/chat/steer", payload)
+		if id != "request1" && (code != 409 || c.steers != 0) || id == "request1" && (code != 200 || c.steers != 1) {
+			t.Fatalf("%q: %d %s", id, code, raw)
+		}
+	}
+}

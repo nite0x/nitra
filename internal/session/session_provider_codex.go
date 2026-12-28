@@ -569,7 +569,7 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 					next, _ := run.nativeTurn(ctx, c, 2*time.Second)
 					if next != "" {
 						started.Turn.ID = next
-						run.change(func(s *ChatState) { s.TurnID = next; s.Retrying = "" })
+						run.advanceGoalTurn(next)
 						if run.snapshot().Status == "stopping" {
 							_ = run.interrupt()
 						}
@@ -585,6 +585,29 @@ func (a *Service) driveCodexTurn(ctx context.Context, run *ChatRun, plan model.L
 			return
 		}
 	}
+}
+
+// A goal can start a new provider turn without replacing its Nitra run.
+// Freeze the previous children on their original conversation steps before
+// clearing the live child index, including when the next turn reuses an ID.
+func (run *ChatRun) advanceGoalTurn(next string) {
+	run.change(func(s *ChatState) {
+		if s.TurnID != next && len(run.children) > 0 {
+			byStep := make(map[string][]RunChild)
+			for _, child := range run.turnMetadataLocked().Children {
+				if child.StepID != "" {
+					byStep[child.StepID] = append(byStep[child.StepID], child)
+				}
+			}
+			for i, entry := range s.Entries {
+				if children := byStep[entry.TurnID+"|"+entry.ID]; len(children) > 0 && entry.TurnID == s.TurnID {
+					s.Entries[i].Children = children
+				}
+			}
+			run.children = nil
+		}
+		s.TurnID, s.Retrying = next, ""
+	})
 }
 
 func steerCodex(ctx context.Context, client codex.LiveClient, session, turn, request, text string, images []string) error {

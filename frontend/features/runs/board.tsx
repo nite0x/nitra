@@ -3,7 +3,7 @@ import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useM
 import { DropdownMenu } from "radix-ui"
 import {
   ArrowDown, ArrowUp, ChevronRight, Cloud, Ellipsis, ExternalLink, FileText, GitBranch, List,
-  MessageSquare, Pin, Square, Workflow,
+  MessageSquare, Pin, Square,
 } from "lucide-react"
 import { defaults, useComposerActivity } from "@/entities/conversations/composer-activity"
 import { redactExecution } from "@/entities/conversations/execution"
@@ -16,10 +16,19 @@ import { batches, groupKey, layout } from "./board-model"
 import { request, Mark, RunTime, type Controls } from "./common"
 import { activity, agentName, envKey, envName, keyOf, phase, phaseName, projectName, recentSteps, stateName, stepCountLabel, stepName, stepTime, totals, type Run } from "./model"
 import type { Preferences } from "./preferences"
+import { InternalTree, useCollapseInternal } from "./internal-tree"
+import type { RunGroup } from "./relations"
+import { Pick, type Stack, StackIdentity, StackPanel, StackToggle } from "./stack"
 import "./board.css"
 
 type BoardProps = {
   preview?: boolean
+  reveal?: (row:Run) => void
+  stacks?: RunGroup[]
+  stack?: string
+  setStack?: (key:string) => void
+  jump?: Run
+  matches?: Run[]
   rows: Run[]
   selected: string
   controls: Controls
@@ -52,14 +61,24 @@ function useDimensions() {
   return { scroll, ...space }
 }
 
-function useInteractions({ preview, preferences, controls, pin, move, expand, update, expanded }: BoardProps,
+function useInteractions({ stack, setStack, stacks, matches, jump, preview, preferences, controls, pin, move, expand, update, expanded }: BoardProps,
                          groups: ReturnType<typeof batches>, scroll: ReturnType<typeof useDimensions>["scroll"]) {
   const focusKey = useRef("")
+  const collapseInternal = useCollapseInternal()
+  const toggleStack = useCallback((group:RunGroup,open:boolean) => {
+    focusKey.current = keyOf(group.anchor)
+    setStack?.(open ? group.key : "")
+  }, [setStack])
+  useLayoutEffect(() => {
+    if (jump) focusKey.current = keyOf(jump)
+  }, [jump])
   const locate = useCallback((row: Run) => {
-    const key = groupKey(row, preferences)
+    const group = stacks?.find(item => item.children.includes(row))
+    if (group) setStack?.(group.key)
+    const key = groupKey(group?.anchor || row, preferences)
     if (preferences.folded.includes(key)) update({ folded: preferences.folded.filter(item => item !== key) })
     focusKey.current = keyOf(row)
-  }, [preferences, update])
+  }, [preferences, update, stacks, setStack])
 
   useLayoutEffect(() => {
     if (!focusKey.current || !scroll.current) return
@@ -83,14 +102,20 @@ function useInteractions({ preview, preferences, controls, pin, move, expand, up
           (scroll.current.closest('[data-resource-type="runs"]') && event.target instanceof Element &&
             event.target !== document.body && !event.target.closest(".rc-center")) ||
           document.querySelector('dialog[open], [role="dialog"][data-state=open], [role="menu"][data-state=open], :popover-open') ||
-          (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable=true]'))) return
+          (event.target instanceof Element && event.target.closest('input:not([type=checkbox]), textarea, select, [contenteditable=true]'))) return
       if (event.key === "Escape" && expanded) {
         event.preventDefault()
         focusKey.current = expanded
         expand("")
       }
+      else if (event.key === "Escape") {
+        if (collapseInternal()) { event.preventDefault(); return }
+        const active = scroll.current.querySelector(".rc-stack-panel") && stacks?.find(group => group.key === stack)
+        if (active) {event.preventDefault();toggleStack(active,false)}
+        else scroll.current.closest(".rc-center")?.querySelector<HTMLButtonElement>(".rc-bot-minimize")?.click()
+      }
       if (event.key !== "j") return
-      const items = groups.flatMap(group => group.items)
+      const items = (matches || groups.flatMap(group => group.items))
         .filter(row => ["approval", "question", "failed", "review"].includes(phase(row)))
         .sort((a, b) => Number(phase(a) === "review") - Number(phase(b) === "review"))
       if (!items.length) return
@@ -104,7 +129,7 @@ function useInteractions({ preview, preferences, controls, pin, move, expand, up
     }
     window.addEventListener("keydown", keydown)
     return () => window.removeEventListener("keydown", keydown)
-  }, [preview, expanded, expand, locate, groups, controls, scroll])
+  }, [preview, expanded, expand, locate, groups, controls, scroll, collapseInternal, stack, stacks, toggleStack, matches])
 
   const reorder = (from: Run, to: Run) => {
     locate(from)
@@ -123,7 +148,7 @@ function useInteractions({ preview, preferences, controls, pin, move, expand, up
   // event handlers current without invalidating every memoized card.
   const current = useRef({ reorder, togglePin, toggleOptions, drag })
   useLayoutEffect(() => { current.current = { reorder, togglePin, toggleOptions, drag } })
-  return {handlers:current, edge:drag.edge}
+  return {handlers:current, edge:drag.edge, toggleStack, locate}
 }
 
 export function Board(props: BoardProps) {
@@ -131,10 +156,58 @@ export function Board(props: BoardProps) {
   const { width, height, scroll } = useDimensions()
   const motion = useComposerActivity()
   const groups = useMemo(() => batches(rows, preferences), [rows, preferences])
-  const { columns, spans, density } = layout(groups, preferences, width, height)
-  const {handlers, edge} = useInteractions(props, groups, scroll)
+  const { columns, spans, density } = layout(groups, preferences, width, height, !!props.stacks?.length)
+  const {handlers, edge, toggleStack, locate} = useInteractions(props, groups, scroll)
+  const stacks = new Map(props.stacks?.map(group => [keyOf(group.anchor),group]))
+  const matches = new Set(props.matches?.map(keyOf))
+  const stackFor = (group:RunGroup): Stack => ({
+    group, visible:group.children.filter(row => matches.has(keyOf(row))), open:group.key === props.stack,
+    toggle:() => toggleStack(group,group.key !== props.stack),
+    handle:row => {
+      if (row.request_id && !row.read_only && ["approval","question"].includes(phase(row))) {
+        locate(row)
+        props.expand(keyOf(row))
+      } else controls.select(row,phase(row) === "review" ? "review" : "overview")
+    },
+  })
+  function renderGrid(items:Run[],span:number) {
+    const active = items.findIndex(item => stacks.get(keyOf(item))?.key === props.stack && !!props.stack)
+    const after = Math.min(items.length, (Math.floor(active / span)+1)*span)
+    const cards = items.map((row,n) => {
+      const id = keyOf(row)
+      const fixed = pinned.has(id)
+      const group = stacks.get(id)
+      const neighbor = (item?: Run) => !props.preview && item && pinned.has(keyOf(item)) === fixed ? item : undefined
+      return <Card row={row} key={id} pinned={fixed} selected={id === selected} expanded={id === expanded}
+        controls={controls} handlers={handlers} large={density === "large"} reveal={props.reveal} stack={group && stackFor(group)}
+        previous={neighbor(items[n-1])} next={neighbor(items[n+1])} />
+    })
+    const group = active >= 0 && stacks.get(keyOf(items[active]))
+    if (group) {
+      const stack = stackFor(group)
+      cards.splice(after,0,<StackPanel key={group.key} stack={stack} columns={span} column={active % span}>
+        {stack.visible.map(row => <Card key={keyOf(row)} row={row} nested pinned={false} controls={controls}
+          selected={keyOf(row) === selected} expanded={keyOf(row) === expanded} handlers={handlers} large={density==="large"}/>)}
+      </StackPanel>)
+    }
+    return cards
+  }
+  useEffect(() => {
+    const area = scroll.current
+    if (!area || !props.stack) return
+    const close = (e:MouseEvent) => {
+      if (e.target instanceof Element && e.target.matches(".rc-scroll,.rc-board,.rc-grid,.rc-batch,.rc-stack-panel")
+        && !window.getSelection()?.toString() && !document.querySelector('[role="dialog"],[role="menu"]')) props.setStack?.("")
+    }
+    area.addEventListener("click",close)
+    return () => area.removeEventListener("click",close)
+  },[scroll,props.stack,props.setStack])
   const toggle = (key: string) => update({ folded: preferences.folded.includes(key) ?
     preferences.folded.filter(item => item !== key) : [...preferences.folded, key] })
+  const count = (items:Run[]) => items.reduce((sum,row) => {
+    const group = stacks.get(keyOf(row))
+    return sum + (group ? group.children.filter(child => matches.has(keyOf(child))).length + Number(!!group.parent && matches.has(keyOf(row))) : 1)
+  },0)
   const pinned = new Set(preferences.pins)
   return <div className="rc-scroll" ref={scroll}>
     {edge && <div className="pane-layout-drop-preview rc-drop-preview" data-edge={edge} aria-hidden="true">
@@ -149,17 +222,10 @@ export function Board(props: BoardProps) {
       {groups.map(({ key, items, folded, title }, i) =>
         <section key={key} className="rc-batch" style={{ gridColumn: `span ${spans[i]}` }}>
           {title && <h3><button type="button" aria-expanded={!folded} title={title} onClick={() => toggle(key)}>
-            <ChevronRight />{key === "pinned" && <Pin />}<span className="rc-clip">{title}</span><small>{items.length}</small>
+            <ChevronRight />{key === "pinned" && <Pin />}<span className="rc-clip">{title}</span><small>{count(items)}</small>
           </button></h3>}
           {!folded && <div className="rc-grid" data-group={key} style={{gridTemplateColumns: `repeat(${spans[i]},minmax(0,1fr))`}}>
-            {items.map((row, n) => {
-              const id = keyOf(row)
-              const fixed = pinned.has(id)
-              const neighbor = (item?: Run) => !props.preview && item && pinned.has(keyOf(item)) === fixed ? item : undefined
-              return <Card row={row} key={id} pinned={fixed} selected={id === selected} expanded={id === expanded}
-                controls={controls} handlers={handlers} large={density === "large"}
-                previous={neighbor(items[n-1])} next={neighbor(items[n+1])} />
-            })}
+            {renderGrid(items,spans[i])}
           </div>}
         </section>
       )}
@@ -169,27 +235,27 @@ export function Board(props: BoardProps) {
 
 type CardProps = {
   row: Run; controls: Controls; handlers: ReturnType<typeof useInteractions>["handlers"]; pinned: boolean; selected: boolean
-  expanded: boolean; large: boolean; previous?: Run; next?: Run
+  reveal?:(row:Run)=>void; nested?:boolean; stack?:Stack; expanded: boolean; large: boolean; previous?: Run; next?: Run
 }
 
-function Actions({ row, controls, handlers, pinned, previous, next }: CardProps) {
+function Actions({ row, nested, stack, controls, handlers, pinned, previous, next }: CardProps) {
   const label = t("更多操作")
   const iconStyle = "size-[24px] [@media(hover:none)]:size-[36px] transition-opacity duration-[120ms] motion-reduce:transition-none"
   return <div className="rc-card-tools">
     {row.session && <IconButton size="icon-xs" className={`${iconStyle} text-muted-foreground`} label={t("打开原对话")} onClick={() => controls.conversation(row)}>
       <MessageSquare size={14} className="size-[14px]" />
     </IconButton>}
-    <IconButton size="icon-xs" className={`rc-card-pin ${iconStyle} ${pinned ? "text-primary" : "text-muted-foreground"}`} label={pinned ? t("取消固定") : t("固定到顶部")}
+    {!nested && <IconButton size="icon-xs" className={`rc-card-pin ${iconStyle} ${pinned ? "text-primary" : "text-muted-foreground"}`} label={pinned ? t("取消固定") : t("固定到顶部")}
       aria-pressed={pinned} onClick={() => handlers.current.togglePin(row)}>
       <Pin size={14} className="size-[14px]" />
-    </IconButton>
+    </IconButton>}
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger aria-label={label} title={label}><Ellipsis /></DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="rc-card-menu ui-menu-content shadcn-scope" align="end" collisionPadding={8} sideOffset={4} loop>
-          <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.select(row,"steps")}>
+          {(!stack || stack.group.parent) && <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.select(row,"steps")}>
             <List/>{t("执行记录")}
-          </DropdownMenu.Item>
+          </DropdownMenu.Item>}
           {row.session && row.kind==="agent" && <LinkBot className="ui-menu-item" session={row.session} run={row.id} environment={row.environment} request={request}/>}
           {previous && <DropdownMenu.Item className="ui-menu-item" onSelect={() => handlers.current.reorder(row,previous)}>
             <ArrowUp/>{t("前移一位")}
@@ -197,10 +263,10 @@ function Actions({ row, controls, handlers, pinned, previous, next }: CardProps)
           {next && <DropdownMenu.Item className="ui-menu-item" onSelect={() => handlers.current.reorder(row,next)}>
             <ArrowDown/>{t("后移一位")}
           </DropdownMenu.Item>}
-          {row.has_log && <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.select(row,"log")}>
+          {(!stack || stack.group.parent) && row.has_log && <DropdownMenu.Item className="ui-menu-item" onSelect={() => controls.select(row,"log")}>
             <FileText/>{t("查看日志")}
           </DropdownMenu.Item>}
-          {row.can_stop && !row.read_only && row.status !== "stopping" && row.status !== "unknown" && <DropdownMenu.Item className="ui-menu-item rc-card-stop" onSelect={() => controls.select(row,"stop")}>
+          {(!stack || stack.group.parent) && row.can_stop && !row.read_only && row.status !== "stopping" && row.status !== "unknown" && <DropdownMenu.Item className="ui-menu-item rc-card-stop" onSelect={() => controls.select(row,"stop")}>
             <Square/>{t("停止本轮")}
           </DropdownMenu.Item>}
         </DropdownMenu.Content>
@@ -213,17 +279,12 @@ function Context({ row, controls }: Pick<CardProps,"row"|"controls">) {
   const port = envKey(row) === "local" ? row.ports?.find(value => Number.isInteger(value) && value > 0 && value < 65536) : undefined
   const branch = redactExecution(row.branch || "")
   const files = row.files?.length || 0
-  const children = row.children?.length || 0
   return <div className="rc-card-context">
     {branch && <GitBranch />}
     <span className="rc-clip" title={branch}>{branch}</span>
     {!!port && <button type="button" className="rc-card-preview" title={t("预览服务端口 {0}",port)}
       aria-label={t("预览服务端口 {0}",port)} onClick={() => controls.preview(row,port)}>
       :{port}<ExternalLink />
-    </button>}
-    {!!children && <button type="button" className="rc-card-children" title={t("执行拓扑")}
-      aria-label={children === 1 ? t("1 个子任务") : t("{0} 个子任务",children)} onClick={() => controls.select(row,"topology")}>
-      <Workflow/>{children}<span>{t("子任务")}</span>
     </button>}
     {!!files && <button type="button" title={t("文件变更")} aria-label={files === 1 ? t("1 个变更文件") : t("{0} 个变更文件",files)}
       onClick={() => controls.select(row,"files")}>
@@ -301,7 +362,8 @@ function Footer({ row, controls, handlers, expanded, large }: CardProps) {
 }
 
 const Card = memo(function Card(props: CardProps) {
-  const { row, pinned, selected, handlers, large, controls, expanded } = props
+  const { row, pinned, selected, handlers, large, controls, expanded, stack } = props
+  const shell = stack && !stack.group.parent
   const state = phase(row)
   const project = projectName(row)
   const environment = envName(row)
@@ -311,19 +373,28 @@ const Card = memo(function Card(props: CardProps) {
   const count = stepCountLabel(row)
   const title = redactExecution(row.title)
   const branch = redactExecution(row.branch || "")
-  return <article className="rc-card" data-phase={state} data-pinned={pinned} data-decision={decision} data-expanded={expanded}>
+  return <article className="rc-card" data-stack={stack && (stack.open ? "open":"closed")} data-phase={state} data-pinned={pinned} data-decision={decision} data-expanded={expanded}>
     <button type="button" className="rc-row" data-key={keyOf(row)} aria-pressed={selected}
-      title={[title, branch, prompt, count].filter(Boolean).join("\n")}
-      aria-label={[agentName(row), project, environment, title, branch, phaseName(row), prompt, count].filter(Boolean).join(" · ")}
-      onPointerDown={e => handlers.current.drag.start(e)}
-      onClick={e => { if (handlers.current.drag.clicked(e)) activate() }}>
-      <RunIdentity row={row}/>
-      {large && !decision && <Notes row={row}/>}
-      <span className="sr-only">{phaseName(row)}</span>
+      aria-expanded={shell ? stack.open : undefined}
+      title={shell ? stack.group.title : [title, branch, prompt, count].filter(Boolean).join("\n")}
+      aria-label={shell ? stack.group.title : [agentName(row), project, environment, title, branch, phaseName(row), prompt, count].filter(Boolean).join(" · ")}
+      onPointerDown={e => !props.nested && handlers.current.drag.start(e)}
+      onClick={e => { if (props.nested || handlers.current.drag.clicked(e)) { if (shell) stack.toggle(); else activate() } }}>
+      {shell ? <StackIdentity group={stack.group}/> : <RunIdentity row={row}/>}
+      {large && !decision && !stack && <Notes row={row}/>}
+      {!shell && <span className="sr-only">{phaseName(row)}</span>}
     </button>
+    {stack ? <Pick rows={stack.group.children} group/> : row.kind === "agent" && row.session && <Pick rows={[row]}/>}
     <Actions {...props} />
+    {!shell && <>
     <Context row={row} controls={controls} />
+    {props.reveal && row.delegation && <button type="button" className="rc-origin rc-clip" onClick={() => props.reveal?.(row)}>
+      {redactExecution(row.delegation.source)} · {redactExecution(row.delegation.title)}
+    </button>}
+    <InternalTree row={row}/>
     <Footer {...props} />
+    </>}
+    {stack && <StackToggle stack={stack}/>}
   </article>
 })
 

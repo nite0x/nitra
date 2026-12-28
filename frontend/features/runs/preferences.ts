@@ -126,7 +126,7 @@ export function moved(order: string[], group: string[], from: string, to: string
 export function matches(row: Run, prefs: Preferences, search: string) {
   return (!prefs.env || prefs.env === envKey(row)) && (!prefs.project || prefs.project === projectKey(row)) &&
     (!prefs.agent || prefs.agent === (row.provider || row.kind)) &&
-    (!search || [row.title,row.session_name,row.session,row.cwd,projectName(row),row.branch,row.provider,
+    (!search || [row.title,row.delegation?.title,row.session_name,row.session,row.cwd,projectName(row),row.branch,row.provider,
       agentName(row),envName(row),row.pid,...(row.ports || []),...(row.attention || []),
       ...(row.files || []).map(f => f.path),...(row.steps || []).map(stepName)]
       .join(" ").toLowerCase().includes(search))

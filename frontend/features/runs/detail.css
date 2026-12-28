@@ -78,29 +78,6 @@ dialog.rc-inspector .rc-log .rc-log-search {grid-column:1}
 dialog.rc-inspector .rc-log .rc-bar {display:flex; flex-wrap:wrap; align-items:center}
 dialog.rc-inspector .rc-log .rc-lines {max-height:48dvh}
 dialog.rc-inspector .rc-log .rc-lines mark {color:var(--foreground); background:var(--nitra-warning-soft,#ffe9a8)}
-.rc-topology {display:grid; grid-template-columns:minmax(70px, 1fr) minmax(0,2fr); gap:28px; align-items:center; margin-block:8px; font-size:var(--nitra-font-size-label)}
-.rc-topology > div {display:flex; align-items:center; gap:6px; color:var(--primary)}
-.rc-topology ul {display:grid; gap:12px; padding:0; margin:0; list-style:none; position:relative; grid-template-columns:minmax(0,1fr)}
-.rc-topology ul::before {content:""; position:absolute; top:50%; left:-28px; width:14px; border-top:1px solid var(--border)}
-.rc-topology li {position:relative}
-.rc-topology li::before {content:""; position:absolute; top:-6px; bottom:-6px; left:-14px; border-left:1px solid var(--border)}
-.rc-topology li:first-child::before {top:50%}
-.rc-topology li:last-child::before {bottom:50%}
-.rc-topology li::after {content:""; position:absolute; top:50%; width:14px; left:-14px; border-top:1px solid var(--border)}
-.rc-topology li :is(button,div) {
-  display:grid;
-  width:100%;
-  grid-template-columns:minmax(0,1fr);
-  text-align:left;
-  font:inherit;
-  color:inherit;
-  background:var(--background);
-  padding:9px 12px;
-  border:1px solid var(--border);
-  border-radius:var(--ui-row-radius);
-}
-.rc-topology small {display:flex; align-items:center; justify-content:space-between}
-.rc-topology li button:hover {background:var(--muted)}
 dialog.rc-inspector :is(.rc-records,.rc-diffs) {min-width:0; overflow-wrap:anywhere}
 dialog.rc-inspector :is(.rc-record,.rc-file) {
   display:flex;

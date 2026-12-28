@@ -6,10 +6,10 @@ import type {ThreadGroupPart} from "../components/assistant-ui/elements/thread.a
 import {TooltipIconButton} from "../components/assistant-ui/elements/tooltip-icon-button"
 import {ChatToolImage} from "./media"
 import {ChatFileButton} from "./file-preview"
-import {blockDuration, executionGroups, formatExecutionDuration, toolPresentation, toolGroupSummary, type ExecutionGroup, type ToolRecord} from "../model/tool-presentation"
+import {blockDuration, executionGroups, toolPresentation, toolGroupSummary, type ExecutionGroup, type ToolRecord} from "../model/tool-presentation"
 import {executionKey, type Entry} from "../model/messages"
 import type {ChatController} from "../runtime/controller"
-import {redactExecution, type Child} from "@/entities/conversations/execution"
+import {executionChildren, formatExecutionDuration, redactExecution, type Child} from "@/entities/conversations/execution"
 import {useClock} from "@/entities/conversations/use-clock"
 import {useCopyToClipboard} from "@/shared/hooks/use-copy-to-clipboard"
 import {uiText} from "@/shared/i18n"
@@ -132,15 +132,16 @@ function ToolOutput({output}: {output:string}) {
 export function ExecutionChildren({agents}: {agents:Child[]}) {
   const {controller,openChild} = useContext(ChatExecutionContext) || {}
   const session = controller?.getSnapshot().session?.id
-  const unique = new Map(agents.filter(agent=>agent.id && agent.id !== session).map(agent=>[agent.id,agent]))
-  return <>{[...unique.values()].map(agent => {
-    const name = redactExecution(agent.path || agent.model || agent.id)
-    const state = agent.status === "completed" ? uiText("已完成") : agent.status === "running" ? uiText("运行中") :
-      agent.status === "failed" || agent.status === "errored" ? uiText("失败") : agent.status === "shutdown" ? uiText("已退出") : uiText("状态未知")
-    const label = <><span className="chat-execution-label truncate">{name}</span><span>{state}</span>{!!agent.duration && agent.duration>0 && <time>{formatExecutionDuration(agent.duration)}</time>}</>
-    return openChild ? <button key={agent.id} type="button" className="chat-execution-agent" title={name} onClick={()=>openChild(agent.id)}>{label}</button>
-      : <div key={agent.id} className="chat-execution-agent">{label}</div>
-  })}</>
+  const Item = openChild ? "button" : "div"
+  return <>{executionChildren(agents,session).map(({agent,name,duration}) =>
+    <Item key={agent.id} className="chat-execution-agent" title={name}
+      {...(openChild && {type:"button" as const,onClick:()=>openChild(agent.id)})}>
+      <span className="chat-execution-label truncate">{name}</span>
+      <span>{agent.status === "completed" ? uiText("已完成") : agent.status === "running" ? uiText("运行中") :
+        agent.status === "failed" || agent.status === "errored" ? uiText("失败") : agent.status === "shutdown" ? uiText("已退出") : uiText("状态未知")}</span>
+      {duration && <time>{duration}</time>}
+    </Item>
+  )}</>
 }
 
 function ExecutionDetails({part,children}: PropsWithChildren<{part: ToolCallMessagePartProps}>) {

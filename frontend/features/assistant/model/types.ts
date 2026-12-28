@@ -1,4 +1,4 @@
-import type {PageSnapshot} from "@/core/page-protocol"
+import type {AssistantHostContext} from "@/core/page-protocol"
 export type AssistantProvider = "codex" | "agy" | "cursor" | "opencode" | "pi"
 
 export type MemoryCategory = "preference" | "goal" | "workflow" | "fact" | "project_note"
@@ -171,16 +171,8 @@ export interface ProviderModelOption {
   defaultReasoningEffort?: string
 }
 
-export interface AssistantPageContext {
-  active: boolean
-  csrfToken: string
-  openProject?: (projectId: string, directory?: string, environment?: string) => void
-  openPage?: (message: {snapshot: PageSnapshot; placement?: "current" | "split"}) => void
+export interface AssistantPageContext extends AssistantHostContext {
   previewSession?: (host: HTMLElement, dispatch: DispatchState, close: () => void) => () => void
-  openSession?: (sessionId: string, environment?: string) => void
-  openTask?: (taskId: string) => void
-  onDispatch?: () => void
-  onUnreadChange?: (count: number) => void
 }
 
 export interface DispatchGroup {

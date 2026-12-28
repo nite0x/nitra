@@ -17,11 +17,13 @@ import (
 )
 
 type SteerTurnInput struct {
-	Text      string   `json:"text"`
-	Images    []string `json:"images"`
-	RequestID string   `json:"request_id"`
-	RunID     string   `json:"run_id,omitempty"`
-	TurnID    string   `json:"turn_id"`
+	// Run center forwards only to the exact live, unblocked turn in its preview.
+	RequireLive bool     `json:"require_live,omitempty"`
+	Text        string   `json:"text"`
+	Images      []string `json:"images"`
+	RequestID   string   `json:"request_id"`
+	RunID       string   `json:"run_id,omitempty"`
+	TurnID      string   `json:"turn_id"`
 }
 
 var errSteerPending = errors.New("supplement delivery pending")
@@ -63,6 +65,9 @@ func (a *Service) SteerTurn(ctx context.Context, session string, input SteerTurn
 	if err != nil {
 		return ChatState{}, err
 	}
+	if a.Execution.ReadOnlySessions {
+		return ChatState{}, conversationFailure(403, "", "对话只读")
+	}
 	if record.Provider == model.ProviderCursor {
 		return ChatState{}, conversationFailure(400, "", model.ProviderName(record.Provider)+" 对话暂不支持运行中补充引导，请等待本轮完成或停止后发送")
 	}
@@ -90,6 +95,17 @@ func (a *Service) SteerTurn(ctx context.Context, session string, input SteerTurn
 		return ChatState{}, conversationFailure(409, "", "本轮已结束，请作为下一条消息发送")
 	}
 	state := run.snapshot()
+	if input.RunID != "" && state.ID != input.RunID {
+		return ChatState{}, conversationFailure(409, "", "当前运行已变化，请重新确认")
+	}
+	if input.RequireLive {
+		run.mu.Lock()
+		valid := input.RunID != "" && a.canSteerLiveLocked(run, run.state)
+		run.mu.Unlock()
+		if !valid {
+			return ChatState{}, conversationFailure(409, "", "当前运行无法接收补充消息，请重新确认")
+		}
+	}
 	if !state.Busy || state.TurnID != input.TurnID || (state.Status != "running" && state.Status != "waiting") {
 		return ChatState{}, conversationFailure(409, "", "当前轮次已变化，请刷新状态后发送")
 	}
@@ -134,4 +150,13 @@ func (a *Service) SteerTurn(ctx context.Context, session string, input SteerTurn
 	}
 	run.change(func(s *ChatState) { s.AcceptedInputs = append(s.AcceptedInputs, input.RequestID) })
 	return run.snapshot(), nil
+}
+
+// This stricter policy is shared by the board and the forwarding endpoint.
+// A draft must never answer an approval or implicitly start another turn.
+func (a *Service) canSteerLiveLocked(run *ChatRun, state ChatState) bool {
+	return a.Execution != nil && !a.Execution.ReadOnlySessions && state.Busy && state.Status == "running" &&
+		state.ID != "" && state.TurnID != "" && !state.External && state.Blocked == "" &&
+		!run.stopRequested && !run.handoff && len(state.Approvals) == 0 &&
+		pendingQuestion(state.Entries) == nil && a.providerCapabilities(run.provider).Steer
 }

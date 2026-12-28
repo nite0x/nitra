@@ -71,3 +71,7 @@ func (a *Service) RunEventsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 }
+
+// NotifyRunChange refreshes the same run feed when host-owned metadata
+// changes independently of a provider event.
+func (a *Service) NotifyRunChange() { a.runEvents.notify() }

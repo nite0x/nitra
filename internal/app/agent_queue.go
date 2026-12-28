@@ -214,6 +214,11 @@ func (s *delegationService) executeRound(src assistant.DispatchSource, r assista
 	}
 	d.RunID = r.Request
 	s.save(r, false)
+	// Session admission may have already invalidated the run list before
+	// the durable dispatch acquired both its session and run identifiers.
+	if target, err := s.target(d.EnvironmentID); err == nil {
+		target.Sessions.NotifyRunChange()
+	}
 	s.mu.Lock()
 	canceled = s.canceled(*d)
 	s.mu.Unlock()

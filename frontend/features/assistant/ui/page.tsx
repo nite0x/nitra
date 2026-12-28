@@ -1,5 +1,5 @@
 import {AgentIcon} from "@/entities/conversations/agent-icon"
-import {useCallback, useEffect, useMemo, useRef, useState, createContext, useContext, useId} from "react"
+import {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, createContext, useContext, useId} from "react"
 import {ExportedMessageRepository, MessageNotSentError, useAuiState, useExternalStoreRuntime, type ThreadMessage} from "@assistant-ui/react"
 import {ConversationHeader} from "@/shared/ui/conversation-surface"
 import {ApprovalForm, AssistantMessage, ConversationPanel, MarkdownText, VoiceContext, useCodexDictation} from "@/features/conversations/ui/conversation-panel"
@@ -41,7 +41,7 @@ import type {
 } from "../model/types"
 import {ConversationPreview, DelegationComposer, DelegationCard} from "./delegation"
 import {AccessDialog} from "./access"
-import {GroupCard} from "./group"
+import {GroupCard, stageLabel} from "./group"
 import {MemoryDrawer} from "./memory-drawer"
 
 const PROVIDERS: {value: AssistantProvider; label: string}[] = [
@@ -75,6 +75,7 @@ function parseNitraLink(href: string) {
   if (sessionPathMatch) {
     return {
       kind: "session" as const,
+      run: params.get("run") || undefined,
       id: decodeURIComponent(sessionPathMatch[1]),
       environment: params.get("environment") || "local",
     }
@@ -82,6 +83,7 @@ function parseNitraLink(href: string) {
   if (pathPart === "/sessions" && params.get("session")) {
     return {
       kind: "session" as const,
+      run: params.get("run") || undefined,
       id: params.get("session") || "",
       environment: params.get("environment") || "local",
     }
@@ -132,7 +134,8 @@ function toolDisplayName(name: string): string {
 }
 
 export function AssistantPage({context}: {context: AssistantPageContext}) {
-  const {csrfToken, active} = context
+  const {csrfToken, active, runQuery, onUnreadChange, onDispatch} = context
+  const paused = !!runQuery && !active
   const [profile, setProfile] = useState<AssistantProfile | null>(null)
   const [live, setLive] = useState<AssistantLiveState | null>(null)
   const [items, setItems] = useState<TimelineItem[]>([])
@@ -159,8 +162,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     if (!active) closePreview()
   },[active,closePreview])
   const loadState = useCallback(async () => {
+    const ticket = ++generation.current
     try {
-      const ticket = ++generation.current
       const data = await fetchAssistantState(csrfToken)
       if(ticket !== generation.current) return
       dispatchRevision.current = data.live.dispatch_revision || 0
@@ -171,20 +174,22 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       setItems(previous => recent.length ? [...previous.filter(item => item.id < recent[0].id), ...recent] : [])
       setHasMore(!!data.has_more)
       setError("")
-      context.onUnreadChange?.(data.profile.unread_count || 0)
+      onUnreadChange?.(data.profile.unread_count || 0)
     } catch (err) {
-      setError((err as Error).message || uiText("无法加载 Bot"))
+      if (ticket === generation.current) setError((err as Error).message || uiText("无法加载 Bot"))
     } finally {
-      setLoading(false)
+      if (ticket === generation.current) setLoading(false)
     }
-  }, [csrfToken, context])
+  }, [csrfToken, onUnreadChange])
 
   useEffect(() => {
-    void loadState()
-  }, [loadState])
+    if (!paused) void loadState()
+    return () => { generation.current++ }
+  }, [loadState, paused])
 
   // Subscribe to SSE live state updates while mounted.
   useEffect(() => {
+    if (paused) return
     const unsubscribe = subscribeAssistantStream(csrfToken, next => {
       setLive(next)
       setProfile(prev =>
@@ -198,7 +203,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
             }
           : prev,
       )
-      context.onUnreadChange?.(next.unread_count || 0)
+      onUnreadChange?.(next.unread_count || 0)
 
       // When a run transitions from busy -> idle, reload persisted timeline items and refresh memories.
       const changed = dispatchRevision.current !== (next.dispatch_revision || 0)
@@ -206,11 +211,11 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       const finished = prevBusyRef.current && !next.busy
       if (changed || finished) void loadState()
       if (finished) setMemoryRefreshTick(t => t + 1)
-      if (changed) context.onDispatch?.()
+      if (changed) onDispatch?.()
       prevBusyRef.current = next.busy
     })
     return unsubscribe
-  }, [csrfToken, context, loadState])
+  }, [csrfToken, onUnreadChange, onDispatch, loadState, paused])
 
   const unreadCount = profile?.unread_count || 0
   // Mark timeline read when assistant view becomes active.
@@ -320,7 +325,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       if (pendingSend.current?.text !== text || pendingSend.current.topic !== pendingTopic) {
         pendingSend.current = {text, topic:pendingTopic, id:assistantRequestID()}
       }
-      const res = await sendAssistantMessage(csrfToken, text, pendingTopic, pendingSend.current.id)
+      const res = await sendAssistantMessage(csrfToken, text, pendingTopic, pendingSend.current.id, runQuery ? true : undefined)
       pendingSend.current = null
       setPendingTopic(false)
       setItems(prev => [...prev, ...[res.user_item,res.reply_item].filter(next=>!prev.some(i=>i.id===next.id))])
@@ -335,6 +340,20 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       setSubmitting(false)
     }
   }
+
+  const summarize = useEffectEvent((text:string) => {
+    // handleSend reports failures inline. Do not overwrite the user's draft.
+    void handleSend(text).catch(reason => {
+      if (!(reason instanceof MessageNotSentError)) setError(String(reason))
+    })
+  })
+  const summary = runQuery?.summary
+  useEffect(() => {
+    if (!summary || !active || loading) return
+    summary.consume()
+    if (live?.busy || submitting) setError(uiText("Bot 正在处理上一条消息，请稍候"))
+    else summarize(summary.text)
+  }, [summary,active,loading,live?.busy,submitting])
 
   const handleStop = async () => {
     try {
@@ -353,7 +372,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
         return true
       }
       if (parsed.kind === "session") {
-        context.openSession?.(parsed.id, parsed.environment)
+        context.openSession?.(parsed.id, parsed.environment, parsed.run)
         return true
       }
       if (parsed.kind === "task") {
@@ -389,15 +408,16 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     onNew: async message => {
       const body = message.content.filter(part => part.type === "text").map(part => part.text).join("\n")
       const quote = message.metadata?.custom?.quote as {text: string} | undefined
-      await handleSend(quote ? `${quote.text.replace(/^/gm, "> ")}\n\n${body}` : body)
+      const text = quote ? `${quote.text.replace(/^/gm, "> ")}\n\n${body}` : body
+      await handleSend([text,runQuery?.references()].filter(Boolean).join("\n\n"))
     },
   })
-  const openDispatch = (d:DispatchState)=>context.previewSession ? setPreview(d) : context.openSession?.(d.session_id,d.environment_id)
+  const openDispatch = (d:DispatchState)=>context.previewSession && !runQuery ? setPreview(d) : context.openSession?.(d.session_id,d.environment_id,d.run_id)
   const [answering, setAnswering] = useState("")
   const draft = ()=>runtime.thread.composer.getState().text
   return (
     <div className="nitra-assistant-shell" data-memory-open={memoryOpen ? "true" : undefined}>
-      <BotContext.Provider value={{live, currentProvider, openDeepLink,
+      <BotContext.Provider value={{live, currentProvider, openDeepLink, query:!!runQuery,
         openDispatch, csrfToken, refresh:loadState,
         pick: proposal=>setDelegation({proposal,draft:String(proposal.arguments?.instruction||proposal.summary||"")}),
         resume: source=>setDelegation({source,draft:runtime.thread.composer.getState().text}),
@@ -406,7 +426,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
           <ConversationPanel
             panelRef={panel}
             runtime={runtime}
-            header={<ConversationHeader titleID={titleID} title={<span className="nitra-assistant-identity">
+            header={runQuery ? <ConversationHeader titleID={titleID} title={uiText("向 Bot 查询（只读）")}/> : <ConversationHeader titleID={titleID} title={<span className="nitra-assistant-identity">
               <img src="/nitra.svg" alt="" width={16} height={16} />
               {uiText("Bot")}
             </span>} actions={
@@ -469,7 +489,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
             </div>}
             composerRunning={busy || submitting}
             composerInput={{
-              placeholder: uiText("向 Bot 询问项目进度、检索历史对话，或交代你的偏好与目标…"),
+              placeholder: runQuery ? uiText("询问运行进展或请求汇总…") : uiText("向 Bot 询问项目进度、检索历史对话，或交代你的偏好与目标…"),
               "aria-label": uiText("发送给 Bot 的消息"),
             }}
             thread={{
@@ -512,7 +532,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                 </div>
               </>,
               emptyState: (
-                loading ? <span aria-busy="true" /> : <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Bot")}>
+                loading ? <span aria-busy="true" /> : runQuery ? <span>{uiText("询问运行进展或请求汇总…")}</span> : <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Bot")}>
                   <div className="nitra-assistant-starters">
                     {STARTERS.map(([label,prompt,Icon])=><button key={label} type="button" disabled={busy||submitting}
                       onClick={()=>{
@@ -548,6 +568,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
 }
 
 const BotContext = createContext<{
+  query: boolean
   live: AssistantLiveState | null
   currentProvider: AssistantProvider
   openDeepLink: (href: string) => boolean
@@ -590,12 +611,29 @@ function BotMessage() {
     )
   }
 
+  // The board already owns the live cards, approvals and feed. Keep its
+  // embedded Bot history navigable without mounting a second set of readers.
+  if (bot.query && (item.payload.group || item.payload.dispatch)) {
+    const {group,dispatch} = item.payload
+    const link = (d:DispatchState) => <button type="button" className="nitra-assistant-deep-link"
+      disabled={!d.session_id} onClick={() => bot.openDispatch(d)}>
+      {d.title || d.session_id || d.provider} · {stageLabel(d.status)}
+    </button>
+    if (group) return <details className="bot-group">
+      <summary>{group.title} · {stageLabel(group.status)}</summary>
+      {group.steps.map(step => <div key={step.id}>
+        {step.dispatch ? link(step.dispatch) : [step.title,stageLabel(step.status)].join(" · ")}
+      </div>)}
+    </details>
+    if (dispatch) return link(dispatch)
+  }
+
   const proposal=item.payload.proposal
   if (proposal?.action==="select_project") {
     return <article className="nitra-assistant-event-card">
       <strong>{proposal.title}</strong>
       <div>{String(proposal.arguments?.instruction||proposal.summary||"")}</div>
-      {proposal.status==="pending" && <Button variant="outline" size="sm" onClick={()=>bot.pick(proposal)}>{proposal.arguments?.delegation_id?uiText("继续对话"):uiText("请选择项目")}</Button>}
+      {!bot.query && proposal.status==="pending" && <Button variant="outline" size="sm" onClick={()=>bot.pick(proposal)}>{proposal.arguments?.delegation_id?uiText("继续对话"):uiText("请选择项目")}</Button>}
     </article>
   }
   if(item.payload.group) return <GroupCard csrfToken={bot.csrfToken} refresh={bot.refresh} item={item}
