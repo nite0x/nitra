@@ -135,3 +135,27 @@ func TestCardCommandDetails(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandStepHints(t *testing.T) {
+	for raw, want := range map[string]string{
+		"/bin/zsh -lc 'npm run desktop:prepare > build.log 2>&1'": "desktop-prepare",
+		"cd repo && pnpm run web:build":                           "web-build",
+		"npm ci":                                                  "install",
+		"npm run chat:check":                                      "check",
+		"cargo build --release":                                   "build",
+		"git log --oneline | head":                                "git-log",
+		"go test ./... | tail":                                    "test-command",
+		"npm run desktop:package --token PRIVATE":                 "desktop-package",
+		"unknown-tool PRIVATE | head":                             "command",
+		"echo PRIVATE || npm run build":                           "command",
+	} {
+		entry := safeExecutionEntry(HistoryEntry{Kind: "command", Command: raw})
+		if entry.Step.Action != want || entry.Step.Label != "" || entry.Command != "" {
+			t.Errorf("%q: step %+v, disclosure %q", raw, entry.Step, entry.Command)
+		}
+	}
+	step := executionStep(HistoryEntry{Kind: "command", argv: []string{"/bin/bash", "-lc", "npm run chat:build | tail"}})
+	if step.Action != "chat-build" {
+		t.Fatal(step)
+	}
+}

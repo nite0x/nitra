@@ -103,7 +103,7 @@ for(const entry of ['browser','desktop-chrome']) test(`${entry} forks an agy con
  t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:1240,height:860},locale:'zh-CN'});
  if(entry==='desktop-chrome')await context.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
- const page=await context.newPage();await page.goto(app.url);
+ const page=await context.newPage();await app.openWithProjectExpanded(page);
  const nav=page.locator('#workspaceSharedList');
  const row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
  const pane=page.locator('.workspace-page:visible');
@@ -209,7 +209,7 @@ for (const entry of ['browser', 'desktop-chrome']) {
       await context.addInitScript({content:chrome + '("macos");'});
     }
     const page = await context.newPage();
-    await page.goto(app.url);
+    await app.openWithProjectExpanded(page);
     await page.getByRole('button',{name:'设置',exact:true}).click();
     const settings=page.locator('#workspaceMainView');
     await settings.locator('[data-settings-section="settings-instructions"]').click();
@@ -288,7 +288,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} keeps ACP histo
   const nav=page.locator('#workspaceSharedList');
   const row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
   const pane=page.locator('.workspace-page:visible');
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   // A history failure arriving alongside live output must not claim the run failed.
   await page.route('**'+base+'/history',route=>route.fulfill({status:503,json:{code:'history_timeout',error:'context deadline exceeded'}}),{times:1});
   await row(session.id).click();
@@ -349,7 +349,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} clears a missed
   const row = id => page.locator('#workspaceSharedList').locator(`[data-conversation-session="${id}"]`).first();
   const pane = page.locator('.workspace-page:visible');
   const stop = pane.getByRole('button',{name:'停止',exact:true});
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await row(session.id).click();
   await expect(stop).toBeVisible();
   await row(app.sessions[0].id).click();

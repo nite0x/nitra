@@ -150,6 +150,7 @@ function protocol(fixtureFile) {
               {id:'check',type:'commandExecution',command:'git diff --stat HEAD',status:'completed',exitCode:0,aggregatedOutput:text.includes('[long-output]')
                 ? ['Authorization: Bearer DEMO_SECRET', ...Array.from({length:34}, (_,n)=>'sample line '+(n+1))].join('\n')
                 : 'One changed file',durationMs:321},
+              ...(text.includes('[build-step]') ? [{id:'build',type:'commandExecution',command:"/bin/zsh -lc 'npm run desktop:prepare > build.log 2>&1'",status:'failed',exitCode:1}] : []),
               {id:'interim',type:'agentMessage',text:'I found one changed file.'},
             );
             recordedItems.unshift(

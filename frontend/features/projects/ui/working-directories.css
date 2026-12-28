@@ -9,7 +9,7 @@
 }
 .working-directory-card:hover { background: color-mix(in srgb, var(--nitra-subtle) 42%, transparent); }
 .working-directory-card[data-primary-directory] { box-shadow: inset 2px 0 0 var(--nitra-primary); }
-.working-directory-card:focus-visible { outline: 2px solid var(--nitra-ring); outline-offset: -2px; border-radius: 6px; }
+.working-directory-card[tabindex="-1"]:focus { outline: none; }
 .working-directory-card[data-idle-directory] .directory-card-main { opacity: .76; transition: opacity .12s; }
 .working-directory-card[data-idle-directory]:is(:hover, :focus-within, :has(.directory-expand-button[aria-expanded="true"])) .directory-card-main { opacity: 1; }
 .directory-card-body { padding: 11px 10px 11px 14px; }

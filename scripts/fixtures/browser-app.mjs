@@ -74,6 +74,15 @@ export async function startBrowserApp(binary, fixtureRoot = os.tmpdir(), paths =
       const result = await request('/api/sessions/new','POST',{project_id:project.id,cwd:repository,request_id:`browser-${index}`,text,allow_shared:true});
       sessions.push(result.session);
     }
-    return {url:host.url, request, sessions, project, repository, close, providerLog:() => readFile(log, 'utf8'), release:() => writeFile(state+'.release','1')};
+    async function openWithProjectExpanded(page) {
+      await page.addInitScript(id => {
+        const key = 'workhub:sidebar-expanded-groups:v1';
+        if (localStorage.getItem(key) === null) {
+          localStorage.setItem(key, JSON.stringify([JSON.stringify(['local','project',id])]));
+        }
+      }, project.id);
+      return page.goto(host.url);
+    }
+    return {url:host.url, openWithProjectExpanded, request, sessions, project, repository, close, providerLog:() => readFile(log, 'utf8'), release:() => writeFile(state+'.release','1')};
   } catch (error) { await close(); throw error; }
 }

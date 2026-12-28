@@ -29,7 +29,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} keeps long-thr
     await context.addInitScript({content:chrome + '("macos");'});
   }
   const page = await context.newPage();
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav = page.locator('#workspaceSharedList');
   const row = id => nav.locator(`[data-collection="project"] [data-conversation-session="${id}"]`);
   await row(first).click();

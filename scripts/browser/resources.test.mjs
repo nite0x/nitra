@@ -151,7 +151,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retai
   if(entry==='desktop-chrome') await context.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("windows");'});
   const page=await context.newPage();page.setDefaultTimeout(15000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav=page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const conversation=page.locator('.workspace-page:visible');
@@ -406,7 +406,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} opens relative 
     actions.push(route.request().postDataJSON());
     await route.fulfill({json:{ok:true}});
   });
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await page.locator('meta[name="host-file-actions"]').evaluate(meta => {meta.content='finder';});
   await page.locator(`[data-conversation-session="${session.id}"]`).first().click();
   const panel = page.locator('#workspaceRightPanel');
@@ -456,7 +456,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a ta
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav = page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const originalFrame = page.locator('.workspace-page:visible');

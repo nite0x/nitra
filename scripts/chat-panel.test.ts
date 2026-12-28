@@ -1960,10 +1960,27 @@ test("file change record names open at the first changed line and preserve diff 
  } finally {h.dispose();}
 });
 
-test("each reply keeps its edited file list collapsed by default and can expand diffs", async () => {
+test("a history page with only the final reply still shows its recorded files", async () => {
+  const h = mount(true, [{id:"answer", turn_id:"short", kind:"assistant", text:"Done", turn_step_count:3,
+    turn_files:[{path:"src/only.ts", additions:2, deletions:1, turn_diff:true}]}], {readOnly:true});
+  try {
+    const doc = h.w.document;
+    await until(() => doc.querySelector(".chat-change-path"));
+    assert.equal(doc.querySelector(".chat-change-path")?.textContent, "src/only.ts");
+    const list = doc.querySelector<HTMLUListElement>(".chat-change-files")!;
+    assert.equal(list.hidden, true);
+    doc.querySelector<HTMLButtonElement>(".chat-change-toggle")!.click();
+    await until(() => !list.hidden);
+    assert.equal(doc.querySelector(".chat-change-preview"), null);
+  } finally { h.dispose(); }
+});
+
+test("each turn collects edits across supplements in one collapsed list below its final reply", async () => {
  const entries:Entry[]=[
   {id:'u1',turn_id:'first',kind:'user',text:'第一次修改'},
   {id:'c1',turn_id:'first',kind:'change',status:'completed',text:'src/a.ts\n@@ -1 +1 @@\n-old\n+<script>inert</script>\n',file_changes:[{path:'src/a.ts',additions:1,deletions:1}]},
+  {id:'progress',turn_id:'first',kind:'assistant',text:'第一处已修改'},
+  {id:'supplement',turn_id:'first',kind:'user',text:'也更新说明文档'},
   {id:'c2',turn_id:'first',kind:'change',status:'completed',text:'src/a.ts\n@@ -2 +2 @@\n-old\n+new\nREADME.md\n@@ -0,0 +1 @@\n+readme\n'},
   {id:'failed',turn_id:'first',kind:'change',status:'failed',text:'failed.ts\n+bad'},
   {id:'answer',turn_id:'first',kind:'assistant',text:'第一轮完成'},
@@ -1977,6 +1994,11 @@ test("each reply keeps its edited file list collapsed by default and can expand 
   const summaries=[...h.w.document.querySelectorAll<HTMLElement>('.chat-change-summary')];
   assert.match(summaries[0].textContent||'',/已编辑 2 个文件/);
   assert.match(summaries[0].querySelector('.chat-change-title')!.textContent||'',/\+3-2/);
+  const replies=h.w.document.querySelectorAll('[data-role="assistant"][data-turn-id="first"]');
+  assert.equal(replies.length,2);
+  assert.equal(replies[0].querySelector('.chat-change-summary'),null);
+  assert.equal(replies[1].querySelector('[data-slot="aui_assistant-message-footer"] .chat-change-summary'),summaries[0]);
+  assert.deepEqual([...summaries[0].querySelectorAll('.chat-change-path')].map(el=>el.textContent),['src/a.ts','README.md']);
   assert.equal(summaries[0].closest('.aui-tool-group-content'),null);
   assert.equal(summaries[0].querySelectorAll('.chat-change-file').length,2);
   assert(!summaries[0].textContent?.includes('failed.ts'));
@@ -1985,6 +2007,11 @@ test("each reply keeps its edited file list collapsed by default and can expand 
   const toggle=summaries[0].querySelector<HTMLButtonElement>('.chat-change-toggle')!;
   const files=summaries[0].querySelector<HTMLUListElement>('.chat-change-files')!;
   assert.equal(toggle.getAttribute('aria-controls'),files.id);
+  assert.equal(files.hidden,true);
+  const details=summaries[0].parentElement!.querySelector<HTMLButtonElement>('[data-summary-toggle]')!;
+  assert.equal(details.getAttribute('aria-expanded'),'false');
+  details.click();
+  await until(()=>details.getAttribute('aria-expanded')==='true');
   assert.equal(files.hidden,true);
   assert.equal(toggle.getAttribute('aria-expanded'),'false');
   assert.match(toggle.textContent||'',/已编辑 2 个文件/);

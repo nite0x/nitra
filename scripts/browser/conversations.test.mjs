@@ -130,6 +130,7 @@ test('project groups can be dropped in gaps and keep their order after reload', 
   const zeta = group('Zeta').locator('[data-project-reorder]');
   await page.goto(app.url);
   await expect(names).toHaveText(['Nitra','Browser fixture','Zeta']);
+  await group('Nitra').locator('.session-collection-toggle').click({modifiers:['Alt']});
   // Project headings arrive before their conversation inventories. Measuring
   // the gap while rows are still filling would drag to obsolete coordinates.
   await expect(group('Nitra').locator('[data-conversation-session]')).toHaveCount(1);
@@ -381,7 +382,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
     return reader(id);
   }
   const first = app.sessions[0].id, second = app.sessions[1].id;
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await expect(row(first)).toBeVisible();
   await page.getByRole('button', {name:'新建对话',exact:true}).click();
   const draft = page.locator('.workspace-page:visible');
@@ -645,7 +646,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} Bot uses share
   page.on('pageerror', error => errors.push(error.message));
   const nav = page.locator('#workspaceSharedList');
   const row = id => nav.locator(`[data-collection="project"] [data-conversation-session="${id}"]`);
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await row(app.sessions[0].id).click();
   await expect(page.locator('.workspace-page:visible .aui-composer-input')).toBeVisible();
   await page.locator('.window-nav-item[data-view="assistant"]').click();
@@ -755,6 +756,24 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' shows the root
   const project = list.locator('[data-collection="project"]').first();
   const toggle = project.locator('.session-collection-toggle');
   await expect(toggle).toBeVisible();
+  const toggles = list.locator('.session-collection-toggle');
+  await expect(toggles).toHaveCount(3);
+  await expect(list.locator('[aria-expanded="true"].session-collection-toggle')).toHaveCount(0);
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await expect(list.locator('[aria-expanded="true"].session-collection-toggle')).toHaveCount(1);
+  const cloud = list.locator('[data-collection="cloud"] .session-collection-toggle');
+  await cloud.click();
+  await page.getByRole('button',{name:'全部收起'}).click();
+  await page.reload();
+  await expect(toggles).toHaveCount(3);
+  await expect(list.locator('.session-browser-item')).toHaveCount(0);
+  await toggle.click();
+  if (process.env.NITRA_TEST_ARTIFACT_DIR) {
+    await mkdir(process.env.NITRA_TEST_ARTIFACT_DIR, {recursive:true});
+    await nav.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR, 'groups-'+entry+'.png')});
+  }
   const branch = toggle.locator('.session-project-branch');
   await expect(branch).toHaveText('main');
   const icon = toggle.locator('.project-icon');
@@ -792,6 +811,10 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' shows the root
   await expect(rows.first()).toHaveAttribute('aria-pressed','true');
   await expect(branch).toHaveText('main');
   await expect(icon.locator('.lucide-folder-open')).toBeVisible();
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(project.locator('.session-browser-item')).toHaveCount(0);
   await page.locator('.workspace-shared-list-resize').dblclick();
   await page.locator('.window-conversations-trigger').click();
   await expect(page.locator('.sidebar-conversation-popover .session-project-branch')).toHaveText('main');
@@ -823,6 +846,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   const project = list.locator('[data-collection="project"]').first();
   const toggle = project.locator('.session-collection-toggle');
   await expect(toggle).toBeVisible();
+  await toggle.click();
+  await list.locator('[data-collection="cloud"] .session-collection-toggle').click();
   const grid = page.locator('.window-functions');
   const menu = page.locator('.window-functions-menu');
   const dock = page.locator('.window-functions-slot + .run-dock .rc-dock');
@@ -991,6 +1016,8 @@ test('sidebar scrolling retains visible rows through batch loading and window sh
       return {...app.sessions[0], id:index ? `scroll-${index}` : app.sessions[0].id, name:`Scroll conversation ${index}`, primary_project_id:project.id,
         cwd:scenario.projects === 1 || index % 3 ? project.path : `${project.path}/worktree`, updated_at:1795900000 - index, chat_status:'idle'};
     });
+    await page.addInitScript(ids => localStorage.setItem('workhub:sidebar-expanded-groups:v1',
+      JSON.stringify(ids.map(id => JSON.stringify(['local','project',id])))), projects.map(project => project.id));
     await page.route('**/api/state', route => route.fulfill({json:{...state, projects}}));
     await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
     await page.goto(app.url);
@@ -1059,7 +1086,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} composer activi
   await expect(settings.locator('#activity-brightness')).toHaveValue('60');
   await settings.getByRole('button',{name:'恢复默认设置'}).click();
   await expect(settings.locator('[role=status]').first()).toHaveText('已保存');
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await page.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const panes = page.locator('.workspace-conversation-pane:visible');
   const active = page.locator('.workspace-conversation-pane[data-workspace-focused]:visible');
@@ -1204,7 +1231,7 @@ test('composer discovery follows agent selection and keeps pane menus independen
       return route.fulfill({json:{provider,models:[],composer:{skills:provider==="codex",modes:["default","inspect-"+provider],commands:[{name:"sample-"+provider,description:"Fixture"}]}}})
     })
     await page.route(/\/api\/codex\/composer-skills/,route=>route.fulfill({json:[{name:"fixture-skill",description:"Fixture"}]}))
-    await page.goto(app.url)
+    await app.openWithProjectExpanded(page)
     await page.getByRole("button",{name:"新建对话",exact:true}).click()
     const frame=page.locator(".workspace-page:visible")
     const input=frame.locator("textarea.aui-composer-input")
@@ -1272,7 +1299,7 @@ test('saved Codex composer routes supported commands to RPCs and discovers refer
   t.after(()=>browser.close())
   for(let i=0;i<5;i++) await writeFile(path.join(app.repository,`changed-${i}.ts`),"export {}")
   const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}})
-  await page.goto(app.url)
+  await app.openWithProjectExpanded(page)
   const nav=await page.locator("#workspaceSharedList").count()?page.locator("#workspaceSharedList"):page
   const id=app.sessions[0].id
   await nav.locator('[data-conversation-session="'+id+'"]').first().click()
@@ -1345,7 +1372,7 @@ test('assistant-ui recalls prompts and sends the selected quote as literal conte
   t.after(()=>browser.close())
   const page=await browser.newPage({viewport:{width:1440,height:900}})
   page.setDefaultTimeout(8000)
-  await page.goto(app.url)
+  await app.openWithProjectExpanded(page)
   const id=app.sessions[0].id
   await page.locator('[data-conversation-session="'+id+'"]').first().click()
   const frame=page.locator('.workspace-page:visible')
@@ -1384,7 +1411,7 @@ for (const entry of ['browser','desktop-chrome']) test(entry+' follows new turns
   t.after(() => browser.close());
   const page = await browser.newPage({viewport:{width:1240,height:680}});
   if (entry==='desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await page.locator('#workspaceSharedList [data-conversation-session="'+id+'"]').first().click();
   const viewport = page.locator('[data-slot="aui_thread-viewport"]:visible');
   const editor = viewport.locator('textarea.aui-composer-input');
@@ -1429,7 +1456,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reuses unchang
     await context.addInitScript({content:chrome + '("macos");'});
   }
   const page = await context.newPage();
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav = page.locator('#workspaceSharedList');
   await nav.locator(`[data-collection="project"] [data-conversation-session="${app.sessions[0].id}"]`).click();
   const conversation = page.locator('.workspace-conversation-pane').first();
@@ -1497,7 +1524,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' fits project p
     const chrome = await readFile(new URL('../../src-tauri/src/window-chrome.js', import.meta.url), 'utf8');
     await page.addInitScript({content:chrome + '("macos");'});
   }
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const open = id => page.locator(`#workspaceSharedList [data-collection="project"] [data-conversation-session="${id}"]`).click();
   const [first, second] = app.sessions;
   await open(first.id);
@@ -1547,7 +1574,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' loads relative
   page.setDefaultTimeout(5000);
   const requests = [];
   page.on('request', r => { if (r.url().includes('/shots/')) requests.push(r.url()); });
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const [first, second] = app.sessions;
   const open = session => page.locator(`#workspaceSharedList [data-conversation-session="${session.id}"]`).first().click();
   await open(first);

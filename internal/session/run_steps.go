@@ -93,7 +93,7 @@ func executionStep(e HistoryEntry) *RunStep {
 	} else {
 		step.Action, step.Label, step.ActionCount = executionAction(e)
 		if step.Action == "command" && e.Kind == "command" {
-			step.Program = cardProgram(e.Command, e.argv)
+			step.Action, step.Program = commandSummary(e.Command, e.argv)
 		}
 	}
 	if step.StartedAtMs != nil && *step.StartedAtMs <= 0 {

@@ -86,11 +86,12 @@ export function ChatToolGroup({group, children}: PropsWithChildren<{group: Threa
   const actions = parts.map(toolPresentation)
   const images = [...new Set(actions.flatMap(action => action.images))]
   const current = actions.filter(item=>item.state==="running").at(-1)
-  const failed = actions.filter(item=>item.state==="failed").length
+  const failures = actions.filter(item=>item.state==="failed")
+  const failed = failures.length
   const blockingID = blocking ? parts.filter((_,i)=>actions[i].state==="failed").at(-1)?.toolCallId : undefined
   const read = new Set(actions.flatMap(action=>action.paths))
   const normalized = actions.some(item=>item.step)
-  const caption = current?.title || (normalized ? [
+  const caption = current?.title || failures.at(-1)?.title || (normalized ? [
     [...new Set(actions.filter(action=>action.step && action.kind!=="read").map(action=>action.title))].slice(0,2).join(" · "),
     read.size ? uiText("读取 {0} 个文件",read.size) : "",
   ].filter(Boolean).join(" · ") || uiText("执行记录") : toolGroupSummary(parts))

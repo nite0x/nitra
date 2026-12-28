@@ -372,10 +372,11 @@
 .chat-execution [data-slot="tool-group-trigger"], .chat-turn-summary .chat-change-toggle { font-size: var(--nitra-font-size-label); }
 [data-slot="aui_assistant-message-footer"]:has(.chat-turn-summary) { flex-wrap: wrap; margin-inline-end: 8px; gap: 6px; }
 .chat-turn-summary { flex: 1 1 260px; min-width: 0; margin-block: 0; }
-.chat-turn-summary:has(.chat-change-toggle[aria-expanded=true]) { flex-basis: 100%; }
+.chat-turn-summary:has(.chat-change-summary, [data-summary-toggle][aria-expanded=true]) { flex-basis: 100%; }
 .chat-turn-summary .chat-change-toggle time { margin-inline-start: 0; }
 @media (pointer: coarse) { .chat-process summary { min-height: 44px; } }
-.chat-change-heading, .chat-turn-records { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.chat-change-summary { padding: 4px 8px; border: 1px solid var(--border); border-radius: 10px; color: var(--foreground); }
+.chat-change-heading { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .chat-change-toggle { flex: 1; }
 .chat-change-toggle > svg { transform: rotate(-90deg); }
 .chat-change-toggle > svg.is-open { transform: none; }
@@ -388,7 +389,7 @@
 .chat-turn-body { padding: 15px 18px; border-radius: 12px; margin-block: 14px; background: var(--muted); }
 .chat-turn-result { margin-block-end: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-turn-jumps { display: flex; flex-wrap: wrap; gap: 4px; }
-.chat-turn-body button:not(.rc-review-bar *):hover { background: color-mix(in srgb,var(--foreground) 6%,transparent); }
+.chat-change-file:hover, .chat-turn-body button:not(.rc-review-bar *):hover { background: color-mix(in srgb,var(--foreground) 6%,transparent); }
 .chat-change-files { list-style: none; padding: 4px 0; }
 .chat-change-file { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; padding: 4px 0; cursor: pointer; text-align: left; border-radius: 6px; }
 .chat-change-file > svg { width: 12px; height: 18px; flex-shrink: 0; color: var(--muted-foreground); transform: rotate(-90deg); }

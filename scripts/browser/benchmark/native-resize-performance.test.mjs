@@ -19,6 +19,8 @@ async function exerciseNativeReaders(ids, measure) {
     }
     throw Error('Timed out waiting for '+check+' on '+location.hash);
   };
+  const groupToggle = await wait(()=>nav()?.querySelector('[data-collection="project"] .session-collection-toggle'));
+  if (groupToggle.getAttribute('aria-expanded') === 'false') groupToggle.click();
   (await wait(()=>nav()?.querySelector(`[data-conversation-session="${ids[0]}"]`))).click();
   await wait(()=>readers()[0]?.querySelectorAll('[data-chat-message-id]').length>=96);
   (await wait(()=>nav()?.querySelector(`[data-conversation-session="${ids[1]}"]`))).dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,metaKey:true}));

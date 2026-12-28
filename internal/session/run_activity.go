@@ -222,19 +222,126 @@ func commandAction(raw string, argv []string) (string, string, int) {
 	return action, label, len(groups)
 }
 
+// When the full command cannot be displayed, describe only a known operation.
+// This deliberately returns no arguments, filenames or test result evidence.
+// Keep displayCommand on the stricter grammar even for recognizable prefixes.
+func commandSummary(raw string, argv []string) (action, program string) {
+	groups := parsedCommands(raw, argv)
+	if len(groups) == 0 {
+		groups = commandPrefix(raw, argv)
+	}
+	if len(groups) == 2 && groups[0][0] == "cd" && len(groups[0]) == 2 {
+		groups = groups[1:]
+	}
+	if len(groups) != 1 {
+		return "command", ""
+	}
+	if action := operationHint(groups[0]); action != "command" {
+		return action, ""
+	}
+	return "command", cardProgram(groups[0])
+}
+
+// Only the leading operation of a pipeline or redirect is a title hint.
+func commandPrefix(raw string, argv []string) [][]string {
+	if len(argv) > 0 {
+		if len(argv) != 3 || (argv[1] != "-c" && argv[1] != "-lc") || !slices.Contains([]string{"sh", "bash", "zsh"}, activityBase(argv[0])) {
+			return nil
+		}
+		raw = argv[2]
+	}
+	if len(raw) > 16<<10 {
+		return nil
+	}
+	raw = shellPrefix.ReplaceAllString(raw, "")
+	i := strings.IndexAny(raw, "|<>")
+	if i < 0 || strings.HasPrefix(raw[i:], "||") {
+		return nil
+	}
+	return commandGroups(raw[:i])
+}
+
+func operationHint(words []string) string {
+	if len(words) == 0 {
+		return "command"
+	}
+	exe := strings.TrimSuffix(strings.ToLower(activityBase(words[0])), ".exe")
+	args := words[1:]
+	if exe == "git" && len(args) >= 2 && args[0] == "-C" {
+		args = args[2:]
+	}
+	if slices.Contains([]string{"npm", "pnpm", "yarn", "bun"}, exe) && len(args) > 0 && args[0] == "run" {
+		args = args[1:]
+	}
+	var sub string
+	if len(args) > 0 {
+		sub = args[0]
+	}
+	switch exe {
+	case "npm", "pnpm", "yarn", "bun":
+		switch sub {
+		case "desktop:prepare":
+			return "desktop-prepare"
+		case "desktop:build":
+			return "desktop-build"
+		case "desktop:package":
+			return "desktop-package"
+		case "web:build", "ui:build":
+			return "web-build"
+		case "chat:build":
+			return "chat-build"
+		case "install", "i", "ci", "add":
+			return "install"
+		case "check", "lint", "web:check", "chat:check", "ui:check", "typecheck", "type-check":
+			return "check"
+		case "test", "web:test", "chat:test", "app:test", "browser:test", "ui:test":
+			return "test-command"
+		case "build":
+			return "build"
+		}
+	case "git":
+		switch sub {
+		case "log":
+			return "git-log"
+		case "diff":
+			return "git-diff"
+		case "status":
+			return "git-status"
+		}
+	case "cargo", "go", "make":
+		switch sub {
+		case "test":
+			return "test-command"
+		case "build":
+			return "build"
+		case "check", "vet", "clippy":
+			return "check"
+		}
+	case "pytest":
+		return "test-command"
+	case "ls", "find":
+		return "list"
+	case "head", "tail", "cat":
+		return "read"
+	case "rg", "grep":
+		return "search"
+	case "node":
+		if sub == "--test" {
+			return "test-command"
+		}
+	}
+	return "command"
+}
+
 // Generic commands may identify a familiar program on the board. Never
 // forward arbitrary executable names, arguments or paths, even on parse errors.
-func cardProgram(raw string, argv []string) string {
-	groups := parsedCommands(raw, argv)
-	if len(groups) != 1 {
-		return ""
-	}
-	for _, arg := range groups[0][1:] {
+func cardProgram(words []string) string {
+	for _, arg := range words[1:] {
 		if activitySecret.MatchString(arg) {
 			return ""
 		}
 	}
-	name := strings.TrimSuffix(strings.ToLower(activityBase(groups[0][0])), ".exe")
+	name := strings.TrimSuffix(strings.ToLower(activityBase(words[0])), ".exe")
 	switch name {
 	case "git", "go", "npm", "pnpm", "yarn", "bun", "make", "cargo", "rustc",
 		"node", "npx", "python", "python3", "pip", "uv", "ruby", "java",

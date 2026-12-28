@@ -20,7 +20,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resizes the nav
   await expect.poll(async()=>(await app.request(base+'/chat')).busy).toBe(false);
   await app.request(base+'/chat','POST',{text:passage,request_id:'wrap-drag',allow_shared:true});
   await expect.poll(async()=>(await app.request(base+'/chat')).busy).toBe(false);
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav=page.locator('#workspaceSharedList');
   const row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
   await row(app.sessions[0].id).click();
@@ -106,7 +106,7 @@ for(const entry of ['browser','desktop-chrome']) test(`${entry} long conversatio
     const res=await route.fetch();const body=await res.json();
     await route.fulfill({json:{...body,entries:resizeEntries,next_cursor:null,has_user_message:true}});
   });
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav=page.locator('#workspaceSharedList'), row=id=>nav.locator(`[data-conversation-session="${id}"]`).first();
   await row(app.sessions[0].id).click();
   const readers=page.locator('.workspace-page:visible');

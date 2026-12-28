@@ -24,7 +24,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   page.setDefaultTimeout(10000);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav=page.locator('#workspaceSharedList');
   await expect(page.locator('.window-destinations [data-view=assistant] .window-nav-label')).toHaveText('Nitra Bot');
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy','false');
@@ -337,7 +337,7 @@ test('panel overrides preserve nested gutters, active leaf and composer identity
   const browser = await chromium.launch({headless:true, executablePath:process.env.NITRA_BROWSER_EXECUTABLE || undefined});
   t.after(() => browser.close());
   const page = await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await page.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const leaves = page.locator('[data-panel=conversation]:visible');
   const input = leaves.first().locator('textarea.aui-composer-input');
@@ -394,7 +394,7 @@ test('floating list retains real expanded groups and its scroll position between
   const browser=await chromium.launch({headless:true,...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav=page.locator('#workspaceSharedList');
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy','false');
   for(let i=0;i<4;i++) await nav.locator('[data-conversation-group-more]').click();
@@ -422,7 +422,7 @@ for (const platform of ['browser','macos']) test(platform+' conversation list, f
   if(platform==='macos') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await page.locator('#workspaceSharedList [data-conversation-session]').first().click();
   const editor=page.locator('textarea.aui-composer-input:visible');
   await editor.fill('rail draft');
@@ -515,7 +515,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} project title d
   page.on('pageerror',error=>errors.push(error.message));
   page.setDefaultTimeout(12000);
   const nav=page.locator('#workspaceSharedList');
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy','false');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const frames=page.locator('.workspace-page:visible');
@@ -645,7 +645,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} run center stay
   const chatPath='/api/sessions/'+app.sessions[1].id+'/chat';
   await app.request(chatPath,'POST',{request_id:'monitor-second',text:'[run-center]',allow_shared:true});
   await expect.poll(async()=>(await app.request(chatPath)).status).toBe('completed');
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await expect(nav.locator('#sessionBrowserList')).toHaveAttribute('aria-busy','false');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const frames=page.locator('.workspace-page:visible');
@@ -746,7 +746,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reports layout
   let offline = false;
   await page.route('**/api/settings/pane-layout?context=*', route => offline && route.request().method() === 'PUT'
     ? route.fulfill({status:503,json:{error:'Fixture offline'}}) : route.continue());
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav = page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const editor = page.locator('.workspace-page:visible').locator('textarea.aui-composer-input');
@@ -800,7 +800,7 @@ for (const entry of ['browser', 'desktop-chrome']) {
       await route.continue();
     });
     try {
-      await page.goto(app.url);
+      await app.openWithProjectExpanded(page);
       const nav = page.locator('#workspaceSharedList');
       const first = nav.locator(`[data-collection="project"] [data-conversation-session="${app.sessions[0].id}"]`);
       const reader = page.locator('.workspace-page:visible');
@@ -842,7 +842,7 @@ for (const entry of ['browser','desktop-chrome']) test(entry+' background proces
     const chrome = await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8');
     await page.addInitScript({content:chrome+'("windows");'});
   }
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const select = index => page.locator('#workspaceSharedList [data-conversation-session="'+app.sessions[index].id+'"]').first().click();
   await select(0);
   const tray = page.locator('.background-tray:visible');
@@ -894,7 +894,7 @@ for (const platform of ["browser","macos"]) test(platform+" navigation menus and
   const capture = async name => {
     if (process.env.NITRA_SCREENSHOTS) await page.screenshot({path:process.env.NITRA_SCREENSHOTS+"/"+platform+name+".png",clip:{x:0,y:0,width:550,height:580}})
   }
-  await page.goto(app.url)
+  await app.openWithProjectExpanded(page)
   if (platform === "macos") {
     await page.evaluate(()=>{window.dragCalls=[];window.__TAURI_INTERNALS__.invoke=async name=>{window.dragCalls.push(name);return false}})
     await page.locator(".sidebar-drag-space").click()
@@ -998,7 +998,7 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
   }
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav = page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const readers = page.locator('.workspace-page:visible');
@@ -1179,7 +1179,7 @@ for (const platform of ['macos', 'windows']) test(`${platform} lower panes never
   await context.addInitScript({content:`window.windowCommands = []; window.__TAURI_INTERNALS__ = {invoke:command => {window.windowCommands.push(command); return Promise.resolve(false);}};${script}(${JSON.stringify(platform)});`});
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   await page.locator('#workspaceSharedList').locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const readers = page.locator('.workspace-page:visible');
   await expect(readers).toHaveCount(1);
@@ -1238,7 +1238,7 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
     await context.addInitScript({content:`window.__TAURI_INTERNALS__ = {invoke:() => Promise.resolve(false)};${script}("macos");`});
   }
   const page = await context.newPage();
-  await page.goto(app.url);
+  await app.openWithProjectExpanded(page);
   const nav = page.locator('#workspaceSharedList');
   await nav.locator(`[data-conversation-session="${app.sessions[0].id}"]`).first().click();
   const reader = page.locator('.workspace-page:visible');

@@ -96,6 +96,7 @@ interface TerminalRow {
 }
 
 const MODE_KEY = "workhub:conversation-list-mode:v1"
+const EXPANDED_KEY = "workhub:sidebar-expanded-groups:v1"
 const DISPLAY_KEY = "workhub:conversation-project-display:v1"
 const DISPLAY_DEFAULTS = {icons: true, counts: false}
 const DRAG_THRESHOLD_PX = 6
@@ -174,6 +175,35 @@ export function mountSidebarNavigation(
   let terminalLoad: Promise<void> | null = null
   let terminalsCheckedAt = 0
   let {mode: listMode, display: projectDisplay} = readDisplayPreference()
+  const expandedGroups = new Set<string>()
+  try {
+    const saved = JSON.parse(localStorage.getItem(EXPANDED_KEY) || "[]")
+    if (Array.isArray(saved)) {
+      for (const key of saved) if (typeof key === "string") expandedGroups.add(key)
+    }
+  } catch {
+    /* Start collapsed when storage is unavailable. */
+  }
+
+  function setExpanded(keys: string[], expanded: boolean) {
+    let changed = false
+    for (const key of keys) {
+      if (expandedGroups.has(key) === expanded) continue
+      changed = true
+      if (expanded) expandedGroups.add(key)
+      else {
+        expandedGroups.delete(key)
+        delete view.groupLimits[key]
+      }
+    }
+    if (!changed) return
+    try {
+      localStorage.setItem(EXPANDED_KEY, JSON.stringify([...expandedGroups]))
+    } catch {
+      /* Keep the in-memory selection. */
+    }
+  }
+
   let parallelSessions: string[] = []
   let parallelFull = false
   let parallelSelected = ""
@@ -448,7 +478,8 @@ export function mountSidebarNavigation(
       parallelSessions,
       reveal: view.locateSelection || undefined,
       limits: view.groupLimits,
-      collapsed: projectFilter ? projectFilter.collapsed : view.collapsedGroups,
+      collapsed: projectFilter?.collapsed,
+      expanded: projectFilter ? undefined : expandedGroups,
       filtered: !!projectFilter,
     })
     if (projectFilter) {
@@ -464,13 +495,9 @@ export function mountSidebarNavigation(
       },
       move:(from,to,after) => projectOrdering.move(from,to,after,false,projects.filter(p => p.group.collection === "project").map(p => p.group)),
     })
-    if (view.locateSelection) {
-      const opened = new Set(
-        view.listRows
-          .filter((row) => row.kind === "group" && !row.group.collapsed)
-          .map((row) => row.group.key),
-      )
-      view.collapsedGroups = view.collapsedGroups.filter((key) => !opened.has(key))
+    if (view.locateSelection && !projectFilter) {
+      const target = view.listRows.find(row => row.kind === "session" && sessionKey(row.session) === view.locateSelection)
+      if (target && !recent) setExpanded([target.group.key], true)
     }
     const groups = projectFilter || listMode === "grouped" ? view.listRows.filter((row) => row.kind === "group") : []
     projectGroups = groups
@@ -698,8 +725,8 @@ export function mountSidebarNavigation(
 
   function revealGroup(element: Element) {
     const key = element.closest<HTMLElement>("[data-conversation-group]")?.dataset.conversationGroup
-    if (!key || !view.collapsedGroups.includes(key)) return
-    view.collapsedGroups = view.collapsedGroups.filter((item) => item !== key)
+    if (!key || projectFilter || expandedGroups.has(key)) return
+    setExpanded([key], true)
     renderList()
     rememberView()
   }
@@ -867,17 +894,9 @@ export function mountSidebarNavigation(
             .filter((row) => row.kind === "group")
             .map((row) => row.group.key)
           const hasExpanded = previous.some((row) => row.kind === "group" && !row.group.collapsed)
-          if (hasExpanded) {
-            view.collapsedGroups = [...new Set([...view.collapsedGroups, ...allGroupKeys])]
-            for (const groupKey of allGroupKeys) delete view.groupLimits[groupKey]
-          } else {
-            view.collapsedGroups = view.collapsedGroups.filter((item) => !allGroupKeys.includes(item))
-          }
-        } else if (view.collapsedGroups.includes(key)) {
-          view.collapsedGroups = view.collapsedGroups.filter((item) => item !== key)
+          setExpanded(allGroupKeys, !hasExpanded)
         } else {
-          view.collapsedGroups = [...view.collapsedGroups, key]
-          delete view.groupLimits[key]
+          setExpanded([key], !expandedGroups.has(key))
         }
       } else if (less) {
         delete view.groupLimits[key]
@@ -1122,8 +1141,8 @@ export function mountSidebarNavigation(
         .map((row) => row.group.key)
       if (!groupKeys.length) return
       view.locateSelection = null
-      view.collapsedGroups = [...new Set([...view.collapsedGroups, ...groupKeys])]
-      for (const groupKey of groupKeys) delete view.groupLimits[groupKey]
+      if (projectFilter) projectFilter.collapsed = groupKeys
+      else setExpanded(groupKeys, false)
       renderList()
       rememberView()
     },
@@ -1137,6 +1156,7 @@ export function mountSidebarNavigation(
       const sessions = detail.split !== false && Array.isArray(detail.sessions) ? detail.sessions : []
       const nextSelected = detail.selected || ""
       const signature = JSON.stringify([sessions, nextSelected, !!detail.full, detail.split !== false])
+      const initialSync = !groupSignature
       const selectionChanged = signature !== groupSignature
       const focusChanged = nextSelected !== parallelSelected
       groupSignature = signature
@@ -1154,7 +1174,7 @@ export function mountSidebarNavigation(
         view.selected = parallelSelected
         if (focusChanged) {
           // A sidebar click already targets the right row.
-          view.locateSelection = parallelSelected === pendingSidebarSelection ? null : parallelSelected || null
+          view.locateSelection = (initialSync && !detail.createdConversation) || parallelSelected === pendingSidebarSelection ? null : parallelSelected || null
           pendingSidebarSelection = ""
           view.requestedSession = null
         }

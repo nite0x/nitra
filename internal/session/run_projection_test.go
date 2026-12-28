@@ -212,6 +212,11 @@ func TestCommandReviewUsesTurnBaseline(t *testing.T) {
 		if err := a.attachTurnHistory(t.Context(), "s", entries); err != nil || len(entries[0].TurnFiles) != 4 || len(entries[1].TurnFiles) != 0 || entries[0].TurnFiles[3].Patch != "@@ -2 +2,2 @@\n-old\n+new\n+extra\n" {
 			t.Fatal(err, entries)
 		}
+		// A paginated history page may only contain the final reply.
+		reply := []HistoryEntry{{Kind: "assistant", TurnID: row.TurnID, Text: "Done"}}
+		if err := a.attachTurnHistory(t.Context(), "s", reply); err != nil || len(reply[0].TurnFiles) != 4 {
+			t.Fatal(err, reply)
+		}
 	}
 	checkHistory()
 	r.change(func(s *ChatState) {

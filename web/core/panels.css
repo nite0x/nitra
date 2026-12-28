@@ -58,6 +58,8 @@ html[data-workhub-desktop] body [data-panel] {
   box-shadow: var(--local-shadow);
   padding: var(--local-padding);
 }
+/* Navigation moves focus to the mount. Its active border identifies the pane. */
+.workspace-page[data-panel][tabindex="-1"]:focus { outline: none; }
 html[data-workhub-desktop] body [data-panel-active] {
   border-color: var(--local-active-border-color);
   box-shadow: var(--local-active-shadow);

@@ -20,7 +20,7 @@ for (const entry of ["browser", "desktop-chrome"]) test(entry + " shows shell ed
     const chrome = await readFile(new URL("../../src-tauri/src/window-chrome.js",import.meta.url),"utf8")
     await page.addInitScript({content:chrome+'("macos");'})
   }
-  await page.goto(app.url)
+  await app.openWithProjectExpanded(page)
   const openSession = id => page.locator('#workspaceSharedList [data-conversation-session="'+id+'"]').first().click()
   await openSession(app.sessions[0].id)
   const pane = page.locator(".workspace-page:visible")
@@ -31,7 +31,13 @@ for (const entry of ["browser", "desktop-chrome"]) test(entry + " shows shell ed
   const verifyPatch = async () => {
     await expect(summary.locator(".chat-change-title .chat-change-added")).toHaveText("+2")
     await expect(summary.locator(".chat-change-title .chat-change-deleted")).toHaveText("-1")
-    await summary.locator(".chat-change-toggle").click()
+    const toggle = summary.locator(".chat-change-toggle")
+    await expect(toggle).toHaveAttribute("aria-expanded","false")
+    await expect(summary.locator(".chat-change-path")).toBeHidden()
+    await toggle.click()
+    await expect(summary.locator(".chat-change-path")).toBeVisible()
+    if (process.env.NITRA_TEST_ARTIFACT_DIR) await summary.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR, entry+"-"+page.viewportSize().width+".png")})
+    await expect(summary.locator(".chat-change-preview")).toHaveCount(0)
     await expect(summary.locator(".chat-change-path")).toHaveText(["README.md"])
     await summary.locator(".chat-change-view").click()
     const patch = summary.locator(".chat-change-preview pre")
@@ -98,7 +104,7 @@ for (const entry of ["browser", "desktop-chrome"])
       })
     const errors = []
     page.on("pageerror", (e) => errors.push(String(e)))
-    await page.goto(app.url)
+    await app.openWithProjectExpanded(page)
     await page
       .locator('#workspaceSharedList [data-conversation-session="' + session + '"]')
       .first()
@@ -184,7 +190,7 @@ for (const entry of ["browser","desktop-chrome"]) test(entry+" Run center hover 
   const errors = []
   page.on("pageerror",error => errors.push(String(error)))
   const session = app.sessions[0].id
-  await page.goto(app.url)
+  await app.openWithProjectExpanded(page)
   await page.locator('#workspaceSharedList [data-conversation-session="'+session+'"]').first().click()
   const composer = page.locator(".aui-composer-input:visible")
   await composer.fill("Keep this draft")
@@ -367,9 +373,9 @@ for (const entry of ["browser","desktop-chrome"]) {
       await expect.poll(async () => (await app.request(path)).status).toBe("completed")
       return (await app.request(path)).turn_id
     }
-    const first = await send("execution-first","[run-center] [run-blocks]")
+    const first = await send("execution-first","[run-center] [run-blocks] [build-step]")
     expect(first).not.toBe("execution-first")
-    await page.goto(app.url)
+    await app.openWithProjectExpanded(page)
     await page.locator('#workspaceSharedList [data-conversation-session="'+session+'"]').first().click()
     const composer = page.locator(".aui-composer-input:visible")
     const processDetails = page.locator(".chat-process").filter({hasText:"I found one changed file."})
@@ -382,6 +388,18 @@ for (const entry of ["browser","desktop-chrome"]) {
     await expect(footer.locator(".aui-assistant-action-bar-root")).toBeVisible()
     await processDetails.locator("summary").click()
     await expect(interim).toBeVisible()
+    const commands = processDetails.locator("[data-execution-block]").first()
+    await expect(commands.locator(".chat-execution-label")).toHaveText("准备桌面构建")
+    await commands.locator('[data-slot="tool-group-trigger"]').click()
+    const buildStep = commands.locator('[data-slot="tool-fallback-trigger"]').filter({hasText:"准备桌面构建"})
+    for (const width of [1440, 780]) {
+      await page.setViewportSize({width,height:900})
+      await expect(buildStep).toBeVisible()
+      await expect(commands.locator(".chat-execution-failures")).toHaveText("1 步失败")
+      if (process.env.NITRA_TEST_ARTIFACT_DIR) await commands.screenshot({path:`${process.env.NITRA_TEST_ARTIFACT_DIR}/${entry}-commands-${width}.png`})
+    }
+    await page.setViewportSize({width:1440,height:900})
+    await commands.locator('[data-slot="tool-group-trigger"]').click()
     await processDetails.locator("summary").press("Enter")
     await expect(interim).toBeHidden()
     await composer.fill("Keep this draft")
@@ -1082,7 +1100,7 @@ for (const entry of ["browser", "desktop-chrome"]) {
     const path = "/api/sessions/"+session+"/chat"
     await app.request(path,"POST",{request_id:"review-draft",text:"[run-center]",allow_shared:true})
     await expect.poll(async () => (await app.request(path)).status).toBe("completed")
-    await page.goto(app.url)
+    await app.openWithProjectExpanded(page)
     await page.locator('#workspaceSharedList [data-conversation-session="'+session+'"]').first().click()
     const composer = page.locator(".aui-composer-root textarea:visible").first()
     await composer.fill("Follow up [run-stream]")

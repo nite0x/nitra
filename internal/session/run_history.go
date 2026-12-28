@@ -162,7 +162,7 @@ func (a *Service) attachTurnHistory(ctx context.Context, session string, entries
 		if run, ok := runs[entry.TurnID]; ok {
 			attachTurn(entry, run)
 			// Send the frozen list once per turn, not once per command.
-			if entry.Kind == "command" && len(run.Files) > 0 {
+			if len(run.Files) > 0 && (entry.Kind == "command" || entry.Kind == "change" || entry.Kind == "assistant" && strings.TrimSpace(entry.Text) != "") {
 				entry.TurnFiles = run.Files
 				run.Files = nil
 				runs[entry.TurnID] = run

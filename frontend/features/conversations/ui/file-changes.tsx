@@ -72,6 +72,8 @@ export function ChatChangeSummary() {
   const files = useMemo(() => summaryFiles(execution?.parts || active || [],evidence,paths), [execution,active,evidence,paths])
   const [expanded, setExpanded] = useState<string[]>([])
   const [filesOpen, setFilesOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const detailsID = useId()
   const filesID = useId()
   if (!execution && !files.length) return null
   const allOpen = files.length > 0 && filesOpen && files.every(file => expanded.includes(fileKey(file)))
@@ -84,26 +86,17 @@ export function ChatChangeSummary() {
   const tokens = review?.tokens || execution?.tokens
   const failures = Math.max(review?.failures || 0,execution?.failures || 0)
   const stepCount = execution && steps > execution.parts.length ? uiText("最近 {0} 步 · 共 {1} 步",execution.parts.length,steps) : uiText("{0} 步",steps)
-  const label = [execution && summaryLabel(execution.status,review?.status),execution && stepCount,files.length ? uiText("已编辑 {0} 个文件",files.length) : ""].filter(Boolean).join(" · ")
   const children = execution?.children.filter(child=>child.id && child.id!==context?.controller.getSnapshot().session?.id)
   const viewFiles = files.length>0 && <button type="button" className="chat-change-view" aria-expanded={allOpen} onClick={() => {setFilesOpen(true); setExpanded(allOpen ? [] : files.map(fileKey))}}>{allOpen ? uiText("收起变更") : uiText("查看变更")}</button>
-  return <section className={files.length ? "chat-turn-summary chat-change-summary" : "chat-turn-summary"}
-    data-turn-summary={execution ? "" : undefined} data-turn-id={custom?.turnID} data-run-id={custom?.runID}
-    aria-label={execution ? uiText("本轮执行") : uiText("本轮修改的文件")}>
-    <header className="chat-change-heading">
-      <button type="button" className="chat-change-toggle" data-summary-toggle={execution ? "" : undefined} aria-expanded={filesOpen} aria-controls={filesID} onClick={() => setFilesOpen(current => !current)}>
-        <ChevronDownIcon aria-hidden="true" className={filesOpen ? "is-open" : ""} />
-        <span className="chat-change-title"><strong>{label}</strong>{counted && <ChangeCounts additions={additions} deletions={deletions} />}</span>
-        {duration && <time>{duration}</time>}
-      </button>
-      {!review?.status && viewFiles}
-    </header>
-    <div hidden={!filesOpen} className="chat-turn-body">
-      {filesOpen && <>
-        {review?.summary && !content.some(part=>part.type==="text" && part.text.trim()===review.summary?.trim()) && <p className="chat-turn-result">{redactExecution(review.summary)}</p>}
-        {files.length>0 && <div className="chat-turn-records"><span>{uiText("本轮记录的变更")}</span>{review?.status && viewFiles}</div>}
-        {review?.changeScopeUnknown && <p>{uiText("变更范围未知")} {context?.controller.options.pane && <button type="button" onClick={context.controller.options.pane.files}>{uiText("查看文件")}</button>}</p>}
-      </>}
+  return <div className="chat-turn-summary" data-turn-summary={execution ? "" : undefined} data-turn-id={custom?.turnID} data-run-id={custom?.runID}>
+    {files.length > 0 && <section className="chat-change-summary" aria-label={uiText("本轮修改的文件")}>
+      <header className="chat-change-heading">
+        <button type="button" className="chat-change-toggle" aria-expanded={filesOpen} aria-controls={filesID} onClick={() => setFilesOpen(current => !current)}>
+          <ChevronDownIcon aria-hidden="true" className={filesOpen ? "is-open" : ""} />
+          <span className="chat-change-title"><strong>{uiText("已编辑 {0} 个文件",files.length)}</strong>{counted && <ChangeCounts additions={additions} deletions={deletions} />}</span>
+        </button>
+        {viewFiles}
+      </header>
       <ul id={filesID} className="chat-change-files" hidden={!filesOpen}>{files.map(file => {
         const key = fileKey(file)
         const open = expanded.includes(key)
@@ -126,22 +119,33 @@ export function ChatChangeSummary() {
           </div>}
         </li>
       })}</ul>
-      {filesOpen && execution && <>
-        <p>{[
-          execution.tests.passed ? uiText("{0} 次测试命令成功",execution.tests.passed) : "",
-          execution.tests.failed ? uiText("{0} 次测试命令失败",execution.tests.failed) : "",
-          !execution.tests.passed && !execution.tests.failed ? uiText("未提供测试结果") : "",
-          children?.length ? uiText("{0} 个子 Agent",children.length) : "",
-          wait ? uiText("等待 {0}",wait) : "",
-          tokens ? uiText("{0} Token",tokens) : "",
-        ].filter(Boolean).join(" · ")}</p>
-        {!!failures && <p className="chat-execution-failures">{uiText("{0} 步失败",failures)}</p>}
-        {children?.length ? <ExecutionChildren agents={children}/> : null}
-        <div className="chat-turn-jumps">{execution.blocks.map((key,index)=><button key={key} type="button" onClick={event=>jumpToBlock(event.currentTarget,key)}>{uiText("定位第 {0} 个区块",index+1)}</button>)}</div>
-        {review?.actions}
-      </>}
-    </div>
-  </section>
+    </section>}
+    {execution && <section aria-label={uiText("本轮执行")}>
+      <button type="button" className="chat-change-toggle" data-summary-toggle="" aria-expanded={detailsOpen} aria-controls={detailsID} onClick={() => setDetailsOpen(current => !current)}>
+        <ChevronDownIcon aria-hidden="true" className={detailsOpen ? "is-open" : ""} />
+        <span className="chat-change-title"><strong>{summaryLabel(execution.status,review?.status)} · {stepCount}</strong></span>
+        {duration && <time>{duration}</time>}
+      </button>
+      <div id={detailsID} hidden={!detailsOpen} className="chat-turn-body">
+        {detailsOpen && <>
+          {review?.summary && !content.some(part=>part.type==="text" && part.text.trim()===review.summary?.trim()) && <p className="chat-turn-result">{redactExecution(review.summary)}</p>}
+          {review?.changeScopeUnknown && <p>{uiText("变更范围未知")} {context?.controller.options.pane && <button type="button" onClick={context.controller.options.pane.files}>{uiText("查看文件")}</button>}</p>}
+          <p>{[
+            execution.tests.passed ? uiText("{0} 次测试命令成功",execution.tests.passed) : "",
+            execution.tests.failed ? uiText("{0} 次测试命令失败",execution.tests.failed) : "",
+            !execution.tests.passed && !execution.tests.failed ? uiText("未提供测试结果") : "",
+            children?.length ? uiText("{0} 个子 Agent",children.length) : "",
+            wait ? uiText("等待 {0}",wait) : "",
+            tokens ? uiText("{0} Token",tokens) : "",
+          ].filter(Boolean).join(" · ")}</p>
+          {!!failures && <p className="chat-execution-failures">{uiText("{0} 步失败",failures)}</p>}
+          {children?.length ? <ExecutionChildren agents={children}/> : null}
+          <div className="chat-turn-jumps">{execution.blocks.map((key,index)=><button key={key} type="button" onClick={event=>jumpToBlock(event.currentTarget,key)}>{uiText("定位第 {0} 个区块",index+1)}</button>)}</div>
+          {review?.actions}
+        </>}
+      </div>
+    </section>}
+  </div>
 }
 
 export function changedLine(lines: string[]) {

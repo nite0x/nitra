@@ -44,7 +44,8 @@ interface TreeOptions {
   parallelSessions?: string[]
   reveal?: string | null
   limits: Record<string, number>
-  collapsed: string[]
+  collapsed?: string[]
+  expanded?: ReadonlySet<string>
   filtered: boolean
   recent?: boolean
   showNitraAssistant?: boolean
@@ -64,6 +65,9 @@ export function conversationProjectOrder(directories: NavigatorDirectory[], save
 }
 
 export function conversationTree(sessions: Session[], options: TreeOptions): ConversationTreeRow[] {
+  const isCollapsed = (key: string) => options.expanded
+    ? !options.expanded.has(key)
+    : !!options.collapsed?.includes(key)
   const visibleSessions = sessions.filter(session => !session.yolu_assistant)
   const recentRows = (): ConversationTreeRow[] => {
     const group = {key: "recent", name: "", environment: "", showContext: false, collapsed: false, total: visibleSessions.length, shown: visibleSessions.length}
@@ -99,7 +103,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
     const key = projectGroupKey(directory)
     const name = projectName || directory.name
     const href = projectID ? `#/projects/${encodeURIComponent(projectID)}` : undefined
-    projectGroups.set(key, {group: {key, name, environment, environmentName:directory.environmentName, collapsed:options.collapsed.includes(key), total:0, shown:0, showContext:false,
+    projectGroups.set(key, {group: {key, name, environment, environmentName:directory.environmentName, collapsed:isCollapsed(key), total:0, shown:0, showContext:false,
       collection:"project", projectID, projectPath:cwd, rootBranch:directory.rootBranch, href,
       containsSelection:(options.selectedSession ? matchesDirectory(options.selectedSession) : false) || matching.some(isHighlighted)}, sessions:matching})
   }
@@ -124,7 +128,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
         group: {
           key, name: bucket.name, collection: "cloud", environment: "",
           containsSelection: bucket.sessions.some(checkHighlighted),
-          collapsed: options.collapsed.includes(key), total: 0, shown: 0, showContext: false,
+          collapsed: isCollapsed(key), total: 0, shown: 0, showContext: false,
         },
         sessions: bucket.sessions,
       })
@@ -144,7 +148,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       const name = uiText("未绑定项目")
       groups.set(key, {group:{key, name, collection:"independent", environment:"",
         containsSelection:(options.selectedSession ? options.selectedSession.provider !== "codex-cloud" && !options.selectedSession.yolu_assistant && !selectedInProject : false) || independent.some(isHighlighted),
-        collapsed:options.collapsed.includes(key), total:0, shown:0, showContext:true}, sessions:independent})
+        collapsed:isCollapsed(key), total:0, shown:0, showContext:true}, sessions:independent})
     }
   } else {
     for (const session of visibleSessions) {
@@ -155,7 +159,7 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       let entry = groups.get(key)
       if (!entry) {
         entry = {group:{key,name:projectID ? (session.context?.project || uiText("未绑定项目")) : uiText("未绑定项目"),environment:projectID ? environment : "",environmentName:projectID ? session.environment_name : undefined,
-          collapsed:options.collapsed.includes(key),total:0,shown:0,showContext:!projectID},sessions:[]}
+          collapsed:isCollapsed(key),total:0,shown:0,showContext:!projectID},sessions:[]}
         groups.set(key,entry)
       }
       entry.sessions.push(session)

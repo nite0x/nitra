@@ -98,3 +98,13 @@ test("only the final reply owns evidence across supplements and child updates", 
   assert.equal(summary?.durationMs,7200);
   assert.equal(summary?.tokens,123);
 });
+
+test("terminal hints describe a step without leaking arguments or counting pipeline results", () => {
+  const entry = event({id:"pipeline",status:"completed"});
+  const step = {...entry.step!,action:"test-command",label:"private-argument"};
+  assert.equal(stepName(step),"运行测试");
+  assert.equal(stepName({...step,action:"web-build"}),"构建前端");
+  assert.equal(stepName({...step,action:"command"}),"执行终端命令");
+  const messages = convertEntries([{...entry,step,exit_code:0,turn_status:"completed"}]);
+  assert.deepEqual(messages[0].metadata?.custom?.execution?.tests,{passed:0,failed:0});
+});

@@ -255,7 +255,7 @@ export function convertEntries(entries: Entry[], chat?: TurnState): ThreadMessag
   }
   for (const turn of turns.values()) {
     const {summary, latest, state} = turn
-    if (!latest || !summary.parts.length) continue
+    if (!latest || (!summary.parts.length && !summary.files?.length)) continue
     const custom = latest.metadata!.custom!
     summary.status = state
     summary.steps = Math.max(summary.steps,summary.parts.length)

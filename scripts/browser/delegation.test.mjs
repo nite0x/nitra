@@ -96,7 +96,7 @@ test('Bot links existing sessions, limits project access and shows independent p
   page.setDefaultTimeout(8000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(app.url)
+  await app.openWithProjectExpanded(page)
   await page.locator('#workspaceSharedList [data-conversation-session="'+app.sessions[0].id+'"]').first().click()
   await page.getByRole('button',{name:'更多对话操作'}).first().click()
   await page.getByText('关联到 Bot',{exact:true}).click()
