@@ -6,7 +6,7 @@
   --ui-space-5: 20px;
   --ui-space-6: 24px;
   --ui-page-gutter: clamp(14px, 2vw, 24px);
-  --ui-row-radius: 8px;
+  --ui-row-radius: var(--nitra-radius-sm);
   --ui-control: 28px;
   --ui-header: 48px;
   --ui-inspector-list: clamp(310px, 33%, 392px);

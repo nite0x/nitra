@@ -1,8 +1,6 @@
 /* Shared chrome and overlay tokens. The retained workspace loads panels.css last. */
 :root {
   --nitra-pane-header-height: 36px;
-  --nitra-pane-radius: 14px;
-  --nitra-chip-radius: 9px;
   --nitra-shadow-ink: var(--nitra-foreground, #182a2b);
   --nitra-elevation-sm: 0 0 0 1px color-mix(in srgb, var(--nitra-shadow-ink) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--nitra-shadow-ink) 8%, transparent);
   --nitra-elevation: 0 0 0 1px color-mix(in srgb, var(--nitra-shadow-ink) 5%, transparent), 0 1px 2px color-mix(in srgb, var(--nitra-shadow-ink) 4%, transparent), 0 10px 28px -14px color-mix(in srgb, var(--nitra-shadow-ink) 18%, transparent);
@@ -37,8 +35,8 @@ html[data-workhub-desktop][data-workhub-platform=windows] {
 .workhub-drag-hotspots > [data-drag-kind] { position: absolute; box-sizing: border-box; pointer-events: none; }
 .workhub-drag-hotspots [data-drag-kind=window] { color: var(--nitra-primary-ink, #173f3d); background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 22%, transparent); }
 .workhub-drag-hotspots [data-drag-kind=pane] { color: var(--nitra-foreground); background: color-mix(in srgb, var(--nitra-warning, #d98b21) 25%, transparent); }
-.workhub-drag-hotspots-legend { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--nitra-border); border-radius: 8px; background: var(--nitra-surface); color: var(--nitra-foreground); box-shadow: var(--nitra-elevation); font: 12px/1.4 var(--font-sans); }
-.workhub-drag-hotspots-legend > span { padding: 4px 6px; border-radius: 4px; }
+.workhub-drag-hotspots-legend { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--nitra-border); border-radius: var(--nitra-radius-md); background: var(--nitra-surface); color: var(--nitra-foreground); box-shadow: var(--nitra-elevation); font: 12px/1.4 var(--font-sans); }
+.workhub-drag-hotspots-legend > span { padding: 4px 6px; border-radius: var(--nitra-radius-xs); }
 html[data-workhub-desktop][data-color-scheme="dark"] {
   --nitra-rail-canvas: #212121;
   --nitra-rail-selected: #383838;
@@ -98,12 +96,12 @@ html[data-workhub-desktop][data-workspace-conversation] body .shell { border-rad
 .workspace-shared-list-resize:hover::after, .workspace-shared-list-resize:focus-visible::after, body[data-split-resizing] .workspace-shared-list-resize::after { background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 45%, transparent); }
 
 /* Tabs: quiet text until active, then a lifted chip. */
-html[data-workhub-desktop] .workspace-tab-item { border-color: transparent; border-radius: 8px; background: transparent; transition: background-color .15s, box-shadow .15s; }
+html[data-workhub-desktop] .workspace-tab-item { border-color: transparent; border-radius: var(--nitra-radius-sm); background: transparent; transition: background-color .15s, box-shadow .15s; }
 html[data-workhub-desktop] .workspace-tab-item:hover { background: var(--nitra-hover, #e4ebe6); }
 html[data-workhub-desktop] .workspace-tab-item[data-active=true] { border-color: transparent; background: var(--nitra-surface, #fff); box-shadow: var(--nitra-elevation-sm); }
 html[data-workhub-desktop] .workspace-tab-trigger[data-state=active] { color: var(--nitra-foreground, #182a2b); font-weight: 550; }
 html[data-workhub-desktop] .workspace-tab-item[data-active=true] .workspace-tab-type { color: var(--nitra-primary, #1f5f5a); }
-.workspace-tab-actions [data-slot] { border-radius: 7px; }
+.workspace-tab-actions [data-slot] { border-radius: var(--nitra-radius-sm); }
 .workspace-tab-actions [data-slot]:hover { background: var(--nitra-hover, #e4ebe6); color: var(--nitra-foreground, #182a2b); }
 
 /* Sidebar controls share a flat selection surface. */
@@ -127,46 +125,45 @@ html[data-workhub-desktop] .workspaces-page .page-heading h1 { font-size: var(--
 html[data-workhub-desktop] :is(.workspace-list-scroll .row-title,.project-list-name strong,.session-browser-item-title) { font-size: var(--nitra-font-size-row); font-weight: var(--nitra-font-weight-row); }
 /* Search fields are filled, not outlined. Utilities force a transparent
    background colour, so the fill is painted as a background image instead. */
-input[type="search"][data-slot="input"] { --input: transparent; --tw-shadow-color: transparent; --radius: 12px; background-image: linear-gradient(var(--nitra-subtle, #f4f7f5), var(--nitra-subtle, #f4f7f5)); }
+input[type="search"][data-slot="input"] { --input: transparent; --tw-shadow-color: transparent; background-image: linear-gradient(var(--nitra-subtle, #f4f7f5), var(--nitra-subtle, #f4f7f5)); }
 input[type="search"][data-slot="input"]:focus-visible { background-image: none; }
-.session-filter-picker > summary { border-color: transparent; border-radius: 10px; background: var(--nitra-subtle, #f4f7f5); }
-.session-status-filters { padding: 3px; border-radius: 10px; background: var(--nitra-subtle, #f4f7f5); }
-.session-status-filters button { border-radius: 7px; }
+.session-filter-picker > summary { border-color: transparent; border-radius: var(--nitra-radius-sm); background: var(--nitra-subtle, #f4f7f5); }
+.session-status-filters { padding: 3px; border-radius: var(--nitra-radius-md); background: var(--nitra-subtle, #f4f7f5); }
+.session-status-filters button { border-radius: var(--nitra-radius-sm); }
 .session-status-filters button[aria-pressed="true"] { color: var(--nitra-foreground, #182a2b); box-shadow: var(--nitra-elevation-sm); }
 .session-browser-group-heading { padding: 16px 12px 6px; color: var(--nitra-faint-ink, #8a9a95); font-weight: 600; }
-.session-browser-item { padding: 10px var(--session-row-inset, 12px); border-radius: 10px; transition: background-color .12s; }
+.session-browser-item { padding: 10px var(--session-row-inset, 12px); border-radius: var(--nitra-radius-sm); transition: background-color .12s; }
 .session-browser-item:hover { background: var(--nitra-subtle, #f4f7f5); }
 .session-browser-item:is([aria-pressed="true"], [data-parallel-member]) { background: var(--nitra-selected, #dbe9e2); }
 .session-browser-item:is([aria-pressed="true"], [data-parallel-member]) .session-browser-item-title { color: var(--nitra-primary-ink, #173f3d); }
 
 /* Conversation surface: open header, chat bubbles, floating composer. */
 .conversation-surface-header .chat-panel-toolbar .chat-panel-title { font-size: var(--nitra-font-size-compact); letter-spacing: -.01em; }
-.conversation-surface-header .chat-status { border-radius: 999px; }
-.conversation-icon-button { border-radius: 8px; color: var(--nitra-secondary-ink, #435856); }
+.conversation-surface-header .chat-status { border-radius: var(--nitra-radius-full); }
+.conversation-icon-button { border-radius: var(--nitra-radius-sm); color: var(--nitra-secondary-ink, #435856); }
 .conversation-icon-button:hover { color: var(--nitra-foreground, #182a2b); }
-.assistant-chat-scope .aui-user-message-content { --muted: var(--nitra-selected, #dbe9e2); --composer-radius: 18px; }
+.assistant-chat-scope .aui-user-message-content { --muted: var(--nitra-selected, #dbe9e2); }
 /* The composer's own border draws the entire edge, including its focus state. */
-.assistant-chat-scope [data-slot="aui_composer-shell"] { --composer-radius: 20px; --composer-bg: var(--nitra-surface, #fff); --composer-padding: 10px; box-shadow: var(--nitra-shadow-float); transition: border-color .15s; }
+.assistant-chat-scope [data-slot="aui_composer-shell"] { --composer-bg: var(--nitra-surface, #fff); --composer-padding: 10px; box-shadow: var(--nitra-shadow-float); transition: border-color .15s; }
 .chat-permission-trigger { background: var(--nitra-subtle, #f4f7f5); }
-.chat-change-summary { border-radius: 14px; }
 
 /* Legacy pages (workspaces, projects): rounder controls and borderless cards. */
-.button { border-radius: 8px; }
+.button { border-radius: var(--nitra-radius-sm); }
 .button.primary { background: var(--nitra-primary, #1f5f5a); border-color: transparent; color: var(--nitra-surface, #fff); box-shadow: var(--nitra-elevation-sm); }
 .button.primary:hover { background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 88%, #000); }
-.workspace-list-scroll .list-row { border-bottom-color: transparent; border-radius: 10px; }
+.workspace-list-scroll .list-row { border-bottom-color: transparent; border-radius: var(--nitra-radius-sm); }
 .workspace-list-scroll .list-row:hover { background: var(--nitra-subtle, #f4f7f5); }
 .workspace-list-scroll .list-row[aria-current="true"],
 .project-list-item[aria-pressed="true"] { background: var(--nitra-selected, #dcebe4) !important; box-shadow: none; }
 .workspace-list-scroll .list-row[aria-current="true"] .row-title { color: var(--nitra-primary-ink, #173f3d); }
-.project-card { border-color: transparent; border-radius: 12px; box-shadow: var(--nitra-elevation-sm); }
+.project-card { border-color: transparent; border-radius: var(--nitra-radius-md); box-shadow: var(--nitra-elevation-sm); }
 .project-card:hover, .project-card.selected { border-color: transparent; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--nitra-primary, #1f5f5a) 35%, transparent); }
 .stat, .content-panel { border-color: transparent; border-radius: var(--nitra-pane-radius); box-shadow: var(--nitra-elevation-sm); }
 
-/* Floating layers share one elevation and radius. */
-.workspace-tab-menu, .session-action-menu, .session-filter-menu, .codex-quota-popover { border-color: transparent; border-radius: 12px; box-shadow: var(--nitra-elevation-float); }
-dialog, .conversation-picker { border-color: transparent; border-radius: 16px; box-shadow: var(--nitra-elevation-float); }
-.toast { border-radius: 12px; }
+/* Floating layers share one elevation. */
+.workspace-tab-menu, .session-action-menu, .session-filter-menu, .codex-quota-popover { border-color: transparent; border-radius: var(--nitra-radius-md); box-shadow: var(--nitra-elevation-float); }
+dialog, .conversation-picker { border-color: transparent; border-radius: var(--nitra-radius-lg); box-shadow: var(--nitra-elevation-float); }
+.toast { border-radius: var(--nitra-radius-md); }
 
 /* The shared navigator owns all navigation in the host. The main page gets the
    full width of its frame, including routes opened directly from a deep link. */
@@ -244,7 +241,7 @@ html[data-workspace-navigation] .sidebar #sessionsPage { flex: 1; min-height: 0;
   font-size: calc(var(--nitra-font-size-label) - 1px);
 }
 :is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-workspace-name { font-size: var(--nitra-font-size-compact); font-weight: 500; }
-:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item { min-height: 30px; padding: var(--session-row-block-inset, 6px) var(--session-row-inset, 8px); border-radius: 7px; }
+:is(html[data-workspace-navigation] .sidebar, .workspace-sidebar-nav) .session-browser-item { min-height: 30px; padding: var(--session-row-block-inset, 6px) var(--session-row-inset, 8px); border-radius: var(--nitra-radius-sm); }
 /* Sidebar hover reveals actions without filling the row or icon. */
 .workspace-sidebar-nav :is(
   .session-browser-item:not([aria-pressed="true"], [data-parallel-member]),
@@ -335,7 +332,7 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
   width: 40px;
   height: 40px;
   margin-bottom: 4px;
-  border-radius: 10px;
+  border-radius: var(--nitra-radius-md);
   background: var(--nitra-subtle);
   color: var(--nitra-muted-ink);
 }
@@ -360,7 +357,7 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
   min-height: 32px;
   padding: 0 14px;
   border: 1px solid var(--nitra-border-strong);
-  border-radius: 8px;
+  border-radius: var(--nitra-radius-sm);
   background: var(--nitra-surface);
   color: var(--nitra-foreground);
   font-size: var(--nitra-font-size-compact);

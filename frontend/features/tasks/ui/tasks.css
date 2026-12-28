@@ -43,12 +43,12 @@
 .task-runs>li>div>span {font-size:11px;color:var(--muted-foreground)}
 .task-runs>li>button {flex:none;padding:4px 10px;color:inherit;background:var(--background);border:1px solid var(--border)}
 .task-conversation-list {list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.task-conversation-card {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--nitra-chip-radius,8px);background:color-mix(in srgb,var(--muted) 22%,var(--nitra-surface,var(--background)));min-width:0}
+.task-conversation-card {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--nitra-chip-radius);background:color-mix(in srgb,var(--muted) 22%,var(--nitra-surface,var(--background)));min-width:0}
 .task-conversation-card[data-active] {border-color:color-mix(in srgb,var(--primary) 38%,var(--border));background:color-mix(in srgb,var(--accent) 45%,var(--nitra-surface,var(--background)))}
 .task-conversation-main {display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
 .task-conversation-title {display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:0;border:0;background:none;color:var(--foreground);font-size:var(--nitra-font-size-compact);font-weight:500;text-align:left;cursor:pointer}
 .task-conversation-title:hover {color:var(--primary)}
-.task-conversation-title:focus-visible {outline:2px solid var(--ring);outline-offset:2px;border-radius:4px}
+.task-conversation-title:focus-visible {outline:2px solid var(--ring);outline-offset:2px;border-radius:var(--nitra-radius-xs)}
 .task-conversation-title svg {width:14px;height:14px;flex:none;color:var(--muted-foreground)}
 .task-conversation-title span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .task-conversation-meta {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:11px;color:var(--muted-foreground)}
@@ -87,13 +87,13 @@
 .task-snapshot:last-child {border-bottom:0}
 .task-snapshot header {display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:var(--nitra-font-size-label)}
 .task-snapshot time {font-size:11px;color:var(--muted-foreground)}
-.task-requirement-update {margin-top:12px;padding:12px;background:var(--accent);border-radius:var(--nitra-chip-radius,6px)}
+.task-requirement-update {margin-top:12px;padding:12px;background:var(--accent);border-radius:var(--nitra-chip-radius)}
 .task-requirement-update>p {margin:0 0 8px;font-size:var(--nitra-font-size-label)}
 .task-requirement-update details {margin-bottom:12px;font-size:var(--nitra-font-size-label)}
 .task-snapshot-compare {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .task-snapshot-compare h3 {font-size:11px;color:var(--muted-foreground)}
 .task-artifact-list {list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.task-artifact-list>li {border:1px solid var(--border);border-radius:var(--nitra-chip-radius,6px);padding:14px;min-width:0}
+.task-artifact-list>li {border:1px solid var(--border);border-radius:var(--nitra-chip-radius);padding:14px;min-width:0}
 .task-artifact-list header {display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .task-artifact-list header strong {font-size:var(--nitra-font-size-label);font-weight:600}
 .task-artifact-list header>span,.task-artifact-list header>time {font-size:11px;color:var(--muted-foreground)}
@@ -101,7 +101,7 @@
 .task-artifact-list a svg {width:12px;height:12px;flex:none}
 .task-delivery-issues {border:0;padding:0;margin:0;display:grid;gap:10px}
 .task-delivery-issues>legend {margin-bottom:10px;font-size:var(--nitra-font-size-label);font-weight:500}
-.task-delivery-preview {padding:14px;border:1px solid var(--border);border-radius:var(--nitra-chip-radius,6px);display:grid;gap:14px}
+.task-delivery-preview {padding:14px;border:1px solid var(--border);border-radius:var(--nitra-chip-radius);display:grid;gap:14px}
 .task-delivery-preview strong {font-size:var(--nitra-font-size-label)}
 .task-delivery-preview pre {white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:var(--nitra-font-size-label);line-height:1.7}
 .task-event-list {list-style:none;margin:0;padding:0;display:grid;gap:14px}

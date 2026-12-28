@@ -6,7 +6,7 @@ import {uiText} from "../i18n"
 
 export function ListCreateButton({ label, showLabel, icon, ...props }: ComponentProps<typeof Button> & { label: string; showLabel?: boolean; icon?: ReactNode }) {
   if (showLabel) return <Button type="button" size="sm" className="resource-list-create" aria-label={label} title={label} {...props}>{icon ?? <Plus aria-hidden="true" />}{label}</Button>
-  return <Button type="button" variant="ghost" size="icon-sm" className="list-create-button size-[28px] rounded-[5px]" aria-label={label} title={label} {...props}>
+  return <Button type="button" variant="ghost" size="icon-sm" className="list-create-button size-[28px] rounded-md" aria-label={label} title={label} {...props}>
     {icon ?? <Plus className="size-[15px]" aria-hidden="true" />}
   </Button>
 }

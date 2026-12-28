@@ -78,7 +78,7 @@ html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota
   left: calc(100% + 8px);
   transform: translateY(-50%);
   padding: 4px 7px;
-  border-radius: 6px;
+  border-radius: var(--nitra-radius-sm);
   background: var(--nitra-foreground,#334155);
   color: var(--nitra-surface,#fff);
   font-size: 12px;

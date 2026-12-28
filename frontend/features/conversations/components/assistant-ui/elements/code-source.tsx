@@ -43,7 +43,7 @@ function observeCode(node: HTMLElement, update: (near: boolean) => void) {
 
 export function CodePre({ className, ...props }: ComponentProps<"pre">) {
   return (
-    <pre className={cn("aui-md-pre border-border/50 bg-muted/30 overflow-x-auto rounded-b-xl border border-t-0 p-3.5 text-[13px] leading-relaxed", className)} {...props} />
+    <pre className={cn("aui-md-pre border-border/50 bg-muted/30 overflow-x-auto rounded-b-lg border border-t-0 p-3.5 text-[13px] leading-relaxed", className)} {...props} />
   );
 }
 

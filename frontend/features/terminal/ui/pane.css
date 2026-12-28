@@ -72,7 +72,7 @@
   min-width: 0;
   padding: 6px 10px;
   border: 1px solid var(--nitra-border);
-  border-radius: 8px;
+  border-radius: var(--nitra-radius-sm);
   background: var(--nitra-surface);
   color: var(--nitra-foreground);
   text-align: start;
@@ -96,7 +96,7 @@
   flex: none;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--nitra-radius-sm);
   color: var(--nitra-primary-ink);
   background: var(--nitra-selected);
 }
@@ -113,7 +113,7 @@
 .terminal-pane-host .terminal-disclosure {
   max-width: 640px;
   border: 1px solid var(--nitra-border);
-  border-radius: 8px;
+  border-radius: var(--nitra-radius-md);
 }
 .terminal-pane-host .terminal-disclosure > summary {
   min-height: 36px;
@@ -178,7 +178,7 @@
   min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--nitra-border-strong, var(--nitra-border));
-  border-radius: 6px;
+  border-radius: var(--nitra-radius-sm);
   color: var(--nitra-foreground);
   background: var(--nitra-surface);
   font: inherit;
@@ -200,7 +200,7 @@
 .terminal-pane-host .terminal-stop-dialog button {
   padding: 6px 10px;
   border: 1px solid var(--nitra-border);
-  border-radius: 6px;
+  border-radius: var(--nitra-radius-lg);
   background: var(--nitra-surface);
   color: var(--nitra-foreground);
   font-size: var(--nitra-font-size-label);
@@ -213,7 +213,7 @@
 .terminal-pane-host .terminal-launch-feedback {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--nitra-radius-sm);
   background: var(--nitra-subtle);
   overflow-wrap: anywhere;
 }
@@ -305,7 +305,7 @@
   min-width: 140px;
   padding: 6px;
   border: 1px solid var(--nitra-border);
-  border-radius: 10px;
+  border-radius: var(--nitra-radius-md);
   background: var(--nitra-surface);
   box-shadow: 0 8px 24px #25324d1f;
 }
@@ -314,7 +314,7 @@
   border: 0;
   background: transparent;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--nitra-radius-sm);
   text-align: left;
   font-size: 12px;
 }
@@ -338,7 +338,7 @@
   gap: 12px;
   padding: 6px;
   border: 1px solid var(--nitra-border);
-  border-radius: 8px;
+  border-radius: var(--nitra-radius-md);
   background: var(--nitra-subtle);
 }
 .terminal-pane-host .terminal-font-controls output {
@@ -363,7 +363,7 @@
   min-width: 0;
   padding: 5px 8px;
   border: 1px solid var(--nitra-border-strong, var(--nitra-border));
-  border-radius: 6px;
+  border-radius: var(--nitra-radius-sm);
   background: var(--nitra-surface);
   color: var(--nitra-foreground);
   font-size: 12px;
@@ -372,13 +372,13 @@
   font-size: 12px;
   padding: 4px 8px;
   border: 1px solid var(--nitra-border);
-  border-radius: 6px;
+  border-radius: var(--nitra-radius-sm);
   background: var(--nitra-surface);
 }
 .terminal-pane-host .terminal-stop-dialog {
   width: min(440px, calc(100vw - 32px));
   border: 1px solid var(--nitra-border-strong, var(--nitra-border));
-  border-radius: 12px;
+  border-radius: var(--nitra-radius-lg);
   padding: 20px;
   background: var(--nitra-surface);
   color: var(--nitra-foreground);

@@ -36,7 +36,7 @@
   margin: 0;
   padding: 3px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--nitra-radius-md);
   overflow-x: auto;
   gap: 2px;
   background: var(--muted);
@@ -46,7 +46,7 @@
 .ui-filter-group > button {
   flex: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--nitra-radius-sm);
   padding: 4px 8px;
   min-height: var(--ui-control);
   background: transparent;

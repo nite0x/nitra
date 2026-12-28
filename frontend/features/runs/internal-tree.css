@@ -22,7 +22,7 @@
   text-align: start;
   border: 0;
   background: transparent;
-  border-radius: 5px;
+  border-radius: var(--nitra-radius-sm);
   padding: 4px;
 }
 .rc-tree .rc-tree-toggle {

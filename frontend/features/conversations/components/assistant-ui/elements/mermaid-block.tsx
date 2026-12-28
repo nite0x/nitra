@@ -45,7 +45,7 @@ function MermaidPreview({ src }: { src: string }) {
           type="button"
           aria-label={uiText("放大 Mermaid 图表")}
           title={uiText("放大 Mermaid 图表")}
-          className="group relative block w-full cursor-zoom-in rounded-b-xl border border-t-0 border-border/50 bg-white p-3.5 focus-visible:outline-2 focus-visible:outline-ring"
+          className="group relative block w-full cursor-zoom-in rounded-b-lg border border-t-0 border-border/50 bg-white p-3.5 focus-visible:outline-2 focus-visible:outline-ring"
         >
           <img className="mx-auto block h-auto max-w-full" src={src} alt="Mermaid" />
           <Maximize2Icon aria-hidden="true" className="absolute right-2 top-2 size-7 rounded-md border border-border bg-background p-1.5 text-foreground group-hover:bg-accent" />

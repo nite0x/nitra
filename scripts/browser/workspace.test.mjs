@@ -138,8 +138,8 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await expect(splitter).toBeVisible();
   await expect.poll(async () => (await page.locator('#workspacePages').boundingBox()).x).toBe(68);
   await expect.poll(()=>toolbar.boundingBox()).toEqual({x:4,y:4,width:60,height:892});
-  await expect(toolbar).toHaveCSS('border-radius','10px');
-  await expect(reader).toHaveCSS('border-radius','10px');
+  await expect(toolbar).toHaveCSS('border-radius','12px');
+  await expect(reader).toHaveCSS('border-radius','12px');
   await expect(toolbar).not.toHaveCSS('box-shadow','none');
   const header=reader.locator('.chat-panel-header');
   assert.equal((await header.boundingBox()).x,69);
@@ -166,7 +166,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
       await expect(buttons.nth(1)).toHaveClass(/rc-dock/);
       for(const [i,view] of ['projects','issues'].entries()) await expect(buttons.nth(i+2)).toHaveAttribute('data-view',view);
     }
-    await expect(buttons.last()).toHaveCSS('border-radius','8px');
+    await expect(buttons.last()).toHaveCSS('border-radius','6px');
     await toolbar.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     const boxes=await buttons.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()).sort((a,b)=>a.y-b.y));
     boxes.forEach(({width,height,y},i)=>{
@@ -182,7 +182,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await expect(popover).toBeVisible();
   await expect(nav).toHaveCount(1);
   await expect(nav).toBeVisible();
-  await expect(popover).toHaveCSS('border-radius','10px');
+  await expect(popover).toHaveCSS('border-radius','12px');
   assert((await popover.boundingBox()).height<=630);
   await screenshots('03-conversation-popover');
   const group=nav.locator('.session-collection-toggle').first();
@@ -350,7 +350,7 @@ test('panel overrides preserve nested gutters, active leaf and composer identity
   await expect(leaves).toHaveCount(3);
   await expect(page.locator('[data-panel-active]:visible')).toHaveCount(1);
   const sidebar = page.locator('[data-panel=sidebar]');
-  await expect(sidebar).toHaveCSS('border-radius','10px');
+  await expect(sidebar).toHaveCSS('border-radius','12px');
   const checkGap = async gap => {
     const [left,right,bottom] = await leaves.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect())
       .sort((a,b) => a.y-b.y || a.x-b.x));
