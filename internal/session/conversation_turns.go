@@ -15,6 +15,7 @@ import (
 )
 
 type StartTurnInput struct {
+	ReviewPolicy  string       `json:"review_policy,omitempty"`
 	NativeCommand string       `json:"native_command,omitempty"`
 	Text          string       `json:"text"`
 	RequestID     string       `json:"request_id"`
@@ -70,6 +71,9 @@ func (a *Service) StartTurn(ctx context.Context, session string, input StartTurn
 }
 
 func (a *Service) startTurnLocked(ctx context.Context, session string, input StartTurnInput, retry *ChatRun) (ChatState, int, error) {
+	if err := validateReviewPolicy(input.ReviewPolicy); err != nil {
+		return ChatState{}, 0, err
+	}
 	if err := validateChatImages(input.Images); err != nil {
 		return ChatState{}, 0, conversationFailure(400, "", err.Error())
 	}
@@ -127,7 +131,7 @@ func (a *Service) startTurnLocked(ctx context.Context, session string, input Sta
 		return ChatState{}, 0, conversationFailure(400, "", "所选对话引擎不支持设置响应速度")
 	}
 	if record.Provider == model.ProviderCodexCloud {
-		state, err := a.startCloudTurn(ctx, record, input.RequestID, input.Text, input.Images)
+		state, err := a.startCloudTurn(ctx, record, input.RequestID, input.Text, input.Images, input.ReviewPolicy)
 		return state, http.StatusAccepted, err
 	}
 	planCtx := execution.WithClient(ctx, a.Execution.Remote)
@@ -173,6 +177,7 @@ func (a *Service) startTurnLocked(ctx context.Context, session string, input Sta
 	if !plan.ManagedBindings || model.IsACPProvider(run.provider) || model.IsPiProvider(run.provider) {
 		run.state.Notice = a.unsupportedInstructionsNotice(ctx)
 	}
+	run.reviewPolicy = requestedReviewPolicy(ctx, input.ReviewPolicy)
 	if err := a.publishRun(run); err != nil {
 		cancel()
 		return ChatState{}, 0, runAdmissionFailure(err)

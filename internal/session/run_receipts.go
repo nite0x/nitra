@@ -81,6 +81,20 @@ func (a *Service) publishRun(r *ChatRun) error {
 			r.monitor.branch = strings.TrimSpace(branch)
 		}
 	}
+	if !r.handoff && a.Execution != nil && a.Execution.Store != nil && r.reviewPolicy != "manual" {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		previous, err := a.Execution.Store.LatestReviewPolicy(ctx, r.session)
+		if err != nil {
+			return err
+		}
+		if previous == "manual" {
+			r.reviewPolicy = previous
+		}
+	}
+	if r.reviewPolicy == "" {
+		r.reviewPolicy = "auto"
+	}
 	r.monitor.admitted = time.Now().UnixNano()
 	if err := a.chatRuntime.publishRun(r); err != nil {
 		return err
@@ -376,24 +390,15 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 		}
 		row.admitted = receipt.Admitted
 		row.DispatchRequest = receipt.DispatchRequest
-		interrupted := row.Status == "interrupted" || row.Status == "canceled" || row.Status == "stopped"
-		superseded := receipt.Historical || r != nil && r.monitor.admitted > receipt.Admitted
-		// Re-evaluate older receipts, including questions answered after a
-		// restart. Old text-only pending receipts have no file evidence.
-		if row.Status == "completed" && row.RequestID == "" && len(row.Files) > 0 {
-			row.Review = "pending"
-		} else {
-			row.Review = ""
-		}
-		row.Superseded = superseded && !receipt.Reviewed && row.Status == "completed"
-		row.Historical = interrupted || superseded || receipt.Reviewed || row.Status == "completed" && row.RequestID == "" && row.Review == ""
+		receipt.Historical = receipt.Historical || r != nil && r.monitor.admitted > receipt.Admitted
+		row.applyLifecycle(receipt)
+		row.Historical = !row.visible(time.Now().Unix())
 		if row.Historical && !q.History {
 			continue
 		}
 		if row.Historical {
 			row.CanSteer, row.CanStop, row.CanRetry, row.ReadOnly = false, false, false, true
 			row.RequestID, row.RequestKind, row.WaitingSince, row.Attention, row.Approvals = "", "", 0, nil, nil
-			row.Review = ""
 			row.ApprovalNote = ""
 		}
 		if q.Summary {
@@ -410,9 +415,7 @@ func (a *Service) RunSnapshots(ctx context.Context, q RunQuery) ([]RunOverview, 
 				row.Error = row.cardText
 			}
 		}
-		if receipt.Reviewed {
-			row.Review = "accepted"
-		}
+
 		if row.Title == "" || !row.Historical && receipt.Name != "" {
 			row.Title = receipt.Name
 		}
@@ -502,7 +505,7 @@ func (a *Service) ReviewRunHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, row := range rows {
-		if input.Kind != "" && input.Kind != "agent" || input.TurnID != "" && row.TurnID != input.TurnID || row.Session != input.Session || row.ID != input.ID || len(row.Files) == 0 || row.Review != "pending" || row.ReadOnly || row.Status != "completed" || row.RequestID != "" {
+		if input.Kind != "" && input.Kind != "agent" || input.TurnID != "" && row.TurnID != input.TurnID || row.Session != input.Session || row.ID != input.ID || row.Review != "pending" || row.ReadOnly || row.Status != "completed" || row.RequestID != "" {
 			continue
 		}
 		if current := a.ChatFor(row.Session); current != nil && current.snapshot().ID != row.ID {

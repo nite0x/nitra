@@ -216,6 +216,10 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 	if detail {
 		row.Summary = redactExecutionText(lastResult(entries))
 	}
+	var checks verificationChecks
+	if reportsChecks(row.Status) {
+		checks = make(verificationChecks)
+	}
 	files := map[[2]string]HistoryFileChange{}
 	for _, e := range executionEntries(entries) {
 		step := executionStep(e)
@@ -228,6 +232,9 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 		switch step.Kind {
 		case "command":
 			row.Commands++
+			if checks != nil {
+				checks.observe(e, *step, row.Cwd)
+			}
 			if log && e.Output != nil {
 				text := redactExecutionText(*e.Output)
 				text = text[max(0, len(text)-(32<<10)):]
@@ -303,6 +310,9 @@ func (row *RunOverview) collectSteps(entries []HistoryEntry, log, detail bool) {
 				}
 			}
 		}
+	}
+	if checks != nil {
+		row.finishChecks(checks)
 	}
 	row.StepCount = len(row.Steps)
 	if row.StepCount > 100 {

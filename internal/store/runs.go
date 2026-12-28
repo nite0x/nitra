@@ -10,15 +10,15 @@ import (
 // history remain independent of this cache. Admission order, not the order
 // of cleanup callbacks, determines the current turn.
 type RunReceipt struct {
-	Unread                                              bool
-	ReadAt, UnreadAt, ReviewedAt, PinnedAt, DismissedAt int64
-	Ignored                                             []string
-	DispatchRequest                                     string
-	Session, ID                                         string
-	Admitted                                            int64
-	Snapshot, Preview                                   []byte
-	Reviewed, Historical                                bool
-	Name, ProjectID, Project, Cloud, Identity           string
+	Unread                                                       bool
+	EndedAt, ReadAt, UnreadAt, ReviewedAt, PinnedAt, DismissedAt int64
+	Ignored                                                      []string
+	DispatchRequest                                              string
+	Session, ID                                                  string
+	Admitted                                                     int64
+	Snapshot, Preview                                            []byte
+	Reviewed, Historical                                         bool
+	Name, ProjectID, Project, Cloud, Identity                    string
 }
 
 // InterruptPreBootRuns closes only local admission placeholders. A final

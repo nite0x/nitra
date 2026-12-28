@@ -130,6 +130,7 @@ func (a *Service) startPiSession(startup context.Context, key, fingerprint strin
 	if input.Purpose == "" {
 		run.rememberPrompt(plan, input.Text, input.Images)
 	}
+	run.reviewPolicy = requestedReviewPolicy(ctx, input.ReviewPolicy)
 	if err := a.publishRun(run); err != nil {
 		return nil, 503, err
 	}

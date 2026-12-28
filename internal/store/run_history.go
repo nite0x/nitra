@@ -38,7 +38,7 @@ func (s *Store) UnreadSessions(ctx context.Context, identity string) ([]string, 
 // The index orders equal end times by the entire stable identity, including
 // runs whose provider did not report an end time (sorted last).
 func (s *Store) RunHistoryPage(ctx context.Context, identity, search, filter string, after *RunCursor) ([]RunReceipt, error) {
-	query := `SELECT r.session_id,r.run_id,r.snapshot,r.reviewed_at,r.unread,r.unread_at,r.read_at,r.pinned_at,r.dismissed_at,
+	query := `SELECT r.session_id,r.run_id,r.ended_at,r.snapshot,r.reviewed_at,r.unread,r.unread_at,r.read_at,r.pinned_at,r.dismissed_at,
  r.error_ignored,r.verification_ignored,s.name,COALESCE(p.id,''),COALESCE(p.name,''),
  EXISTS(SELECT 1 FROM conversation_runs n WHERE n.session_id=r.session_id AND n.admitted>r.admitted)
  FROM conversation_runs r
@@ -73,7 +73,7 @@ func (s *Store) RunHistoryPage(ctx context.Context, identity, search, filter str
 	for rows.Next() {
 		var r RunReceipt
 		var executionIgnored, verificationIgnored bool
-		if err := rows.Scan(&r.Session, &r.ID, &r.Snapshot, &r.ReviewedAt, &r.Unread, &r.UnreadAt, &r.ReadAt, &r.PinnedAt, &r.DismissedAt, &executionIgnored, &verificationIgnored, &r.Name, &r.ProjectID, &r.Project, &r.Historical); err != nil {
+		if err := rows.Scan(&r.Session, &r.ID, &r.EndedAt, &r.Snapshot, &r.ReviewedAt, &r.Unread, &r.UnreadAt, &r.ReadAt, &r.PinnedAt, &r.DismissedAt, &executionIgnored, &verificationIgnored, &r.Name, &r.ProjectID, &r.Project, &r.Historical); err != nil {
 			return nil, err
 		}
 		r.decisions(executionIgnored, verificationIgnored)

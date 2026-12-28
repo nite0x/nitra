@@ -89,13 +89,13 @@ func (a *Service) createCloudSession(ctx context.Context, key, fingerprint strin
 	}
 	release := a.lockSessionControl(record.ID)
 	defer release()
-	if err := a.launchCloudTurn(record, cloud, client, key, input.Text); err != nil {
+	if err := a.launchCloudTurn(record, cloud, client, key, input.Text, input.ReviewPolicy); err != nil {
 		return CreationResult{}, conversationStorageFailure(err)
 	}
 	return CreationResult{SessionID: record.ID, Status: http.StatusAccepted}, nil
 }
 
-func (a *Service) startCloudTurn(ctx context.Context, record model.Session, key, text string, images []string) (ChatState, error) {
+func (a *Service) startCloudTurn(ctx context.Context, record model.Session, key, text string, images []string, reviewPolicy string) (ChatState, error) {
 	if text == "" || len(images) != 0 {
 		return ChatState{}, conversationFailure(400, "", "Codex Cloud 对话目前支持文字消息")
 	}
@@ -120,7 +120,7 @@ func (a *Service) startCloudTurn(ctx context.Context, record model.Session, key,
 	if err != nil {
 		return ChatState{}, conversationFailure(503, "", err.Error())
 	}
-	if err := a.launchCloudTurn(record, thread, client, key, text); err != nil {
+	if err := a.launchCloudTurn(record, thread, client, key, text, reviewPolicy); err != nil {
 		if errors.Is(err, errChatClosing) || errors.Is(err, errChatBusy) {
 			return ChatState{}, runAdmissionFailure(err)
 		}
@@ -133,12 +133,12 @@ func cloudMessageFingerprint(text string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(text)))
 }
 
-func (a *Service) launchCloudTurn(record model.Session, thread store.CodexCloudSession, client *codexcloud.Client, requestID, text string) error {
+func (a *Service) launchCloudTurn(record model.Session, thread store.CodexCloudSession, client *codexcloud.Client, requestID, text, reviewPolicy string) error {
 	if err := a.Execution.Store.ReserveInput(context.Background(), record.ID, requestID, cloudMessageFingerprint(text)); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-	run := &ChatRun{session: record.ID, provider: model.ProviderCodexCloud, cancel: cancel, finished: make(chan struct{})}
+	run := &ChatRun{reviewPolicy: reviewPolicy, session: record.ID, provider: model.ProviderCodexCloud, cancel: cancel, finished: make(chan struct{})}
 	run.state = ChatState{ID: requestID, Status: "starting", Busy: true, Entries: []HistoryEntry{}, Approvals: []ChatApproval{}, Context: &ChatContext{Cwd: record.Cwd, Model: thread.Model}}
 	run.state.Notice = a.unsupportedInstructionsNotice(ctx)
 	run.cloudInterrupt = func(ctx context.Context, turn string) error {

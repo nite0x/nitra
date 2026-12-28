@@ -121,6 +121,18 @@ type RunStep struct {
 }
 
 type RunOverview struct {
+	ReviewPolicy         string   `json:"review_policy,omitempty"`
+	Unread               bool     `json:"unread,omitempty"`
+	UnreadAt             int64    `json:"unread_at,omitempty"`
+	ReadAt               int64    `json:"read_at,omitempty"`
+	ReviewedAt           int64    `json:"reviewed_at,omitempty"`
+	PinnedAt             int64    `json:"pinned_at,omitempty"`
+	DismissedAt          int64    `json:"dismissed_at,omitempty"`
+	VisibleUntil         int64    `json:"visible_until,omitempty"`
+	Ignored              []string `json:"ignored,omitempty"`
+	Verification         string   `json:"verification,omitempty"`
+	VerificationFailures []string `json:"verification_failures,omitempty"`
+
 	DispatchRequest    string `json:"-"`
 	roots              []runRoot
 	StepCount          int    `json:"step_count,omitempty"`
@@ -196,6 +208,19 @@ func (a *Service) runList() []*ChatRun {
 	return runs
 }
 
+// Providers also report user-requested stops as interruptions. Keep raw
+// ChatState intact while exposing the same outcome on the board and history.
+func (r *ChatRun) resultStatusLocked() string {
+	status := r.state.Status
+	if status == "interrupted" && r.stopRequested {
+		return "stopped"
+	}
+	if status == "cancelled" || status == "interrupted" && r.monitor.providerCanceled {
+		return "canceled"
+	}
+	return status
+}
+
 func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (RunOverview, error) {
 	r.mu.Lock()
 	// The final event wakes subscribers before the directory scan returns.
@@ -211,19 +236,12 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 	}
 	state := r.snapshotLocked()
 	row := RunOverview{
-		ID: state.ID, TurnID: state.TurnID, Revision: state.Revision,
+		ReviewPolicy: r.reviewPolicy, ID: state.ID, TurnID: state.TurnID, Revision: state.Revision,
 		DurationMs: r.monitor.durationMs, WaitMs: r.monitor.waitingMs, Tokens: r.monitor.tokens,
 		Session: r.session, Cwd: r.cwd, Provider: model.NormalizeProvider(r.provider),
-		Title: state.SessionName, Status: state.Status, Started: r.admittedAt,
+		Title: state.SessionName, Status: state.turn.Status, Started: r.admittedAt,
 		Pulse: append([]int64(nil), r.activityTimes...), Updated: r.monitor.updated,
 		Ended: r.monitor.ended, Branch: r.monitor.branch, BackgroundID: state.BackgroundID,
-	}
-	// Providers also report user-requested stops as interruptions. Keep
-	// the provider state untouched for the conversation and retry logic.
-	if row.Status == "interrupted" && r.stopRequested {
-		row.Status = "stopped"
-	} else if row.Status == "cancelled" || row.Status == "interrupted" && r.monitor.providerCanceled {
-		row.Status = "canceled"
 	}
 	if row.Cwd == "" && state.Context != nil {
 		row.Cwd = state.Context.Cwd
@@ -284,7 +302,7 @@ func (a *Service) overview(ctx context.Context, r *ChatRun, log, detail bool) (R
 		row.Error = "连接中断，状态待确认"
 	}
 	if !state.Busy && state.Status == "completed" {
-		if row.RequestID == "" && len(row.Files) > 0 {
+		if row.ReviewPolicy == "manual" && row.RequestID == "" {
 			row.Review = "pending"
 		}
 		row.cardText = cardExcerpt(redactExecutionText(lastResult(state.Entries)))

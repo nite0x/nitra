@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -110,15 +109,11 @@ func (s *delegationService) isolate(ctx context.Context, d *assistant.DispatchSt
 	return nil
 }
 
-var verificationCommand = regexp.MustCompile(`^((?:/bin/)?(?:ba)?sh (?:\./)?(?:scripts/)?(?:test|check)\.sh|go (test|build|vet)|cargo (test|build|check)|pytest|python3? -m (pytest|unittest)|node --test|(npm|pnpm|yarn|bun) (run )?(test|typecheck|type-check|build)(:[a-zA-Z0-9_-]+)?|npx (vitest run|jest|tsc)|make (test|check|build)|mvn test|\./gradlew test|dotnet (test|build))( [a-zA-Z0-9_@./:=,+-]+)*$`)
-var noChecks = regexp.MustCompile(`(?i)(?:no tests (?:were )?(?:found|collected|ran|to run)|no test files|running 0 tests|collected 0 items)`)
-var missingToolchain = regexp.MustCompile(`(?i)command denied by sandbox|xcode-select: error|command not found|sandbox: .*deny|operation not permitted`)
-var shellWrapper = regexp.MustCompile(`^(?:/bin/)?(?:zsh|bash|sh) -l?c (?:'([^']+)'|"([^"]+)")$`)
-
 func verificationEvidence(d assistant.DispatchState, state session.ChatState) (string, string, string) {
 	status := "not_run"
 	var lines []string
 	var success string
+	latest := map[[2]string]string{}
 	for _, entry := range state.Entries {
 		if entry.Kind != "command" || entry.TurnID != state.TurnID || state.TurnID == "" || entry.ExitCode == nil {
 			continue
@@ -126,18 +121,24 @@ func verificationEvidence(d assistant.DispatchState, state session.ChatState) (s
 		if entry.Cwd != "" && !platform.SameWorkspacePath(entry.Cwd, d.Directory) && !strings.HasPrefix(filepath.Clean(entry.Cwd), filepath.Clean(d.Directory)+string(filepath.Separator)) {
 			continue
 		}
-		cmd := strings.TrimSpace(entry.Command)
-		if match := shellWrapper.FindStringSubmatch(cmd); match != nil {
-			cmd = match[1] + match[2]
-		}
-		if len(cmd) > 400 || !verificationCommand.MatchString(cmd) || strings.Contains(cmd, "../") || strings.Contains(cmd, "--collect-only") || strings.Contains(cmd, "--list") || strings.Contains(cmd, "--no-run") || strings.Contains(cmd, "--passWithNoTests") || strings.Contains(cmd, "--help") || strings.Contains(cmd, "--version") || strings.Contains(cmd, "--dry-run") || strings.Contains(cmd, " -h") || strings.Contains(cmd, " -n") || strings.Contains(cmd, " -list") {
+		cmd, result := session.VerificationOutcome(entry)
+		if result == "" {
 			continue
+		}
+		dir := entry.Cwd
+		if dir == "" {
+			dir = d.Directory
+		}
+		key := [2]string{filepath.Clean(dir), cmd}
+		if result != "not_run" && (result != "unavailable" || latest[key] != "failed") {
+			latest[key] = result
+		}
+		if result == "passed" {
+			success = cmd
 		}
 		code := *entry.ExitCode
 		line := fmt.Sprintf("%s · exit %d", dispatchSummary(cmd), code)
-		skipped := false
 		if entry.Output != nil {
-			skipped = noChecks.MatchString(*entry.Output) && !strings.Contains(*entry.Output, "ok  ")
 			out := strings.TrimSpace(*entry.Output)
 			if len(out) > 8192 {
 				out = out[:8192]
@@ -150,19 +151,20 @@ func verificationEvidence(d assistant.DispatchState, state session.ChatState) (s
 		} else {
 			lines[7] = line
 		}
-		switch {
-		case code == 126 || code == 127 || code != 0 && entry.Output != nil && missingToolchain.MatchString(*entry.Output):
-			if status != "failed" {
-				status = "unavailable"
-			}
-		case code != 0 || entry.Status != "" && entry.Status != "completed":
+	}
+	// Keep all evidence, but only the last valid outcome for each exact
+	// target can block the Bot. A different command cannot clear a failure.
+	for _, result := range latest {
+		if result == "failed" {
 			status = "failed"
-		case skipped:
-			continue
-		case status == "not_run" || status == "passed":
-			status = "passed"
-			success = cmd
+			break
 		}
+		if status == "not_run" || result == "unavailable" {
+			status = result
+		}
+	}
+	if status != "passed" {
+		success = ""
 	}
 	return status, dispatchSummary(strings.Join(lines, "\n")), success
 }

@@ -111,6 +111,7 @@ func (a *Service) startACPSession(startup context.Context, provider, key, finger
 	if input.Purpose == "" {
 		run.rememberPrompt(plan, input.Text, input.Images)
 	}
+	run.reviewPolicy = requestedReviewPolicy(ctx, input.ReviewPolicy)
 	if err := a.publishRun(run); err != nil {
 		return nil, 503, err
 	}
