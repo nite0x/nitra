@@ -279,6 +279,8 @@ export function mountSidebarNavigation(
     return saveReadProgress(session)
   }
   function sessionWithUnread(session: Session): Session {
+    const aggregate = (window as Window & {nitraUnreadRuns?:Map<string,Set<string>>}).nitraUnreadRuns?.get(session.environment_id || "local")
+    if (aggregate) return {...session, unread:aggregate.has(session.id)}
     const seen = sessionReadProgress(session)
     const key = sessionKey(session)
     const isSelected = !!parallelSelected && key === parallelSelected
@@ -1099,6 +1101,8 @@ export function mountSidebarNavigation(
   listEl.addEventListener("click", onClick)
   listEl.addEventListener("keydown", onKeyDown, true)
   window.addEventListener("workhub:project-drag", onProjectDragEvent)
+  const refreshUnread = () => renderList()
+  window.addEventListener("workhub:run-unread", refreshUnread)
   window.addEventListener("storage", onStorage)
   window.addEventListener("workhub:sidebar-display", onSidebarDisplay)
   document.addEventListener("visibilitychange", onVisibilityChange)
@@ -1233,6 +1237,7 @@ export function mountSidebarNavigation(
       listEl.removeEventListener("click", onClick)
       listEl.removeEventListener("keydown", onKeyDown, true)
       window.removeEventListener("workhub:project-drag", onProjectDragEvent)
+      window.removeEventListener("workhub:run-unread", refreshUnread)
       window.removeEventListener("storage", onStorage)
       window.removeEventListener("workhub:sidebar-display", onSidebarDisplay)
       document.removeEventListener("visibilitychange", onVisibilityChange)

@@ -165,7 +165,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
             data-state={rowError ? "failed" : state} role="img" aria-label={status?.label} title={status?.label} hidden={!status}>
             {StatusIcon && <StatusIcon aria-hidden="true" />}
           </span>
-          {s.unread && !status && <span className="session-browser-unread-dot" role="img" aria-label={uiText("有新消息")} title={uiText("有新消息")} />}
+          {s.unread && <span className="session-browser-unread-dot" role="img" aria-label={uiText("有新消息")} title={uiText("有新消息")} />}
           {timestamp}
         </span>
       </span>

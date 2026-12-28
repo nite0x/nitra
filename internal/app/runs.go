@@ -76,6 +76,18 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, list)
 		return
 	}
+	writeList := func() {
+		if q.Get("lifecycle") != "1" {
+			httpx.WriteJSON(w, 200, list)
+			return
+		}
+		unread, err := a.Sessions.UnreadRuns(ctx)
+		if err != nil {
+			httpx.DbError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"rows": list, "unread_sessions": unread})
+	}
 	if err := a.attachRunDelegations(ctx, list); err != nil {
 		httpx.RequestLogger(ctx).Warn("Could not load run delegations", "error", err)
 	}
@@ -126,7 +138,7 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if a.Execution.Remote != nil {
-		httpx.WriteJSON(w, 200, list)
+		writeList()
 		return
 	}
 	for _, t := range a.Terminals.List() {
@@ -198,5 +210,5 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 	if q.Get("ports") == "1" {
 		discoverPorts(ctx, list)
 	}
-	httpx.WriteJSON(w, 200, list)
+	writeList()
 }
