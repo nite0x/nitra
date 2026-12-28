@@ -3,7 +3,6 @@
   min-height: 0;
   overflow: auto;
   padding: 18px;
-  background: color-mix(in srgb, var(--nitra-canvas,#f7f8fa) 95%,var(--background));
 }
 .rc-board {
   --rc-gap: 12px;

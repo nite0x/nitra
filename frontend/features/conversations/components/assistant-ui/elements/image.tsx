@@ -476,7 +476,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
             data-slot="image-zoom-overlay"
             role="dialog"
             aria-modal="true"
-            className="aui-image-zoom-overlay fade-in animate-in fixed inset-0 z-50 flex items-center justify-center bg-black/80 duration-200"
+            className="aui-image-zoom-overlay motion-safe:fade-in motion-safe:animate-in motion-safe:duration-150"
             onClick={handleClose}
             aria-label="Zoomed image"
           >
@@ -484,13 +484,13 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
               data-slot="image-zoom-content"
               src={gallery[index] ?? src}
               alt={alt}
-              className="aui-image-zoom-content fade-in zoom-in-95 animate-in max-h-[90%] max-w-[90%] cursor-zoom-out object-contain duration-200"
+              className="aui-image-zoom-content cursor-zoom-out"
 
             />
             {gallery.length > 1 && <>
-              <button type="button" className="absolute left-4 rounded-full bg-background p-2 text-foreground" aria-label={uiText("上一张图片")} onClick={e=>{e.stopPropagation();move(-1)}}><ChevronLeftIcon /></button>
-              <span className="absolute bottom-4 text-white" aria-live="polite">{index+1} / {gallery.length}</span>
-              <button type="button" className="absolute right-4 rounded-full bg-background p-2 text-foreground" aria-label={uiText("下一张图片")} onClick={e=>{e.stopPropagation();move(1)}}><ChevronRightIcon /></button>
+              <button type="button" className="aui-image-prev" aria-label={uiText("上一张图片")} onClick={e=>{e.stopPropagation();move(-1)}}><ChevronLeftIcon /></button>
+              <span className="aui-image-position" aria-live="polite">{index+1} / {gallery.length}</span>
+              <button type="button" className="aui-image-next" aria-label={uiText("下一张图片")} onClick={e=>{e.stopPropagation();move(1)}}><ChevronRightIcon /></button>
             </>}
             <button
               ref={closeRef}
@@ -500,7 +500,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
                 e.stopPropagation();
                 handleClose();
               }}
-              className="text-muted-foreground hover:text-foreground bg-background/80 absolute end-4 top-4 cursor-pointer rounded-md p-2"
+              className="aui-image-close"
             >
               <XIcon className="size-5" />
             </button>

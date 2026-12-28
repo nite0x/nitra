@@ -4,7 +4,6 @@
   grid-template-rows:minmax(0,1fr);
   flex:none;
   padding:6px 12px 9px;
-  background:color-mix(in srgb,var(--nitra-canvas,var(--muted)) 95%,var(--background));
 }
 .rc-bot > section[hidden],.rc-bot > section > [hidden] { display:none }
 .rc-bot-launch { justify-self:center; border-radius:var(--nitra-radius-sm); box-shadow:var(--nitra-elevation-float) }
