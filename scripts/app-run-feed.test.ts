@@ -51,3 +51,11 @@ test("persistent settings reject invalid values, keep stable manual order on tic
   const rows = [sample,{...sample,id:"new",started:230}]
   for (const now of [250,999]) assert.deepEqual(ordered(rows,p,now).map(r=>r.id),["turn","new"])
 })
+
+test("restoring a superseded historical pin accepts its exact run and leaves the current turn independent", () => {
+  const old = {...sample,status:"completed",ended:120,unread:true,historical:true,superseded:true,read_only:true}
+  const restored = {...old,historical:false,superseded:false,pinned_at:300,read_only:false,revision:1}
+  const next = {...sample,id:"later",started:240}
+  const rows = reconcile([old,next],[next,restored],local)
+  assert.deepEqual(rows.map(row=>[row.id,row.pinned_at,row.unread]),[["later",undefined,undefined],["turn",300,true]])
+})

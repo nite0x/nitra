@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { nextExpiry, pinTarget } from "../frontend/features/runs/lifecycle"
 import { splitEdge } from "../frontend/features/runs/board-drag"
 import { batches, groupKey, layout } from "../frontend/features/runs/board-model"
 import {
@@ -21,7 +22,7 @@ function run(id: string, patch: Partial<Run> = {}): Run {
 
 test("manual boards have a continuous pinned-first grid with no headings, even after fold restore", () => {
   const rows = [run("b"), run("a"), run("c")]
-  const prefs = { ...defaults, sort: "manual" as const, manual: rows.map(keyOf),
+  const prefs = { ...defaults, group:"none" as const, sort: "manual" as const, manual: rows.map(keyOf),
     pins: [keyOf(rows[2])], folded: ["", "pinned", "state:running"] }
   const result = batches(ordered(rows, prefs, 300), prefs)
   assert.equal(result.length, 1)
@@ -29,7 +30,7 @@ test("manual boards have a continuous pinned-first grid with no headings, even a
   assert.equal(result[0].folded, false)
   assert.deepEqual(result[0].items.map(row => row.id), ["c","b","a"])
   const grouped = batches(ordered(rows, prefs, 300), {...prefs, group: "state"})
-  assert.deepEqual(grouped.map(batch => [batch.key, batch.folded]), [["pinned",true],["state:running",true]])
+  assert.deepEqual(grouped.map(batch => [batch.key, batch.folded]), [["state:running",true]])
 })
 
 test("project identities, environments and providers keep independent groups and fold keys", () => {
@@ -57,7 +58,7 @@ test("state grouping counts failures and requests once and separates acceptance 
   const review = run("d", {status:"completed", review:"pending"})
   const accepted = run("e", {status:"completed", review:"accepted"})
   const groups = batches([live,error,question,review,accepted], {...defaults, group: "state"})
-  assert.deepEqual(groups.map(x => x.items), [[error,question], [review], [live], [accepted]])
+  assert.deepEqual(groups.map(x => x.items), [[error,question,review], [live], [accepted]])
 })
 
 test("automatic density follows available space and number of runs", () => {
@@ -221,4 +222,48 @@ test("uncertain connection status has no pending action or made-up progress", ()
   assert.equal(phase(row), "unknown")
   assert.equal(activity(row), "连接中断，状态待确认")
   assert.deepEqual(activeSteps(row), [])
+})
+
+test("recent, pending and running each own one row and pins stay within their group",()=>{
+  const rows = [
+    run("read", {status:"completed",ended:100,visible_until:1900}),
+    run("failed",{status:"failed",ended:100}),
+    run("verify",{status:"completed",verification:"failed",ended:100,review:"pending"}),
+    run("review",{status:"completed",review:"pending"}),
+    run("work"),
+    run("question",{request_kind:"question"}),
+    run("approval",{request_kind:"approval"}),
+    run("unread",{status:"completed",ended:99,unread:true,visible_until:86499}),
+    run("new",{status:"completed",ended:101,unread:true,visible_until:86501}),
+    run("pin",{status:"completed",ended:10,pinned_at:20}),
+  ]
+  const prefs = {...defaults,pins:[keyOf(rows[9])]}
+  const result = batches(ordered(boardRows(rows,500),prefs,500),prefs)
+  assert.deepEqual(result.map(group=>group.items.map(row=>row.id)),
+    [["approval","question","failed","verify","review"],["work"],["pin","new","unread","read"]])
+  assert.equal(nextExpiry(rows,500),1900)
+  assert.equal(nextExpiry(rows,1900),86499)
+  assert.equal(nextExpiry(rows,86501),Infinity)
+  assert.deepEqual(pinTarget(keyOf(rows[9])),{environment:"local",session:"s",id:"pin"})
+  for (const invalid of ["[]","not JSON",'["delegation","group"]']) assert.equal(pinTarget(invalid),undefined)
+})
+
+test("absolute receipt deadlines expire exactly once without discarding attention or mutating read state",()=>{
+  for (const [status,ttl] of [["stopped",600],["completed",1800],["completed",86400]] as const) {
+    const row = run("item",{status,ended:100,visible_until:100+ttl,unread:ttl===86400})
+    assert.equal(destination(row,99+ttl),"board")
+    assert.equal(destination(row,100+ttl),"history")
+    assert.equal(destination({...row,pinned_at:200},100+ttl),"board")
+    assert.equal(destination({...row,dismissed_at:101},102),"history")
+    assert.equal(destination({...row,status:"completed",review:"pending"},100+ttl),"board")
+    assert.equal(row.unread,ttl===86400)
+  }
+  const failed = run("failure",{status:"failed",verification:"failed",read_at:100})
+  assert.equal(phase(failed),"failed")
+  assert.equal(phase({...failed,ignored:["execution_error"]}),"verification")
+  assert.equal(phase({...failed,ignored:["verification_failed"]}),"failed")
+  assert.equal(phase({...failed,ignored:["execution_error","verification_failed"]}),"ended")
+  const review = run("manual",{status:"completed",verification:"failed",review:"pending",read_at:100})
+  assert.equal(phase({...review,ignored:["verification_failed"]}),"review")
+  assert.equal(phase({...review,review:"accepted"}),"verification")
 })
