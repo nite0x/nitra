@@ -91,12 +91,18 @@ func (s *delegationService) acquire(r assistant.DispatchRound) bool {
 			s.leases = map[string]assistant.DispatchState{}
 			s.wake()
 		}
+		lease := r.State
+		if lease.Automatic && lease.Isolate {
+			// Isolation only reads the base. The repository lock serializes
+			// creation and the worker moves this lease to the new directory.
+			lease.Mode = "investigate"
+		}
 		busy := len(s.leases) >= 2
 		for _, other := range s.leases {
-			busy = busy || conflicts(other, r.State)
+			busy = busy || conflicts(other, lease)
 		}
 		if !busy {
-			s.leases[r.Request] = r.State
+			s.leases[r.Request] = lease
 			s.mu.Unlock()
 			return true
 		}
@@ -173,18 +179,45 @@ func (s *delegationService) executeRound(src assistant.DispatchSource, r assista
 		return
 	}
 	if d.Isolate {
+		if err := s.checkDirtyDependency(ctx, *d, instruction); err != nil {
+			fail(err)
+			return
+		}
 		if err := s.isolate(ctx, d); err != nil {
 			fail(err)
 			return
 		}
+		if d.Automatic {
+			expected = d.Baseline
+			// Persist the verified checkout even if context preparation or
+			// provider admission fails, so retry can use this exact branch.
+			if err := s.bot.DispatchPending(ctx, r); err != nil {
+				fail(err)
+				return
+			}
+			s.mu.Lock()
+			for key, other := range s.leases {
+				if key != r.Request && conflicts(other, *d) {
+					s.mu.Unlock()
+					fail(errors.New("TARGET_BUSY: 新工作树已有其他运行"))
+					return
+				}
+			}
+			s.leases[r.Request] = *d
+			s.wake()
+			s.mu.Unlock()
+		}
 	}
 	message, err := s.prepareDispatch(ctx, src, d, instruction)
-	if err != nil {
-		fail(err)
+	if expected != "" && expected != d.Baseline {
+		if d.Automatic && d.Isolate {
+			d.Baseline = expected
+		}
+		fail(errors.New("工作区版本发生变化，请重新检查"))
 		return
 	}
-	if expected != "" && expected != d.Baseline {
-		fail(errors.New("工作区版本发生变化，请重新检查"))
+	if err != nil {
+		fail(err)
 		return
 	}
 	if err = s.authorize(ctx, src, *d); err != nil {

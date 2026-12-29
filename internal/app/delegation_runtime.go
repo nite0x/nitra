@@ -95,7 +95,7 @@ func (a *App) DelegationAgents(ctx context.Context, environmentID string) (any, 
 		return nil, err
 	}
 	var agents []delegationAgent
-	for _, p := range []string{model.ProviderCodex, model.ProviderAgy, model.ProviderCursor, model.ProviderOpenCode, model.ProviderPi} {
+	for _, p := range model.DispatchProviders() {
 		agents = append(agents, target.delegationAgent(ctx, p))
 	}
 	return map[string]any{"agents": agents}, nil
@@ -140,7 +140,15 @@ func (a *App) ResolveDelegation(ctx context.Context, d *assistant.DispatchState,
 	if len(trees) != 1 {
 		return errors.New("WORKTREE_REQUIRED: 请从项目中选择唯一有效的工作树")
 	}
-	wt := trees[0]
+	// Do not resolve arbitrary model paths. Recheck only a Git-listed
+	// checkout, including its canonical path and repository identity.
+	wt, err := project.SelectWorktree(ctx, p, trees[0].Path)
+	if err != nil || !platform.SameWorkspacePath(wt.Path, trees[0].Path) {
+		return errors.New("WORKTREE_REQUIRED: 工作树已被替换或不再属于该项目")
+	}
+	if d.Automatic && mode == "edit" && !d.Isolate && (wt.Operation != "" || len(wt.Conflicts) != 0) {
+		return errors.New("TARGET_BUSY: 请先完成当前 Git 操作或处理冲突")
+	}
 	if d.Directory != "" && (d.Directory != wt.Path || d.Branch != wt.Branch) {
 		return errors.New("TARGET_CHANGED: 工作树或分支已变化，请重新选择")
 	}
@@ -162,7 +170,7 @@ func delegatedContext(ctx context.Context, d assistant.DispatchState, mode strin
 	if mode == "edit" {
 		access = model.SessionBindingWrite
 	}
-	scope := session.DelegationScope{Provider: d.Provider, ProjectID: d.ProjectID, Directory: d.Directory, Branch: d.Branch, Access: access}
+	scope := session.DelegationScope{Automatic: d.Automatic, Provider: d.Provider, ProjectID: d.ProjectID, Directory: d.Directory, Branch: d.Branch, Access: access}
 	switch d.PreviousMode {
 	case "edit":
 		scope.PreviousAccess = model.SessionBindingWrite

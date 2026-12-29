@@ -18,6 +18,8 @@ type CreateWorktree struct {
 	Mode   string `json:"mode"`
 	Branch string `json:"branch"`
 	Source string `json:"source"`
+	// Only host-generated branch names may change on collision.
+	UniqueSuffix string `json:"-"`
 }
 
 func (a *Service) CreateWorktreeHandler(w http.ResponseWriter, r *http.Request) {
@@ -70,12 +72,30 @@ func (a *Service) CreateProjectWorktree(ctx context.Context, id string, in Creat
 	if in.Branch == "" || len(in.Branch) > 160 || strings.HasPrefix(in.Branch, "-") || strings.Contains(in.Branch, "@{") {
 		return nil, &OperationError{Status: 400, Message: "分支名无效"}
 	}
-	if _, err := execution.Git(ctx, p.Path, "check-ref-format", "--branch", in.Branch); err != nil {
-		return nil, &OperationError{Status: 400, Message: "分支名无效"}
-	}
 	v, err := InspectGit(ctx, p)
 	if err != nil {
 		return nil, &OperationError{Status: 422, Message: err.Error()}
+	}
+	if in.Mode == "new" && in.UniqueSuffix != "" && execution.ValidSlug.MatchString(in.UniqueSuffix) && len(in.Branch)+1+len(in.UniqueSuffix) <= 160 {
+		// Pick the final name under the common-directory lock. Never retry
+		// worktree add after a hook or an ambiguous subprocess failure.
+		for _, b := range v.Branches {
+			if b.Kind != "local" {
+				continue
+			}
+			name, existing := strings.ToLower(in.Branch), strings.ToLower(b.Name)
+			if strings.HasPrefix(name, existing+"/") {
+				in.Branch = strings.ReplaceAll(in.Branch, "/", "-") + "-" + in.UniqueSuffix
+				break
+			}
+			if name == existing || strings.HasPrefix(existing, name+"/") {
+				in.Branch += "-" + in.UniqueSuffix
+				break
+			}
+		}
+	}
+	if _, err := execution.Git(ctx, p.Path, "check-ref-format", "--branch", in.Branch); err != nil {
+		return nil, &OperationError{Status: 400, Message: "分支名无效"}
 	}
 	source, commit := strings.TrimSpace(in.Source), ""
 	if source == "" && in.Mode == "new" {

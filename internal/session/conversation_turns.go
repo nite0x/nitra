@@ -146,7 +146,7 @@ func (a *Service) startTurnLocked(ctx context.Context, session string, input Sta
 	if err := validateProviderBindings(record.Provider, plan); err != nil {
 		return ChatState{}, 0, conversationFailure(409, "", err.Error())
 	}
-	releaseDirectories, err := a.reserveDirectories(plan)
+	releaseDirectories, err := a.reserveTurnDirectories(ctx, plan)
 	if err != nil {
 		return ChatState{}, 0, err
 	}

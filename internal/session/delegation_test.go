@@ -68,3 +68,37 @@ func TestDelegationReadOnlyThenEditOnSameThread(t *testing.T) {
 		t.Fatal("overrode manual permission reduction")
 	}
 }
+
+func TestAutomaticDispatchClaimsAndRunningDirectoryConflicts(t *testing.T) {
+	a, q, c, _ := chatFixture(t)
+	ctx := WithDelegation(t.Context(), DelegationScope{Automatic: true, Access: model.SessionBindingWrite})
+	plan := model.LaunchPlan{Cwd: q.Path}
+	release, err := a.reserveTurnDirectories(ctx, plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other, err := a.reserveTurnDirectories(t.Context(), plan); err == nil {
+		other()
+		t.Fatal("ordinary start raced automatic admission")
+	}
+	release()
+	if _, err := a.CreateSession(t.Context(), CreateSessionInput{Project: q.ProjectID, Cwd: q.Path, RequestID: "existing", Text: "edit"}); err != nil {
+		t.Fatal(err)
+	}
+	awaitChat(t, a, func(s ChatState) bool { return s.Status == "running" })
+	if other, err := a.reserveTurnDirectories(ctx, plan); err == nil {
+		other()
+		t.Fatal("automatic task admitted while another agent was running")
+	}
+	ordinary, err := a.reserveTurnDirectories(t.Context(), plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ordinary()
+	finishFakeTurn(t, a, c)
+	release, err = a.reserveTurnDirectories(ctx, plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+}

@@ -52,4 +52,16 @@ func TestResolveDelegationRequiresRegisteredCheckout(t *testing.T) {
 			}
 		})
 	}
+	t.Run("replaced checkout", func(t *testing.T) {
+		tree := createWorktree(t, a, id, "replace")
+		if err := os.Rename(tree.Path, tree.Path+"-original"); err != nil {
+			t.Fatal(err)
+		}
+		testGit(t, path, "init", "-b", tree.Branch, tree.Path)
+		target := d
+		target.Directory, target.WorktreeID, target.Branch = tree.Path, tree.Path, tree.Branch
+		if err := a.ResolveDelegation(t.Context(), &target, "edit"); err == nil || !strings.Contains(err.Error(), "WORKTREE_REQUIRED") {
+			t.Fatal("unrelated repository at former checkout accepted", err)
+		}
+	})
 }

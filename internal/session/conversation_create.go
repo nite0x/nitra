@@ -126,7 +126,7 @@ func (a *Service) CreateSession(ctx context.Context, input CreateSessionInput) (
 		return CreationResult{}, conversationFailure(409, "unsupported_bindings", err.Error())
 	}
 	target.plan.NitraAssistant = input.NitraAssistant
-	releaseDirectories, err := a.reserveDirectories(target.plan)
+	releaseDirectories, err := a.reserveTurnDirectories(ctx, target.plan)
 	if err != nil {
 		return CreationResult{}, err
 	}

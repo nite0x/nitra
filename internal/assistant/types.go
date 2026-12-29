@@ -102,18 +102,22 @@ type ActionProposal struct {
 }
 
 type DispatchState struct {
-	GroupID      string `json:"group_id,omitempty"`
-	StepID       string `json:"step_id,omitempty"`
-	Evidence     string `json:"evidence,omitempty"`
-	Baseline     string `json:"baseline,omitempty"`
-	EndVersion   string `json:"end_version,omitempty"`
-	Verification string `json:"verification,omitempty"`
-	References   string `json:"references,omitempty"`
-	Isolate      bool   `json:"isolate,omitempty"`
-	Acceptance   string `json:"acceptance,omitempty"`
-	Stage        string `json:"stage,omitempty"`
-	Attachments  string `json:"-"`
-	Linked       bool   `json:"linked,omitempty"`
+	Automatic      bool   `json:"automatic,omitempty"`
+	BranchHint     string `json:"branch_hint,omitempty"`
+	Decision       string `json:"decision,omitempty"`
+	OriginalSource int64  `json:"original_source,omitempty"`
+	GroupID        string `json:"group_id,omitempty"`
+	StepID         string `json:"step_id,omitempty"`
+	Evidence       string `json:"evidence,omitempty"`
+	Baseline       string `json:"baseline,omitempty"`
+	EndVersion     string `json:"end_version,omitempty"`
+	Verification   string `json:"verification,omitempty"`
+	References     string `json:"references,omitempty"`
+	Isolate        bool   `json:"isolate,omitempty"`
+	Acceptance     string `json:"acceptance,omitempty"`
+	Stage          string `json:"stage,omitempty"`
+	Attachments    string `json:"-"`
+	Linked         bool   `json:"linked,omitempty"`
 
 	StartedAt    int64  `json:"started_at,omitempty"`
 	TurnID       string `json:"turn_id,omitempty"`

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -80,31 +81,108 @@ func (s *delegationService) workspaceVersion(ctx context.Context, d assistant.Di
 	return fmt.Sprintf("%s:dirty:%x", head, h.Sum(nil)), nil
 }
 
-func (s *delegationService) isolate(ctx context.Context, d *assistant.DispatchState) error {
-	if d.SessionID != "" || d.Branch == "" || d.DelegationID == "" || d.Mode != "edit" {
-		return errors.New("WORKTREE_REQUIRED: 仅可为新的修改对话从已选分支创建工作树")
+var branchWords = regexp.MustCompile(`[a-z0-9]+`)
+var uncommittedDependency = regexp.MustCompile(`(?i)(基于|依赖|沿用|带上|继续).{0,18}(未提交|暂存区|本地改动|本地修改)|未提交.{0,14}(基础|继续|之上)|\b(on top of|based on|include|depend on|use|continue|with)\b.{0,36}\b(uncommitted|unstaged|staged|local changes)\b`)
+
+// The suggestion is a label only. Never allow it to select a namespace
+// outside the supported prefixes, a starting ref, or a directory.
+func dispatchBranch(hint string) string {
+	hint = strings.ToLower(strings.TrimSpace(hint))
+	prefix, rest, _ := strings.Cut(hint, "/")
+	switch prefix {
+	case "feat", "fix", "refactor", "test", "docs", "chore":
+	default:
+		prefix, rest = "feat", hint
 	}
-	before, err := s.workspaceVersion(ctx, *d)
-	if err != nil {
-		return err
+	var words []string
+	for _, word := range branchWords.FindAllString(rest, 7) {
+		if len(word) <= 24 {
+			words = append(words, word)
+		}
 	}
-	if !strings.HasSuffix(before, ":clean") {
-		return errors.New("WORKTREE_DIRTY: 当前工作树有未提交的变更，无法自动隔离")
+	name := strings.Join(words, "-")
+	if name == "" || name == "head" {
+		name = "bot-change"
+	}
+	return prefix + "/" + strings.TrimRight(name[:min(len(name), 48)], "-")
+}
+
+// Only inspect local metadata. Prefer the repository's recorded default
+// and its local counterpart, then Nitra's normal worktree suggestion.
+func dispatchBase(ctx context.Context, path string) string {
+	ref, err := execution.Git(ctx, path, "symbolic-ref", "-q", "refs/remotes/origin/HEAD")
+	if name, ok := strings.CutPrefix(strings.TrimSpace(ref), "refs/remotes/origin/"); err == nil && ok && name != "" {
+		local := "refs/heads/" + name
+		if _, err := execution.Git(ctx, path, "rev-parse", "--verify", local+"^{commit}"); err == nil {
+			return local
+		}
+		return strings.TrimSpace(ref)
+	}
+	return execution.DefaultBranchSource(ctx, path)
+}
+
+func (s *delegationService) checkDirtyDependency(ctx context.Context, d assistant.DispatchState, text string) error {
+	if !d.Automatic || !d.Isolate || !uncommittedDependency.MatchString(text) {
+		return nil
 	}
 	target, err := s.target(d.EnvironmentID)
 	if err != nil {
 		return err
 	}
+	status, err := execution.Git(execution.WithClient(ctx, target.Execution.Remote), d.Directory, "status", "--porcelain", "-z")
+	if err != nil {
+		return err
+	}
+	if status != "" {
+		return errors.New("WORKTREE_DIRTY: 新工作树不包含未提交修改。请先提交相关修改，或明确要求直接在当前目录执行")
+	}
+	return nil
+}
+
+func (s *delegationService) isolate(ctx context.Context, d *assistant.DispatchState) error {
+	if d.SessionID != "" || d.Branch == "" || d.DelegationID == "" || d.Mode != "edit" {
+		return errors.New("WORKTREE_REQUIRED: 仅可为新的修改对话从已选分支创建工作树")
+	}
+	target, err := s.target(d.EnvironmentID)
+	if err != nil {
+		return err
+	}
+	ctx = execution.WithClient(ctx, target.Execution.Remote)
 	slug := fmt.Sprintf("bot-%x", sha256.Sum256([]byte(d.DelegationID)))[:20]
-	result, err := target.Projects.CreateProjectWorktree(execution.WithClient(ctx, target.Execution.Remote), d.ProjectID, project.CreateWorktree{Slug: slug, Mode: "new", Branch: "bot/" + slug[4:], Source: "refs/heads/" + d.Branch})
+	input := project.CreateWorktree{Slug: slug, Mode: "new", Branch: "bot/" + slug[4:], Source: "refs/heads/" + d.Branch}
+	var before string
+	if d.Automatic {
+		p, err := target.Projects.RegisteredProject(ctx, d.ProjectID)
+		if err != nil {
+			return err
+		}
+		if platform.SameWorkspacePath(p.Path, d.Directory) {
+			input.Source = dispatchBase(ctx, p.Path)
+		}
+		input.Branch, input.UniqueSuffix = dispatchBranch(d.BranchHint), slug[4:12]
+	} else {
+		before, err = s.workspaceVersion(ctx, *d)
+		if err != nil {
+			return err
+		}
+		if !strings.HasSuffix(before, ":clean") {
+			return errors.New("WORKTREE_DIRTY: 当前工作树有未提交的变更，无法自动隔离")
+		}
+	}
+	result, err := target.Projects.CreateProjectWorktree(ctx, d.ProjectID, input)
 	if err != nil {
 		return fmt.Errorf("WORKTREE_CREATE_FAILED: %w", err)
 	}
-	after, err := s.workspaceVersion(ctx, *d)
+	origin := *d
 	d.Directory, d.WorktreeID, d.Branch = result["path"], result["path"], result["branch"]
-	created, checkErr := s.workspaceVersion(ctx, *d)
-	if err != nil || checkErr != nil || before != after || before != created {
-		return fmt.Errorf("TARGET_CHANGED: 创建期间版本变化，已保留 %s，请确认", d.Directory)
+	d.Baseline = result["base_commit"] + ":clean"
+	if !d.Automatic {
+		if after, err := s.workspaceVersion(ctx, origin); err != nil || before != after || before != d.Baseline {
+			return errors.New("TARGET_CHANGED: 创建期间版本变化，已保留新工作树，请确认")
+		}
+	}
+	if created, err := s.workspaceVersion(ctx, *d); err != nil || created != d.Baseline {
+		return errors.New("TARGET_CHANGED: 新工作树的版本或内容已变化，已保留现场，请确认")
 	}
 	return nil
 }

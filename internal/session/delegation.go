@@ -11,6 +11,7 @@ import (
 // DelegationScope is supplied by the host only. It is never decoded from a
 // conversation request. Native resume must use the exact original checkout.
 type DelegationScope struct {
+	Automatic                              bool
 	Provider, ProjectID, Directory, Branch string
 	Access, PreviousAccess                 string
 }
@@ -69,4 +70,39 @@ func (a *Service) applyDelegationScope(ctx context.Context, record model.Session
 	}
 	plan.Bindings[0] = b
 	return nil
+}
+
+// Automatic writes take an exclusive admission claim through publication.
+// Existing runs have released their startup claims, so check the live registry
+// under this claim too. Normal user-created conversations can still share paths.
+func (a *Service) reserveTurnDirectories(ctx context.Context, plan model.LaunchPlan) (func(), error) {
+	scope, _ := ctx.Value(delegationKey{}).(DelegationScope)
+	if !scope.Automatic || scope.Access != model.SessionBindingWrite {
+		return a.reserveDirectories(plan)
+	}
+	release, err := a.Execution.Directories.ReserveCheckout(plan.Cwd)
+	if err != nil {
+		return nil, conversationFailure(409, "directory_changing", err.Error())
+	}
+	a.chatMu.Lock()
+	var roots []string
+	for run := range a.active {
+		run.mu.Lock()
+		if run.state.Busy {
+			roots = append(roots, run.cwd)
+			roots = append(roots, run.directoryRoots...)
+			for dir := range run.configured {
+				roots = append(roots, dir)
+			}
+		}
+		run.mu.Unlock()
+	}
+	a.chatMu.Unlock()
+	for _, dir := range roots {
+		if sameOrNested(plan.Cwd, dir) {
+			release()
+			return nil, conversationFailure(409, "directory_busy", "TARGET_BUSY: 该目录有运行中的 Agent，请先结束运行或使用独立工作树")
+		}
+	}
+	return release, nil
 }
