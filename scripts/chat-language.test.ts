@@ -23,3 +23,11 @@ test('a failed draft write prevents a language reload without discarding the dra
  assert.equal(await persistence.flush(),false);
  assert.ok(notice().length>0);
 });
+
+test('page dismissal lets a final small draft outlive the document',async()=>{
+ const requests: RequestInit[]=[];
+ const {persistence}=fixture(async<T>(_path:string,init?:RequestInit)=>{requests.push(init!);return {} as T});
+ persistence.persist(true);
+ await persistence.flush();
+ assert.deepEqual(requests.map(r=>r.keepalive),[true,false]);
+});

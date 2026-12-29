@@ -82,7 +82,7 @@ export class ChatController {
   private inactiveDraft = "";
   private draftPersistence: ReturnType<typeof createDraftPersistence>;
  private forkRequest?: {id:string;turn:string};
- private pageHide = () => this.persist();
+ private pageHide = () => this.draftPersistence.persist(true);
   private defaultsChanged = (event: Event) => {
     const detail = (event as CustomEvent<{environment:string; provider?:AgentProvider}>).detail;
     if (!this.options.readOnly && !this.snapshot.session && detail?.environment === this.options.environment &&

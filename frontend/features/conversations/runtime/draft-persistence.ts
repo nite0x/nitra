@@ -21,11 +21,14 @@ export function createDraftPersistence(options: {
   let lastWriteSucceeded = true;
   let disposed = false;
   function restore(record: DraftRecord) { updated = record.updated; options.restore(record); }
-  function write(key: string, record: DraftRecord) {
+  function write(key: string, record: DraftRecord, leaving = false) {
     cacheDraft(key, record);
     writes = writes.then(async () => {
       try {
-        await options.request(`/api/conversation-drafts?key=${encodeURIComponent(key)}`, {method: "POST", body: JSON.stringify(record)});
+        const body = JSON.stringify(record);
+        // Only small final saves fit the browser's shared keepalive quota.
+        const keepalive = leaving && new TextEncoder().encode(body).length <= 48 * 1024;
+        await options.request(`/api/conversation-drafts?key=${encodeURIComponent(key)}`, {method: "POST", body, keepalive});
         lastWriteSucceeded = true;
         if (!disposed) options.notice("");
       } catch {
@@ -35,11 +38,11 @@ export function createDraftPersistence(options: {
       }
     });
   }
-  function persist() {
+  function persist(leaving = false) {
     clearTimeout(timer);
     if (disposed || !options.enabled()) return;
     updated = Math.max(Date.now(), updated + 1);
-    write(options.key(), {...options.capture(), updated});
+    write(options.key(), {...options.capture(), updated}, leaving);
   }
   return {
     restore, persist, write,
