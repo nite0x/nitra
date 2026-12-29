@@ -357,6 +357,10 @@ Needs cleanup filters. Running counts derive from distinct non-archived project
 conversations using the existing runtime status rules; unavailable catalogs are
 never displayed as zero. Full paths remain available for copying.
 
+The project name in the detail header opens a searchable dropdown. Match names
+and full paths, mark the current project, and keep its checkout when reselected.
+Use the arrow keys to move, Enter to choose and Escape to dismiss.
+
 Project details show the directory table above the selected checkout. Use a
 44px project header, a sticky 30px table header, 32px rows and a 40px checkout
 toolbar. Keep the checkout switcher available when the table is collapsed.

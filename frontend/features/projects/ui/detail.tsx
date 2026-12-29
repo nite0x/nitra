@@ -19,6 +19,7 @@ import type {DirectoryTable} from "./directory-table"
 export type DirectoryFilter = "all" | "dirty" | "active" | "clean" | "issues"
 export type DirectorySort = "recent" | "name" | "changes"
 export type ProjectDetailView = {
+  switcher?: import("./project-switcher").ProjectSwitcherOptions
   files?: ReactNode; filesExpanded?: boolean
   interactive?: typeof DirectoryTable; filter: DirectoryFilter; sort: DirectorySort; cards: Map<string, DirectoryCardState>
   conversations: ProjectConversations; directory?: string; readOnly?: boolean; selectedDirectory?: string; missingExpanded?: boolean
@@ -48,7 +49,7 @@ export function ProjectDetail({project, tool, view,environment}: {environment?:s
   const main = items.find(item => item.primary)
   const selected = items.find(item => conversationPathKey(item.tree.path) === view.selectedDirectory)
     ?? items.find(item => conversationPathKey(item.tree.path) === directory) ?? (view.interactive && directory ? undefined : main ?? items[0])
-  if (view.interactive) return <view.interactive files={view.files} filesExpanded={view.filesExpanded} key={JSON.stringify([environment,project.id])} {...{project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} checkout={selected?.tree ?? null} />} />
+  if (view.interactive) return <view.interactive switcher={view.switcher} files={view.files} filesExpanded={view.filesExpanded} key={JSON.stringify([environment,project.id])} {...{project,items,selected,tool,readOnly,conversations}} actions={<ProjectActions project={project} readOnly={readOnly} checkout={selected?.tree ?? null} />} />
   const visible = items.filter(({tree, related}) => {
     switch (filter) {
       case "dirty": return directoryUsable(tree) && !!tree.dirty

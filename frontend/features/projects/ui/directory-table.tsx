@@ -14,8 +14,7 @@ import {setupSplitResize} from "@/shared/lib/split-resize"
 import {Action, IconButton} from "@/shared/ui/actions/button"
 import {Button} from "@/shared/ui/primitives/button"
 import {Input} from "@/shared/ui/primitives/input"
-import {ProjectIcon} from "@/shared/ui/resource-icons"
-import {ResourceSwitcherTrigger} from "@/shared/ui/list-controls"
+import {ProjectSwitcher, type ProjectSwitcherOptions} from "./project-switcher"
 import type {Project} from "@/entities/projects/model"
 import type {ProjectOpenTool} from "@/entities/projects/presentation"
 import {
@@ -50,6 +49,7 @@ function matches({tree, name}: Item, text: string) {
   return [name, tree.branch, tree.path].join(" ").toLowerCase().includes(text.trim().toLowerCase())
 }
 export function DirectoryTable({
+  switcher,
   project,
   items,
   selected,
@@ -60,6 +60,7 @@ export function DirectoryTable({
   files,
   filesExpanded,
 }: {
+  switcher?: ProjectSwitcherOptions
   files?: ReactNode
   filesExpanded?: boolean
   project: Project
@@ -188,9 +189,7 @@ export function DirectoryTable({
           <a href="#/projects" data-action="project-list" title={uiText("返回项目列表")} aria-label={uiText("返回项目列表")}>
             <ArrowLeft />
           </a>
-          <ProjectIcon active size={20} />
-          <h2 title={project.name}>{project.name}</h2>
-          <ResourceSwitcherTrigger kind="project" />
+          <ProjectSwitcher project={project} options={switcher} />
         </div>
         <span className="matrix-total">{items.length === 1 ? uiText("1 个工作目录") : uiText("{0} 个工作目录", items.length)}</span>
         <Button

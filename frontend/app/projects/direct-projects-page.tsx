@@ -25,7 +25,6 @@ import {
   type ProjectConversations,
 } from "@/features/projects/ui/working-directories"
 import {uiText} from "@/shared/i18n"
-import {ProjectIcon} from "@/shared/ui/resource-icons"
 import {conversationEnvironmentKey, conversationPathKey} from "@/shared/lib/workspace-identity"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {ListCreateButton, ListSearch} from "@/shared/ui/list-controls"
@@ -278,7 +277,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const addDialogRef = useRef<HTMLDialogElement>(null)
   const worktreeDialogRef = useRef<HTMLDialogElement>(null)
   const gitDialogRef = useRef<HTMLDialogElement>(null)
-  const switcherDialogRef = useRef<HTMLDialogElement>(null)
   const suggestedCloneDirRef = useRef("")
   const sessionRequests = useMemo(() => createSessionRequests(), [])
 
@@ -327,7 +325,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
   const [missingExpanded, setMissingExpanded] = useState<boolean>(!!initialViewState?.missingExpanded)
   const [filesExpanded, setFilesExpanded] = useState(false)
   const [cards] = useState<Map<string, DirectoryCardState>>(() => new Map())
-  const [switcherFilter, setSwitcherFilter] = useState("")
 
   // Tool dialog states
   const [gitOverview, setGitOverview] = useState<GitOverview | null>(null)
@@ -831,13 +828,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
       if (closeDialogBtn) {
         const dlg = closeDialogBtn.closest<HTMLDialogElement>("dialog")
         if (dlg && !dlg.hasAttribute("data-block-close")) dlg.close()
-        return
-      }
-
-      const switcherTrigger = target.closest<HTMLElement>('[data-resource-switcher="project"]')
-      if (switcherTrigger) {
-        setSwitcherFilter("")
-        switcherDialogRef.current?.showModal()
         return
       }
 
@@ -1485,6 +1475,10 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
           detailOpen={parsed.detailOpen}
           detailView={{
             interactive: DirectoryTable,
+            switcher: {
+              projects,
+              onSelect: (id) => latest.current.onNavigate(`/projects/${encodeURIComponent(id)}`, environment),
+            },
             files,
             filesExpanded,
             filter: dirFilter,
@@ -1670,39 +1664,6 @@ function DirectProjectsView(props: DirectProjectsPageContext) {
             />
           )}
         </GitDialog>
-      </dialog>
-
-      <dialog ref={switcherDialogRef} id="resourceSwitcher" className="shadcn-scope" aria-label={uiText("切换项目")}>
-        <div className="resource-switcher-content">
-          <h2>{uiText("切换项目")}</h2>
-          <input
-            type="search"
-            value={switcherFilter}
-            onChange={(e) => setSwitcherFilter(e.target.value)}
-            placeholder={uiText("搜索项目名称、目录…")}
-            className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
-          />
-          <div className="resource-switcher-results">
-            {projects
-              .filter((p) => `${p.name} ${p.path}`.toLowerCase().includes(switcherFilter.trim().toLowerCase()))
-              .map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="resource-switcher-option"
-                  aria-current={p.id === parsed.projectId ? "true" : undefined}
-                  onClick={() => {
-                    switcherDialogRef.current?.close()
-                    latest.current.onNavigate(`/projects/${encodeURIComponent(p.id)}`, environment)
-                  }}
-                >
-                  <ProjectIcon active={p.id === parsed.projectId} />
-                  <strong>{p.name}</strong>
-                  <span>{p.path}</span>
-                </button>
-              ))}
-          </div>
-        </div>
       </dialog>
     </div>
   )
