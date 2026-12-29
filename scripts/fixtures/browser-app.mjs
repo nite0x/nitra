@@ -42,7 +42,7 @@ export async function startBrowserApp(binary, fixtureRoot = os.tmpdir(), paths =
   await new Promise((resolve, reject) => server.once('error', reject).listen(socket, resolve));
   let running = false;
   const close = async () => {
-    try { if (running) await run(binary, ['--stop','--data',data]); }
+    try { if (running) await run(binary, ['--stop','--force','--data',data]); }
     finally {
       for (const client of daemon.clients) client.terminate();
       await new Promise(resolve => server.close(resolve));
