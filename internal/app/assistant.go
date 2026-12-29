@@ -239,31 +239,50 @@ func (a *App) registerAssistantRoutes(mux *http.ServeMux) {
 	if a.Assistant == nil {
 		return
 	}
-	mux.HandleFunc("GET /api/assistant/access", a.assistantAccessHandler)
-	mux.HandleFunc("PUT /api/assistant/access", a.assistantAccessHandler)
-	mux.HandleFunc("POST /api/assistant/links", a.assistantLinkHandler)
-	mux.HandleFunc("DELETE /api/assistant/links/{id}", a.assistantLinkHandler)
-	mux.HandleFunc("POST /api/assistant/delegation", a.manualDelegation)
-	mux.HandleFunc("GET /api/assistant/state", a.assistantStateHandler)
-	mux.HandleFunc("PUT /api/assistant/profile", a.assistantProfileHandler)
-	mux.HandleFunc("GET /api/assistant/timeline", a.assistantTimelineHandler)
-	mux.HandleFunc("POST /api/assistant/messages", a.assistantSendMessageHandler)
-	mux.HandleFunc("POST /api/assistant/approval", a.assistantApprovalHandler)
-	mux.HandleFunc("POST /api/assistant/stop", a.assistantStopHandler)
-	mux.HandleFunc("POST /api/assistant/new-topic", a.assistantNewTopicHandler)
-	mux.HandleFunc("POST /api/assistant/read", a.assistantMarkReadHandler)
-	mux.HandleFunc("GET /api/assistant/stream", a.assistantStreamHandler)
-	mux.HandleFunc("GET /api/assistant/memories", a.assistantListMemoriesHandler)
-	mux.HandleFunc("POST /api/assistant/memories", a.assistantUpsertMemoryHandler)
-	mux.HandleFunc("POST /api/assistant/memories/exclude", a.excludeDispatchMemory)
-	mux.HandleFunc("PUT /api/assistant/memories/{id}", a.assistantUpdateMemoryHandler)
-	mux.HandleFunc("DELETE /api/assistant/memories/{id}", a.assistantDeleteMemoryHandler)
+	route := func(pattern string, fn http.HandlerFunc) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			raw := r.Header.Get("X-Nitra-Topic")
+			if raw == "" {
+				raw = r.URL.Query().Get("topic")
+			}
+			if raw != "" {
+				id, err := strconv.ParseInt(raw, 10, 64)
+				if err != nil || id < 0 || id > 9007199254740991 {
+					httpx.WriteError(w, 400, "invalid topic")
+					return
+				}
+				r = r.WithContext(assistant.WithTopic(r.Context(), id))
+			}
+			fn(w, r)
+		})
+	}
+	route("GET /api/assistant/topics", a.assistantTopics)
+	route("POST /api/assistant/topics", a.assistantTopics)
+	route("GET /api/assistant/access", a.assistantAccessHandler)
+	route("PUT /api/assistant/access", a.assistantAccessHandler)
+	route("POST /api/assistant/links", a.assistantLinkHandler)
+	route("DELETE /api/assistant/links/{id}", a.assistantLinkHandler)
+	route("POST /api/assistant/delegation", a.manualDelegation)
+	route("GET /api/assistant/state", a.assistantStateHandler)
+	route("PUT /api/assistant/profile", a.assistantProfileHandler)
+	route("GET /api/assistant/timeline", a.assistantTimelineHandler)
+	route("POST /api/assistant/messages", a.assistantSendMessageHandler)
+	route("POST /api/assistant/approval", a.assistantApprovalHandler)
+	route("POST /api/assistant/stop", a.assistantStopHandler)
+	route("POST /api/assistant/new-topic", a.assistantNewTopicHandler)
+	route("POST /api/assistant/read", a.assistantMarkReadHandler)
+	route("GET /api/assistant/stream", a.assistantStreamHandler)
+	route("GET /api/assistant/memories", a.assistantListMemoriesHandler)
+	route("POST /api/assistant/memories", a.assistantUpsertMemoryHandler)
+	route("POST /api/assistant/memories/exclude", a.excludeDispatchMemory)
+	route("PUT /api/assistant/memories/{id}", a.assistantUpdateMemoryHandler)
+	route("DELETE /api/assistant/memories/{id}", a.assistantDeleteMemoryHandler)
 	mux.HandleFunc("POST "+assistant.CallPath, a.assistantToolCallHandler)
 }
 
 func (a *App) assistantStateHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	profile, err := a.Assistant.GetProfile(r.Context())
+	profile, err := a.Assistant.ForTopic(r.Context()).GetProfile(r.Context())
 	if err != nil {
 		httpx.DbError(w, err)
 		return
@@ -280,7 +299,7 @@ func (a *App) assistantStateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"profile":  profile,
-		"live":     a.Assistant.LiveSnapshot(),
+		"live":     a.Assistant.ForTopic(r.Context()).LiveSnapshot(),
 		"items":    items,
 		"has_more": hasMore,
 		"watches":  watches,
@@ -322,7 +341,7 @@ func (a *App) assistantSendMessageHandler(w http.ResponseWriter, r *http.Request
 	if !httpx.DecodeLimit(w, r, &body, 128*1024) {
 		return
 	}
-	userItem, replyItem, err := a.Assistant.SendWithPolicy(r.Context(), body.Text, body.NewTopic, body.RequestID, body.ReadOnly)
+	userItem, replyItem, err := a.Assistant.ForTopic(r.Context()).SendWithPolicy(r.Context(), body.Text, body.NewTopic, body.RequestID, body.ReadOnly)
 	if err != nil {
 		status := http.StatusBadRequest
 		if strings.Contains(err.Error(), "忙碌") || strings.Contains(err.Error(), "正在处理") {
@@ -334,7 +353,7 @@ func (a *App) assistantSendMessageHandler(w http.ResponseWriter, r *http.Request
 	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{
 		"user_item":  userItem,
 		"reply_item": replyItem,
-		"live":       a.Assistant.LiveSnapshot(),
+		"live":       a.Assistant.ForTopic(r.Context()).LiveSnapshot(),
 	})
 }
 
@@ -347,7 +366,7 @@ func (a *App) assistantApprovalHandler(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeLimit(w, r, &body, 128*1024) {
 		return
 	}
-	if err := a.Assistant.AnswerApproval(body.ID, body.Decision, body.Content); err != nil {
+	if err := a.Assistant.ForTopic(r.Context()).AnswerApproval(body.ID, body.Decision, body.Content); err != nil {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
 		return
 	}
@@ -357,8 +376,8 @@ func (a *App) assistantApprovalHandler(w http.ResponseWriter, r *http.Request) {
 func (a *App) assistantStopHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	_ = a.Assistant.Stop(ctx)
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"live": a.Assistant.LiveSnapshot()})
+	_ = a.Assistant.ForTopic(r.Context()).Stop(ctx)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"live": a.Assistant.ForTopic(r.Context()).LiveSnapshot()})
 }
 
 func (a *App) assistantNewTopicHandler(w http.ResponseWriter, r *http.Request) {
@@ -375,7 +394,7 @@ func (a *App) assistantMarkReadHandler(w http.ResponseWriter, r *http.Request) {
 		UpToID int64 `json:"up_to_id"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	profile, err := a.Assistant.MarkRead(r.Context(), body.UpToID)
+	profile, err := a.Assistant.ForTopic(r.Context()).MarkRead(r.Context(), body.UpToID)
 	if err != nil {
 		httpx.DbError(w, err)
 		return
@@ -405,7 +424,7 @@ func (a *App) assistantStreamHandler(w http.ResponseWriter, r *http.Request) {
 		return true
 	}
 
-	cur := a.Assistant.LiveSnapshot()
+	cur := a.Assistant.ForTopic(r.Context()).LiveSnapshot()
 	if !writeEvent(cur) {
 		return
 	}
@@ -415,7 +434,7 @@ func (a *App) assistantStreamHandler(w http.ResponseWriter, r *http.Request) {
 
 	for {
 		waitCtx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-		next, ok := a.Assistant.WaitChange(waitCtx, lastRev)
+		next, ok := a.Assistant.ForTopic(r.Context()).WaitChange(waitCtx, lastRev)
 		cancel()
 		if r.Context().Err() != nil {
 			return
@@ -514,4 +533,33 @@ func (a *App) assistantToolCallHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+func (a *App) assistantTopics(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method == "POST" {
+		var body struct{ Action, Value string }
+		if !httpx.DecodeLimit(w, r, &body, 2048) {
+			return
+		}
+		if err := a.Assistant.EditTopic(r.Context(), body.Action, body.Value); err != nil {
+			httpx.WriteError(w, 409, err.Error())
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]bool{"ok": true})
+		return
+	}
+	q := r.URL.Query()
+	var id *int64
+	if q.Has("topic") {
+		v, _ := strconv.ParseInt(q.Get("topic"), 10, 64)
+		id = &v
+	}
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	items, err := a.Assistant.Topics(r.Context(), q.Get("q"), offset, id)
+	if err != nil {
+		httpx.DbError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"items": items})
 }

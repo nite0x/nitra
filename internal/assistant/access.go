@@ -44,7 +44,7 @@ func WithSource(ctx context.Context, id int64) context.Context {
 // user message. Children of that request may read the grant until revoked.
 func (s *Service) Access(ctx context.Context) (AccessPolicy, error) {
 	p := AccessPolicy{AllProjects: true, Projects: []string{}, Once: []string{}, History: true, Delegate: true, Edit: true, Memory: true}
-	rows, err := s.Store.DB.QueryContext(ctx, `SELECT p.policy,g.project,g.source FROM (SELECT (SELECT policy FROM assistant_access WHERE id=1) policy) p LEFT JOIN assistant_once g ON 1`)
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT p.policy,g.project,g.source FROM (SELECT (SELECT policy FROM assistant_access WHERE id=1) policy) p LEFT JOIN assistant_once g ON g.topic=? OR g.source=?`, scope(ctx), ctx.Value(sourceKey{}))
 	if err != nil {
 		return p, err
 	}
@@ -100,11 +100,11 @@ func (s *Service) SetAccess(ctx context.Context, p AccessPolicy) error {
 	if _, err = tx.ExecContext(ctx, "INSERT INTO assistant_access VALUES(1,?) ON CONFLICT(id) DO UPDATE SET policy=excluded.policy", string(raw)); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, "DELETE FROM assistant_once"); err != nil {
+	if _, err = tx.ExecContext(ctx, "DELETE FROM assistant_once WHERE topic=?", scope(ctx)); err != nil {
 		return err
 	}
 	for _, key := range once {
-		if _, err = tx.ExecContext(ctx, "INSERT INTO assistant_once(project) VALUES(?)", key); err != nil {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO assistant_once(project,topic) VALUES(?,?)", key, scope(ctx)); err != nil {
 			return err
 		}
 	}
@@ -124,7 +124,7 @@ func (s *Service) OfferSelection(ctx context.Context, src DispatchSource, p Acti
 		return err
 	}
 	defer tx.Rollback()
-	item, err := (turnStore{tx}).AppendTimeline(ctx, src.Segment, KindActionProposal, p.Title, TimelinePayload{Proposal: &p})
+	item, err := (turnStore{tx}).AppendTimeline(WithTopic(ctx, src.Topic), src.Segment, KindActionProposal, p.Title, TimelinePayload{Proposal: &p})
 	if err != nil {
 		return err
 	}

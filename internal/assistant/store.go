@@ -17,7 +17,7 @@ func nowUnixMilli() int64 { return time.Now().UnixMilli() }
 func (s *Service) unreadTimeline(ctx context.Context) (int, error) {
 	var count int
 	err := s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM yolu_assistant_timeline t
- WHERE (t.id>(SELECT last_read_item_id FROM yolu_assistant_profile WHERE id=1) OR EXISTS(SELECT 1 FROM assistant_groups a WHERE a.card=t.id AND a.unread=1))
+ WHERE (t.id>coalesce((SELECT last_read FROM assistant_topics WHERE id=t.topic),(SELECT last_read_item_id FROM yolu_assistant_profile WHERE id=1)) AND json_extract(t.payload,'$.status') IS NOT 'streaming' OR EXISTS(SELECT 1 FROM assistant_groups a WHERE a.card=t.id AND a.unread=1))
  AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=t.id AND g.operation LIKE 'group/%')
  AND t.kind NOT IN ('user_message','topic_divider')
  AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds r WHERE r.card=t.id AND r.notification IS NOT NULL)`).Scan(&count)
@@ -34,6 +34,12 @@ FROM yolu_assistant_profile WHERE id = 1`).Scan(
 	)
 	if err != nil {
 		return Profile{}, err
+	}
+	if s.parent != nil {
+		p.ActiveSegmentID, err = s.topicSegment(s.scoped(ctx))
+		if err != nil {
+			return p, err
+		}
 	}
 	if proactiveRaw != "" {
 		_ = json.Unmarshal([]byte(proactiveRaw), &p.Proactive)
@@ -103,7 +109,7 @@ WHERE id = 1`,
 	}
 	updated, err := s.GetProfile(ctx)
 	if err == nil {
-		s.notifyState(func(st *LiveState) {
+		s.broadcast(func(st *LiveState) {
 			st.Provider = updated.Provider
 			st.Model = updated.Model
 			st.UnreadCount = updated.UnreadCount
@@ -122,18 +128,27 @@ func (s *Service) MarkRead(ctx context.Context, upToID int64) (Profile, error) {
 		return Profile{}, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, "UPDATE assistant_groups SET unread=0 WHERE unread=1 AND card<=?", upToID); err != nil {
-		return Profile{}, err
-	}
-	if _, err = tx.ExecContext(ctx, "UPDATE yolu_assistant_profile SET last_read_item_id=MAX(last_read_item_id,?),updated_at=? WHERE id=1", upToID, nowUnixMilli()); err != nil {
-		return Profile{}, err
+	if id, ok := topicID(s.scoped(ctx)); ok {
+		if _, err = tx.ExecContext(ctx, "UPDATE assistant_groups SET unread=0 WHERE topic=? AND card<=?", id, upToID); err != nil {
+			return Profile{}, err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE assistant_topics SET last_read=max(last_read,?) WHERE id=?", upToID, id); err != nil {
+			return Profile{}, err
+		}
+	} else {
+		if _, err = tx.ExecContext(ctx, "UPDATE assistant_groups SET unread=0 WHERE unread=1 AND card<=?", upToID); err != nil {
+			return Profile{}, err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE yolu_assistant_profile SET last_read_item_id=MAX(last_read_item_id,?),updated_at=? WHERE id=1", upToID, nowUnixMilli()); err != nil {
+			return Profile{}, err
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		return Profile{}, err
 	}
 	p, err := s.GetProfile(ctx)
 	if err == nil {
-		s.notifyState(func(st *LiveState) {
+		s.broadcast(func(st *LiveState) {
 			st.UnreadCount = p.UnreadCount
 		})
 	}
@@ -181,6 +196,10 @@ func (s *Service) setActiveSegment(ctx context.Context, segmentID string) error 
 }
 
 func (db turnStore) setActiveSegment(ctx context.Context, segmentID string) error {
+	if id, ok := topicID(ctx); ok {
+		_, err := db.ExecContext(ctx, "UPDATE assistant_topics SET segment=? WHERE id=?", segmentID, id)
+		return err
+	}
 	_, err := db.ExecContext(ctx, `
 UPDATE yolu_assistant_profile SET active_segment_id = ?, updated_at = ? WHERE id = 1`,
 		segmentID, nowUnixMilli())
@@ -209,8 +228,8 @@ func (db turnStore) AppendTimeline(ctx context.Context, segmentID, kind, content
 	raw, _ := json.Marshal(payload)
 	now := nowUnixMilli()
 	res, err := db.ExecContext(ctx, `
-INSERT INTO yolu_assistant_timeline(segment_id, kind, content, payload, created_at, updated_at)
-VALUES(?, ?, ?, ?, ?, ?)`, segmentID, kind, content, string(raw), now, now)
+INSERT INTO yolu_assistant_timeline(segment_id, kind, content, payload, created_at, updated_at,topic)
+VALUES(?, ?, ?, ?, ?, ?,coalesce(?,(`+topicSQL+`)))`, segmentID, kind, content, string(raw), now, now, ctx.Value(topicKey{}))
 	if err != nil {
 		return TimelineItem{}, err
 	}
@@ -236,17 +255,11 @@ func (s *Service) ListTimeline(ctx context.Context, beforeID int64, limit int) (
 	if limit <= 0 || limit > 200 {
 		limit = 60
 	}
-	var rows *sql.Rows
-	var err error
-	if beforeID > 0 {
-		rows, err = s.Store.DB.QueryContext(ctx, `
-SELECT id, segment_id, kind, content, payload, created_at, updated_at
-FROM yolu_assistant_timeline WHERE id < ? AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=yolu_assistant_timeline.id AND g.operation LIKE 'group/%') ORDER BY id DESC LIMIT ?`, beforeID, limit+1)
-	} else {
-		rows, err = s.Store.DB.QueryContext(ctx, `
-SELECT id, segment_id, kind, content, payload, created_at, updated_at
-FROM yolu_assistant_timeline WHERE NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=yolu_assistant_timeline.id AND g.operation LIKE 'group/%') ORDER BY id DESC LIMIT ?`, limit+1)
-	}
+	ctx = s.scoped(ctx)
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT id,segment_id,kind,content,payload,created_at,updated_at
+ FROM yolu_assistant_timeline WHERE (?1<=0 OR id<?1) AND (?2 IS NULL OR (topic=?2 AND kind!='topic_divider'))
+ AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=yolu_assistant_timeline.id AND (g.operation LIKE 'group/%' OR (?2 IS NOT NULL AND g.notification IS NOT NULL AND g.notification!=g.card)))
+ ORDER BY id DESC LIMIT ?3`, beforeID, ctx.Value(topicKey{}), limit+1)
 	if err != nil {
 		return nil, false, err
 	}
@@ -478,7 +491,7 @@ UPDATE yolu_assistant_memories SET deleted_at = ?, updated_at = ? WHERE id = ? A
 func (s *Service) refreshMemoryCount(ctx context.Context) {
 	var count int
 	if err := s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM yolu_assistant_memories WHERE deleted_at = 0`).Scan(&count); err == nil {
-		s.notifyState(func(st *LiveState) { st.MemoryCount = count })
+		s.broadcast(func(st *LiveState) { st.MemoryCount = count })
 	}
 }
 

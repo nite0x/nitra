@@ -56,6 +56,9 @@ type Service struct {
 	openOpenCode func(context.Context, ...string) (acp.Client, acp.InitializeResult, error)
 	openPi       pi.OpenRPCFunc
 
+	parent   *Service
+	children map[int64]*Service
+	topic    int64
 	mu       sync.Mutex
 	closed   bool
 	run      *activeRun
@@ -67,7 +70,7 @@ type Service struct {
 
 func New(st *store.Store, dataDir string, mcpCommand []string, deps ToolDeps) *Service {
 	s := &Service{
-		Store:        st,
+		Store: st, children: map[int64]*Service{},
 		DataDir:      dataDir,
 		MCPCommand:   append([]string{}, mcpCommand...),
 		Deps:         deps,
@@ -96,6 +99,7 @@ func (s *Service) Close() {
 		return
 	}
 	s.closed = true
+	children := s.children
 	run := s.run
 	var stop func()
 	if run != nil {
@@ -113,6 +117,9 @@ func (s *Service) Close() {
 		s.changed = nil
 	}
 	s.mu.Unlock()
+	for _, child := range children {
+		child.Close()
+	}
 	if run != nil {
 		if stop != nil {
 			stop()
@@ -258,6 +265,10 @@ func (s *Service) SendRequest(ctx context.Context, text string, newTopic bool, r
 
 // SendWithPolicy restricts the turn's tool grant independently of model output.
 func (s *Service) SendWithPolicy(ctx context.Context, text string, newTopic bool, request string, readOnly bool) (TimelineItem, TimelineItem, error) {
+	ctx = s.scoped(ctx)
+	if s.parent != nil && newTopic {
+		return TimelineItem{}, TimelineItem{}, errors.New("use a new topic ID")
+	}
 	text = strings.TrimSpace(text)
 	if len(request) > 128 {
 		return TimelineItem{}, TimelineItem{}, errors.New("invalid request_id")
@@ -318,6 +329,14 @@ func (s *Service) SendWithPolicy(ctx context.Context, text string, newTopic bool
 			return TimelineItem{}, TimelineItem{}, err
 		}
 	}
+	if s.parent != nil {
+		if err = db.ensureTopic(ctx, text); err != nil {
+			return TimelineItem{}, TimelineItem{}, err
+		}
+		if err = tx.QueryRowContext(ctx, "SELECT segment FROM assistant_topics WHERE id=?", s.topic).Scan(&profile.ActiveSegmentID); err != nil {
+			return TimelineItem{}, TimelineItem{}, err
+		}
+	}
 	seg, fresh, err := db.resolveSegment(ctx, profile)
 	if err != nil {
 		return TimelineItem{}, TimelineItem{}, err
@@ -330,7 +349,7 @@ func (s *Service) SendWithPolicy(ctx context.Context, text string, newTopic bool
 	if err != nil {
 		return TimelineItem{}, TimelineItem{}, err
 	}
-	if _, err = tx.ExecContext(ctx, "UPDATE assistant_once SET source=? WHERE source IS NULL", userItem.ID); err != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE assistant_once SET source=? WHERE source IS NULL AND topic=?", userItem.ID, scope(ctx)); err != nil {
 		return TimelineItem{}, TimelineItem{}, err
 	}
 	replyPayload := TimelinePayload{
@@ -388,8 +407,10 @@ func (s *Service) SendWithPolicy(ctx context.Context, text string, newTopic bool
 	}
 	s.mu.Unlock()
 
-	_, _ = s.MarkRead(ctx, replyItem.ID)
-	go s.executeTurn(runCtx, run, profile, fresh, text)
+	if s.parent == nil {
+		_, _ = s.MarkRead(ctx, replyItem.ID)
+	}
+	go s.executeTurn(s.scoped(runCtx), run, profile, fresh, text)
 	return userItem, replyItem, nil
 }
 
@@ -434,6 +455,23 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 	grant, ok := s.grants[token]
 	closed := s.closed
 	s.mu.Unlock()
+	if !ok && s.parent == nil && !closed {
+		s.mu.Lock()
+		var owner *Service
+		for _, child := range s.children {
+			child.mu.Lock()
+			found := child.grants[token] != nil
+			child.mu.Unlock()
+			if found {
+				owner = child
+				break
+			}
+		}
+		s.mu.Unlock()
+		if owner != nil {
+			return owner.ExecuteTool(owner.scoped(ctx), token, req)
+		}
+	}
 	if closed || !ok || grant == nil || grant.ctx.Err() != nil {
 		return nil, 403, errors.New("Bot 工具授权已失效")
 	}

@@ -88,7 +88,7 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 	run.segment.UpdatedAt = nowUnixMilli()
 	_ = s.saveSegment(context.Background(), run.segment)
 	if run.segment.Status == "rolled" {
-		_ = s.setActiveSegment(context.Background(), "")
+		_ = s.setActiveSegment(s.scoped(context.Background()), "")
 	}
 
 	// Refresh workspace AGENTS.md asynchronously after memory updates.
@@ -117,6 +117,9 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 		s.changed = nil
 	}
 	s.mu.Unlock()
+	if s.parent != nil {
+		s.dispatchChanged(run.itemID)
+	}
 }
 
 func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Profile, workDir, grantToken string, fresh bool, text string) (string, string, []ToolActivity, error) {
@@ -157,6 +160,9 @@ func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Prof
 		}
 	}
 	if nativeID == "" {
+		if !fresh {
+			params["developerInstructions"] = s.BuildSystemPrompt(ctx, true)
+		}
 		var started struct {
 			Thread struct {
 				ID string `json:"id"`
@@ -562,7 +568,7 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 	if isNewNative {
 		// Provide explicit system framing on fresh ACP segments so engines that
 		// do not preload AGENTS.md still get persona, tools and memory digest.
-		promptText = "<nitra_assistant_system>\n" + s.BuildSystemPrompt(ctx, fresh) + "\n</nitra_assistant_system>\n\n" + text
+		promptText = "<nitra_assistant_system>\n" + s.BuildSystemPrompt(ctx, true) + "\n</nitra_assistant_system>\n\n" + text
 	}
 
 	var (
@@ -700,7 +706,7 @@ func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile
 		}
 		return "", "", nil, fmt.Errorf("启动 Pi 助手会话失败：%w", err)
 	}
-	isNewNative := nativeID == ""
+	isNewNative := nativeID == "" || nativeID != state.SessionID
 	nativeID = state.SessionID
 
 	if profile.Model != "" {
@@ -733,7 +739,7 @@ func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile
 
 	promptText := text
 	if isNewNative {
-		promptText = "<nitra_assistant_system>\n" + s.BuildSystemPrompt(ctx, fresh) + "\n</nitra_assistant_system>\n\n" + text
+		promptText = "<nitra_assistant_system>\n" + s.BuildSystemPrompt(ctx, true) + "\n</nitra_assistant_system>\n\n" + text
 	}
 
 	var resp pi.PromptResponse

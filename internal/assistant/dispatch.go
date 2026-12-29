@@ -20,11 +20,16 @@ const topicSQL = "SELECT COALESCE(MAX(id),0) FROM yolu_assistant_timeline WHERE 
 
 func (s *Service) DispatchOrigin(ctx context.Context, reply int64) (src DispatchSource, err error) {
 	if reply == 0 {
+		if id, ok := topicID(ctx); ok {
+			src.Topic = id
+			src.Segment, err = s.topicSegment(ctx)
+			return
+		}
 		err = s.Store.DB.QueryRowContext(ctx, "SELECT active_segment_id,("+topicSQL+") FROM yolu_assistant_profile WHERE id=1").Scan(&src.Segment, &src.Topic)
 		return
 	}
 	// SendTurn commits this pair together, without intervening timeline rows.
-	err = s.Store.DB.QueryRowContext(ctx, `SELECT u.id,u.segment_id,u.content,(`+topicSQL+` AND id<u.id)
+	err = s.Store.DB.QueryRowContext(ctx, `SELECT u.id,u.segment_id,u.content,u.topic
  FROM yolu_assistant_timeline u JOIN yolu_assistant_timeline r ON r.id=u.id+1 AND r.segment_id=u.segment_id
  WHERE r.id=? AND r.kind='assistant_reply' AND u.kind='user_message'`, reply).Scan(&src.ID, &src.Segment, &src.Text, &src.Topic)
 	return
@@ -89,12 +94,11 @@ func (s *Service) ReserveDispatch(ctx context.Context, src DispatchSource, key s
 	}
 	defer tx.Rollback()
 	db := turnStore{tx}
-	var topic int64
-	if err = tx.QueryRowContext(ctx, topicSQL).Scan(&topic); err != nil {
-		return r, err
-	}
-	if topic != src.Topic && d.GroupID == "" {
-		return r, errors.New("Bot topic changed")
+	ctx = WithTopic(ctx, src.Topic)
+	if src.ID == 0 {
+		if err = db.ensureTopic(ctx, src.Text); err != nil {
+			return r, err
+		}
 	}
 	if src.ID == 0 {
 		item, err := db.AppendTimeline(ctx, src.Segment, KindUserMessage, src.Text, TimelinePayload{})
@@ -124,8 +128,8 @@ func (s *Service) SaveDispatch(ctx context.Context, r DispatchRound, done bool) 
 		return err
 	}
 	defer tx.Rollback()
-	var pending int
-	err = tx.QueryRowContext(ctx, `SELECT 1 FROM assistant_dispatch_rounds WHERE request_id=? AND card=? AND notification IS NULL`, r.Request, r.Card).Scan(&pending)
+	var pending int64
+	err = tx.QueryRowContext(ctx, `SELECT topic FROM assistant_dispatch_rounds WHERE request_id=? AND card=? AND notification IS NULL`, r.Request, r.Card).Scan(&pending)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -150,7 +154,7 @@ func (s *Service) SaveDispatch(ctx context.Context, r DispatchRound, done bool) 
 	} else if done {
 		// Delivery and terminal state commit atomically. Never put agent output
 		// into timeline content (which is also used for fresh engine prompts).
-		item, err := (turnStore{tx}).AppendTimeline(ctx, r.Segment, KindDispatchCard, d.Title, payload)
+		item, err := (turnStore{tx}).AppendTimeline(WithTopic(ctx, pending), r.Segment, KindDispatchCard, d.Title, payload)
 		if err != nil {
 			return err
 		}
@@ -167,7 +171,7 @@ func (s *Service) SaveDispatch(ctx context.Context, r DispatchRound, done bool) 
 
 func (s *Service) dispatchChanged(id int64) {
 	unread, err := s.unreadTimeline(context.Background())
-	s.notifyState(func(st *LiveState) {
+	s.broadcast(func(st *LiveState) {
 		st.DispatchRevision++
 		st.LatestItemID = max(id, st.LatestItemID)
 		if err == nil {

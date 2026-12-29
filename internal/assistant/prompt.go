@@ -45,6 +45,9 @@ You maintain a persistent personal memory store across sessions and engine switc
 
 func (s *Service) workspaceDir() (string, error) {
 	dir := filepath.Join(s.DataDir, "assistant-workspace")
+	if s.parent != nil {
+		dir = filepath.Join(s.DataDir, "assistant-topics", fmt.Sprint(s.topic))
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -56,6 +59,7 @@ func (s *Service) BuildSystemPrompt(ctx context.Context, includeRecentSummary bo
 	b.WriteString(baseSystemInstructions)
 
 	var memories []Memory
+	ctx = s.scoped(ctx)
 	prefs, err := s.Access(ctx)
 	if err == nil && prefs.Memory {
 		memories, err = s.ContextMemories(ctx, "", "")

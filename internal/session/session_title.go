@@ -321,3 +321,6 @@ func initialSessionTitle(text string) string {
 	}
 	return ""
 }
+
+// InitialTitle extracts the first useful prose line without starting another provider.
+func InitialTitle(text string) string { return initialSessionTitle(text) }
