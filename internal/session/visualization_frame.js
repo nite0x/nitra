@@ -31,3 +31,11 @@ window.addEventListener('DOMContentLoaded', () => {
   new ResizeObserver(resize).observe(document.body);
   resize();
 });
+
+// The preview is sandboxed with an opaque origin. Accept only the parent's
+// resolved color scheme and leave the document and its controls intact.
+window.addEventListener('message', event => {
+  if (event.source !== parent || event.data?.type !== 'nitra-appearance') return;
+  const {scheme} = event.data;
+  if (scheme === 'dark' || scheme === 'light') document.body.style.colorScheme = scheme;
+});

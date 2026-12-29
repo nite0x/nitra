@@ -95,7 +95,7 @@ export function SessionBrowser() {
     </div>
   </div><dialog id="conversationFilesDialog" className="conversation-files-dialog shadcn-scope" aria-labelledby="conversationFilesTitle" /></>
 }
-export function ConversationList({ sessions, rows, selected, search = "", showDirectory, showContext = true, loading, filtered, error, canCreate = true, parallel = false, parallelSessions = [], now = Date.now(), onSelect, sidebarMode, canReorderProjects = false, projectAction }: { onSelect?: (id: string) => void; sessions: Session[]; rows?: ConversationTreeRow[]; selected?: string | null; search?: string; showDirectory: boolean; showContext?: boolean; loading?: boolean; filtered?: boolean; error?: boolean; canCreate?: boolean; parallel?: boolean; parallelSessions?: string[]; parallelFull?: boolean; now?: number; sidebarMode?: SidebarMode; canReorderProjects?: boolean; projectAction?: string }) {
+export function ConversationList({ sessions, rows, selected, currentProject, search = "", showDirectory, showContext = true, loading, filtered, error, canCreate = true, parallel = false, parallelSessions = [], now = Date.now(), onSelect, sidebarMode, canReorderProjects = false, projectAction }: { onSelect?: (id: string) => void; sessions: Session[]; rows?: ConversationTreeRow[]; selected?: string | null; currentProject?: string; search?: string; showDirectory: boolean; showContext?: boolean; loading?: boolean; filtered?: boolean; error?: boolean; canCreate?: boolean; parallel?: boolean; parallelSessions?: string[]; parallelFull?: boolean; now?: number; sidebarMode?: SidebarMode; canReorderProjects?: boolean; projectAction?: string }) {
   if (!sessions.length && !rows?.length) return <div className="session-browser-empty-list" role="status">
     {loading ? <RotateCw className="session-list-loading" aria-hidden="true" /> : error ? <CircleAlert aria-hidden="true" /> : filtered ? <Search aria-hidden="true" /> : <MessageSquare aria-hidden="true" />}
     <strong>{loading ? uiText("正在读取对话…") : error ? uiText("暂时无法读取对话") : filtered ? uiText("没有匹配的对话") : uiText("还没有对话")}</strong>
@@ -248,7 +248,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
         </button>
         {collection && (group.href || group.collection !== "cloud") && <span className="session-collection-actions">
           {group.href && <Button asChild variant="ghost" size="icon-sm" className="session-collection-details transition-colors">
-            <a href={group.href} data-collection-href={group.href} data-collection-environment={group.environment} data-collection-name={group.name}
+            <a href={group.href} aria-current={group.key === currentProject ? "page" : undefined} data-collection-href={group.href} data-collection-environment={group.environment} data-collection-name={group.name}
               aria-label={uiText("打开项目详情：{0}", group.name)} title={uiText("打开项目详情：{0}", group.name)}><PanelsTopLeft aria-hidden="true" /></a>
           </Button>}
           {group.collection !== "cloud" && <Button type="button" variant="ghost" size="icon-sm" className="session-collection-create transition-colors"

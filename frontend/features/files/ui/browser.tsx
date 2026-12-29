@@ -95,7 +95,7 @@ function DirectoryTree({ directory = "", command, statuses, expandedPaths, searc
   return <ul className="browser-tree">{data.entries.map(entry => {
     const status = statuses?.get(entry.path)
     return <li key={entry.path}>
-    <Button ref={target === entry.path ? selectedRow : undefined} type="button" variant={selected === entry.path ? "secondary" : "ghost"} className="browser-tree-entry aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary justify-start text-left font-normal [&&]:pl-[var(--tree-indent)]" style={{ "--tree-indent": `${8 + depth * 16}px` } as React.CSSProperties}
+    <Button ref={target === entry.path ? selectedRow : undefined} type="button" variant={selected === entry.path ? "secondary" : "ghost"} className="browser-tree-entry rounded-sm justify-start text-left font-normal [&&]:pl-[var(--tree-indent)]" style={{ "--tree-indent": `${8 + depth * 16}px` } as React.CSSProperties}
       disabled={entry.symlink} title={entry.symlink ? uiText("{0} · 符号链接请在 IDE 中打开", entry.path) : entry.path}
       aria-expanded={entry.directory ? expanded.includes(entry.path) : undefined} aria-pressed={entry.directory ? undefined : selected === entry.path}
       data-change-file={entry.directory ? undefined : entry.path}
@@ -292,7 +292,7 @@ export function FileBrowser({
   const error = [mode !== "all" && listingError, previewError, fileActionError].filter(Boolean).join("\n")
   const tree = <FileContextMenu key={view} onAction={canOpenFile ? openFile : undefined} className="browser-files" id={`${idPrefix}Files`} aria-label={mode === "all" ? uiText("全部文件") : uiText("改动文件")}>
     {mode === "all" ? <>
-      {reference && /^(?:\/|[a-z]:[\\/])/i.test(reference.path) && <Button type="button" variant={selected === reference.path ? "secondary" : "ghost"} className="h-auto w-full justify-start whitespace-normal text-left break-all aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary" data-change-file={reference.path} aria-pressed={selected === reference.path} onClick={() => choose(reference.path)}><FileTypeIcon path={reference.path} /><span>{reference.path}</span></Button>}
+      {reference && /^(?:\/|[a-z]:[\\/])/i.test(reference.path) && <Button type="button" variant={selected === reference.path ? "secondary" : "ghost"} className="h-auto w-full justify-start whitespace-normal text-left break-all rounded-sm" data-change-file={reference.path} aria-pressed={selected === reference.path} onClick={() => choose(reference.path)}><FileTypeIcon path={reference.path} /><span>{reference.path}</span></Button>}
       <DirectoryTree {...{command, statuses, expandedPaths, selected, choose, request, environment}}
         search={filter} preferReadme={compactContext && !filter} key={refresh} endpoint={`${filesEndpoint}?${query}`} />
     </> : listing ? <p role="status">{uiText("正在读取改动文件…")}</p> :
@@ -331,10 +331,10 @@ export function FileBrowser({
   </div>
   return <div className="file-browser" data-mode={mode}>
     <p id={`${idPrefix}Context`} className="dialog-description break-all" title={path}>{path}{branch ? ` · ${branch}` : ""}{" "}{uiText("· 只读")}</p>
-    <div className="changes-controls"><div className="changes-control-field"><label htmlFor={`${idPrefix}Mode`}>{uiText("查看")}</label><NativeSelect size="sm" className="border-0 shadow-none text-xs hover:bg-accent" id={`${idPrefix}Mode`} value={mode} onChange={event => { setMode(event.target.value); setSelected(""); setInventory(undefined); setPreview(undefined); setListingError(""); setPreviewError(""); onSelectFile?.("", event.target.value) }}>
+    <div className="changes-controls"><div className="changes-control-field"><label htmlFor={`${idPrefix}Mode`}>{uiText("查看")}</label><NativeSelect size="sm" className="border-0 shadow-none text-xs hover:bg-hover" id={`${idPrefix}Mode`} value={mode} onChange={event => { setMode(event.target.value); setSelected(""); setInventory(undefined); setPreview(undefined); setListingError(""); setPreviewError(""); onSelectFile?.("", event.target.value) }}>
       <Option value="all">{uiText("全部文件")}</Option>{git && <><Option value="working">{uiText("未暂存改动（含未跟踪）")}</Option><Option value="index">{uiText("修改文件 · 暂存区")}</Option></>}
     </NativeSelect></div>
-      <div className="changes-control-field" hidden={mode === "all"}><label htmlFor={`${idPrefix}Layout`}>{uiText("差异布局")}</label><NativeSelect size="sm" className="border-0 shadow-none text-xs hover:bg-accent" id={`${idPrefix}Layout`} value={split ? "split" : "unified"} onChange={event => {setSplit(event.target.value === "split");onLayout?.(event.target.value==="split")}} disabled={mode === "all"}><Option value="split">{uiText("并排")}</Option><Option value="unified">{uiText("统一")}</Option></NativeSelect></div>
+      <div className="changes-control-field" hidden={mode === "all"}><label htmlFor={`${idPrefix}Layout`}>{uiText("差异布局")}</label><NativeSelect size="sm" className="border-0 shadow-none text-xs hover:bg-hover" id={`${idPrefix}Layout`} value={split ? "split" : "unified"} onChange={event => {setSplit(event.target.value === "split");onLayout?.(event.target.value==="split")}} disabled={mode === "all"}><Option value="split">{uiText("并排")}</Option><Option value="unified">{uiText("统一")}</Option></NativeSelect></div>
       <div className="changes-control-actions">
         {canOpenFile && selected && <>
           <IconButton size="icon-sm" label={uiText("在访达中显示")} onClick={() => openFile(selected, "reveal")}><FolderOpen aria-hidden="true" /></IconButton>

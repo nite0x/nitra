@@ -19,12 +19,13 @@ type UISettings struct {
 	HostFileActions          func(*http.Request) bool
 }
 
-func BrowserLogin(w http.ResponseWriter, language string, failed bool) {
+func BrowserLogin(w http.ResponseWriter, language string, appearance Appearance, failed bool) {
 	if language != "en" && language != "zh-CN" {
 		language = "system"
 	}
 	b, _ := Assets.ReadFile("browser-login.html")
 	page := strings.ReplaceAll(string(b), "__UI_LANGUAGE__", language)
+	page = bootstrapAppearance(page, appearance)
 	hidden := "hidden"
 	if failed {
 		hidden = ""
@@ -103,8 +104,7 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 			}
 		}
 		page = strings.ReplaceAll(page, "__UI_LANGUAGE__", choice)
-		raw, _ := json.Marshal(appearance)
-		page = strings.ReplaceAll(page, "__UI_APPEARANCE__", html.EscapeString(string(raw)))
+		page = bootstrapAppearance(page, appearance)
 		page = strings.ReplaceAll(page, "__UI_SEND_SHORTCUT__", sendShortcut)
 		page = strings.ReplaceAll(page, "__HOST_FILE_ACTIONS__", fileActions)
 		page = strings.ReplaceAll(page, "__STYLE_NONCE__", styleNonce)
@@ -125,4 +125,9 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 		}
 		_, _ = w.Write([]byte(page))
 	})
+}
+
+func bootstrapAppearance(page string, appearance Appearance) string {
+	raw, _ := json.Marshal(appearance)
+	return strings.ReplaceAll(page, "__UI_APPEARANCE__", html.EscapeString(string(raw)))
 }

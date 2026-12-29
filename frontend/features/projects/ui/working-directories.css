@@ -5,10 +5,9 @@
   border-bottom: 1px solid var(--nitra-border);
   border-radius: 0;
   background: transparent;
-  transition: background-color .12s;
+  transition: background-color var(--duration-interaction) ease-out;
 }
-.working-directory-card:hover { background: color-mix(in srgb, var(--nitra-subtle) 42%, transparent); }
-.working-directory-card[data-primary-directory] { box-shadow: inset 2px 0 0 var(--nitra-primary); }
+.working-directory-card:hover { background: var(--interaction-hover); }
 .working-directory-card[tabindex="-1"]:focus { outline: none; }
 .working-directory-card[data-idle-directory] .directory-card-main { opacity: .76; transition: opacity .12s; }
 .working-directory-card[data-idle-directory]:is(:hover, :focus-within, :has(.directory-expand-button[aria-expanded="true"])) .directory-card-main { opacity: 1; }
@@ -86,7 +85,7 @@
   box-shadow: none !important;
 }
 .directory-card-meta .directory-session-count[data-empty="true"] { color: var(--nitra-faint-ink) !important; font-weight: 400 !important; }
-.directory-card-meta .directory-session-count:hover { background: var(--nitra-subtle) !important; color: var(--nitra-foreground) !important; text-decoration: none; }
+.directory-card-meta .directory-session-count:hover { color: var(--nitra-foreground) !important; text-decoration: none; }
 .directory-card-meta .directory-session-count > svg { width: 12px; height: 12px; color: var(--nitra-faint-ink); }
 .directory-last-session, .directory-muted { color: var(--nitra-muted-ink); font-size: var(--nitra-font-size-label); }
 .directory-last-session { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
@@ -94,27 +93,26 @@
 .directory-muted { margin: 0; }
 .directory-actions { display: flex; flex-wrap: nowrap; align-items: center; flex: none; gap: 2px; }
 .directory-actions > button { height: 27px !important; font-size: var(--nitra-font-size-label) !important; color: var(--nitra-muted-ink) !important; border: 0 !important; border-radius: var(--nitra-radius-sm) !important; box-shadow: none !important; max-width: 100%; }
-.directory-actions > button:hover { color: var(--nitra-foreground) !important; background: var(--nitra-subtle) !important; }
+.directory-actions > button:hover { color: var(--nitra-foreground) !important; }
 .directory-actions > .directory-primary-action { padding-inline: 9px !important; color: var(--nitra-primary-ink) !important; font-weight: 550 !important; }
-.directory-actions > .directory-primary-action:hover { background: var(--nitra-selected) !important; }
 .directory-actions > .directory-icon-action,
 .directory-actions > .directory-expand-button { width: 27px !important; padding: 0 !important; }
 .directory-actions > .directory-icon-action[data-has-changes="true"] { color: var(--nitra-warning, #94651f) !important; }
 .directory-expand-button { flex: none; }
 .directory-expand-button[aria-expanded="true"] svg { rotate: 180deg; }
-.directory-actions .workspace-split-action > button { height: 27px !important; padding-inline: 8px !important; font-size: var(--nitra-font-size-label) !important; border-color: transparent !important; background: transparent !important; color: var(--nitra-muted-ink) !important; box-shadow: none !important; }
+.directory-actions .workspace-split-action > button { height: 27px !important; padding-inline: 8px !important; font-size: var(--nitra-font-size-label) !important; border-color: transparent !important; color: var(--nitra-muted-ink) !important; box-shadow: none !important; }
 .directory-actions .workspace-split-compact > button.workspace-split-primary { width: 27px !important; padding: 0 !important; }
 .directory-actions .workspace-split-action .ui-menu-trigger,
 .directory-actions .workspace-action-menu > summary,
-.directory-actions .workspace-split-toggle { height: 27px !important; width: 18px !important; padding: 0 !important; border-color: transparent !important; background: transparent !important; color: var(--nitra-muted-ink) !important; box-shadow: none !important; }
+.directory-actions .workspace-split-toggle { height: 27px !important; width: 18px !important; padding: 0 !important; border-color: transparent !important; color: var(--nitra-muted-ink) !important; box-shadow: none !important; }
 .directory-actions .workspace-split-action:hover > button,
 .directory-actions .workspace-split-action:hover .ui-menu-trigger,
-.directory-actions .workspace-split-action:hover .workspace-action-menu > summary { border-color: var(--nitra-border) !important; background: var(--nitra-subtle) !important; color: var(--nitra-foreground) !important; }
+.directory-actions .workspace-split-action:hover .workspace-action-menu > summary { border-color: var(--nitra-border) !important; color: var(--nitra-foreground) !important; }
 .directory-actions:has([data-project-open-primary][data-action="project-terminal"]) .directory-terminal { display: none; }
 .directory-more > summary,
-.directory-actions .ui-action-host:not(.ui-split-menu) > .ui-menu-trigger { width: 27px !important; height: 27px !important; min-height: 27px !important; padding: 0 !important; border-color: transparent !important; background: transparent !important; color: var(--nitra-muted-ink) !important; box-shadow: none !important; }
+.directory-actions .ui-action-host:not(.ui-split-menu) > .ui-menu-trigger { width: 27px !important; height: 27px !important; min-height: 27px !important; padding: 0 !important; border-color: transparent !important; color: var(--nitra-muted-ink) !important; box-shadow: none !important; }
 .directory-more > summary:hover,
-.directory-actions .ui-action-host:not(.ui-split-menu) > .ui-menu-trigger:hover { background: var(--nitra-subtle) !important; color: var(--nitra-foreground) !important; }
+.directory-actions .ui-action-host:not(.ui-split-menu) > .ui-menu-trigger:hover { color: var(--nitra-foreground) !important; }
 .directory-recovery { margin-top: 10px; overflow-wrap: anywhere; }
 .directory-recovery p { display: flex; align-items: start; gap: 6px; margin: 0 0 8px; }
 .directory-recovery p > svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
@@ -123,7 +121,7 @@
   padding: 2px 14px 12px;
   border: 1px solid color-mix(in srgb, var(--nitra-border) 75%, transparent);
   border-radius: var(--nitra-radius-md);
-  background: color-mix(in srgb, var(--nitra-subtle) 48%, transparent);
+  background: var(--nitra-panel);
 }
 .directory-sections { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--nitra-border); }
 .directory-sections > button { height: auto !important; padding: 7px 2px 6px !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--nitra-muted-ink) !important; font-size: var(--nitra-font-size-label) !important; font-weight: 500 !important; }
@@ -193,7 +191,7 @@
 .directory-summary-content, .directory-summary-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .directory-summary-actions { margin-inline-start: auto; gap: 2px; flex: none; }
 .directory-summary-actions button { height: 24px !important; padding-inline: 7px !important; font-size: var(--nitra-font-size-label) !important; color: var(--nitra-muted-ink) !important; }
-.directory-summary-actions button:hover { color: var(--nitra-foreground) !important; background: var(--nitra-subtle) !important; }
+.directory-summary-actions button:hover { color: var(--nitra-foreground) !important; }
 .directory-summary-actions button svg { width: 13px; height: 13px; }
 .directory-detail-content { display: grid; min-width: 0; gap: 5px; color: var(--nitra-muted-ink); font-size: var(--nitra-font-size-label); overflow-wrap: anywhere; }
 .directory-change-breakdown { display: flex; min-width: 0; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 7px 10px; }

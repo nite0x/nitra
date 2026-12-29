@@ -70,7 +70,7 @@ export interface SidebarNavigationHandle {
   toggleAllGroups: () => void
   setVisible: (visible: boolean) => void
   setGroupState: (state: SidebarGroupState) => void
-  setRoute: (route: string) => void
+  setRoute: (route: string, environment?: string) => void
   createConversation: (placement: "current" | "split", environment?: string) => void
   recentConversations: (limit?: number) => {id: string; title: string; environment: string}[]
   refresh: (force?: boolean) => Promise<"updated" | "failed">
@@ -207,6 +207,7 @@ export function mountSidebarNavigation(
   let parallelSessions: string[] = []
   let parallelFull = false
   let parallelSelected = ""
+  let currentProject = ""
   let pendingSidebarSelection = ""
   let groupSignature = ""
   let canSplit = false
@@ -529,6 +530,7 @@ export function mountSidebarNavigation(
       parallel: true,
       parallelSessions,
       parallelFull,
+      currentProject,
       selected,
       search: projectFilter?.query || "",
       showDirectory: showContext,
@@ -1190,7 +1192,13 @@ export function mountSidebarNavigation(
       }
       selectInitialConversation()
     },
-    setRoute() {},
+    setRoute(route, environment = "local") {
+      const project = route.match(/^\/projects\/([\w-]+)(?:[/?]|$)/)?.[1]
+      const next = project ? JSON.stringify([environment, "project", project]) : ""
+      if (currentProject === next) return
+      currentProject = next
+      renderList()
+    },
     createConversation(placement, environment = "local") {
       if (disposed || readOnly || (placement === "split" && !canSplit)) return
       host.onOpenPage({

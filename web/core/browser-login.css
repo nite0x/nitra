@@ -1,13 +1,15 @@
-:root { color-scheme: light; font-family: Inter, system-ui, sans-serif; color: #203f42; background: #eef2ef; }
+:root { font-family: Inter, system-ui, sans-serif; color: var(--nitra-foreground); background: var(--nitra-canvas); }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-main { width: min(100%, 420px); padding: 32px; background: #fff; border: 1px solid #d6e2dc; border-radius: 12px; }
+main { width: min(100%, 420px); padding: 32px; background: var(--nitra-surface); border: 1px solid var(--nitra-border); border-radius: var(--nitra-radius-lg); }
 h1 { margin: 20px 0 12px; font-size: 24px; }
-p { color: #526760; line-height: 1.7; }
+p { color: var(--nitra-secondary-ink); line-height: 1.7; }
 form { display: grid; gap: 12px; margin-top: 24px; }
 label { font-weight: 600; }
-input, button { width: 100%; min-height: 44px; border-radius: 6px; font: inherit; }
-input { padding: 10px 12px; border: 1px solid #a3bcb2; }
-input:focus-visible, button:focus-visible { outline: 3px solid #9dd8ca; outline-offset: 3px; }
-button { padding: 10px 16px; border: 0; color: #fff; background: #203f42; cursor: pointer; }
-.error { color: #a42b32; margin: 0; }
+input, button { width: 100%; min-height: 44px; border-radius: var(--nitra-radius-sm); font: inherit; }
+input { background: var(--nitra-input); color: inherit; padding: 10px 12px; border: 1px solid var(--nitra-input-border); }
+input:focus-visible, button:focus-visible { outline: 3px solid var(--nitra-ring); outline-offset: 3px; }
+button { padding: 10px 16px; border: 0; color: var(--nitra-on-primary); background: var(--nitra-primary); cursor: pointer; }
+.error { color: var(--nitra-danger); margin: 0; }
+button:hover { background: var(--nitra-primary-hover); }
+button:active { background: var(--nitra-primary-pressed); }

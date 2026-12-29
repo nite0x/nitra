@@ -44,7 +44,7 @@
 .task-runs>li>button {flex:none;padding:4px 10px;color:inherit;background:var(--background);border:1px solid var(--border)}
 .task-conversation-list {list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .task-conversation-card {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--nitra-chip-radius);background:color-mix(in srgb,var(--muted) 22%,var(--nitra-surface,var(--background)));min-width:0}
-.task-conversation-card[data-active] {border-color:color-mix(in srgb,var(--primary) 38%,var(--border));background:color-mix(in srgb,var(--accent) 45%,var(--nitra-surface,var(--background)))}
+.task-conversation-card[data-active] {border-color:var(--nitra-primary-border);background:var(--interaction-selected)}
 .task-conversation-main {display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
 .task-conversation-title {display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:0;border:0;background:none;color:var(--foreground);font-size:var(--nitra-font-size-compact);font-weight:500;text-align:left;cursor:pointer}
 .task-conversation-title:hover {color:var(--primary)}

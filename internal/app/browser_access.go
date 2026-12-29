@@ -287,7 +287,7 @@ func (b *browserAccess) handler(next http.Handler) http.Handler {
 			httpx.WriteError(w, http.StatusForbidden, "浏览器访问地址无效")
 			return
 		}
-		if r.Method == http.MethodGet && (r.URL.Path == "/ui/i18n.js" || r.URL.Path == "/core/browser-login.css" || r.URL.Path == "/nitra.svg") {
+		if r.Method == http.MethodGet && (r.URL.Path == "/ui/i18n.js" || r.URL.Path == "/core/browser-login.css" || r.URL.Path == "/core/appearance.css" || r.URL.Path == "/core/appearance.js" || r.URL.Path == "/nitra.svg") {
 			http.FileServer(http.FS(web.Assets)).ServeHTTP(w, r)
 			return
 		}
@@ -343,5 +343,5 @@ func (b *browserAccess) login(w http.ResponseWriter, r *http.Request, config bro
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	web.BrowserLogin(w, b.app.uiLanguage(), failed)
+	web.BrowserLogin(w, b.app.uiLanguage(), b.app.uiAppearance(), failed)
 }

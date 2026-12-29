@@ -80,10 +80,10 @@
   overflow-wrap: anywhere;
   font-size: var(--nitra-font-size-compact);
   font-weight: 500;
-  transition: background-color .12s, border-color .12s;
+  transition: background-color var(--duration-interaction) ease-out, border-color var(--duration-interaction) ease-out;
 }
 .terminal-pane-host .terminal-tool:hover:enabled {
-  background: var(--nitra-subtle);
+  background: var(--interaction-hover);
   border-color: var(--nitra-border-strong, var(--nitra-border));
 }
 .terminal-pane-host .terminal-tool:disabled {
@@ -124,7 +124,7 @@
   color: var(--nitra-foreground);
 }
 .terminal-pane-host .terminal-disclosure > summary:hover {
-  background: var(--nitra-subtle);
+  background: var(--interaction-hover);
 }
 .terminal-pane-host .terminal-unavailable {
   margin-block-start: 4px;
@@ -206,7 +206,7 @@
   font-size: var(--nitra-font-size-label);
 }
 .terminal-pane-host .terminal-form-footer button.primary {
-  color: var(--nitra-surface);
+  color: var(--nitra-on-primary);
   background: var(--nitra-primary);
   border-color: var(--nitra-primary);
 }
@@ -318,7 +318,10 @@
   text-align: left;
   font-size: 12px;
 }
-.terminal-pane-host .terminal-action-menu > div button:hover {
+.terminal-pane-host .terminal-form-footer button.primary:enabled:hover { background:var(--nitra-primary-hover); }
+.terminal-pane-host .terminal-form-footer button.primary:enabled:active { background:var(--nitra-primary-pressed); }
+.terminal-pane-host .terminal-action-menu > div button:hover:enabled,
+.terminal-pane-host .terminal-appearance-panel > button:hover:enabled {
   background: var(--nitra-hover);
 }
 .terminal-pane-host .danger {
@@ -402,3 +405,5 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+.terminal-pane-host :is(.terminal-tool, .terminal-appearance-panel > button, .terminal-action-menu > div button):active:enabled { background:var(--interaction-pressed); }

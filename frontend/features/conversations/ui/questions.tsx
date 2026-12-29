@@ -61,10 +61,10 @@ export function QuestionComposer({approval, controller}: {approval: Approval; co
     <div className="chat-question-tabs" role="group" aria-label={uiText("切换问题")}>{questions.map((q, i) => <Button key={q.id} type="button" variant={i === index ? "secondary" : "ghost"} size="sm" aria-pressed={i === index} disabled={disabled} onClick={() => {setIndex(i); setError("");}}>{answerText(q, drafts[q.id]) && <CheckIcon aria-hidden="true" />}{cleanText(q.header) || uiText("问题 {0}", i + 1)}</Button>)}</div>}
     <fieldset key={question.id} disabled={disabled} className="chat-question-fields">
       <legend>{cleanText(question.question || question.header)}</legend>
-      {!!question.options?.length && <div className="chat-question-options">{question.options.map((option, i) => <label key={option.label} className="chat-question-option" data-selected={draft.choice === option.label}>
+      {!!question.options?.length && <div className="chat-question-options">{question.options.map((option, i) => <label key={option.label} className="chat-question-option ui-choice" data-selected={draft.choice === option.label}>
         <input type="radio" name={`choice:${question.id}`} value={option.label} checked={draft.choice === option.label} onChange={() => update({choice: option.label})} />
         <span className="chat-question-option-number" aria-hidden="true">{i + 1}</span><span><strong>{cleanText(option.label)}</strong>{option.description && <span className="chat-question-option-description">{cleanText(option.description)}</span>}</span>
-      </label>)}{question.isOther !== false && <label className="chat-question-option" data-selected={draft.choice === ""}>
+      </label>)}{question.isOther !== false && <label className="chat-question-option ui-choice" data-selected={draft.choice === ""}>
         <input type="radio" name={`choice:${question.id}`} value="" checked={draft.choice === ""} onChange={() => {update({choice: ""}); form.current?.querySelector<HTMLElement>('[name^="text:"]')?.focus();}} />
         <span className="chat-question-option-number" aria-hidden="true">{question.options.length + 1}</span><span><strong>{uiText("其他")}</strong><span className="chat-question-option-description">{uiText("填写自己的回答")}</span></span>
       </label>}</div>}

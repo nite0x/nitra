@@ -72,7 +72,8 @@ dialog.rc-inspector .rc-history-search {display:grid;grid-template-columns:minma
 .rc-history-list {overflow:auto;max-height:min(58dvh, calc(100dvh - 180px));overscroll-behavior:contain}
 .rc-history-list h3 {color:var(--muted-foreground);padding:8px;font-size:var(--nitra-font-size-label)}
 .rc-history-entry {position:relative;border-radius:var(--ui-radius,6px)}
-.rc-history-entry:is(:hover,:focus-within) {background:var(--muted)}
+.rc-history-entry:is(:hover,:focus-within) {background:var(--interaction-hover)}
+.rc-history-entry:active {background:var(--interaction-pressed)}
 .rc-history-entry>button {padding:8px;width:100%;display:grid;gap:4px;grid-template-columns:minmax(0,1fr);text-align:left}
 .rc-history-entry :is(strong,small) {display:flex;align-items:center;gap:6px}
 .rc-history-entry :is(small,time) {color:var(--muted-foreground);font-size:var(--nitra-font-size-label);font-weight:normal;white-space:nowrap}
@@ -103,7 +104,7 @@ dialog.rc-inspector :is(.rc-record,.rc-file) {
 dialog.rc-inspector :is(.rc-record,.rc-file)>span {flex:1; min-width:0}
 dialog.rc-inspector :is(.rc-record,.rc-file)>svg {height:14px; width:14px; flex:none; color:var(--muted-foreground)}
 dialog.rc-inspector :is(.rc-record,.rc-file)>small {flex:none}
-dialog.rc-inspector :is(.rc-records,.rc-diffs) summary:hover {background:var(--muted)}
+dialog.rc-inspector :is(.rc-records,.rc-diffs) summary:hover {background:var(--interaction-hover)}
 dialog.rc-inspector :is(.rc-records,.rc-diffs) details {border-bottom:1px solid var(--border); padding-block:4px}
 dialog.rc-inspector .rc-diffs details[open] summary svg {transform:rotate(90deg)}
 dialog.rc-inspector :is(.rc-records,.rc-diffs) pre {
@@ -122,4 +123,4 @@ dialog.rc-inspector .rc-del {color:var(--nitra-danger,#b52020)}
 dialog.rc-inspector pre .rc-add {background:var(--nitra-success-soft,#eaf8ed)}
 dialog.rc-inspector pre .rc-del {background:var(--nitra-danger-soft,#fff0f0)}
 dialog.rc-inspector .ui-detail-meta .rc-activity-window {gap:2px; align-items:center; min-height:16px}
-.rc-activity-window i {width:3px; border-radius:2px; background:var(--primary)}
+.rc-activity-window i {width:3px; border-radius:2px; background:var(--nitra-status-running)}

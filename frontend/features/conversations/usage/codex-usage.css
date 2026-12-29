@@ -11,7 +11,7 @@
 .codex-quota-heading { display:flex; align-items:center; gap:4px; margin-bottom:8px; }
 .codex-quota-heading h2 { margin:0 auto 0 0; font-size:14px; font-weight:600; }
 .codex-quota-icon { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:5px; border:0; border-radius:var(--nitra-radius-sm); background:transparent; color:var(--nitra-muted-ink,#64748b); }
-.codex-quota-icon:hover { background:var(--nitra-sidebar,#f1f4fc); }
+.codex-quota-icon:hover { background:var(--interaction-hover); }
 .codex-quota-icon svg { width:15px; height:15px; }
 .codex-quota-popover p { margin:6px 0; }
 .codex-quota-environment { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12px; color:var(--nitra-muted-ink,#64748b); }
@@ -30,8 +30,11 @@
 .codex-reset-cards { margin-top:16px; padding-top:14px; border-top:1px solid var(--nitra-hover,#e9edf6); }
 .codex-reset-choice { display:grid; gap:5px; margin:10px 0 6px; color:var(--nitra-muted-ink,#64748b); font-size:11px; }
 .codex-reset-choice select { width:100%; min-width:0; padding:6px; border:1px solid var(--nitra-border,#dfe4ee); border-radius:var(--nitra-radius-sm); background:var(--nitra-surface,#fff); color:var(--nitra-foreground,#334155); font-size:12px; }
-.codex-reset-button { margin-top:6px; padding:7px 10px; border:1px solid transparent; border-radius:var(--nitra-radius-sm); background:var(--nitra-primary,#5964cf); color:var(--nitra-surface,#fff); font-size:12px; font-weight:500; }
-.codex-reset-button:hover { background:var(--nitra-primary-ink,#4b55ba); }
+.codex-reset-button { margin-top:6px; padding:7px 10px; border:1px solid transparent; border-radius:var(--nitra-radius-sm); background:var(--nitra-primary); color:var(--nitra-on-primary); font-size:12px; font-weight:500; }
+.codex-reset-button:hover:enabled { background:var(--nitra-primary-hover); }
+.codex-reset-button:active:enabled { background:var(--nitra-primary-pressed); }
+.codex-reset-button.secondary:hover:enabled { background:var(--interaction-hover); }
+.codex-reset-button.secondary:active:enabled { background:var(--interaction-pressed); }
 .codex-reset-button.secondary { border-color:var(--nitra-border,#dfe4ee); background:var(--nitra-surface,#fff); color:var(--nitra-muted-ink,#64748b); }
 .codex-reset-button:disabled { opacity:.45; cursor:not-allowed; }
 .codex-reset-confirm { margin-top:10px; font-size:12px; }

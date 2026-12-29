@@ -12,9 +12,9 @@ const fileVariants = cva(
   {
     variants: {
       variant: {
-        outline: "border-border hover:bg-muted/50 border",
-        ghost: "hover:bg-muted/50",
-        muted: "bg-muted/50 hover:bg-muted/70",
+        outline: "border-border hover:bg-hover active:bg-pressed border",
+        ghost: "hover:bg-hover active:bg-pressed",
+        muted: "bg-muted/50 hover:bg-hover active:bg-pressed",
       },
       size: {
         sm: "px-2.5 py-1.5 text-xs",
@@ -255,7 +255,7 @@ function FileDownload({
       download={filename || "download"}
       {...(kind === "url" && { target: "_blank", rel: "noopener noreferrer" })}
       className={cn(
-        "text-muted-foreground hover:bg-accent hover:text-accent-foreground shrink-0 rounded-md p-1 transition-colors",
+        "text-muted-foreground hover:bg-hover active:bg-pressed hover:text-foreground shrink-0 rounded-md p-1 transition-colors",
         className,
       )}
       aria-label={!children ? `Download ${filename || "file"}` : undefined}

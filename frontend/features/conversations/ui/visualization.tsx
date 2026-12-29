@@ -1,4 +1,4 @@
-import {createContext, useContext, useEffect, useId, useRef, useState, type ComponentProps} from "react"
+import {createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps} from "react"
 import type {Root} from "mdast"
 import {ChartNoAxesCombinedIcon, CheckCircle2Icon, ChevronDownIcon} from "lucide-react"
 import {uiText} from "@/shared/i18n"
@@ -83,7 +83,11 @@ function VisualizationCard({path, title}: {path: string; title?: string}) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<{height: number} | "unavailable">();
   const label = title || uiText("交互预览");
-  const theme = document.documentElement.dataset.colorScheme === "dark" ? "dark" : "light";
+  // Keep the URL stable so changing mode preserves interactive preview state.
+  const [theme] = useState(() => document.documentElement.dataset.colorScheme === "dark" ? "dark" : "light");
+  const syncScheme = useCallback(() => frame.current?.contentWindow?.postMessage({
+    type: "nitra-appearance", scheme: document.documentElement.dataset.colorScheme,
+  }, "*"), []);
   const src = ref && context?.session ? `/session-visualization/${encodeURIComponent(context.session)}?ref=${encodeURIComponent(ref)}&theme=${theme}` : undefined;
 
   useEffect(() => {
@@ -97,8 +101,12 @@ function VisualizationCard({path, title}: {path: string; title?: string}) {
       }
     };
     window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
-  }, [open, src]);
+    window.addEventListener("nitra:appearance", syncScheme);
+    return () => {
+      window.removeEventListener("message", receive);
+      window.removeEventListener("nitra:appearance", syncScheme);
+    };
+  }, [open, src, syncScheme]);
 
   return <div className="chat-visualization">
     <Button type="button" size="sm" variant="ghost" className="chat-visualization-trigger" aria-expanded={open} aria-controls={contentID}
@@ -107,7 +115,7 @@ function VisualizationCard({path, title}: {path: string; title?: string}) {
     </Button>
     {!src && <p>{uiText("交互预览不可用")}</p>}
     <div id={contentID} hidden={!open}>
-      {open && src && result !== "unavailable" && <iframe ref={frame} title={label} src={src} sandbox="allow-scripts" referrerPolicy="no-referrer" height={result?.height || 460} />}
+      {open && src && result !== "unavailable" && <iframe ref={frame} onLoad={syncScheme} title={label} src={src} sandbox="allow-scripts" referrerPolicy="no-referrer" height={result?.height || 460} />}
       {open && result === "unavailable" && <p role="status">{uiText("交互预览不可用")}</p>}
     </div>
   </div>;

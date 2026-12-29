@@ -48,7 +48,7 @@ export function ChangeStatus({file, scope, tree}: {file: ChangedFile; scope?: st
   const status = file.untracked ? "??" : scope === "index" ? file.index
     : scope === "working" && !conflicted(file) ? file.working : (file.index + file.working).trim()
   return <code aria-hidden={tree} className="shrink-0 browser-change-status" data-status={
-    conflicted(file) || status.includes("D") ? "deleted" : file.untracked || status.includes("A") ? "added" : "modified"
+    conflicted(file) ? "conflict" : status.includes("D") ? "deleted" : file.untracked || status.includes("A") ? "added" : "modified"
   }>{status}</code>
 }
 
@@ -63,7 +63,7 @@ export function ChangeRows({files, selected, mode, choose, scope}: {
     const active = file.path === selected && (!scope || scope === mode)
     const label = file.previous ? `${file.previous} → ${file.path}` : file.path
     return <Button type="button" key={file.path} variant={active ? "secondary" : "ghost"}
-      className="h-auto w-full justify-start whitespace-normal text-left break-all aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary"
+      className="h-auto w-full justify-start whitespace-normal text-left break-all rounded-sm"
       data-change-file={file.path} data-change-scope={scope} title={label}
       aria-pressed={active} onClick={() => choose(file.path, scope || mode)}>
       <FileTypeIcon path={file.path} />

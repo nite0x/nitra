@@ -16,7 +16,8 @@ body[data-workspace-native-actions] .direct-projects-page > #panelToolbar { padd
   align-items: center; height: auto; width: 100%; min-width: 0; gap: 1px 12px; padding: 9px 12px;
   border-radius: var(--nitra-radius-sm); text-align: left; font-weight: 400;
 }
-.project-list-scroll .project-list-item:hover { background: var(--nitra-subtle); }
+.project-list-scroll .project-list-item:hover { background: var(--interaction-hover); }
+.project-list-scroll .project-list-item:has(.project-list-identity:active:enabled) { background: var(--interaction-pressed); }
 .project-list-item[aria-pressed="true"] { background: var(--nitra-selected); color: var(--nitra-foreground); }
 .project-list-avatar { grid-column: 1; grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center; }
 .project-list-name { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -25,8 +26,8 @@ body[data-workspace-native-actions] .direct-projects-page > #panelToolbar { padd
 .project-list-path { grid-column: 2; grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11.5px/1.45 var(--font-mono, monospace); color: var(--muted-foreground); }
 .project-list-meta { grid-column: 3; grid-row: 1 / span 2; justify-content: flex-end; white-space: normal; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; font-size: 12px; color: var(--muted-foreground); }
 .project-list-meta [data-slot="badge"] { padding: 1px 6px !important; font-size: 11px !important; }
-.project-list-enter { grid-column: 4; grid-row: 1 / span 2; color: var(--nitra-faint-ink); opacity: .65; transition: transform .12s, opacity .12s, color .12s; }
-.project-list-item:hover .project-list-enter { color: var(--nitra-foreground); opacity: 1; transform: translateX(2px); }
+.project-list-enter { grid-column: 4; grid-row: 1 / span 2; color: var(--nitra-faint-ink); opacity: .65; transition: opacity var(--duration-hover) ease-out, color var(--duration-hover) ease-out; }
+.project-list-item:hover .project-list-enter { color: var(--nitra-foreground); opacity: 1; }
 .project-change-indicator { display: inline-flex; align-items: center; gap: 5px; color: var(--nitra-warning,#94651f); font-weight: 500; }
 .project-change-indicator .project-change-dot { width: 5px; height: 5px; fill: currentColor; }
 .project-list-empty, .project-detail-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 48px 16px; text-align: center; font-size: 13px; color: var(--muted-foreground); }
@@ -48,11 +49,11 @@ body[data-workspace-native-actions] .direct-projects-page > #panelToolbar { padd
 .project-detail-actions { display: flex; align-items: center; flex-wrap: nowrap; flex: none; gap: 4px; min-width: 0; }
 .project-detail-actions > button { height: 28px; padding-inline: 9px; font-size: var(--nitra-font-size-label); border-radius: var(--nitra-radius-sm); }
 .project-more { position: relative; margin: 0; }
-.project-more > summary { display: flex; align-items: center; justify-content: center; list-style: none; border: 0; border-radius: var(--nitra-radius-sm); height: 28px; width: 28px; padding: 0; cursor: pointer; background: transparent; color: var(--nitra-muted-ink); transition: background-color .12s, color .12s; }
-.project-more > summary:hover { background: var(--nitra-subtle); color: var(--nitra-foreground); }
+.project-more > summary { display: flex; align-items: center; justify-content: center; list-style: none; border: 0; border-radius: var(--nitra-radius-sm); height: 28px; width: 28px; padding: 0; cursor: pointer; background: transparent; color: var(--nitra-muted-ink); transition: background-color var(--duration-interaction) ease-out, color var(--duration-interaction) ease-out; }
+.project-more > summary:hover { background: var(--interaction-hover); color: var(--nitra-foreground); }
 .project-more > summary::-webkit-details-marker { display: none; }
 .project-more > summary svg { width: 15px; height: 15px; }
-.project-more .workspace-project-details-body { position: absolute; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; z-index: 20; padding: 5px; gap: 2px; width: max-content; min-width: 184px; max-width: min(300px, 80vw); border: 1px solid var(--border); border-radius: var(--nitra-radius-md); background: var(--background); box-shadow: var(--nitra-elevation-float); }
+.project-more .workspace-project-details-body { position: absolute; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; z-index: 20; padding: 5px; gap: 2px; width: max-content; min-width: 184px; max-width: min(300px, 80vw); border: 1px solid var(--border); border-radius: var(--nitra-radius-md); background: var(--nitra-elevated); box-shadow: var(--nitra-elevation-float); }
 .project-more .workspace-project-details-body > button { justify-content: flex-start; }
 .project-more hr { margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
 .project-detail-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 24px 56px; scrollbar-gutter: stable; }
@@ -90,14 +91,13 @@ body[data-workspace-native-actions] .direct-projects-page > #panelToolbar { padd
   padding: 0 7px !important;
   border: 0 !important;
   border-radius: var(--nitra-radius-sm) !important;
-  background: transparent !important;
   box-shadow: none !important;
   color: var(--nitra-muted-ink) !important;
   font-size: var(--nitra-font-size-label) !important;
   font-weight: 400 !important;
 }
-button.project-summary-stat:hover { background: var(--nitra-subtle) !important; color: var(--nitra-foreground) !important; }
-button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selected) !important; color: var(--nitra-primary-ink) !important; }
+button.project-summary-stat:hover { color: var(--nitra-foreground) !important; }
+button.project-summary-stat[aria-pressed="true"] { color: var(--nitra-primary-ink) !important; }
 .project-summary-stat > svg { width: 13px; height: 13px; color: var(--nitra-faint-ink); flex: none; }
 .project-summary-stat strong { color: var(--nitra-foreground); font-size: var(--nitra-font-size-label); font-weight: 600; font-variant-numeric: tabular-nums; }
 .project-summary-stat[data-zero="true"] { opacity: .65; }
@@ -109,7 +109,7 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
 .project-directories-heading { margin-bottom: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--nitra-border); }
 .project-directory-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .project-directory-controls > button { height: 26px !important; padding-inline: 8px !important; font-size: var(--nitra-font-size-label) !important; color: var(--nitra-muted-ink) !important; border: 0 !important; box-shadow: none !important; }
-.project-directory-controls > button:hover { color: var(--nitra-foreground) !important; background: var(--nitra-subtle) !important; }
+.project-directory-controls > button:hover { color: var(--nitra-foreground) !important; }
 .project-directory-select { display: block; width: 112px; flex: none; }
 .project-directory-select select { height: 26px !important; padding-block: 0 !important; font-size: var(--nitra-font-size-label) !important; border-color: transparent !important; box-shadow: none !important; background: var(--nitra-subtle) !important; }
 .project-directory-select select:hover { background: var(--nitra-hover) !important; }
@@ -151,7 +151,6 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
 .project-detail-workspace[data-files-expanded] .project-right-rail,
 .project-detail-workspace[data-files-expanded] .working-directory-card { display: none; }
 .project-detail-workspace[data-files-expanded] .project-files-heading { display: flex; }
-.project-detail-content .working-directory-card[data-primary-directory] { box-shadow: none; }
 .project-detail-content .directory-card-body { padding: 12px 18px 6px; }
 .project-detail-content .directory-card-row { gap: 8px 14px; }
 .project-detail-content .directory-actions > .directory-primary-action { padding: 0 !important; }
@@ -184,8 +183,8 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
 .project-rail-heading h3 { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: var(--nitra-font-size-label); font-weight: 600; color: var(--nitra-secondary-ink); white-space: nowrap; }
 .project-rail-heading h3 span { color: var(--nitra-muted-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .project-rail-heading > button { width: 26px !important; height: 26px !important; padding: 0 !important; color: var(--nitra-muted-ink); }
-.project-rail-heading > button:hover { color: var(--nitra-foreground); background: var(--nitra-subtle); }
-.project-worktree-nav { flex: 0 1 auto; max-height: 40%; min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--nitra-border); background: color-mix(in srgb, var(--nitra-subtle) 45%, transparent); }
+.project-rail-heading > button:hover { color: var(--nitra-foreground); background: var(--interaction-hover); }
+.project-worktree-nav { flex: 0 1 auto; max-height: 40%; min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--nitra-border); background: var(--nitra-nav); }
 .project-worktree-nav .project-directory-controls { flex-wrap: nowrap; gap: 4px; min-width: 0; }
 .project-worktree-nav .project-directory-controls > * { min-width: 0; }
 .project-worktree-nav .project-directory-controls select { height: 24px !important; padding-inline: 6px 20px !important; font-size: 11px !important; }
@@ -254,7 +253,7 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
 .project-matrix .project-detail-heading { flex-wrap: nowrap; height: 44px; padding: 0 12px; gap: 6px; justify-content: flex-start; }
 .project-matrix .project-detail-identity { flex: 0 1 auto; min-width: 132px; max-width: 34%; margin-right: 6px; }
 .project-matrix .project-detail-identity a { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--nitra-radius-sm); color: var(--nitra-secondary-ink); }
-.project-matrix .project-detail-identity a:hover { background: var(--nitra-subtle); }
+.project-matrix .project-detail-identity a:hover { background: var(--interaction-hover); }
 .project-matrix .project-detail-identity a svg { width: 16px; }
 .project-matrix .project-detail-identity h2 { font-size: 16px; }
 .project-matrix .project-detail-heading > input[type=search] { flex: 0 1 220px; min-width: 80px; background-image: none; }
@@ -290,8 +289,11 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
 .matrix-line small { flex: none; max-width: 55%; font-size: 12px; color: var(--destructive); }
 .matrix-line > :is(:nth-child(3),:nth-child(4),:nth-child(6)) { text-align: center; }
 .matrix-line > :nth-child(7) { text-align: end; }
-.matrix-line:not(.matrix-heading):hover { background: var(--nitra-subtle); }
-.matrix-line[data-selected=true], .matrix-line[data-selected=true]:hover { background: var(--nitra-selected); }
+.matrix-line:where(:not(.matrix-heading)):hover { background: var(--interaction-hover); }
+.matrix-line[data-selected=true] { background: var(--interaction-selected); }
+.matrix-line[data-selected=true]:hover { background: var(--interaction-selected-hover); }
+.matrix-line:has([data-action=project-directory-select]:active:enabled) { background: var(--interaction-pressed); }
+.matrix-line[data-selected=true]:has([data-action=project-directory-select]:active:enabled) { background: var(--interaction-selected-pressed); }
 .matrix-line code, .matrix-muted { color: var(--nitra-muted-ink); }
 .matrix-line code { font: 12px var(--font-mono); }
 .matrix-line > button:nth-child(2), .matrix-tools > [data-git-section] { font-family: var(--font-mono); }
@@ -309,7 +311,7 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
 .matrix-resize:is(:hover,:focus-visible)::after, [data-split-resizing=y] > .matrix-resize::after { background: var(--ring); width: 68px; }
 .matrix-tools { display: flex; flex: none; min-width: 0; align-items: center; gap: 6px; padding: 0 12px; height: 40px; border-bottom: 1px solid var(--border); }
 .matrix-tools > button:nth-child(-n+2) { max-width: 27%; min-width: 0; }
-.matrix-popup { margin: 0; position: fixed; width: min(360px,95vw); max-height: 46vh; overflow: auto; padding: 8px; background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--nitra-radius-md); box-shadow: var(--nitra-elevation-float); }
+.matrix-popup { margin: 0; position: fixed; width: min(360px,95vw); max-height: 46vh; overflow: auto; padding: 8px; background: var(--nitra-elevated); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--nitra-radius-md); box-shadow: var(--nitra-elevation-float); }
 .matrix-popup strong { display: block; padding: 6px; font-size: 12px; overflow-wrap: anywhere; }
 .matrix-popup > input { position: sticky; top: 0; background: var(--background); z-index: 1; margin-bottom: 6px; }
 .matrix-actions { inset: auto; width: max-content; max-width: 95vw; max-height: calc(100dvh - 12px); padding: 5px; }
@@ -326,7 +328,7 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
   }
   .project-matrix :is(.project-detail-heading,.matrix-tools) > button[data-size=icon-sm] { width: 28px !important; padding: 0 !important; }
   .project-matrix .matrix-filter { color: var(--nitra-muted-ink) !important; font-weight: 400 !important; }
-  .project-matrix .matrix-filter[aria-pressed=true] { background: var(--nitra-selected) !important; color: var(--nitra-primary-ink) !important; }
+  .project-matrix .matrix-filter[aria-pressed=true] { color: var(--nitra-primary-ink) !important; }
   .project-matrix .matrix-line > button {
     min-width: 0; width: 100%; height: 100% !important; overflow: hidden; border-radius: var(--nitra-radius-xs) !important;
     padding: 0 6px !important; font-weight: 400 !important; font-size: 12px !important; gap: 6px !important;
@@ -339,7 +341,7 @@ button.project-summary-stat[aria-pressed="true"] { background: var(--nitra-selec
   .project-matrix .matrix-line > button:first-child { font-size: 13px !important; }
   .project-matrix .matrix-line[data-primary=true] > button:first-child { font-weight: 500 !important; }
   .project-matrix .matrix-line > button:nth-child(7) { justify-content: flex-end !important; }
-  .project-matrix .matrix-line > button:not([data-action=project-directory-select]):enabled:hover { background: color-mix(in srgb, var(--nitra-muted-ink) 10%, transparent) !important; }
+  .project-matrix .matrix-line > button:not([data-action=project-directory-select]):enabled:hover { background: var(--interaction-hover) !important; }
   .project-matrix :is(.matrix-line,.matrix-tools,.project-detail-heading button) svg { width: 14px !important; height: 14px !important; }
   .project-matrix button[data-dirty=true]:not([aria-pressed=true]) { color: var(--nitra-warning) !important; font-weight: 500 !important; }
   .project-matrix button[data-dirty=true][data-conflict=true] { color: var(--destructive) !important; }
@@ -427,7 +429,10 @@ body[data-workspace-native-actions] .direct-projects-page .git-dialog[open] { ma
   font: inherit; font-size: var(--nitra-font-size-compact); line-height: 17px;
 }
 .project-switcher-results button[aria-current="true"] { background: var(--nitra-selected); }
-.project-switcher-results button:hover { background: var(--nitra-hover); }
+.project-switcher-results button:hover:enabled { background: var(--interaction-hover); }
+.project-switcher-results button[aria-current=true]:hover:enabled { background: var(--interaction-selected-hover); }
+.project-switcher-results button:active:enabled { background: var(--interaction-pressed); }
+.project-switcher-results button[aria-current=true]:active:enabled { background: var(--interaction-selected-pressed); }
 .project-switcher-results button:focus-visible { outline: 1px solid var(--nitra-ring); outline-offset: -1px; }
 .project-switcher-results .project-icon { grid-row: 1 / 3; }
 .project-switcher-results button > svg { grid-area: 1 / 3 / 3; color: var(--nitra-ring); }

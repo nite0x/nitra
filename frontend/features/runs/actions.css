@@ -36,6 +36,8 @@
 .rc-actions[data-compact=true] .rc-decisions button[data-variant=default] {
   --primary:light-dark(color-mix(in srgb,var(--rc-tint) 72%,black),color-mix(in srgb,var(--rc-tint) 58%,black));
   --primary-foreground:white;
+  --nitra-primary-hover:color-mix(in srgb,var(--primary) 92%,black);
+  --nitra-primary-pressed:color-mix(in srgb,var(--primary) 82%,black);
 }
 .rc-actions pre {
   white-space:pre-wrap;

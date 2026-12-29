@@ -60,6 +60,13 @@ pre, .changes-text, .changes-text *, .file-preview-path,
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-hover: var(--interaction-hover);
+  --color-pressed: var(--interaction-pressed);
+  --color-selected: var(--interaction-selected);
+  --color-selected-hover: var(--interaction-selected-hover);
+  --color-selected-pressed: var(--interaction-selected-pressed);
+  --color-primary-hover: var(--nitra-primary-hover);
+  --color-primary-pressed: var(--nitra-primary-pressed);
   --radius-sm: var(--nitra-radius-xs);
   --radius-md: var(--nitra-radius-sm);
   --radius-lg: var(--nitra-radius-md);
@@ -69,25 +76,25 @@ pre, .changes-text, .changes-text *, .file-preview-path,
 /* Scope shadcn tokens: legacy --accent/--muted have different meanings. */
 .shadcn-scope {
   --radius: var(--nitra-radius-md);
-  --background: var(--nitra-surface,#fff);
-  --foreground: var(--nitra-foreground,#334155);
-  --card: var(--nitra-surface,#fff);
-  --card-foreground: var(--nitra-foreground,#334155);
-  --popover: var(--nitra-surface,#fff);
-  --popover-foreground: var(--nitra-foreground,#334155);
-  --primary: var(--nitra-primary,#5964cf);
-  --primary-foreground: var(--nitra-surface,#fff);
-  --secondary: var(--nitra-sidebar,#f1f4fc);
-  --secondary-foreground: var(--nitra-primary-ink,#454b9b);
-  --muted: var(--nitra-subtle,#f2f3f9);
-  --muted-foreground: var(--nitra-muted-ink,#64748b);
-  --accent: var(--nitra-selected,#e4eaff);
-  --accent-foreground: var(--nitra-primary-ink,#454b9b);
-  --destructive: var(--nitra-danger,#a64f3b);
-  --destructive-foreground: var(--nitra-surface,#fff);
-  --border: var(--nitra-border,#e2e6f0);
-  --input: var(--nitra-border-strong,#d7d9e6);
-  --ring: var(--nitra-ring,#818cf8);
+  --background: var(--nitra-surface);
+  --foreground: var(--nitra-foreground);
+  --card: var(--nitra-surface);
+  --card-foreground: var(--nitra-foreground);
+  --popover: var(--nitra-elevated);
+  --popover-foreground: var(--nitra-foreground);
+  --primary: var(--nitra-primary);
+  --primary-foreground: var(--nitra-on-primary);
+  --secondary: var(--nitra-subtle);
+  --secondary-foreground: var(--nitra-foreground);
+  --muted: var(--nitra-subtle);
+  --muted-foreground: var(--nitra-muted-ink);
+  --accent: var(--nitra-selected);
+  --accent-foreground: var(--nitra-primary-ink);
+  --destructive: var(--nitra-danger);
+  --destructive-foreground: var(--nitra-on-danger);
+  --border: var(--nitra-border);
+  --input: var(--nitra-border-strong);
+  --ring: var(--nitra-ring);
 }
 
 /* Tailwind's border utilities normally rely on Preflight for border-style. */
@@ -128,7 +135,7 @@ pre, .changes-text, .changes-text *, .file-preview-path,
 .project-list-item:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 
 /* File types keep the same visual identity in the tree and chat changes. */
-.file-type-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; color: var(--nitra-muted-ink,#64748b); vertical-align: -3px; }
+.file-type-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; width: 16px; height: 16px; color: var(--nitra-muted-ink); vertical-align: -3px; }
 .file-type-icon svg { width: 16px; height: 16px; }
 .file-type-label { border-radius: var(--nitra-radius-xs); font: 700 9px/1 ui-sans-serif, system-ui, sans-serif; background: color-mix(in srgb, currentColor 12%, transparent); }
 .file-type-icon[data-file-kind="react"], .file-type-icon[data-file-kind="go"] { color: #0891b2; }
@@ -157,8 +164,11 @@ pre, .changes-text, .changes-text *, .file-preview-path,
   .browser-files .browser-folder { color: #8b949e; }
   .browser-files .browser-folder.is-open { color: #79c0ff; }
 }
-.browser-files [data-change-file][aria-pressed="true"] { color: var(--nitra-primary,#0969da); background-color: var(--nitra-selected,#edf4ff); }
-.browser-files [data-change-file][aria-pressed="true"]:hover { background-color: var(--nitra-selected,#e3eeff); }
-.browser-change-status[data-status="added"] { color: var(--nitra-success,#168447); }
-.browser-change-status[data-status="deleted"] { color: var(--nitra-danger,#d63838); }
-.browser-change-status[data-status="modified"] { color: var(--nitra-primary,#0969da); }
+/* Button colors are supplied by variants, with state duration shared by all controls. */
+.shadcn-scope :where([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]) {
+  transition: background-color var(--duration-interaction) ease-out, color var(--duration-interaction) ease-out, border-color var(--duration-interaction) ease-out;
+}
+.shadcn-scope [data-slot="button"]:active { transition-duration: var(--duration-pressed); }
+.shadcn-scope :is(button, input, select, textarea):is(:disabled, [aria-disabled=true]) {
+  opacity: var(--interaction-disabled-opacity);
+}

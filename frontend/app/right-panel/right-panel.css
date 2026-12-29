@@ -48,7 +48,7 @@
   isolation: isolate;
   color: var(--nitra-muted-ink, #64748b);
   background: transparent;
-  transition: color 0.12s;
+  transition: color var(--duration-interaction) ease-out;
 }
 
 .right-panel-tab::before {
@@ -57,7 +57,7 @@
   z-index: -1;
   inset: 4px 0;
   border-radius: var(--selection-radius);
-  transition: background-color 0.12s;
+  transition: background-color var(--duration-interaction) ease-out;
 }
 
 .right-panel-tab:hover::before {
@@ -73,8 +73,12 @@
 }
 
 .right-panel-tab[data-active]::before {
-  background: var(--nitra-selected, var(--nitra-subtle));
+  background: var(--interaction-selected);
 }
+.right-panel-tab[data-active]:hover::before { background: var(--interaction-selected-hover); }
+.right-panel-tab:has(.right-panel-tab-trigger:active)::before { background: var(--interaction-pressed); }
+.right-panel-tab[data-active]:has(.right-panel-tab-trigger:active)::before { background: var(--interaction-selected-pressed); }
+.right-panel-tab-close:active:enabled, .right-panel-icon-button:active:enabled { background: var(--interaction-pressed); }
 
 .right-panel-tab-trigger {
   display: flex;
@@ -301,5 +305,9 @@
 .resource-tab-menu summary::-webkit-details-marker { display: none; }
 .resource-tab-menu-body { position: absolute; z-index: 30; right: 0; top: 30px; width: 240px; max-height: min(60vh, 420px); overflow: auto; padding: 6px; border: 1px solid var(--nitra-border); border-radius: var(--nitra-chip-radius); background: var(--nitra-surface); box-shadow: var(--nitra-elevation-float); }
 .resource-tab-menu-body button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 6px 8px; border: 0; background: transparent; color: var(--nitra-foreground); text-align: start; overflow-wrap: anywhere; }
-.resource-tab-menu-body button:hover, .resource-tab-menu-body button[aria-current] { background: var(--nitra-hover); }
+.resource-tab-menu-body button:hover:enabled { background: var(--interaction-hover); }
+.resource-tab-menu-body button[aria-current] { background: var(--interaction-selected); }
+.resource-tab-menu-body button[aria-current]:hover:enabled { background: var(--interaction-selected-hover); }
+.resource-tab-menu-body button:active:enabled { background: var(--interaction-pressed); }
+.resource-tab-menu-body button[aria-current]:active:enabled { background: var(--interaction-selected-pressed); }
 .resource-tab-menu-body button:focus-visible { outline: 2px solid var(--nitra-ring); outline-offset: -2px; }

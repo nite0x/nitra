@@ -30,8 +30,8 @@
 .rc-board[data-size=small] .rc-stack-toggle { margin-top:0; }
 .rc-stack-panel {
   position:relative; grid-column:1/-1; min-width:0; display:grid; grid-template-rows:1fr;
-  background:color-mix(in srgb,var(--nitra-primary) 6%,var(--background));
-  border:1px solid color-mix(in srgb,var(--nitra-primary) 20%,var(--border));
+  background:var(--nitra-panel);
+  border:1px solid var(--border);
   border-radius:var(--nitra-radius-lg); padding:var(--rc-gap);
 }
 .rc-stack-panel::before {
@@ -50,9 +50,10 @@
 }
 .rc-preview .rc-card:has(.rc-origin) { height:auto; min-height:var(--rc-height); }
 .rc-origin { position:relative; text-align:start; color:var(--nitra-primary); font-size:11px; }
-.rc-counts [data-state=failed] button { color:var(--destructive); }
+.rc-counts [data-state=running] button { color:var(--nitra-status-running); }
+.rc-counts [data-state=failed] button { color:var(--nitra-status-failed); }
 .rc-counts [data-state=approval] button { color:var(--nitra-warning); }
-.rc-counts [data-state=question] button { color:light-dark(#8654c6,#c3a2f7); }
+.rc-counts [data-state=question] button { color:var(--nitra-status-question); }
 .rc-counts [data-state=review] button { color:var(--rc-success); }
 .rc-stack-controls { flex:none; }
 .rc-card[data-stack] .rc-card-activity { height:auto; margin-top:8px; }
