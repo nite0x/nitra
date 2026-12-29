@@ -120,7 +120,7 @@ func coreCommand(command, data, argument string, force bool) error {
 		return err
 	}
 	if command == "stop" {
-		return stopDesktopInstance(data, "", force)
+		return stopConnectedService(data, info, false, force)
 	}
 	method, path := http.MethodGet, "/api/settings/browser-access"
 	var body []byte

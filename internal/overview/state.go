@@ -26,14 +26,18 @@ func (a *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		httpx.DbError(w, err)
 		return
 	}
-	settings, err := a.environment.TerminalSettings()
-	if err != nil {
-		httpx.DbError(w, err)
-		return
-	}
 	force := r.URL.Query().Get("refresh") == "1"
 	refreshing, updatedAt := a.projects.Snapshot(projects, force)
-	terminal, terminalRefreshing := a.environment.TerminalSnapshot(settings, force)
-	refreshing = refreshing || terminalRefreshing
-	httpx.WriteJSON(w, 200, map[string]any{"projects": projects, "root": a.environment.Root, "refreshed_at": updatedAt, "status_refreshing": refreshing, "terminal": terminal, "read_only_sessions": a.environment.ReadOnlySessions})
+	state := map[string]any{"projects": projects, "root": a.environment.Root, "refreshed_at": updatedAt, "status_refreshing": refreshing, "read_only_sessions": a.environment.ReadOnlySessions}
+	if !httpx.IsBrowser(r) {
+		settings, err := a.environment.TerminalSettings()
+		if err != nil {
+			httpx.DbError(w, err)
+			return
+		}
+		terminal, terminalRefreshing := a.environment.TerminalSnapshot(settings, force)
+		state["terminal"] = terminal
+		state["status_refreshing"] = refreshing || terminalRefreshing
+	}
+	httpx.WriteJSON(w, 200, state)
 }

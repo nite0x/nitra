@@ -2,11 +2,15 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+
+	"github.com/nite0x/nitra/internal/terminal"
 )
 
 func TestServeConfigAndOverrides(t *testing.T) {
@@ -69,6 +73,37 @@ func TestPairedWorktreeScope(t *testing.T) {
 		body := fmt.Sprintf(`{"project_id":%q,"directory":%q}`, project, path)
 		if got := browserRequest(t, a, "POST", "/api/session-bindings/inspect", body, cookie, true).StatusCode; got != want {
 			t.Errorf("%s: %d want %d", path, got, want)
+		}
+	}
+}
+
+func TestPairedViewsOmitTerminalData(t *testing.T) {
+	a := testApp(t)
+	if err := a.browser.configure(context.Background(), true, freeBrowserPort(t), true); err != nil {
+		t.Fatal(err)
+	}
+	cookie := pairBrowser(t, a)
+	var state map[string]any
+	if err := json.NewDecoder(browserRequest(t, a, "GET", "/api/state", "", cookie, true).Body).Decode(&state); err != nil || state["terminal"] != nil || state["root"] == nil {
+		t.Fatalf("unexpected browser state: %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	_, err := a.Terminals.Start(terminal.Start{Cwd: t.TempDir(), ProfileID: "custom", Executable: "/bin/echo", Args: []string{"private terminal"}, Rows: 24, Cols: 80})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Terminals.List()) == 0 {
+		t.Fatal("missing local terminal")
+	}
+	var rows []liveRun
+	if err := json.NewDecoder(browserRequest(t, a, "GET", "/api/runs", "", cookie, true).Body).Decode(&rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row.Kind == "process" || row.Kind == "terminal" {
+			t.Fatalf("exposed %s", row.Kind)
 		}
 	}
 }

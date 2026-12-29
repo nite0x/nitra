@@ -269,8 +269,11 @@ func stopDesktopInstance(dataDir, expected string, force bool) error {
 	if expected != "" && expected != info.instanceID() {
 		return fmt.Errorf("后台实例已更换，已取消停止操作")
 	}
+	return stopConnectedService(dataDir, info, expected != "", force)
+}
+func stopConnectedService(dataDir string, info desktopServiceInfo, detach, force bool) error {
 	r, _ := http.NewRequest("POST", info.URL+"/api/service/stop", nil)
-	if expected != "" {
+	if detach {
 		// The desktop host supplies an instance on ordinary window/application
 		// exit. This is a detach request, never an explicit confirmation.
 		r.URL.RawQuery = "detach=1"
@@ -285,7 +288,7 @@ func stopDesktopInstance(dataDir, expected string, force bool) error {
 		return err
 	}
 	defer response.Body.Close()
-	if response.StatusCode == http.StatusNoContent && expected != "" {
+	if response.StatusCode == http.StatusNoContent && detach {
 		return nil
 	}
 	if response.StatusCode != 200 {
