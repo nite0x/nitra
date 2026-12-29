@@ -57,7 +57,7 @@ test("paired controls share desktop runs and keep mobile navigation reachable", 
   await expect(card.getByRole("button",{name:"授权选项"})).toBeInViewport({ratio:1})
   await card.locator(".rc-row").click()
   const reject = button("拒绝").first()
-  await expect(page.getByText("Read the shared design notes",{exact:true})).toBeVisible()
+  await expect(page.locator("form[data-request-id]:visible pre").first()).toContainText("Read the shared design notes")
   await page.reload()
   await expect(reject).toBeVisible()
   await verifySizes("approval",reject)
