@@ -4,7 +4,8 @@ import {uiText as t} from "@/shared/i18n"
 import {Button} from "@/shared/ui/primitives/button"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import {ModalFooter} from "@/shared/ui/layout/dialog"
-import type {AccessResponse, AssistantAccess, DispatchState} from "../model/types"
+import {DispatchSettings} from "./dispatch-settings"
+import type {AccessResponse, AssistantAccess, AssistantProfile, DispatchState} from "../model/types"
 import {requestJSON} from "../runtime/api"
 import {Overlay} from "./delegation"
 
@@ -12,6 +13,8 @@ const accessPath = "/api/assistant/access"
 
 export function AccessDialog({
   csrfToken,
+  dispatch,
+  setProfile,
   close,
   open,
   resume,
@@ -19,6 +22,8 @@ export function AccessDialog({
   refresh,
 }: {
   csrfToken: BotRequest
+  dispatch?: AssistantProfile["dispatch"]
+  setProfile: (value: AssistantProfile) => void
   close: () => void
   open: (link: DispatchState) => void
   resume: (link: DispatchState) => void
@@ -162,6 +167,7 @@ export function AccessDialog({
             </small>
           )}
           <small>{t("撤销只影响后续请求，已发送的内容无法撤回。")}</small>
+          {dispatch && <DispatchSettings csrfToken={csrfToken} value={dispatch} setProfile={setProfile} />}
           <strong>{t("已关联对话")}</strong>
           {!data.links?.length && <small>{t("在普通对话或运行中心的更多操作中关联到 Bot。")}</small>}
           {data.links?.map((link) => (

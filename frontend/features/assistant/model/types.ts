@@ -11,7 +11,26 @@ export interface ProactiveConfig {
   briefing_time?: string
 }
 
+export const PROVIDERS: {value: AssistantProvider; label: string}[] = [
+  {value: "codex", label: "Codex"},
+  {value: "agy", label: "Antigravity"},
+  {value: "cursor", label: "Cursor"},
+  {value: "opencode", label: "OpenCode"},
+  {value: "pi", label: "Pi"},
+]
+
+export interface DispatchPreferences {
+  default_agent: string
+  development_agent: string
+  review_agent: string
+  analysis_agent: string
+  use_current_directory: boolean
+  allow_fallback: boolean
+  confirm: boolean
+}
+
 export interface AssistantProfile {
+  dispatch: DispatchPreferences
   provider: AssistantProvider
   model?: string
   reasoning_effort?: string
@@ -50,6 +69,7 @@ export interface ActionProposal {
 }
 
 export interface DispatchState {
+  decision?: string
   delegation_id?: string
   linked?: boolean
   title?: string

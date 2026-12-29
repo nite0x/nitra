@@ -41,18 +41,12 @@ import type {
   TimelineItem, ToolActivity,
   DispatchState, ActionProposal,
 } from "../model/types"
-import {ConversationPreview, DelegationComposer, DelegationCard} from "./delegation"
+import {ConversationPreview, DelegationComposer, DelegationCard, DispatchChoice} from "./delegation"
 import {AccessDialog} from "./access"
 import {GroupCard, stageLabel} from "./group"
 import {MemoryDrawer} from "./memory-drawer"
 
-const PROVIDERS: {value: AssistantProvider; label: string}[] = [
-  {value: "codex", label: "Codex"},
-  {value: "agy", label: "Antigravity"},
-  {value: "cursor", label: "Cursor"},
-  {value: "opencode", label: "OpenCode"},
-  {value: "pi", label: "Pi"},
-]
+import {PROVIDERS} from "../model/types"
 
 function parseNitraLink(href: string) {
   if (!href.startsWith("#/")) return null
@@ -107,6 +101,7 @@ function toolDisplayName(name: string): string {
   const labels: Record<string, string> = {
     project_list: "读取项目列表",
     agent_list: "选择 Agent",
+    dispatch_task: "正在识别项目和执行环境…",
     agent_delegate: "交给 Agent",
     agent_plan: "多步委派",
     agent_control: "调整委派",
@@ -540,7 +535,7 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
 
       {active && preview && context.previewSession &&
         <ConversationPreview dispatch={preview} mount={context.previewSession} close={closePreview}/>}
-      {active && accessOpen && <AccessDialog csrfToken={csrfToken} close={()=>setAccessOpen(false)} refresh={loadState}
+      {active && accessOpen && <AccessDialog csrfToken={csrfToken} dispatch={profile?.dispatch} setProfile={setProfile} close={()=>setAccessOpen(false)} refresh={loadState}
         open={link=>{setAccessOpen(false);openDispatch(link)}}
         resume={source=>{setAccessOpen(false);setDelegation({source,draft:draft()})}}
         reference={reference=>{setAccessOpen(false);setDelegation({reference,draft:draft()})}}/>}
@@ -608,6 +603,9 @@ function BotMessage() {
   }
 
   const proposal=item.payload.proposal
+  if (proposal?.action==="dispatch_choice") {
+    return <DispatchChoice key={proposal.id} proposal={proposal} csrfToken={bot.csrfToken} refresh={bot.refresh} readOnly={!!bot.query}/>
+  }
   if (proposal?.action==="select_project") {
     return <article className="nitra-assistant-event-card">
       <strong>{proposal.title}</strong>

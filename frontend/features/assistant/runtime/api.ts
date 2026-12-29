@@ -48,7 +48,7 @@ export function fetchAssistantTimeline(csrfToken: BotRequest, beforeId: number, 
 
 export function updateAssistantProfile(
   csrfToken: BotRequest,
-  patch: {provider?: AssistantProvider; model?: string; reasoning_effort?: string},
+  patch: {dispatch?: Partial<AssistantProfile["dispatch"]>; provider?: AssistantProvider; model?: string; reasoning_effort?: string},
 ) {
   return requestJSON<{profile: AssistantProfile}>(csrfToken, "/api/assistant/profile", {
     method: "PUT",
