@@ -305,3 +305,25 @@ func TestDispatchExistingWorktree(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestDispatchPreservesProviderAndEnvironmentBoundaries(t *testing.T) {
+	f, id, _ := automaticFixture(t)
+	ctx := t.Context()
+	raw, _ := json.Marshal(delegationInput{Project: id, Environment: "local", Agent: "cursor"})
+	if _, err := f.delegations.projectPreference(ctx, assistant.DispatchSource{Text: "记住这个项目默认用 Cursor 排查"}, raw); err != nil {
+		t.Fatal(err)
+	}
+	f.submit(t, "重构 Nitra 的界面", "development")
+	if f.last(t).Provider != "codex" {
+		t.Fatal("investigation preference used for a write")
+	}
+	for _, text := range []string{"在 WSL 修改 Nitra", "在云端修改 Nitra", "<reference name=\"修改 Nitra\">\n修复 Nitra"} {
+		if _, err := f.Assistant.Deps.Delegation(ctx, dispatchReply(t, f.App, text), "dispatch_task", []byte(`{"kind":"development"}`)); err == nil {
+			t.Error(text)
+		}
+	}
+	f.submit(t, "修复一下，把间距改小。", "continue")
+	if f.continued.Load() != 1 || f.created.Load() != 1 {
+		t.Fatal("incorrect follow-up routing")
+	}
+}

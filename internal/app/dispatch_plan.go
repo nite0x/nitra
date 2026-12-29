@@ -21,6 +21,9 @@ type dispatchSuggestion struct {
 }
 
 var (
+	remoteTarget  = regexp.MustCompile(`(?i)(?:在|切换到|使用|交给)\s*(?:远程环境|云端|wsl|codex cloud)|\b(?:on|in|use) (?:wsl|codex cloud|the cloud|the remote environment)\b`)
+	shortFollowup = regexp.MustCompile(`(?i)^(?:请|帮我)?(?:修复一下|再改一下|再调整|再优化|修复刚才|fix (?:that|it)|adjust (?:that|it))`)
+	quotedRequest = regexp.MustCompile("^(?:>|`|“|‘|「|\"|<reference|\\[LOG\\])")
 	negatedAction = regexp.MustCompile(`(?i)(不要|不必|无需|不用|不许|不能|禁止|别|请勿|不想|不需要)\s*(再|直接)?(继续|重试|执行|修改|重构|优化|实现|修复|调整|开发|创建任务|启动|分析|审查)|do not|don't|never|^取消|^停止|^(?:示例|引用|日志|日志内容|参考|例如|example|log)[:：]`)
 	groupRequest  = regexp.MustCompile(`(?i)agent_plan|多[个 ]*agent|并行|分别让|再让|独立审查|multi.agent|in parallel`)
 	newTree       = regexp.MustCompile(`(?i)(新建|创建|新|独立|隔离|new|separate)\s*(?:的)?\s*(?:worktree|工作树)`)
@@ -44,7 +47,7 @@ func outerRequest(text string) string {
 func validateSuggestion(kind, text string) error {
 	head := outerRequest(text)
 	denied := errors.New("请明确说明需要执行的操作，不执行讨论、引用或提示词中的示例")
-	if negatedAction.MatchString(head) || discussion.MatchString(head) || strings.HasPrefix(head, ">") || strings.HasPrefix(head, "`") || strings.HasPrefix(head, "“") || strings.HasPrefix(head, "\"") {
+	if negatedAction.MatchString(head) || discussion.MatchString(head) || quotedRequest.MatchString(head) {
 		return denied
 	}
 	switch kind {
@@ -67,7 +70,7 @@ func validateSuggestion(kind, text string) error {
 			return nil
 		}
 	case "continue":
-		if resumeTask.MatchString(head) {
+		if resumeTask.MatchString(head) || shortFollowup.MatchString(head) {
 			return nil
 		}
 	case "retry":
@@ -133,6 +136,9 @@ func (s *delegationService) dispatchTurn(ctx context.Context, reply int64, tool 
 	if hint.Kind == "answer" {
 		return s.answer(ctx, src, "", src.Text)
 	}
+	if remoteTarget.MatchString(dispatchOpening(src.Text)) {
+		return nil, errors.New("自动调度仅支持本机项目，请通过手动委派选择其他执行环境")
+	}
 	if hint.Kind == "development" && resumeTask.MatchString(dispatchOpening(src.Text)) && !usePlan.MatchString(dispatchOpening(src.Text)) {
 		hint.Kind = "continue"
 	}
@@ -182,6 +188,9 @@ func (s *delegationService) planDispatch(ctx context.Context, src assistant.Disp
 		}
 		if err := s.checkDispatchProject(ctx, src.Text, prior.ProjectID); err != nil {
 			return nil, err
+		}
+		if tree, e := s.requestedWorktree(ctx, prior.ProjectID, head); e != nil || tree != "" && tree != prior.WorktreeID {
+			return nil, errors.New("指定工作树与原任务不一致，请新建任务或打开原对话")
 		}
 		q.Task = prior.DelegationID
 		if prior.SessionID != "" {
@@ -315,6 +324,13 @@ func (s *delegationService) dispatchCandidates(ctx context.Context, src assistan
 			rows = append(rows, assistant.DispatchRound{State: link, Done: true})
 		}
 	}
+	access, err := s.bot.Access(ctx)
+	if err != nil {
+		return empty, nil, err
+	}
+	if !access.History {
+		return empty, nil, errBotScope
+	}
 	options := map[string]string{}
 	seen := map[string]bool{}
 	seenSource := map[int64]bool{}
@@ -330,7 +346,7 @@ func (s *delegationService) dispatchCandidates(ctx context.Context, src assistan
 		if selected != "" && selected != id {
 			continue
 		}
-		if retry && (!d.Automatic || d.Status != "failed") || !retry && d.SessionID == "" || s.authorizeRead(ctx, d) != nil {
+		if retry && (!d.Automatic || d.Status != "failed") || !retry && d.SessionID == "" || !access.Allows(d.EnvironmentID, d.ProjectID) {
 			continue
 		}
 		candidates = append(candidates, r)
@@ -338,7 +354,7 @@ func (s *delegationService) dispatchCandidates(ctx context.Context, src assistan
 	}
 	for _, r := range candidates {
 		d := r.State
-		if len(candidates) > 1 && (retry || !unambiguousFollowup(candidates, d.DelegationID, src.Text)) {
+		if len(candidates) > 1 && (retry || !unambiguousFollowup(candidates, d.DelegationID, dispatchOpening(src.Text))) {
 			continue
 		}
 		if !r.Done || d.Status == "unknown" {

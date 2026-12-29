@@ -163,6 +163,9 @@ func (s *delegationService) resolveAutomatic(ctx context.Context, src assistant.
 	ask := func() (string, map[string]string, error) {
 		return "project", choices, errors.New("需要在哪个本机项目执行？")
 	}
+	if len(choices) == 0 && id == "" {
+		return "", nil, errors.New("没有可委派的本机项目，请先登记并授权项目")
+	}
 	if id == "" {
 		switch {
 		case len(named) > 1:

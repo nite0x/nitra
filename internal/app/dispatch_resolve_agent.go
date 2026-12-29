@@ -87,7 +87,9 @@ func (s *delegationService) resolveDispatchAgent(ctx context.Context, src assist
 	}
 	explicit := agent != ""
 	task := map[string]string{"development": prefs.DevelopmentAgent, "review": prefs.ReviewAgent, "analysis": prefs.AnalysisAgent}[kind]
-	if agent == "" {
+	// Project memory records an investigation preference only. It cannot
+	// authorize sending a write assignment to a different provider.
+	if agent == "" && kind == "analysis" {
 		agent, reason = s.preferredAgent(ctx, assistant.DispatchState{ProjectID: in.Project, EnvironmentID: in.Environment}), "项目偏好"
 	}
 	if agent == "" {
