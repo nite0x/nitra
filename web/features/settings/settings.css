@@ -571,3 +571,18 @@
   body:has(.floating-toolbar[data-edge=right]) .settings-layout {margin-right:60px}
   .settings-sections {scrollbar-gutter:auto}
 }
+
+#settings-remote .detail-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#backgroundFields .detail-actions {justify-content:space-between}
+#browserAccessConnection .field {margin-top:16px}
+#browserAccessConnection>.detail-actions {justify-content:flex-start;margin-top:8px}
+#browserAccessConnection>.settings-card-heading {margin-top:20px;padding-top:14px;border-top:1px solid var(--nitra-border)}
+#browserAccessFields details .field {display:flex;align-items:center;justify-content:space-between;max-width:none;margin:8px 0}
+#browserAccessFields .settings-actions {margin:12px 0}
+#browserDevices li {overflow-wrap:anywhere;justify-content:space-between}
+#browserAccessFields details {margin-top:10px}
+#browserAccessFields summary {cursor:pointer}
+#browserAccessCode {font-family:var(--font-mono,monospace);letter-spacing:.1em}
+#stopBackgroundDialog {max-width:min(420px,90vw);margin:auto;padding:22px;border:1px solid var(--nitra-border);background:var(--surface);color:var(--ink);border-radius:var(--nitra-radius-md)}
+#stopBackgroundDialog p {margin:14px 0 20px;line-height:1.6}
+#stopBackgroundDialog .dialog-footer {display:flex;justify-content:flex-end;gap:8px}

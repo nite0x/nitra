@@ -6,6 +6,7 @@ import {
   Menu,
   MessageSquare,
   Plug,
+  Radio,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -121,9 +122,15 @@ export function SettingsPage() {
     },
     {
       id: "settings-access",
-      label: uiText("MCP 与浏览器"),
+      label: "MCP",
       Icon: Plug,
-      cards: ["mcpSettingsTitle", "remoteMCPTitle", "browserAccessTitle"],
+      cards: ["mcpSettingsTitle", "remoteMCPTitle"],
+    },
+    {
+      id: "settings-remote",
+      label: uiText("远程访问"),
+      Icon: Radio,
+      cards: ["backgroundTitle", "browserAccessTitle"],
     },
     {
       id: "settings-issue-sources",
@@ -573,6 +580,38 @@ export function SettingsPage() {
         <p id="remoteMCPStatus" role="status" className="settings-help" />
       </form>
     ),
+    backgroundTitle: (
+      <>
+        <SectionHeading className="settings-card-heading" id="backgroundTitle" title={uiText("后台运行")}>
+          {uiText("关闭窗口或退出客户端时，正在执行的任务会继续运行。开启此项后，空闲服务也会保留。")}
+        </SectionHeading>
+        <fieldset id="backgroundFields" className="settings-checkbox-group" disabled>
+          <Check id="backgroundEnabled" label={uiText("关闭窗口后继续运行")} />
+          <div className="detail-actions">
+            <span role="status" id="backgroundStatus" className="settings-inline-status" />
+            <Button type="button" id="stopBackground" variant="outline" size="sm">
+              {uiText("停止后台服务")}
+            </Button>
+          </div>
+        </fieldset>
+        <dialog id="stopBackgroundDialog" aria-labelledby="stopBackgroundTitle">
+          <h3 id="stopBackgroundTitle">{uiText("停止后台服务？")}</h3>
+          <p id="stopBackgroundImpact">
+            {uiText(
+              "所有浏览器将断开连接，正在运行的本地 Agent 和终端将被中断。重新打开 Nitra 可再次启动服务。",
+            )}
+          </p>
+          <div className="dialog-footer">
+            <Button type="button" id="cancelBackgroundStop" variant="outline" size="sm">
+              {uiText("取消")}
+            </Button>
+            <Button type="button" id="confirmBackgroundStop" variant="destructive" size="sm">
+              {uiText("停止后台服务")}
+            </Button>
+          </div>
+        </dialog>
+      </>
+    ),
     browserAccessTitle: (
       <>
         <form id="browserAccessForm">
@@ -581,43 +620,74 @@ export function SettingsPage() {
             id="browserAccessTitle"
             title={uiText("浏览器访问")}
           >
-            {uiText("浏览器连接使用 HTTP，请在可信的局域网内使用。Git、终端和对话在主机的执行环境中运行。")}
+            {uiText(
+              "仅监听 127.0.0.1。使用 nitra serve --public-origin 配置 HTTPS 反向代理以供其他设备访问。",
+            )}
           </SectionHeading>
           <fieldset id="browserAccessFields" disabled>
-            <Check id="browserAccessEnabled" label={uiText("启用局域网访问")} />
-            <Field id="browserAccessPort" label={uiText("访问端口")}>
-              <Input
-                id="browserAccessPort"
-                type="number"
-                min={1024}
-                max={65535}
-                defaultValue={4318}
-                required
-              />
-            </Field>
+            <Check id="browserAccessEnabled" label={uiText("允许 Web 访问")} />
+            <p className="settings-help" id="browserAccessWarning" hidden>
+              {uiText("配对后，浏览器用户可以通过 Agent 操作本机项目。请仅与可信设备配对。")}
+            </p>
+            <details>
+              <summary>{uiText("高级设置")}</summary>
+              <Field id="browserAccessPort" label={uiText("监听端口 · 127.0.0.1")}>
+                <Input
+                  id="browserAccessPort"
+                  type="number"
+                  min={1024}
+                  max={65535}
+                  defaultValue={4318}
+                  required
+                />
+              </Field>
+            </details>
+            <div className="settings-actions">
+              <Button type="submit" variant="outline" size="sm" id="saveBrowserAccess">
+                {uiText("保存浏览器访问设置")}
+              </Button>
+            </div>
             <div id="browserAccessConnection" hidden>
+              <ul id="browserAccessAddresses" className="browser-access-addresses" />
               <Field
                 id="browserAccessCode"
-                label={uiText("配对码")}
-                help={uiText("在浏览器登录页输入此码。更换配对码会断开已有浏览器连接。")}
+                label={uiText("一次性配对码")}
+                help={uiText("配对码有效期为 5 分钟，最多尝试 5 次。已配对设备可访问 24 小时。")}
                 helpDisplay="tooltip"
               >
-                <Input id="browserAccessCode" readOnly autoComplete="off" spellCheck={false} />
+                <Input
+                  id="browserAccessCode"
+                  readOnly
+                  placeholder={uiText("请生成新的配对码")}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </Field>
               <div className="detail-actions">
                 <Button type="button" id="copyBrowserAccessCode" variant="outline" size="sm">
                   {uiText("复制配对码")}
                 </Button>
                 <Button type="button" id="resetBrowserAccessCode" variant="outline" size="sm">
-                  {uiText("更换配对码")}
+                  {uiText("生成配对码")}
                 </Button>
+                <span id="browserAccessExpiry" className="settings-inline-status" />
               </div>
-              <ul id="browserAccessAddresses" className="browser-access-addresses" />
-            </div>
-            <div className="settings-actions">
-              <Button type="submit" variant="outline" size="sm" id="saveBrowserAccess">
-                {uiText("保存浏览器访问设置")}
-              </Button>
+              <SectionHeading
+                className="settings-card-heading"
+                id="browserDevicesTitle"
+                title={uiText("已配对设备")}
+                actions={
+                  <div className="detail-actions">
+                    <Button type="button" id="refreshBrowserDevices" variant="ghost" size="sm">
+                      {uiText("刷新")}
+                    </Button>
+                    <Button type="button" id="revokeBrowserDevices" variant="outline" size="sm">
+                      {uiText("撤销全部设备")}
+                    </Button>
+                  </div>
+                }
+              />
+              <ul id="browserDevices" className="browser-access-addresses" />
             </div>
           </fieldset>
           <p id="browserAccessStatus" role="status" className="settings-help" />

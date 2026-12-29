@@ -26,21 +26,21 @@ struct Host {
     origin: Mutex<Option<String>>,
     working: AtomicBool,
     chinese: AtomicBool,
-    backend_stopped: AtomicBool,
+    backend_detached: AtomicBool,
 }
 
-fn stop_backend_once(app: &tauri::AppHandle) -> Result<(), String> {
+fn detach_backend_once(app: &tauri::AppHandle) -> Result<(), String> {
     let host = app.state::<Host>();
     // Closing a startup error window must never stop an unrelated service.
     let Some(service) = host.service.lock().unwrap().clone() else {
         return Ok(());
     };
-    if host.backend_stopped.swap(true, Ordering::SeqCst) {
+    if host.backend_detached.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
     let result = backend::stop(&host.binary, &host.options, Some(&service));
     if result.is_err() {
-        host.backend_stopped.store(false, Ordering::SeqCst);
+        host.backend_detached.store(false, Ordering::SeqCst);
     }
     result
 }
@@ -103,7 +103,7 @@ fn connect(app: tauri::AppHandle, stop: bool) {
     std::thread::spawn(move || {
         let host = app.state::<Host>();
         if stop {
-            match stop_backend_once(&app) {
+            match detach_backend_once(&app) {
                 Ok(()) => app.exit(0),
                 Err(message) => show_notice(&app, &message),
             }
@@ -115,7 +115,8 @@ fn connect(app: tauri::AppHandle, stop: bool) {
                         tauri::ipc::CapabilityBuilder::new(format!("ui-language-{}", service.pid))
                             .window("main")
                             .remote(format!("{}/*", url.origin().ascii_serialization()))
-                            .permission("allow-set-ui-language"),
+                            .permission("allow-set-ui-language")
+                            .permission("allow-close-after-stop"),
                     ) {
                         show_error(&app, &error.to_string());
                         host.working.store(false, Ordering::SeqCst);
@@ -154,6 +155,15 @@ fn connect(app: tauri::AppHandle, stop: bool) {
         }
         host.working.store(false, Ordering::SeqCst);
     });
+}
+
+// The local settings page has already requested and confirmed shutdown.
+#[tauri::command]
+fn close_after_stop(app: tauri::AppHandle, window: tauri::WebviewWindow) {
+    if window.label() == "main" {
+        app.state::<Host>().backend_detached.store(true, Ordering::SeqCst);
+        app.exit(0);
+    }
 }
 
 #[tauri::command]
@@ -270,7 +280,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            set_ui_language, show_app_menu,
+            set_ui_language, show_app_menu, close_after_stop,
             #[cfg(target_os = "macos")]
             paste_bitmap
         ])
@@ -306,7 +316,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let agent = app.path().resource_dir()?.join("agents").join(format!("nitra-linux-{}", if cfg!(target_arch = "aarch64") { "arm64" } else { "amd64" }));
             app.manage(Host { options, binary, agent: agent.is_file().then_some(agent),
                 service: Mutex::new(None), origin: Mutex::new(None), working: AtomicBool::new(false), chinese: AtomicBool::new(false),
-                backend_stopped: AtomicBool::new(false) });
+                backend_detached: AtomicBool::new(false) });
             app.add_capability(tauri::ipc::CapabilityBuilder::new("startup-ui-language")
                 .window("main").permission("allow-set-ui-language"))?;
             #[cfg(any(target_os = "macos", windows))]
@@ -381,7 +391,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .build(context)?
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                let _ = stop_backend_once(app);
+                let _ = detach_backend_once(app);
             }
         });
     Ok(())

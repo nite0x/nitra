@@ -1,9 +1,20 @@
 import {uiText} from "@/shared/i18n"
-import type {BrowserAccess, MCPResult, MCPSettings, RemoteMCPAccess, SettingsHost} from "../model/contracts"
+import type {
+  BackgroundSettings,
+  BrowserAccess,
+  MCPResult,
+  MCPSettings,
+  RemoteMCPAccess,
+  SettingsHost,
+} from "../model/contracts"
 import {control as $} from "./controls"
 export function createAccessController(host: SettingsHost) {
   let browserAccessState: BrowserAccess | null = null
   let browserAccessLoading = false
+  let disposed = false
+  let expiryTimer: number | undefined
+  let backgroundLoaded = false
+  let backgroundLoading = false
   let remoteMCPState: RemoteMCPAccess | null = null
   let remoteMCPLoading = false
   let mcpSettingsChecked = false
@@ -104,7 +115,110 @@ export function createAccessController(host: SettingsHost) {
     }
   })
 
+  async function backgroundSettings(enabled?: boolean) {
+    if (backgroundLoading || disposed) return
+    backgroundLoading = true
+    $("#backgroundFields").disabled = true
+    try {
+      const result = await host.request<BackgroundSettings>("/api/settings/background", {
+        environment: "local",
+        ...(enabled === undefined ? {} : {method: "PUT", body: JSON.stringify({enabled})}),
+      })
+      if (disposed) return
+      backgroundLoaded = true
+      $("#backgroundEnabled").checked = result.headless || result.enabled
+      $("#backgroundEnabled").disabled = result.headless
+      $("#backgroundStatus").textContent = result.running
+        ? uiText(result.headless ? "独立服务运行中 · {0}" : "服务运行中 · {0}", result.version)
+        : uiText("后台正在退出")
+      $("#backgroundFields").disabled = !result.running
+    } catch (error) {
+      if (disposed) return
+      if (enabled !== undefined) $("#backgroundEnabled").checked = !enabled
+      $("#backgroundFields").disabled = !backgroundLoaded
+      $("#backgroundStatus").textContent = error instanceof Error ? error.message : String(error)
+    } finally {
+      backgroundLoading = false
+    }
+  }
+  $("#backgroundEnabled").addEventListener(
+    "change",
+    () => void backgroundSettings($("#backgroundEnabled").checked),
+  )
+  const dialog = $("#stopBackgroundDialog")
+  $("#stopBackground").addEventListener("click", () => dialog.showModal())
+  $("#cancelBackgroundStop").addEventListener("click", () => dialog.close())
+  dialog.addEventListener("cancel", (event) => {
+    if ($("#confirmBackgroundStop").disabled) event.preventDefault()
+  })
+  $("#confirmBackgroundStop").addEventListener("click", async () => {
+    $("#confirmBackgroundStop").disabled = true
+    $("#cancelBackgroundStop").disabled = true
+    try {
+      if (!(await host.preferences.flushDrafts())) throw new Error(uiText("草稿保存失败，请重试"))
+      if (disposed) return
+      await host.request("/api/service/stop?confirm=1", {method: "POST", environment: "local", body: "{}"})
+      if (disposed) return
+      $("#stopBackgroundTitle").textContent = uiText("后台正在退出")
+      $("#stopBackgroundImpact").textContent = uiText("请关闭此窗口。重新打开 Nitra 可再次启动服务。")
+      $("#cancelBackgroundStop").hidden = true
+      $("#confirmBackgroundStop").hidden = true
+      window.dispatchEvent(new Event("nitra:service-stopped"))
+    } catch (error) {
+      if (disposed) return
+      dialog.close()
+      $("#backgroundStatus").textContent = error instanceof Error ? error.message : String(error)
+      $("#confirmBackgroundStop").disabled = false
+      $("#cancelBackgroundStop").disabled = false
+    }
+  })
+
+  function renderDevices(result: BrowserAccess) {
+    window.clearInterval(expiryTimer)
+    const showExpiry = () => {
+      const remaining = Math.ceil((Date.parse(result.code_expires_at || "") - Date.now()) / 1000)
+      const valid = result.code && (!result.code_expires_at || remaining > 0)
+      $("#browserAccessCode").value = valid ? result.code : ""
+      $("#copyBrowserAccessCode").disabled = !valid
+      $("#browserAccessExpiry").textContent =
+        valid && remaining > 0 ? uiText("剩余 {0} 秒", String(remaining)) : ""
+      if (!valid) window.clearInterval(expiryTimer)
+    }
+    if (result.code_expires_at) {
+      let ticks = 0
+      expiryTimer = window.setInterval(() => {
+        showExpiry()
+        // Pairing consumes the code immediately. Refresh only while a code is
+        // pending and its owner is visible so a newly paired device appears.
+        if (++ticks % 5 === 0 && !document.hidden && $("#browserAccessConnection").getClientRects().length)
+          void loadBrowserAccess(true)
+      }, 1000)
+    }
+    showExpiry()
+    const list = $("#browserDevices")
+    list.replaceChildren()
+    const devices = result.devices ?? []
+    $("#revokeBrowserDevices").disabled = !devices.length && !result.code
+    if (!devices.length) list.textContent = uiText("暂无已配对设备")
+    for (const device of devices) {
+      const row = document.createElement("li")
+      const name = document.createElement("span")
+      name.textContent = uiText(
+        "{0} · 最近访问 {1}",
+        device.name,
+        new Date(device.last_seen).toLocaleString(),
+      )
+      const revoke = document.createElement("button")
+      revoke.type = "button"
+      revoke.textContent = uiText("撤销设备")
+      revoke.addEventListener("click", () => void saveBrowserAccess(false, device.id))
+      row.append(name, revoke)
+      list.append(row)
+    }
+  }
+
   function updateBrowserAccessDirty() {
+    $("#browserAccessWarning").hidden = !$("#browserAccessEnabled").checked
     const button = $("#saveBrowserAccess")
     if (!button || !browserAccessState) return
     const dirty =
@@ -126,18 +240,37 @@ export function createAccessController(host: SettingsHost) {
       button.setAttribute("aria-label", uiText("复制地址 {0}", address))
       button.addEventListener("click", () => host.copy(address))
       row.append(label, button)
+      if (list.id === "browserAccessAddresses") {
+        const open = document.createElement("button")
+        open.type = "button"
+        open.textContent = uiText("在浏览器中打开")
+        open.addEventListener("click", async () => {
+          try {
+            await host.request("/api/settings/background/open", {
+              environment: "local",
+              method: "POST",
+              body: "{}",
+            })
+          } catch (error) {
+            if (!disposed)
+              $("#browserAccessStatus").textContent = error instanceof Error ? error.message : String(error)
+          }
+        })
+        row.append(open)
+      }
       list.append(row)
     }
   }
 
   function renderBrowserAccess(result: BrowserAccess) {
+    if (disposed) return
     browserAccessState = result
     $("#browserAccessFields").hidden = !result.can_manage
     $("#browserAccessFields").disabled = !result.can_manage
     $("#browserAccessLogout").hidden = result.can_manage
     $("#browserAccessEnabled").checked = result.enabled
     $("#browserAccessPort").value = String(result.port)
-    $("#browserAccessCode").value = result.code
+    renderDevices(result)
     $("#browserAccessConnection").hidden = !result.running
     $("#browserAccessStatus").textContent = result.error
       ? uiText(result.error)
@@ -148,43 +281,48 @@ export function createAccessController(host: SettingsHost) {
     renderCopyAddresses($("#browserAccessAddresses"), result.can_manage ? result.addresses : [])
   }
 
-  async function loadBrowserAccess() {
+  async function loadBrowserAccess(devicesOnly = false) {
+    if (browserAccessLoading || disposed) return
     browserAccessLoading = true
     try {
-      renderBrowserAccess(
-        await host.request<BrowserAccess>("/api/settings/browser-access", {environment: "local"}),
-      )
+      const result = await host.request<BrowserAccess>("/api/settings/browser-access", {environment: "local"})
+      if (disposed) return
+
+      if (devicesOnly && $("#saveBrowserAccess").dataset.dirty === "true") renderDevices(result)
+      else renderBrowserAccess(result)
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause))
-      $("#browserAccessStatus").textContent = error.message
+      if (!disposed) $("#browserAccessStatus").textContent = error.message
     } finally {
       browserAccessLoading = false
     }
   }
 
-  async function saveBrowserAccess(regenerate = false) {
+  async function saveBrowserAccess(regenerate = false, revoke?: string) {
     if (browserAccessLoading || !browserAccessState?.can_manage) return
     browserAccessLoading = true
     $("#browserAccessFields").disabled = true
     try {
-      const enabled = regenerate ? browserAccessState.enabled : $("#browserAccessEnabled").checked
-      const port = regenerate ? browserAccessState.port : Number($("#browserAccessPort").value)
+      const enabled = regenerate || revoke ? browserAccessState.enabled : $("#browserAccessEnabled").checked
+      const port = regenerate || revoke ? browserAccessState.port : Number($("#browserAccessPort").value)
       renderBrowserAccess(
         await host.request<BrowserAccess>("/api/settings/browser-access", {
           method: "PUT",
           environment: "local",
-          body: JSON.stringify({enabled, port, regenerate_code: regenerate}),
+          body: JSON.stringify({enabled, port, regenerate_code: regenerate, revoke}),
         }),
       )
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause))
-      $("#browserAccessStatus").textContent = error.message
+      if (!disposed) $("#browserAccessStatus").textContent = error.message
     } finally {
       browserAccessLoading = false
-      $("#browserAccessFields").disabled = !browserAccessState?.can_manage
+      if (!disposed) $("#browserAccessFields").disabled = !browserAccessState?.can_manage
     }
   }
 
+  $("#refreshBrowserDevices").addEventListener("click", () => void loadBrowserAccess(true))
+  $("#revokeBrowserDevices").addEventListener("click", () => void saveBrowserAccess(false, "*"))
   $("#browserAccessEnabled").addEventListener("change", updateBrowserAccessDirty)
   $("#browserAccessPort").addEventListener("input", updateBrowserAccessDirty)
   $("#browserAccessForm").addEventListener("submit", (event) => {
@@ -304,8 +442,13 @@ export function createAccessController(host: SettingsHost) {
   })
 
   return {
+    dispose() {
+      disposed = true
+      window.clearInterval(expiryTimer)
+    },
     refresh() {
-      if (host.context().view !== "settings") return
+      if (disposed || host.context().view !== "settings") return
+      if (!backgroundLoaded) void backgroundSettings()
       if (!browserAccessState && !browserAccessLoading) void loadBrowserAccess()
       if (!remoteMCPState && !remoteMCPLoading) void loadRemoteMCP()
       if (!mcpSettingsChecked) void loadMCPSettings()

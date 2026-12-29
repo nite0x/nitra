@@ -20,6 +20,7 @@ export function createSettingsController(host: SettingsHost, views: DiagnosticVi
   const disposePreferences = mountPreferences(host, saves)
   const issueSources = mountLazyIssueSourceSettings(host)
   const disposeAll = () => {
+    access.dispose()
     issueSources.dispose()
     disposePreferences()
   }

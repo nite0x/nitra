@@ -1,5 +1,11 @@
 // Explicit native view boundary. React islands own their descendants separately.
 interface Controls {
+  "#backgroundFields": HTMLFieldSetElement
+  "#backgroundEnabled": HTMLInputElement
+  "#stopBackgroundDialog": HTMLDialogElement
+  "#confirmBackgroundStop": HTMLButtonElement
+  "#cancelBackgroundStop": HTMLButtonElement
+  "#revokeBrowserDevices": HTMLButtonElement
   "#browserAccessEnabled": HTMLInputElement
   "#addEnvironment": HTMLButtonElement
   "#appearanceForm": HTMLFormElement

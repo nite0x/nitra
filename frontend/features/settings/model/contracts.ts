@@ -46,7 +46,15 @@ export interface MCPResult {
   agent: string
   status: string
 }
+export interface BackgroundSettings {
+  enabled: boolean
+  version: string
+  running: boolean
+  headless: boolean
+}
 export interface BrowserAccess {
+  code_expires_at?: string
+  devices?: {id: string; name: string; last_seen: string}[]
   can_manage: boolean
   enabled: boolean
   port: number
