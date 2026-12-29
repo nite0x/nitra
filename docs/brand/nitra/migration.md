@@ -11,7 +11,7 @@ The main database is `nitra.db`. Use `--data` for a separate profile and `--root
 
 ## Upgrades and backups
 
-Finish active operations and choose **Quit and stop backend** before replacing Nitra or copying its entire profile. Stop custom profiles separately. Back up repositories, worktrees and external agent data independently. Separate application IDs do not isolate shared files or agent accounts.
+Finish active operations and choose **Settings → Remote access → Stop service** before replacing Nitra or copying its entire profile. Stop custom profiles separately. Back up repositories, worktrees and external agent data independently. Separate application IDs do not isolate shared files or agent accounts.
 
 On macOS replace Nitra.app. On Windows extract the complete release and run `Upgrade.cmd` to verify the files, back up the Nitra installation and default profile, and install the update. On Linux install the new DEB or replace the AppImage.
 

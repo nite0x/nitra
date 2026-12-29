@@ -315,15 +315,88 @@ The check buttons run read-only diagnostics and do not start or restart the shar
 
 ## Browser access
 
-The installed desktop application and browser share one backend, project registry and conversation index. Git commands, embedded terminals and Codex conversations run in the host's selected execution environment.
+### Background mode
 
-For a browser on the same computer, run `nitra --backend-info` and open the returned `url`. On Windows use the installed `nitra.exe`; on macOS use the executable inside `Nitra.app`. The desktop endpoint uses a dynamically selected local port.
+Open **Settings → Remote access** on the host. Enable **Background mode** to keep an idle Core available when the desktop client exits. Closing a window or quitting the client leaves active agent work running. When background mode is off, quitting an idle desktop client normally stops its own Core. A service launched with `serve` stays running independently. Reopen the same build and profile to reconnect.
 
-To connect from another device on your LAN, open **Settings → Connections and access → Browser access** in Nitra on the host. Enable **LAN access**, choose a free port (default `4318`) and save. Copy an address containing the host's LAN IP, such as `http://192.168.1.20:4318`, and open it on the other device. Enter the pairing code displayed in Settings. Allow inbound TCP traffic for the chosen port in the host firewall if needed.
+Use the stop button in a conversation to interrupt one turn. **Stop service** affects the entire profile. Cancel the confirmation to keep active work running. Finish Git operations before stopping. After an unexpected shutdown, check interrupted runs in history and review project changes before continuing. A provider may require a new turn.
 
-Connections use HTTP and are intended for a trusted LAN. A paired browser can read and modify the host's projects and conversations and use its development tools. Keep the pairing code private. Browser sessions last up to 24 hours. Use **Change pairing code** to disconnect existing browser sessions, or disable LAN access to close the listener and its terminal connections. **Sign out of browser** clears that browser's login cookie.
+### Headless quick start
 
-The saved LAN setting is restored when the backend starts. Closing the desktop window leaves browser access running. **Quit and stop backend** stops both endpoints. If the chosen port is occupied during startup, open Settings locally to choose another port. The primary local endpoint remains available.
+Use the standalone Go executable or the matching desktop sidecar (`nitra-backend`). The examples use `nitra` for the Go executable. Install Git and authenticate a [supported agent CLI](../README.md#supported-agents) as the OS user who will run the service. Its executable must be on that user's PATH. The embedded UI requires no Node.js, Tauri or display server at runtime.
+
+```bash
+nitra --version
+nitra serve --host 127.0.0.1 --port 8765
+```
+
+Keep this process running, or supervise it as that same OS user. From another terminal on the host run the following commands. Skip registration if your repository is already in this profile.
+
+```bash
+nitra status
+nitra register --path /path/to/existing/git/repo
+nitra pair
+```
+
+Open `http://127.0.0.1:8765` on the host and enter the code. Run Center opens first. Select **New conversation**, choose an existing project and checkout or leave the project empty, then choose the agent and send a message. Return to Run Center to open a waiting card, check the exact operation and answer or decline. Browser controls use the host's local execution environment. Use the desktop for terminal, filesystem, project administration and Git tools.
+
+### Device pairing
+
+For a desktop-owned Core enable **Allow web access** in **Settings → Remote access**. The default Web port is `4318`. The saved listener preference is restored at startup. Generate a fresh code in Settings or run `nitra pair` for each device. A code lasts five minutes, allows five attempts and works once. Generating a new code replaces any unused one. Never send a code in a URL or capture it in logs.
+
+Sign out from the browser toolbar, or revoke access from the host. Sessions expire after 24 hours. Restarting Core, changing the port or disabling Web access ends sessions. Revocation disconnects event streams and leaves running agents intact.
+
+```bash
+nitra devices
+nitra revoke --device DEVICE_ID
+nitra revoke --device '*'
+```
+
+### Remote access and security
+
+A paired device can read conversation history, direct agents, approve operations and change files with the host user's authority. Use a private OS account and a dedicated HTTPS origin. Trust only your own devices and administrators. The desktop loopback API provides extensive local access. **Never publish the desktop URL from service discovery, the data directory, or a forwarded local desktop port.**
+
+For a phone, use a local TLS terminator such as Tailscale Serve, a Cloudflare Tunnel with access controls, or an HTTPS reverse proxy. Set the exact external origin without a trailing slash. Both listeners stay on loopback. Only forward the Web port. For example, with a trusted certificate and a hostname reachable by your device, start Core with:
+
+```bash
+nitra serve --port 8765 --public-origin https://nitra.example.org
+```
+
+A matching nginx location inside that HTTPS virtual host is:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8765;
+    proxy_set_header Host $http_host;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 120s;
+}
+```
+
+Restrict access at the network edge. Redirect plain HTTP to HTTPS without forwarding requests. Preserve the browser's Host (including nonstandard ports), Origin and cookies. Disable request-body and cookie logging. Nitra ignores forwarded identity and origin headers. In proxy mode use the HTTPS URL even on the host. Open it on your phone, run `nitra pair` locally and enter the code on the phone. Direct LAN HTTP access from older versions has been removed. Old reusable codes no longer work.
+
+### Configuration and troubleshooting
+
+Pass `--config /path/to/nitra.json` to each subcommand, or use `--data` consistently. Flags override JSON. Use absolute paths. Example:
+
+```json
+{
+  "data": "/home/dev/.local/share/nitra",
+  "root": "/home/dev/workspaces",
+  "host": "127.0.0.1",
+  "port": 8765,
+  "read_only_sessions": false
+}
+```
+
+Add `"public_origin": "https://nitra.example.org"` for the proxy above. The foreground listener overrides desktop listener preferences for this process. `nitra status` checks authenticated health and reports the local instance. `nitra stop` refuses to interrupt active work. Use `nitra stop --force` only after reviewing the impact. SIGINT and SIGTERM also request shutdown. Foreground startup information goes to stdout and diagnostics may appear on stderr.
+
+- **Profile locked or version mismatch** — Check status with the same data path. Use the running desktop's settings or stop the old build safely before changing versions. Keep the lock file in place.
+- **Port in use** — Choose another port between 1024 and 65535 and update your proxy.
+- **Sign-in fails** — Check the exact HTTPS origin and Host, generate a new code, or revoke unused devices if the 64-session limit is reached.
+- **Missing projects or agents** — Verify the OS account, data path, CLI login and PATH. Check the agent's own session files before retrying an interrupted task.
+- **Delayed updates** — Disable proxy buffering and caching, then reopen Run Center. Refreshing the browser leaves the turn running.
 
 ## Data, backups and shutdown
 
@@ -336,7 +409,7 @@ The saved LAN setting is restored when the backend starts. Closing the desktop w
 
 Nitra uses its own profile and opens `nitra.db` without importing other profiles. See the [migration guide](brand/nitra/migration.md).
 
-The Tauri window and Go backend have separate lifetimes. Closing the window leaves the backend running. Choose **Quit and stop backend** from the application menu to stop it safely. Active Git writes can prevent shutdown; finish them and retry. Desktop hosts also accept `--stop` and `--data`:
+See [Background mode](#background-mode) for window and service behavior. Desktop hosts also accept `--stop` and `--data`:
 
 ```bash
 # macOS example
@@ -346,7 +419,7 @@ The Tauri window and Go backend have separate lifetimes. Closing the window leav
 
 On Windows use the installed `nitra.exe`; for a DEB installation use `nitra`. Stop each custom-data instance separately. Do not delete `service.json` or kill Git to bypass a shutdown conflict.
 
-After stopping the relevant backends, copy the entire application data directory for a backup. Back up repositories, worktrees, Codex history and authentication configuration separately. Application metadata export is not a complete filesystem backup. `service.json` contains instance discovery and authentication information. `browser-access.json` contains the LAN access setting and pairing code. Keep both files private.
+After stopping the relevant backends, copy the entire application data directory for a backup. Back up repositories, worktrees, Codex history and authentication configuration separately. Application metadata export is not a complete filesystem backup. `service.json` contains instance discovery and authentication information. `browser-access.json` stores Web listener preferences. Legacy copies may still contain an obsolete pairing code. Keep both files private.
 
 ## Installation and upgrades
 
