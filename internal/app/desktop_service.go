@@ -258,10 +258,10 @@ func (info desktopServiceInfo) instanceID() string {
 }
 
 func stopDesktopService(dataDir string) error {
-	return stopDesktopInstance(dataDir, "")
+	return stopDesktopInstance(dataDir, "", false)
 }
 
-func stopDesktopInstance(dataDir, expected string) error {
+func stopDesktopInstance(dataDir, expected string, force bool) error {
 	info, err := readDesktopService(dataDir)
 	if err != nil {
 		return fmt.Errorf("没有可连接的后台服务：%w", err)
@@ -270,6 +270,13 @@ func stopDesktopInstance(dataDir, expected string) error {
 		return fmt.Errorf("后台实例已更换，已取消停止操作")
 	}
 	r, _ := http.NewRequest("POST", info.URL+"/api/service/stop", nil)
+	if expected != "" {
+		// The desktop host supplies an instance on ordinary window/application
+		// exit. This is a detach request, never an explicit confirmation.
+		r.URL.RawQuery = "detach=1"
+	} else if force {
+		r.URL.RawQuery = "confirm=1"
+	}
 	r.Header.Set("X-CSRF-Token", info.Token)
 	client := desktopHTTPClient(5 * time.Second)
 	defer client.CloseIdleConnections()
@@ -278,6 +285,9 @@ func stopDesktopInstance(dataDir, expected string) error {
 		return err
 	}
 	defer response.Body.Close()
+	if response.StatusCode == http.StatusNoContent && expected != "" {
+		return nil
+	}
 	if response.StatusCode != 200 {
 		var result struct {
 			Error string `json:"error"`
@@ -334,9 +344,50 @@ func (a *App) stopServiceHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		locked = append(locked, app)
 	}
+	detach := r.URL.Query().Get("detach") == "1"
+	if detach {
+		enabled, err := a.keepRunning(r.Context())
+		if err != nil || enabled || a.headless {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}
+	confirmed := !detach && r.URL.Query().Get("confirm") == "1"
+	busy := func() {
+		if detach {
+			w.WriteHeader(http.StatusNoContent)
+		} else {
+			httpx.WriteError(w, 409, "Agent or terminal work is active. Stopping will interrupt it. Use nitra stop --force to confirm.")
+		}
+	}
 	for _, app := range apps {
-		app.Execution.Closing.Store(true)
+		if !confirmed && app.Terminals != nil {
+			for _, terminal := range app.Terminals.List() {
+				if terminal.State == "running" {
+					busy()
+					return
+				}
+			}
+		}
+	}
+	if !reserveShutdown(apps, confirmed) {
+		busy()
+		return
 	}
 	httpx.WriteJSON(w, 200, map[string]string{"message": "后台正在退出"})
 	time.AfterFunc(100*time.Millisecond, a.shutdown)
+}
+
+func reserveShutdown(apps []*App, confirmed bool) (commit bool) {
+	for _, app := range apps {
+		release, ok := app.Sessions.ReserveShutdown(confirmed)
+		if !ok {
+			return false
+		}
+		defer func() { release(commit) }()
+	}
+	for _, app := range apps {
+		app.Execution.Closing.Store(true)
+	}
+	return true
 }
