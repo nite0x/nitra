@@ -1,3 +1,4 @@
+import {currentBotTopic} from "./bot-topic"
 import {useState} from "react"
 import {DropdownMenu} from "radix-ui"
 import {uiText} from "@/shared/i18n"
@@ -23,11 +24,13 @@ export function LinkBot({
       onSelect={(event) => {
         event.preventDefault()
         setMessage(uiText("保存中…"))
-        request("/api/assistant/links", {
+        currentBotTopic(async () =>
+          await request("/api/assistant/topics", {headers: {"X-Environment-ID": "local"}}) as {last?: number; items: {id: number}[]}
+        ).then(topic => request("/api/assistant/links", {
           method: "POST",
-          headers: {"X-Environment-ID": "local"},
+          headers: {"X-Environment-ID": "local","X-Nitra-Topic":String(topic)},
           body: JSON.stringify({session_id: session, run_id: run, environment_id: environment || "local"}),
-        }).then(
+        })).then(
           () => setMessage(uiText("已关联到 Bot")),
           (e) => setMessage(e.message),
         )

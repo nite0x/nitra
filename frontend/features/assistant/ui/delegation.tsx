@@ -1,7 +1,8 @@
+import type {BotRequest} from "../runtime/api"
 import {useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode} from "react"
-import {RunIdentity, RunWave} from "@/features/runs/board"
+import {RunCard, RunIdentity, RunWave} from "@/features/runs/board"
 import {command, pendingRun, RunActions} from "@/features/runs/actions"
-import {phase, phaseName, type Run} from "@/features/runs/model"
+import {phaseName, type Run} from "@/features/runs/model"
 import {uiText as t} from "@/shared/i18n"
 import {MarkdownDocument, markdownElements} from "@/shared/ui/data-display/markdown-document"
 import {Button} from "@/shared/ui/primitives/button"
@@ -140,7 +141,7 @@ export function DelegationCard({
   resume,
 }: {
   grouped?: boolean
-  csrfToken: string
+  csrfToken: BotRequest
   item: TimelineItem
   dispatch: DispatchState
   open: (d: DispatchState) => void
@@ -175,7 +176,8 @@ export function DelegationCard({
     project_id: d.project_id,
     cwd: d.directory || "",
     branch: d.branch,
-    title: d.title || item.content,
+    title: (d.title || item.content).split("\n")[0].slice(0,60),
+    ended: !grouped&&["completed","failed","stopped"].includes(d.status)?item.updated_at/1000:undefined,
     started: (d.started_at || item.created_at) / 1000,
     status: waiting ? "waiting" : d.status,
     request_kind: d.status === "approval" || d.status === "question" ? d.status : undefined,
@@ -204,7 +206,7 @@ export function DelegationCard({
   const running = d.status === "running"
   return (
     <div className="rc-board bot-delegation" data-size="small" data-motion="true">
-      <article className="rc-card" data-phase={phase(row)} data-status={d.status}>
+      <RunCard row={row} status={d.status}>
         <button type="button" className="rc-row" disabled={!d.session_id} onClick={() => open(d)}>
           <RunIdentity row={row} detailed />
         </button>
@@ -228,7 +230,7 @@ export function DelegationCard({
             </Button>
           )}
         </div>
-      </article>
+      </RunCard>
       {error && <div role="alert">{error}</div>}
       {waiting && row.session && row.id ? (
         <DelegationRequest
@@ -242,6 +244,11 @@ export function DelegationCard({
       ) : (
         <div className="bot-delegation-result">{d.summary}</div>
       ))}
+      <details className="bot-task-details">
+       <summary>{t("任务详情")}</summary>
+       {!grouped&&item.instruction&&<div className="bot-delegation-result">{item.instruction}</div>}
+       <div>{[d.provider,d.project_name,d.branch,d.directory,d.environment_id].filter(Boolean).join(" · ")}</div>
+       {d.session_id&&<Button variant="ghost" size="xs" onClick={()=>open(d)}>{t("查看执行日志")}</Button>}
       {d.references && (
         <details>
           <summary>{t("引用与来源")}</summary>
@@ -277,6 +284,7 @@ export function DelegationCard({
             </details>
           ),
       )}
+      </details>
     </div>
   )
 }
@@ -290,7 +298,7 @@ export function DelegationComposer({
   close,
   refresh,
 }: {
-  csrfToken: string
+  csrfToken: BotRequest
   source?: DispatchState
   proposal?: ActionProposal
   reference?: DispatchState
@@ -626,6 +634,8 @@ export function DelegationComposer({
             )}
           </div>
         </details>
+        <details className="bot-instruction" open={!draft}>
+          <summary>{t("执行目标")} · {instruction.split("\n")[0].slice(0,60)}</summary>
         <label htmlFor={id + "-instruction"}>
           {t("执行指令")}
           <Textarea
@@ -636,6 +646,7 @@ export function DelegationComposer({
             onChange={(e) => setInstruction(e.target.value)}
           />
         </label>
+        </details>
         {source && !proposal && (
           <Button
             type="button"

@@ -23,6 +23,7 @@ import (
 const assistantMCPServerName = "nitra_assistant"
 
 func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profile, fresh bool, text string) {
+	defer s.release()
 	defer close(run.finished)
 
 	grantToken, revokeGrant := s.issueGrant(ctx, run.itemID)
@@ -88,7 +89,7 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 	run.segment.UpdatedAt = nowUnixMilli()
 	_ = s.saveSegment(context.Background(), run.segment)
 	if run.segment.Status == "rolled" {
-		_ = s.setActiveSegment(context.Background(), "")
+		_ = s.setActiveSegment(s.scoped(context.Background()), "")
 	}
 
 	// Refresh workspace AGENTS.md asynchronously after memory updates.
@@ -102,6 +103,8 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 	if s.run == run {
 		s.run = nil
 	}
+	s.state.Provider = p.Provider
+	s.state.Model = p.Model
 	s.state.Busy = false
 	s.state.Status = status
 	s.state.Error = errMsg
@@ -117,6 +120,9 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 		s.changed = nil
 	}
 	s.mu.Unlock()
+	if s.parent != nil {
+		s.dispatchChanged(run.itemID)
+	}
 }
 
 func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Profile, workDir, grantToken string, fresh bool, text string) (string, string, []ToolActivity, error) {
@@ -157,6 +163,9 @@ func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Prof
 		}
 	}
 	if nativeID == "" {
+		if !fresh {
+			params["developerInstructions"] = s.BuildSystemPrompt(ctx, true)
+		}
 		var started struct {
 			Thread struct {
 				ID string `json:"id"`
@@ -209,23 +218,6 @@ func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Prof
 		replyText strings.Builder
 		tools     []ToolActivity
 	)
-	upsertTool := func(id, name, status, summary string) {
-		for i := range tools {
-			if (id != "" && tools[i].ID == id) || (id == "" && tools[i].Name == name && tools[i].Status == "running") {
-				if name != "" {
-					tools[i].Name = name
-				}
-				if status != "" {
-					tools[i].Status = status
-				}
-				if summary != "" {
-					tools[i].Summary = summary
-				}
-				return
-			}
-		}
-		tools = append(tools, ToolActivity{ID: id, Name: name, Status: status, Summary: summary})
-	}
 
 	type pendingApproval struct {
 		id   json.RawMessage
@@ -298,12 +290,15 @@ func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Prof
 				ItemID    string          `json:"itemId"`
 				Delta     string          `json:"delta"`
 				Item      struct {
-					ID     string `json:"id"`
-					Type   string `json:"type"`
-					Text   string `json:"text"`
-					Tool   string `json:"tool"`
-					Server string `json:"server"`
-					Status string `json:"status"`
+					ID        string          `json:"id"`
+					Type      string          `json:"type"`
+					Text      string          `json:"text"`
+					Tool      string          `json:"tool"`
+					Server    string          `json:"server"`
+					Status    string          `json:"status"`
+					Arguments json.RawMessage `json:"arguments"`
+					Result    json.RawMessage `json:"result"`
+					Error     json.RawMessage `json:"error"`
 				} `json:"item"`
 				Turn struct {
 					ID     string `json:"id"`
@@ -357,7 +352,11 @@ func (s *Service) runCodexTurn(ctx context.Context, run *activeRun, profile Prof
 					if name == "" {
 						name = p.Item.Server
 					}
-					upsertTool(p.Item.ID, name, status, "")
+					output := p.Item.Result
+					if status == "failed" && len(p.Item.Error) > 0 {
+						output = p.Item.Error
+					}
+					updateTool(&tools, p.Item.ID, name, status, p.Item.Arguments, output)
 					snap := append([]ToolActivity{}, tools...)
 					s.notifyState(func(st *LiveState) { st.Tools = snap })
 				}
@@ -562,27 +561,13 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 	if isNewNative {
 		// Provide explicit system framing on fresh ACP segments so engines that
 		// do not preload AGENTS.md still get persona, tools and memory digest.
-		promptText = "<nitra_assistant_system>\n" + s.BuildSystemPrompt(ctx, fresh) + "\n</nitra_assistant_system>\n\n" + text
+		promptText = "<nitra_assistant_system>\n" + s.BuildSystemPrompt(ctx, true) + "\n</nitra_assistant_system>\n\n" + text
 	}
 
 	var (
 		replyText strings.Builder
 		tools     []ToolActivity
 	)
-	upsertTool := func(id, name, status string) {
-		for i := range tools {
-			if id != "" && tools[i].ID == id {
-				if name != "" {
-					tools[i].Name = name
-				}
-				if status != "" {
-					tools[i].Status = status
-				}
-				return
-			}
-		}
-		tools = append(tools, ToolActivity{ID: id, Name: name, Status: status})
-	}
 
 	denied := false
 	_, err = acp.PromptSession(ctx, client, nativeID, []map[string]any{{"type": "text", "text": promptText}}, func(msg acp.Message) {
@@ -625,7 +610,11 @@ func (s *Service) runACPTurn(ctx context.Context, run *activeRun, profile Profil
 			if status == "" || status == "in_progress" || status == "pending" {
 				status = "running"
 			}
-			upsertTool(upd.ToolCallID, name, status)
+			output := upd.RawOutput
+			if len(output) == 0 {
+				output = upd.Content
+			}
+			updateTool(&tools, upd.ToolCallID, name, status, upd.RawInput, output)
 			snap := append([]ToolActivity{}, tools...)
 			s.notifyState(func(st *LiveState) { st.Tools = snap })
 		}
@@ -700,7 +689,7 @@ func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile
 		}
 		return "", "", nil, fmt.Errorf("启动 Pi 助手会话失败：%w", err)
 	}
-	isNewNative := nativeID == ""
+	isNewNative := nativeID == "" || nativeID != state.SessionID
 	nativeID = state.SessionID
 
 	if profile.Model != "" {
@@ -733,7 +722,7 @@ func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile
 
 	promptText := text
 	if isNewNative {
-		promptText = "<nitra_assistant_system>\n" + s.BuildSystemPrompt(ctx, fresh) + "\n</nitra_assistant_system>\n\n" + text
+		promptText = "<nitra_assistant_system>\n" + s.BuildSystemPrompt(ctx, true) + "\n</nitra_assistant_system>\n\n" + text
 	}
 
 	var resp pi.PromptResponse
@@ -752,20 +741,6 @@ func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile
 		tools     []ToolActivity
 		runErr    error
 	)
-	upsertTool := func(id, name, status string) {
-		for i := range tools {
-			if id != "" && tools[i].ID == id {
-				if name != "" {
-					tools[i].Name = name
-				}
-				if status != "" {
-					tools[i].Status = status
-				}
-				return
-			}
-		}
-		tools = append(tools, ToolActivity{ID: id, Name: name, Status: status})
-	}
 
 	events := client.Events()
 	for {
@@ -793,7 +768,7 @@ func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile
 			case "tool_execution_start":
 				var te pi.ToolExecutionEvent
 				if json.Unmarshal(ev.Raw, &te) == nil {
-					upsertTool(te.ToolCallID, te.ToolName, "running")
+					updateTool(&tools, te.ToolCallID, te.ToolName, "running", te.Args, nil)
 					snap := append([]ToolActivity{}, tools...)
 					s.notifyState(func(st *LiveState) { st.Tools = snap })
 				}
@@ -804,7 +779,8 @@ func (s *Service) runPiTurn(ctx context.Context, run *activeRun, profile Profile
 					if te.IsError {
 						status = "failed"
 					}
-					upsertTool(te.ToolCallID, te.ToolName, status)
+					output, _ := json.Marshal(te.Result)
+					updateTool(&tools, te.ToolCallID, te.ToolName, status, te.Args, output)
 					snap := append([]ToolActivity{}, tools...)
 					s.notifyState(func(st *LiveState) { st.Tools = snap })
 				}
@@ -862,4 +838,31 @@ func (s *Service) AnswerApproval(id, decision string, content json.RawMessage) e
 	s.run.approvalReply <- result
 	s.run.approvalReply = nil
 	return nil
+}
+
+// Only bounded, redacted display projections enter the live state and history.
+func updateTool(tools *[]ToolActivity, id, name, status string, input, output json.RawMessage) {
+	name = session.SafeExecutionLog(name)
+	var tool *ToolActivity
+	for i := range *tools {
+		v := &(*tools)[i]
+		if id != "" && v.ID == id || id == "" && name == v.Name && v.Status == "running" {
+			tool = v
+			break
+		}
+	}
+	if tool == nil {
+		*tools = append(*tools, ToolActivity{ID: id})
+		tool = &(*tools)[len(*tools)-1]
+	}
+	if name != "" {
+		tool.Name = name
+	}
+	tool.Status = status
+	if len(input) > 0 && string(input) != "null" {
+		tool.Input = singleLineTrim(session.SafeExecutionLog(string(input)), 1024)
+	}
+	if len(output) > 0 && string(output) != "null" {
+		tool.Summary = singleLineTrim(session.SafeExecutionLog(string(output)), 2048)
+	}
 }

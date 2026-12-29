@@ -159,5 +159,8 @@ CREATE INDEX IF NOT EXISTS yolu_assistant_watches_active ON yolu_assistant_watch
 	if err != nil {
 		return err
 	}
-	return MigrateAssistantAccess(tx)
+	if err := MigrateAssistantAccess(tx); err != nil {
+		return err
+	}
+	return migrateAssistantTopics(tx)
 }

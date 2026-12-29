@@ -74,6 +74,7 @@ type Segment struct {
 }
 
 type ToolActivity struct {
+	Input   string `json:"input,omitempty"`
 	ID      string `json:"id,omitempty"`
 	Name    string `json:"name"`
 	Status  string `json:"status"`
@@ -155,13 +156,15 @@ type TimelinePayload struct {
 }
 
 type TimelineItem struct {
-	ID        int64           `json:"id"`
-	SegmentID string          `json:"segment_id,omitempty"`
-	Kind      string          `json:"kind"`
-	Content   string          `json:"content"`
-	Payload   TimelinePayload `json:"payload"`
-	CreatedAt int64           `json:"created_at"`
-	UpdatedAt int64           `json:"updated_at"`
+	Instruction    string          `json:"instruction,omitempty"`
+	ManualDispatch bool            `json:"manual_dispatch,omitempty"`
+	ID             int64           `json:"id"`
+	SegmentID      string          `json:"segment_id,omitempty"`
+	Kind           string          `json:"kind"`
+	Content        string          `json:"content"`
+	Payload        TimelinePayload `json:"payload"`
+	CreatedAt      int64           `json:"created_at"`
+	UpdatedAt      int64           `json:"updated_at"`
 }
 
 type Memory struct {
@@ -203,6 +206,7 @@ type Watch struct {
 }
 
 type LiveState struct {
+	TopicID          int64                 `json:"topic_id"`
 	Approval         *session.ChatApproval `json:"approval,omitempty"`
 	DispatchRevision uint64                `json:"dispatch_revision"`
 	Revision         uint64                `json:"revision"`
@@ -226,6 +230,7 @@ type ToolRequest struct {
 }
 
 type ToolDeps struct {
+	Title               func(context.Context, string, string, string) (string, error)
 	Delegation          func(ctx context.Context, itemID int64, tool string, input json.RawMessage) (any, error)
 	ListProjects        func(ctx context.Context, query string) (any, error)
 	GetProject          func(ctx context.Context, projectID, environmentID string, refresh bool) (any, error)

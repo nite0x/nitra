@@ -1,3 +1,4 @@
+import type {BotRequest} from "../runtime/api"
 import {useEffect, useState, useId} from "react"
 import {uiText as t} from "@/shared/i18n"
 import {Button} from "@/shared/ui/primitives/button"
@@ -17,7 +18,7 @@ export function AccessDialog({
   reference,
   refresh,
 }: {
-  csrfToken: string
+  csrfToken: BotRequest
   close: () => void
   open: (link: DispatchState) => void
   resume: (link: DispatchState) => void

@@ -702,14 +702,11 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} Bot uses share
   const bot = page.locator('#workspaceMainView .nitra-assistant-shell');
   const editor = bot.locator('.aui-composer-input');
   await expect(editor).toBeVisible();
-  await bot.locator('.conversation-surface-header').getByText('新话题').click();
+  await bot.getByRole('button',{name:'新话题',exact:true}).last().click();
   await expect(bot.locator('.nitra-assistant-divider')).toHaveCount(0);
   await expect(editor).toBeFocused();
-  await bot.getByRole('button',{name:'项目进度'}).click();
-  await expect(editor).not.toHaveValue('');
-  const draft = await editor.inputValue();
-  await bot.getByRole('button',{name:'记录偏好'}).click();
-  await expect(editor).toHaveValue(draft);
+  await expect(bot.getByText('有什么可以帮你？')).toBeVisible();
+  await screenshot('empty');
   await page.route('**/api/assistant/messages', route => route.fulfill({status:409,json:{error:'Bot unavailable'}}));
   await editor.fill('Test draft');
   await editor.press('Shift+Enter');
@@ -758,14 +755,17 @@ test('Bot commits one topic on retry and keeps the composer while inspecting per
   await composer.press('Enter');
   await expect(bot.getByText('Cursor fixture completed the request.')).toBeVisible();
   await composer.fill('Review tests');
-  await bot.locator('.nitra-assistant-controls button[aria-pressed]').click();
+  await bot.getByRole('button',{name:'更多操作'}).click();
+  await page.getByRole('button',{name:'记忆管理'}).click();
   await expect(bot.locator('.nitra-assistant-drawer')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(composer).toHaveValue('Review tests');
-  const topic = bot.getByRole('button',{name:'新话题',exact:true});
+  const topic = bot.locator('.nitra-assistant-controls').getByRole('button',{name:'新话题'});
   await topic.click();
   await topic.click();
-  await expect(bot.locator('.topic-pending')).toHaveCount(1);
+  await expect(composer).toHaveValue('');
+  await expect(bot.locator('.aui-user-message-content')).toHaveCount(0);
+  await composer.fill('Review tests');
   const requestIds = [];
   page.on('request', request => {
     if (request.url().endsWith('/api/assistant/messages')) requestIds.push(request.postDataJSON().request_id);
@@ -774,13 +774,28 @@ test('Bot commits one topic on retry and keeps the composer while inspecting per
   await composer.press('Enter');
   await expect(bot.getByRole('alert')).toContainText('busy');
   await expect(composer).toHaveValue('Review tests');
-  await expect(bot.locator('.topic-pending')).toBeVisible();
+
   await composer.press('Enter');
-  await expect(bot.locator('.nitra-assistant-divider')).toHaveCount(1);
+  await expect(bot.locator('.aui-user-message-content')).toHaveCount(1);
   await expect(bot.locator('.topic-pending')).toHaveCount(0);
   assert.ok(requestIds[0]);
   assert.deepEqual(requestIds, [requestIds[0], requestIds[0]]);
-  assert.equal((await app.request('/api/assistant/state')).items.filter(item=>item.kind==='topic_divider').length,1);
+  await expect(bot.getByText('Cursor fixture completed the request.')).toBeVisible();
+  assert.equal((await app.request('/api/assistant/topics')).items.length,2);
+  await bot.getByRole('button',{name:'历史话题'}).click();
+  const search=page.getByRole('searchbox',{name:'搜索话题'});
+  await search.fill('progress');
+  await expect(page.locator('.bot-history-row')).toHaveCount(1);
+  await search.press('Enter');
+  await expect(composer).toHaveValue('Review tests');
+  await expect(bot.locator('.aui-user-message-content')).toHaveText('Review progress');
+  const savedId=await page.evaluate(()=>localStorage.getItem('nitra.bot.last'));
+  await expect.poll(async()=>(await app.request('/api/assistant/topics')).last).toBe(Number(savedId));
+  await expect.poll(async()=>(await app.request('/api/conversation-drafts?key=nitra.bot.'+savedId))?.text).toBe('Review tests');
+  await page.evaluate(()=>localStorage.clear());
+  await page.reload();
+  await page.locator('.window-nav-item[data-view=assistant]').click();
+  await expect(composer).toHaveValue('Review tests');
 });
 
 for (const entry of ['browser', 'desktop-chrome']) test(entry + ' shows the root branch beneath the project name', async t => {
@@ -1727,4 +1742,106 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} conversation ch
   await expect(resource.locator('.commit-editor')).toBeVisible({timeout:10000});
   await expect(resource.locator('.commit-file')).toContainText('README.md');
   await expect(draft).toHaveValue('keep this draft');
+});
+
+for (const entry of ['browser', 'desktop-chrome']) test(entry+' Bot topic controls preserve drafts and isolate the reader', {timeout:90000}, async t=>{
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(()=>app.close());
+  const browser=await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1200,height:800},locale:'zh-CN'});
+  if(entry==='desktop-chrome')await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("windows");'});
+  page.setDefaultTimeout(10000);
+  await app.openWithProjectExpanded(page);
+  await page.locator('.window-nav-item[data-view=assistant]').click();
+  const bot=page.locator('#workspaceMainView .nitra-assistant-shell');
+  const editor=bot.locator('textarea.aui-composer-input');
+  const action=name=>page.getByRole('button',{name,exact:true});
+  const shot=async label=>{
+    if(process.env.NITRA_TEST_ARTIFACT_DIR)await page.screenshot({animations:'disabled',path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,entry+'-'+label+'.png')});
+  };
+  await editor.fill('私有测试 A');
+  await editor.dispatchEvent('keydown',{key:'Enter',code:'Enter',isComposing:true,keyCode:229});
+  await expect(editor).toHaveValue('私有测试 A');
+  await editor.press('Enter');
+  await expect(bot.getByText('Reviewed the selected directory.')).toBeVisible();
+  await bot.locator('.nitra-assistant-identity button').dblclick();
+  const dialog=page.locator('dialog.bot-delegation-dialog');
+  await dialog.locator('input').fill('重命名后的话题');
+  await dialog.getByRole('button',{name:'确认'}).click();
+  await expect(bot.locator('.nitra-assistant-identity')).toContainText('重命名后的话题');
+  await bot.locator('.nitra-assistant-identity button').click();
+  await action('固定话题').click();
+  await editor.fill('A 的草稿');
+  await bot.locator('.nitra-assistant-controls').getByRole('button',{name:'新话题'}).click();
+  await expect(editor).toHaveValue('');
+  await action('添加引用').click();
+  await action('引用项目').click();
+  await page.locator('.bot-references button').first().click();
+  await expect(bot.locator('.bot-ref-tags button')).toHaveCount(1);
+  await bot.locator('.bot-ref-tags button').click();
+  await page.locator('.sidebar-float-button').first().click();
+  await page.setViewportSize({width:760,height:640});
+  await expect.poll(async()=> {
+    const toolbar=await page.locator('.floating-toolbar').boundingBox();
+    const plus=await action('添加引用').boundingBox();
+    return plus.x>=toolbar.x+toolbar.width;
+  }).toBe(true);
+  await action('历史话题').click();
+  await expect(page.locator('.bot-history-row')).toHaveCount(1);
+  await expect(page.locator('.bot-history-list')).toContainText('已固定');
+  for(const palette of ['mint','classic','light','dark','system']){
+    await page.evaluate(p=>window.NitraTheme.apply(p),palette);
+    await expect(page.locator('.bot-history')).toBeInViewport();
+    await shot('history-'+palette);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.bot-history')).toHaveCount(0);
+  await action('历史话题').click();
+  await page.getByRole('searchbox',{name:'搜索话题'}).fill('私有测试');
+  await expect(page.locator('.bot-history-row small')).toContainText('私有测试');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(editor).toHaveValue('A 的草稿');
+  await bot.locator('.nitra-assistant-controls').getByRole('button',{name:'更多操作'}).click();
+  await action('清空当前话题').click();
+  await dialog.getByRole('button',{name:'确认'}).click();
+  await expect(bot.locator('.aui-user-message-content')).toHaveCount(0);
+  await expect(editor).toHaveValue('');
+  await bot.locator('.nitra-assistant-identity button').click();
+  await action('删除话题').click();
+  await dialog.getByRole('button',{name:'确认'}).click();
+  await expect.poll(async()=>(await app.request('/api/assistant/topics')).items.length).toBe(0);
+});
+
+test('Bot keeps long Markdown readable and exposes failed tool calls', {timeout:60000}, async t=>{
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(()=>app.close());
+  const browser=await chromium.launch({executablePath:process.env.NITRA_BROWSER_EXECUTABLE||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:760,height:720},locale:'zh-CN'});
+  await page.route('**/api/assistant/state',async route=>{
+    const response=await route.fetch();
+    const state=await response.json();
+    const reply=(id,content,tools)=>({id,kind:'assistant_reply',content,payload:{status:'completed',tools},created_at:Date.now(),updated_at:Date.now()});
+    const text=['核对结果','```js','const value = "'+'x'.repeat(240)+'"','```','','```mermaid','graph LR',' A --> B','```'].join('\n');
+    state.items=[
+      reply(1,text,['list_projects','list_sessions','get_project'].map(name=>({name,status:'completed',summary:'tool detail'}))),
+      reply(2,'请检查权限。',[{name:'get_project',status:'failed',summary:'permission denied'}]),
+    ];
+    await route.fulfill({response,json:state});
+  });
+  await app.openWithProjectExpanded(page);
+  await page.locator('.window-nav-item[data-view=assistant]').click();
+  const bot=page.locator('#workspaceMainView .nitra-assistant-shell');
+  const group=bot.locator('.bot-tools').first();
+  await expect(group.locator('summary').first()).toContainText('已完成 3 项操作');
+  await expect(group.locator('details').first()).toBeHidden();
+  await expect(bot.getByText(/permission denied/)).toBeVisible();
+  await expect(bot.getByRole('img',{name:'Mermaid'}).first()).toBeVisible({timeout:10000});
+  await expect.poll(()=>bot.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  if(process.env.NITRA_TEST_ARTIFACT_DIR)await page.screenshot({animations:'disabled',path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,'bot-markdown.png')});
+  await group.locator('summary').first().click();
+  await group.locator('details summary').first().click();
+  await expect(group.getByText(/tool detail/).first()).toBeVisible();
 });

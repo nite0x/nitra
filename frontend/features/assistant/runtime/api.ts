@@ -9,9 +9,14 @@ import type {
   TimelineItem,
 } from "../model/types"
 
-export async function requestJSON<T>(csrfToken: string, path: string, options: RequestInit = {}): Promise<T> {
+export type BotRequest = string | {token:string;topic:number}
+function requestHeaders(request:BotRequest):Record<string,string> {
+  return typeof request==="string" ? {"X-CSRF-Token":request} : {"X-CSRF-Token":request.token,"X-Nitra-Topic":String(request.topic)}
+}
+
+export async function requestJSON<T>(csrfToken: BotRequest, path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
-    "X-CSRF-Token": csrfToken,
+    ...requestHeaders(csrfToken),
     ...(options.body ? {"Content-Type": "application/json"} : {}),
   }
   const response = await fetch(path, {...options, headers: {...headers, ...(options.headers as Record<string, string> | undefined)}})
@@ -31,18 +36,18 @@ export async function requestJSON<T>(csrfToken: string, path: string, options: R
   return data as T
 }
 
-export function fetchAssistantState(csrfToken: string) {
+export function fetchAssistantState(csrfToken: BotRequest) {
   return requestJSON<AssistantStateResponse>(csrfToken, "/api/assistant/state")
 }
 
-export function fetchAssistantTimeline(csrfToken: string, beforeId: number, limit = 60) {
+export function fetchAssistantTimeline(csrfToken: BotRequest, beforeId: number, limit = 60) {
   const q = new URLSearchParams({limit: String(limit)})
   if (beforeId > 0) q.set("before", String(beforeId))
   return requestJSON<{items: TimelineItem[]; has_more: boolean}>(csrfToken, `/api/assistant/timeline?${q.toString()}`)
 }
 
 export function updateAssistantProfile(
-  csrfToken: string,
+  csrfToken: BotRequest,
   patch: {provider?: AssistantProvider; model?: string; reasoning_effort?: string},
 ) {
   return requestJSON<{profile: AssistantProfile}>(csrfToken, "/api/assistant/profile", {
@@ -56,7 +61,7 @@ export function assistantRequestID() {
     value => value.toString(16).padStart(2, "0")).join("")
 }
 
-export function sendAssistantMessage(csrfToken: string, text: string, newTopic: boolean, request_id: string, readOnly?: boolean) {
+export function sendAssistantMessage(csrfToken: BotRequest, text: string, newTopic: boolean, request_id: string, readOnly?: boolean) {
   return requestJSON<{user_item: TimelineItem; reply_item: TimelineItem; live: AssistantLiveState}>(
     csrfToken,
     "/api/assistant/messages",
@@ -64,22 +69,18 @@ export function sendAssistantMessage(csrfToken: string, text: string, newTopic: 
   )
 }
 
-export function stopAssistantRun(csrfToken: string) {
+export function stopAssistantRun(csrfToken: BotRequest) {
   return requestJSON<{live: AssistantLiveState}>(csrfToken, "/api/assistant/stop", {method: "POST"})
 }
 
-export function startAssistantNewTopic(csrfToken: string) {
-  return requestJSON<{item: TimelineItem}>(csrfToken, "/api/assistant/new-topic", {method: "POST"})
-}
-
-export function markAssistantRead(csrfToken: string, upToId = 0) {
+export function markAssistantRead(csrfToken: BotRequest, upToId = 0) {
   return requestJSON<{profile: AssistantProfile}>(csrfToken, "/api/assistant/read", {
     method: "POST",
     body: JSON.stringify({up_to_id: upToId}),
   })
 }
 
-export function fetchPersonalMemories(csrfToken: string, query = "", category = "") {
+export function fetchPersonalMemories(csrfToken: BotRequest, query = "", category = "") {
   const q = new URLSearchParams()
   if (query.trim()) q.set("q", query.trim())
   if (category) q.set("category", category)
@@ -88,7 +89,7 @@ export function fetchPersonalMemories(csrfToken: string, query = "", category = 
 }
 
 export function savePersonalMemory(
-  csrfToken: string,
+  csrfToken: BotRequest,
   input: {id?: number; topic_key?: string; category: MemoryCategory; title: string; content: string; pinned?: boolean; excluded?: boolean},
 ) {
   if (input.id) {
@@ -103,11 +104,11 @@ export function savePersonalMemory(
   })
 }
 
-export function deletePersonalMemory(csrfToken: string, id: number) {
+export function deletePersonalMemory(csrfToken: BotRequest, id: number) {
   return requestJSON<{deleted_id: number}>(csrfToken, `/api/assistant/memories/${id}`, {method: "DELETE"})
 }
 
-export async function fetchProviderModels(csrfToken: string, provider: AssistantProvider): Promise<ProviderModelOption[]> {
+export async function fetchProviderModels(csrfToken: BotRequest, provider: AssistantProvider): Promise<ProviderModelOption[]> {
   try {
     const data = await requestJSON<{models?: ProviderModelOption[]}>(
       csrfToken,
@@ -120,7 +121,7 @@ export async function fetchProviderModels(csrfToken: string, provider: Assistant
 }
 
 export function subscribeAssistantStream(
-  csrfToken: string,
+  csrfToken: BotRequest,
   onEvent: (state: AssistantLiveState) => void,
   onError?: () => void,
 ): () => void {
@@ -131,7 +132,7 @@ export function subscribeAssistantStream(
     while (!stopped && !controller.signal.aborted) {
       try {
         const response = await fetch("/api/assistant/stream", {
-          headers: {"X-CSRF-Token": csrfToken},
+          headers: {...requestHeaders(csrfToken)},
           signal: controller.signal,
         })
         if (!response.ok || !response.body) {
@@ -178,7 +179,7 @@ export function subscribeAssistantStream(
   }
 }
 
-export function delegationTool<T>(csrfToken: string, tool: string, input: object, request_id?: string) {
+export function delegationTool<T>(csrfToken: BotRequest, tool: string, input: object, request_id?: string) {
   return requestJSON<T>(csrfToken, "/api/assistant/delegation", {
     method: "POST", body: JSON.stringify({tool, input, request_id}),
   })

@@ -321,3 +321,23 @@ func initialSessionTitle(text string) string {
 	}
 	return ""
 }
+
+// InitialTitle extracts the first useful prose line without starting another provider.
+func InitialTitle(text string) string { return initialSessionTitle(text) }
+
+// BotTitle uses the configured ephemeral Codex naming thread without registering a project conversation.
+func (a *Service) BotTitle(ctx context.Context, cwd, model, text string) (string, error) {
+	settings, err := a.sessionTitleSettings()
+	if err != nil {
+		return "", err
+	}
+	if settings.Model != "" {
+		model = settings.Model
+	}
+	client, err := a.openTitleLive(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer client.Close()
+	return generateTitle(ctx, client, cwd, model, text)
+}

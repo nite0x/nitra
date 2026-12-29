@@ -1,3 +1,4 @@
+import type {BotRequest} from "../runtime/api"
 import {useState} from "react"
 import {uiText as t} from "@/shared/i18n"
 import {Button} from "@/shared/ui/primitives/button"
@@ -36,7 +37,7 @@ export function GroupCard({
   resume,
   refresh,
 }: {
-  csrfToken: string
+  csrfToken: BotRequest
   item: TimelineItem
   group: DispatchGroup
   open: (d: DispatchState) => void
@@ -64,7 +65,7 @@ export function GroupCard({
   }
   const waiting = group.steps.filter((step) => ["approval", "question"].includes(step.dispatch?.status || ""))
   return (
-    <details className="bot-group">
+    <details className="bot-group" open={waiting.length>0||["failed","blocked","verification_failed"].includes(group.status)||undefined}>
       <summary>
         {group.title} · {stageLabel(group.status)} ·{" "}
         {group.steps.filter((step) => step.status === "completed").length}/{group.steps.length}

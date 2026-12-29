@@ -96,6 +96,10 @@ func (a *App) manualDelegation(w http.ResponseWriter, r *http.Request) {
 	var out any
 	var err error
 	switch req.Tool {
+	case "list_sessions":
+		out, err = a.Assistant.Deps.ListSessions(r.Context(), "", "", 100)
+	case "agent_runs":
+		out, err = a.assistantAccessTool(r.Context(), 0, req.Tool, req.Input)
 	case "project_list", "list_projects":
 		out, err = a.Assistant.Deps.ListProjects(r.Context(), "")
 	case "agent_list", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_status", "agent_result":

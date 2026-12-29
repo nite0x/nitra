@@ -49,14 +49,11 @@ func (s *Service) SaveGroup(ctx context.Context, r *GroupRecord, title string, a
 	defer tx.Rollback()
 	db := turnStore{tx}
 	if r.Version == 0 {
-		var topic int64
-		if err = tx.QueryRowContext(ctx, topicSQL).Scan(&topic); err != nil {
-			return err
-		}
-		if topic != r.Origin.Topic {
-			return errors.New("Bot topic changed")
-		}
+		ctx = WithTopic(ctx, r.Origin.Topic)
 		if r.Origin.ID == 0 {
+			if err = db.ensureTopic(ctx, r.Origin.Text); err != nil {
+				return err
+			}
 			item, err := db.AppendTimeline(ctx, r.Origin.Segment, KindUserMessage, r.Origin.Text, TimelinePayload{})
 			if err != nil {
 				return err
