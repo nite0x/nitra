@@ -23,6 +23,7 @@ import (
 const assistantMCPServerName = "nitra_assistant"
 
 func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profile, fresh bool, text string) {
+	defer s.release()
 	defer close(run.finished)
 
 	grantToken, revokeGrant := s.issueGrant(ctx, run.itemID)
@@ -102,6 +103,8 @@ func (s *Service) executeTurn(ctx context.Context, run *activeRun, profile Profi
 	if s.run == run {
 		s.run = nil
 	}
+	s.state.Provider = p.Provider
+	s.state.Model = p.Model
 	s.state.Busy = false
 	s.state.Status = status
 	s.state.Error = errMsg

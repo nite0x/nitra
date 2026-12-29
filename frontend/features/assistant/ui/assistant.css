@@ -26,7 +26,7 @@
 .nitra-assistant-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
 }
 
 .nitra-assistant-select-wrap {
@@ -55,7 +55,7 @@
   border-radius: var(--nitra-radius-full);
   font-size: 11px;
   font-weight: 600;
-  background: color-mix(in srgb, var(--nitra-primary, #1f6f6d) 14%, transparent);
+  background: color-mix(in srgb, var(--nitra-primary, var(--primary)) 14%, transparent);
   color: var(--nitra-primary, var(--primary));
 }
 
@@ -65,9 +65,9 @@
   gap: 8px;
   padding: 8px 16px;
   font-size: 12px;
-  color: var(--destructive, #dc2626);
-  background: color-mix(in srgb, var(--destructive, #dc2626) 8%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--destructive, #dc2626) 24%, transparent);
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 8%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--destructive) 24%, transparent);
 }
 
 .nitra-assistant-time {
@@ -118,8 +118,8 @@
   padding: 6px 10px;
   border-radius: var(--nitra-radius-md);
   font-size: 12px;
-  color: var(--destructive, #dc2626);
-  background: color-mix(in srgb, var(--destructive, #dc2626) 8%, transparent);
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 8%, transparent);
 }
 
 .nitra-assistant-reply-foot {
@@ -136,8 +136,8 @@
   gap: 5px;
   padding: 3px 9px;
   border-radius: var(--nitra-radius-full);
-  border: 1px solid color-mix(in srgb, var(--nitra-primary, #1f6f6d) 30%, transparent);
-  background: color-mix(in srgb, var(--nitra-primary, #1f6f6d) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nitra-primary, var(--primary)) 30%, transparent);
+  background: color-mix(in srgb, var(--nitra-primary, var(--primary)) 8%, transparent);
   color: var(--nitra-primary, var(--primary));
   font-size: 11px;
   cursor: pointer;
@@ -152,7 +152,7 @@
   padding: 12px 14px;
   border-radius: var(--nitra-radius-md);
   border: 1px solid var(--nitra-border, var(--border));
-  background: color-mix(in srgb, var(--nitra-primary, #1f6f6d) 4%, var(--nitra-surface, var(--background)));
+  background: color-mix(in srgb, var(--nitra-primary, var(--primary)) 4%, var(--nitra-surface, var(--background)));
 }
 
 .nitra-assistant-event-card-head {
@@ -256,7 +256,7 @@
 }
 
 .nitra-assistant-category-pills button.active {
-  background: color-mix(in srgb, var(--nitra-primary, #1f6f6d) 12%, transparent);
+  background: color-mix(in srgb, var(--nitra-primary, var(--primary)) 12%, transparent);
   color: var(--nitra-primary, var(--primary));
   font-weight: 500;
 }
@@ -266,8 +266,8 @@
   padding: 6px 10px;
   border-radius: var(--nitra-radius-sm);
   font-size: 12px;
-  color: var(--destructive, #dc2626);
-  background: color-mix(in srgb, var(--destructive, #dc2626) 8%, transparent);
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 8%, transparent);
 }
 
 .nitra-assistant-memory-editor {
@@ -276,7 +276,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: var(--muted, rgba(0, 0, 0, 0.02));
+  background: var(--muted);
 }
 
 .nitra-assistant-memory-editor-row {
@@ -344,7 +344,7 @@
   border-radius: var(--nitra-radius-xs);
   font-size: 10px;
   font-weight: 500;
-  background: var(--muted, rgba(0, 0, 0, 0.06));
+  background: var(--muted);
   color: var(--nitra-foreground, var(--foreground));
 }
 
@@ -380,7 +380,7 @@
 .nitra-assistant-memory-card-actions button:hover,
 .nitra-assistant-memory-card-actions button.active {
   color: var(--nitra-primary, var(--primary));
-  background: var(--muted, rgba(0, 0, 0, 0.05));
+  background: var(--muted);
 }
 
 .nitra-assistant-memory-title {
@@ -424,7 +424,7 @@
     inset: 0 0 0 auto;
     z-index: 40;
     width: min(320px, 100%);
-    box-shadow: var(--nitra-elevation-float, -8px 0 24px rgba(0, 0, 0, 0.14));
+    box-shadow: var(--nitra-elevation-float);
   }
 }
 
@@ -448,9 +448,9 @@
   .nitra-assistant-shell:has(.nitra-assistant-welcome) .aui-composer-input {min-height:108px!important}
   .nitra-assistant-shell:has(.nitra-assistant-welcome) .aui-thread-viewport-footer {padding-bottom:6px!important}
 }
-@media(max-width:740px) {
-  body:has(.floating-toolbar[data-edge=left]) .nitra-assistant-shell {margin-left:60px}
-  body:has(.floating-toolbar[data-edge=right]) .nitra-assistant-shell {margin-right:60px}
+#workspaceMainView .nitra-assistant-shell {
+  margin-left: var(--project-rail-left, 0px);
+  margin-right: var(--project-rail-right, 0px);
 }
 @layer utilities {
   .nitra-assistant-shell [data-slot=aui_message-group]:not(:empty) {margin-top:12px!important}
@@ -544,11 +544,10 @@
 .nitra-assistant-identity button {flex-shrink:1;max-width:100%;padding-inline:4px}
 .nitra-assistant-welcome-mark {justify-content:center}
 .nitra-assistant-welcome h2 {text-align:center}
-.nitra-assistant-controls {gap:2px}
 .nitra-assistant-controls button {width:28px;height:28px}
 .bot-pop.shadcn-scope {
  position:relative;z-index:1000;color:var(--foreground);background:var(--popover);
- border:1px solid var(--border);border-radius:var(--nitra-radius-lg);box-shadow:var(--shadow-lg);
+ border:1px solid var(--border);border-radius:var(--nitra-radius-lg);box-shadow:var(--nitra-elevation-float, var(--shadow-lg));
  padding:6px;max-width:calc(100vw - 16px);font-size:var(--nitra-font-size-compact)
 }
 .bot-menu {display:grid;min-width:148px}
@@ -559,7 +558,7 @@
 .bot-history-row {display:flex;align-items:center;gap:4px;padding-right:4px;border-radius:var(--nitra-radius-sm)}
 .bot-history-row:hover,.bot-history-row[data-focus=true] {background:var(--accent)}
 .bot-history-row[data-current=true] {background:color-mix(in srgb,var(--primary) 12%,transparent)}
-.bot-history-row>button:first-child {flex:1;min-width:0;text-align:left;padding:8px;cursor:pointer}
+.bot-history-row>button:first-child {flex:1;min-width:0;text-align:left;padding:8px;cursor:pointer;border:0;background:none;font:inherit;color:inherit}
 .bot-history-row span,.bot-history-row small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0}
 .bot-history-row i {width:6px;height:6px;border-radius:50%;background:var(--primary)}
 @media (hover:hover) {
@@ -567,7 +566,6 @@
 }
 @container bot (max-width:560px) {
  .bot-delegate span {display:none}
- .nitra-assistant-shell .chat-composer-trailing {flex-shrink:0}
  .nitra-assistant-select-wrap [data-slot=native-select-wrapper] {min-width:0}
 }
 .bot-references {max-height:min(50vh,380px);max-width:min(320px,80vw);overflow:auto;grid-template-columns:minmax(0,1fr)}
@@ -586,3 +584,17 @@
 @media (hover:hover) {
  .nitra-assistant-reply-body:not(:hover,:focus-within) :is(.nitra-assistant-meta-stamp,[data-slot=aui_assistant-message-footer]) {opacity:0}
 }
+
+.bot-instruction {overflow-wrap:anywhere}
+.bot-task-details>summary {font-size:var(--nitra-font-size-meta);color:var(--nitra-muted-ink)}
+.nitra-assistant-identity>span {color:var(--nitra-muted-ink)}
+.nitra-assistant-shell .aui-user-message-content {overflow-wrap:anywhere}
+@container bot (max-width:460px) {
+ .nitra-assistant-shell .chat-composer-leading {flex-wrap:wrap}
+ .bot-ref-tags {max-width:100%;order:1}
+}
+
+.bot-delegation.rc-board[data-size=small] {--rc-height:102px}
+.bot-pop.shadcn-scope button:not(:disabled),.nitra-assistant-shell .nitra-assistant-controls button:not(:disabled) {color:var(--nitra-foreground)}
+.bot-pop.shadcn-scope .bot-menu button.text-destructive {color:var(--nitra-danger)}
+.nitra-assistant-identity button:disabled {opacity:1!important;color:var(--nitra-muted-ink)}

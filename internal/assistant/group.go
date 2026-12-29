@@ -54,8 +54,6 @@ func (s *Service) SaveGroup(ctx context.Context, r *GroupRecord, title string, a
 			if err = db.ensureTopic(ctx, r.Origin.Text); err != nil {
 				return err
 			}
-		}
-		if r.Origin.ID == 0 {
 			item, err := db.AppendTimeline(ctx, r.Origin.Segment, KindUserMessage, r.Origin.Text, TimelinePayload{})
 			if err != nil {
 				return err

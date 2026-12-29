@@ -58,7 +58,9 @@ type Service struct {
 
 	parent   *Service
 	children map[int64]*Service
+	holders  int
 	topic    int64
+	titles   sync.WaitGroup
 	mu       sync.Mutex
 	closed   bool
 	run      *activeRun
@@ -117,6 +119,7 @@ func (s *Service) Close() {
 		s.changed = nil
 	}
 	s.mu.Unlock()
+	s.titles.Wait()
 	for _, child := range children {
 		child.Close()
 	}
@@ -282,7 +285,7 @@ func (s *Service) SendWithPolicy(ctx context.Context, text string, newTopic bool
 			if err != nil {
 				return TimelineItem{}, TimelineItem{}, err
 			}
-			if len(items) != 2 || items[0].Kind != KindUserMessage || items[0].ID != reply-1 || items[0].Content != text || topic != newTopic {
+			if len(items) != 2 || items[1].ID != reply || items[0].Kind != KindUserMessage || items[0].ID != reply-1 || items[0].Content != text || topic != newTopic {
 				return TimelineItem{}, TimelineItem{}, errors.New("request_id conflict")
 			}
 			return items[0], items[1], nil
@@ -329,7 +332,11 @@ func (s *Service) SendWithPolicy(ctx context.Context, text string, newTopic bool
 			return TimelineItem{}, TimelineItem{}, err
 		}
 	}
+	var first bool
 	if s.parent != nil {
+		if err = tx.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM yolu_assistant_timeline WHERE topic=? AND kind='user_message')", s.topic).Scan(&first); err != nil {
+			return TimelineItem{}, TimelineItem{}, err
+		}
 		if err = db.ensureTopic(ctx, text); err != nil {
 			return TimelineItem{}, TimelineItem{}, err
 		}
@@ -390,6 +397,11 @@ func (s *Service) SendWithPolicy(ctx context.Context, text string, newTopic bool
 		return TimelineItem{}, TimelineItem{}, err
 	}
 	s.run = run
+	s.holders++
+	if first && profile.Provider == model.ProviderCodex && s.Deps.Title != nil && !readOnly {
+		s.holders++
+		s.titles.Go(func() { defer s.release(); s.generateTitle(userItem.ID, profile.Model, text) })
+	}
 	s.state.Busy = true
 	s.state.Status = "running"
 	s.state.Provider = profile.Provider
@@ -583,6 +595,18 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 			return nil, 503, errors.New("历史对话检索服务不可用")
 		}
 		res, err := s.Deps.SearchConversations(ctx, in.Query, in.Limit)
+		if err == nil && s.parent != nil {
+			src, e := s.DispatchOrigin(ctx, grant.itemID)
+			access, accessErr := s.Access(ctx)
+			if e == nil && accessErr == nil && access.AllProjects && access.History && topicSearch.MatchString(src.Text) && strings.Contains(strings.ToLower(src.Text), strings.ToLower(strings.TrimSpace(in.Query))) {
+				if data, ok := res.(map[string]any); ok {
+					matches, e := s.Topics(ctx, in.Query, 0, nil)
+					if e == nil {
+						data["bot_topics"] = topicExcerpts(matches, s.topic)
+					}
+				}
+			}
+		}
 		return res, statusForErr(err), err
 
 	case "list_tasks":

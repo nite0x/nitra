@@ -634,7 +634,7 @@ export function DelegationComposer({
             )}
           </div>
         </details>
-        <details className="bot-instruction" open={!draft||!proposal&&draft.length<140}>
+        <details className="bot-instruction" open={!draft}>
           <summary>{t("执行目标")} · {instruction.split("\n")[0].slice(0,60)}</summary>
         <label htmlFor={id + "-instruction"}>
           {t("执行指令")}

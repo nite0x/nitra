@@ -24,6 +24,7 @@ func (a *App) setupAssistant() {
 		return
 	}
 	deps := assistant.ToolDeps{
+		Title: a.Sessions.BotTitle,
 		Delegation: func(ctx context.Context, item int64, tool string, input json.RawMessage) (any, error) {
 			switch tool {
 			case "agent_runs", "agent_stop", "agent_link", "agent_links":
@@ -252,6 +253,7 @@ func (a *App) registerAssistantRoutes(mux *http.ServeMux) {
 					return
 				}
 				r = r.WithContext(assistant.WithTopic(r.Context(), id))
+				defer a.Assistant.HoldTopic(r.Context())()
 			}
 			fn(w, r)
 		})
@@ -561,5 +563,13 @@ func (a *App) assistantTopics(w http.ResponseWriter, r *http.Request) {
 		httpx.DbError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, 200, map[string]any{"items": items})
+	result := map[string]any{"items": items}
+	if id == nil && offset == 0 && q.Get("q") == "" {
+		if raw, e := a.Assistant.Store.Setting(r.Context(), "assistant.last"); e == nil {
+			if last, e := strconv.ParseInt(raw, 10, 64); e == nil {
+				result["last"] = last
+			}
+		}
+	}
+	httpx.WriteJSON(w, 200, result)
 }

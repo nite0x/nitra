@@ -1,3 +1,4 @@
+import {useTopicReader} from "../runtime/reader"
 import {useReferences} from "./references"
 import {freshID,listTopics,useTopicHeader,type Topic} from "./topics"
 import type {BotRequest} from "../runtime/api"
@@ -131,17 +132,19 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   const key=context.runQuery?"nitra.bot.query":"nitra.bot.last"
   const [id,setId]=useState<number>()
   const [epoch,reset]=useState(0)
+  const writes=useRef(Promise.resolve())
   const select=useCallback((next:number,remount=false)=>{
     localStorage.setItem(key,String(next))
+    if(key==="nitra.bot.last")writes.current=writes.current.then(()=>requestJSON<void>({token:context.csrfToken,topic:next},"/api/assistant/topics",{method:"POST",body:JSON.stringify({action:"open"})})).catch(()=>{})
     setId(next)
     if(remount)reset(n=>n+1)
-  },[key])
+  },[key,context.csrfToken])
   useEffect(()=>{
     const saved=localStorage.getItem(key)
     if(saved!==null&&Number.isSafeInteger(Number(saved))){select(Number(saved));return}
     if(context.runQuery){select(freshID());return}
     let valid=true
-    listTopics(context.csrfToken).then(({items})=>{if(valid)select(items[0]?.id??0)}).catch(()=>{if(valid)select(freshID())})
+    listTopics(context.csrfToken).then(({items,last})=>{if(valid)select(last??items[0]?.id??freshID())}).catch(()=>{if(valid)select(freshID())})
     return ()=>{valid=false}
   },[key,context.csrfToken,select,context.runQuery])
   return id===undefined?null:<TopicPage key={id+"."+epoch} id={id} context={context} select={select}/>
@@ -151,8 +154,10 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
   const {active,runQuery,onUnreadChange,onDispatch}=context
   const csrfToken=useMemo(()=>({token:context.csrfToken,topic:id}),[context.csrfToken,id])
   const [topic,setTopic]=useState<Topic>()
+  const topicGeneration=useRef(0)
   const refreshTopic=useCallback(()=>{
-    void listTopics(csrfToken.token,"",0,id).then(({items})=>setTopic(items[0])).catch(e=>setError(e.message))
+    const ticket=++topicGeneration.current
+    void listTopics(csrfToken.token,"",0,id).then(({items})=>{if(ticket===topicGeneration.current)setTopic(items[0])}).catch(e=>setError(e.message))
   },[csrfToken,id])
   const paused = !!runQuery && !active
   const [profile, setProfile] = useState<AssistantProfile | null>(null)
@@ -190,7 +195,7 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
       setProfile(data.profile)
       refreshTopic()
       prevBusyRef.current = !!data.live?.busy
-      setLive(data.live)
+      setLive(prev=>prev&&prev.revision>data.live.revision?prev:data.live)
       const recent = data.items || []
       setItems(previous => recent.length ? [...previous.filter(item => item.id < recent[0].id), ...recent] : [])
       setHasMore(!!data.has_more)
@@ -212,6 +217,7 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
   useEffect(() => {
     if (paused) return
     const unsubscribe = subscribeAssistantStream(csrfToken, next => {
+      if(next.topic_id!==undefined&&next.topic_id!==csrfToken.topic)return
       setLive(next)
       setProfile(prev =>
         prev
@@ -228,9 +234,10 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
 
       // When a run transitions from busy -> idle, reload persisted timeline items and refresh memories.
       const changed = dispatchRevision.current !== (next.dispatch_revision || 0)
+      const started=!prevBusyRef.current&&next.busy
       dispatchRevision.current = next.dispatch_revision || 0
       const finished = prevBusyRef.current && !next.busy
-      if (changed || finished) void loadState()
+      if (changed || finished || started) void loadState()
       if (finished) setMemoryRefreshTick(t => t + 1)
       if (changed) onDispatch?.()
       prevBusyRef.current = next.busy
@@ -304,9 +311,6 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
 
   const visibleItems=useMemo(()=>items.filter(item=>!item.manual_dispatch),[items])
   const focusEditor=useCallback(()=>panel.current?.querySelector("textarea")?.focus({preventScroll:true}),[])
-  const header=useTopicHeader({token:context.csrfToken,id,row:topic,revision:live?.dispatch_revision||0,select,
-    create:()=>{if(items.length||topic)select(freshID());else focusEditor()},
-    memory:()=>setMemoryOpen(true),settings:()=>setAccessOpen(true),refresh:refreshTopic})
   const updateMemoryCount = useCallback((count:number)=>{
     setProfile(prev=>prev && prev.memory_count!==count ? {...prev,memory_count:count}:prev)
   },[])
@@ -331,7 +335,7 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
       pendingSend.current = null
       refreshTopic()
       setItems(prev => [...prev, ...[res.user_item,res.reply_item].filter(next=>!prev.some(i=>i.id===next.id))])
-      setLive(res.live)
+      setLive(prev=>prev&&prev.revision>res.live.revision?prev:res.live)
       prevBusyRef.current = res.live.busy
       if (!res.live.busy) void loadState()
     } catch (err) {
@@ -415,35 +419,24 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
       refs.clear()
     },
   })
-  useEffect(()=>{
-    const composer=runtime.thread.composer
-    const key="nitra.bot.draft."+id
-    const initial=localStorage.getItem(key)
-    if(initial)composer.setText(initial)
-    return composer.subscribe(()=>{
-      const state=composer.getState()
-      if(state.submission!==undefined)return
-      if(state.text)localStorage.setItem(key,state.text)
-      else localStorage.removeItem(key)
-    })
-  },[runtime,id])
+  const reader=useTopicReader(csrfToken,runtime,refs.refs,refs.restore,setError)
+  const watchScroll=useEffectEvent((view:HTMLElement)=>reader.scroll(view))
   useEffect(()=>{
     if(loading||!active)return
     const view=panel.current?.querySelector<HTMLElement>('[data-slot="aui_thread-viewport"]')
     if(!view)return
-    const key="nitra.bot.scroll."+id
-    const saved=localStorage.getItem(key)
-    const frame=requestAnimationFrame(()=>{
-      if(saved!==null)view.scrollTo({top:Number(saved),behavior:"instant"})
-      view.addEventListener("scroll",store)
-    })
-    function store(){
-      if(!view?.clientHeight)return
-      if(view.scrollHeight-view.scrollTop-view.clientHeight<32)localStorage.removeItem(key)
-      else localStorage.setItem(key,String(view.scrollTop))
-    }
-    return ()=>{cancelAnimationFrame(frame);view.removeEventListener("scroll",store)}
-  },[loading,id,active])
+    let stop:(()=>void)|undefined
+    const frame=requestAnimationFrame(()=>{stop=watchScroll(view)})
+    return ()=>{cancelAnimationFrame(frame);stop?.()}
+  },[loading,active])
+  useEffect(()=>{
+    if(loading||runQuery)return
+    if(!items.length&&!topic&&!submitting)localStorage.setItem("nitra.bot.blank",String(id))
+    else if(localStorage.getItem("nitra.bot.blank")===String(id))localStorage.removeItem("nitra.bot.blank")
+  },[loading,runQuery,id,topic,items.length,submitting])
+  const header=useTopicHeader({beforeClear:reader.beforeClear,token:context.csrfToken,id,row:topic,revision:live?.dispatch_revision||0,select,
+    create:()=>{if(items.length||submitting||live?.busy)select(Number(localStorage.getItem("nitra.bot.blank"))||freshID());else focusEditor()},
+    memory:()=>setMemoryOpen(true),settings:()=>setAccessOpen(true),refresh:refreshTopic})
   const openDispatch = (d:DispatchState)=>context.previewSession && !runQuery ? setPreview(d) : context.openSession?.(d.session_id,d.environment_id,d.run_id)
   const [answering, setAnswering] = useState("")
   const draft = ()=>[runtime.thread.composer.getState().text,refs.text].filter(Boolean).join("\n\n")

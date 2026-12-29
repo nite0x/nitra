@@ -109,7 +109,6 @@ export interface TimelineItem {
     | "briefing"
     | "action_proposal"
     | "dispatch_card"
-    | "topic_divider"
   content: string
   payload: TimelinePayload
   created_at: number
@@ -143,6 +142,7 @@ export interface AssistantWatch {
 }
 
 export interface AssistantLiveState {
+  topic_id?:number
   approval?: import("@/entities/conversations/approval").Approval
   dispatch_revision?: number
   revision: number

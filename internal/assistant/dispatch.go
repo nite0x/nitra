@@ -99,8 +99,6 @@ func (s *Service) ReserveDispatch(ctx context.Context, src DispatchSource, key s
 		if err = db.ensureTopic(ctx, src.Text); err != nil {
 			return r, err
 		}
-	}
-	if src.ID == 0 {
 		item, err := db.AppendTimeline(ctx, src.Segment, KindUserMessage, src.Text, TimelinePayload{})
 		if err != nil {
 			return r, err
@@ -128,8 +126,8 @@ func (s *Service) SaveDispatch(ctx context.Context, r DispatchRound, done bool) 
 		return err
 	}
 	defer tx.Rollback()
-	var pending int64
-	err = tx.QueryRowContext(ctx, `SELECT topic FROM assistant_dispatch_rounds WHERE request_id=? AND card=? AND notification IS NULL`, r.Request, r.Card).Scan(&pending)
+	var topic int64
+	err = tx.QueryRowContext(ctx, `SELECT topic FROM assistant_dispatch_rounds WHERE request_id=? AND card=? AND notification IS NULL`, r.Request, r.Card).Scan(&topic)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -154,7 +152,7 @@ func (s *Service) SaveDispatch(ctx context.Context, r DispatchRound, done bool) 
 	} else if done {
 		// Delivery and terminal state commit atomically. Never put agent output
 		// into timeline content (which is also used for fresh engine prompts).
-		item, err := (turnStore{tx}).AppendTimeline(WithTopic(ctx, pending), r.Segment, KindDispatchCard, d.Title, payload)
+		item, err := (turnStore{tx}).AppendTimeline(WithTopic(ctx, topic), r.Segment, KindDispatchCard, d.Title, payload)
 		if err != nil {
 			return err
 		}
@@ -170,10 +168,16 @@ func (s *Service) SaveDispatch(ctx context.Context, r DispatchRound, done bool) 
 }
 
 func (s *Service) dispatchChanged(id int64) {
+	var owner int64
+	if id > 0 {
+		_ = s.Store.DB.QueryRow("SELECT topic FROM yolu_assistant_timeline WHERE id=?", id).Scan(&owner)
+	}
 	unread, err := s.unreadTimeline(context.Background())
 	s.broadcast(func(st *LiveState) {
 		st.DispatchRevision++
-		st.LatestItemID = max(id, st.LatestItemID)
+		if owner == st.TopicID {
+			st.LatestItemID = max(id, st.LatestItemID)
+		}
 		if err == nil {
 			st.UnreadCount = unread
 		}

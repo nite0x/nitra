@@ -120,8 +120,9 @@ WHERE id = 1`,
 }
 
 func (s *Service) MarkRead(ctx context.Context, upToID int64) (Profile, error) {
+	ctx = s.scoped(ctx)
 	if upToID <= 0 {
-		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM yolu_assistant_timeline`).Scan(&upToID)
+		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM yolu_assistant_timeline WHERE ?1 IS NULL OR topic=?1`, ctx.Value(topicKey{})).Scan(&upToID)
 	}
 	tx, err := s.Store.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -256,12 +257,21 @@ func (s *Service) ListTimeline(ctx context.Context, beforeID int64, limit int) (
 		limit = 60
 	}
 	ctx = s.scoped(ctx)
+	where, args := "1", []any{}
+	if id, ok := topicID(ctx); ok {
+		where = "t.topic=? AND t.kind!='topic_divider' AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.notification=t.id AND g.card!=t.id)"
+		args = append(args, id)
+	}
+	if beforeID > 0 {
+		where += " AND t.id<?"
+		args = append(args, beforeID)
+	}
 	rows, err := s.Store.DB.QueryContext(ctx, `SELECT id,segment_id,kind,content,payload,created_at,updated_at,
- CASE WHEN ?2 IS NOT NULL AND kind='dispatch_card' THEN coalesce((SELECT u.content FROM assistant_dispatch_rounds r JOIN yolu_assistant_timeline u ON u.id=r.source WHERE r.card=t.id OR r.notification=t.id),'') ELSE '' END,
+ CASE WHEN kind='dispatch_card' THEN coalesce((SELECT u.content FROM assistant_dispatch_rounds r JOIN yolu_assistant_timeline u ON u.id=r.source WHERE r.card=t.id OR r.notification=t.id),'') ELSE '' END,
  kind='user_message' AND (EXISTS(SELECT 1 FROM assistant_dispatch_rounds r WHERE r.source=t.id AND r.operation LIKE 'manual/%') OR EXISTS(SELECT 1 FROM assistant_groups g WHERE g.source=t.id AND g.operation LIKE 'manual/%'))
- FROM yolu_assistant_timeline t WHERE (?1<=0 OR id<?1) AND (?2 IS NULL OR (topic=?2 AND kind!='topic_divider'))
- AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE (g.card=t.id AND g.operation LIKE 'group/%') OR (?2 IS NOT NULL AND g.notification=t.id AND g.notification!=g.card))
- ORDER BY id DESC LIMIT ?3`, beforeID, ctx.Value(topicKey{}), limit+1)
+ FROM yolu_assistant_timeline t WHERE `+where+`
+ AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=t.id AND g.operation LIKE 'group/%')
+ ORDER BY id DESC LIMIT ?`, append(args, limit+1)...)
 	if err != nil {
 		return nil, false, err
 	}
