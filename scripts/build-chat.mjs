@@ -12,9 +12,33 @@ const bundle = {absWorkingDir: root, bundle: true, minify: true, format: "esm", 
     builder.onLoad({filter: /\.css$/}, () => ({contents: "", loader: "css"}));
   }}],
 };
+// Beautiful Mermaid 1.1.3 does not expose cycle breaking or edge bundling.
+// Preserve ELK's obstacle-aware routing instead of moving nodes and merging
+// branches after routing. Check every substitution when upgrading the library.
+const diagramLayout = {
+  name: "mermaid-flow-layout",
+  setup(builder) {
+    builder.onLoad({filter: /[\\/]beautiful-mermaid[\\/]dist[\\/]index\.js$/}, async ({path}) => {
+      let contents = await readFile(path, "utf8");
+      const changes = [
+        ["const elkGraph = mermaidToElk(graph, opts);",
+         "const elkGraph = mermaidToElk(graph, opts); opts.configureRoutes?.(graph, elkGraph);"],
+        ['"elk.layered.compaction.postCompaction.strategy": "LEFT_RIGHT_CONSTRAINT_LOCKING"',
+         '"elk.layered.cycleBreaking.strategy": "DEPTH_FIRST"'],
+        ["alignLayerNodes(nodes, edges, graph.direction);", ""],
+        ["mergeEdges: true,", "mergeEdges: false,"],
+      ];
+      for (const [before, after] of changes) {
+        if (contents.split(before).length !== 2) throw new Error("Review Beautiful Mermaid layout integration: " + before);
+        contents = contents.replace(before, after);
+      }
+      return {contents, loader: "js"};
+    });
+  },
+};
 const results = await Promise.all([
   build({...bundle, charset: "utf8", entryPoints: ["frontend/entrypoints/conversation.tsx"], outfile: "web/chat/assistant.js"}),
-  build({...bundle, entryPoints: {mermaid: "frontend/features/conversations/components/assistant-ui/elements/mermaid-renderer.ts"}, outdir: "web/chat", splitting: true, chunkNames: "diagrams/[name]-[hash]"}),
+  build({...bundle, plugins: [diagramLayout], entryPoints: {mermaid: "frontend/features/conversations/components/assistant-ui/elements/mermaid-renderer.ts"}, outdir: "web/chat", splitting: true, chunkNames: "diagrams/[name]-[hash]"}),
   build({...bundle, entryPoints: ["frontend/features/conversations/components/assistant-ui/elements/code-highlight.ts"], outdir: "web/chat/highlight", splitting: true}),
 ]);
 // index.html loads the shared utilities from ui.css before this feature stylesheet.

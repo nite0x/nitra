@@ -106,6 +106,7 @@ function protocol(fixtureFile) {
         const statusReply = text.includes('[assistant-status]') && data.assistantLink;
         const reply = { id: id + '-reply', type: 'agentMessage', text: titleRequest ? JSON.stringify({ title })
           : text.includes("[preview-report]") ? `[Report](./bin/qa/index.html) · [Verification](<${path.join(path.dirname(fixtureFile),'verification.txt')}>)`
+          : text.includes('[diagram]') ? '```mermaid\nflowchart LR\nA([开始]) --> B[检查工作区] --> C{有改动?}\nC -->|是| D[查看差异]\nC -->|否| E([完成])\n```'
           : text.includes('[image-table]') ? '| Screenshot |\n| --- |\n| ![Light](./shots/browser-light.png) |'
           : text.includes('[path-table]') ? '| Project | Path |\n| --- | --- |\n| crm-user-app | `/Users/nite/project/crm-user-app` |'
           : text.includes('[bot-markdown]') ? '**Reviewed** the selected directory.\n\n- `composer`'

@@ -1,15 +1,25 @@
 import {useAuiState} from "@assistant-ui/react"
 import type {SyntaxHighlighterProps} from "@assistant-ui/react-markdown"
 import {Maximize2Icon, MinusIcon, PlusIcon} from "lucide-react"
-import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react"
+import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from "react"
 
 import {Button} from "@/shared/ui/primitives/button"
 import {Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger} from "@/shared/ui/primitives/dialog"
 import {uiText} from "@/shared/i18n"
 
+import {CodeHeader, PreviewSwitch} from "./code-header"
+import {CodeSource} from "./code-source"
+import {TooltipIconButton} from "./tooltip-icon-button"
+
 const rendererURL = "/chat/mermaid.js";
 
-export function MermaidBlock({ code, language, node, components: { Pre, Code } }: SyntaxHighlighterProps) {
+function subscribeAppearance(update: () => void) {
+  window.addEventListener("nitra:appearance", update);
+  return () => window.removeEventListener("nitra:appearance", update);
+}
+
+export function MermaidBlock({ code, language }: SyntaxHighlighterProps) {
+  const dark = useSyncExternalStore(subscribeAppearance, () => document.documentElement.dataset.colorScheme === "dark");
   const running = useAuiState((state) => state.part.status.type === "running");
   const [diagram, setDiagram] = useState<{ code: string; url: string }>();
 
@@ -20,41 +30,43 @@ export function MermaidBlock({ code, language, node, components: { Pre, Code } }
       try {
         const { renderDiagram }: typeof import("./mermaid-renderer") = await import(rendererURL);
         if (!active) return;
-        const url = await renderDiagram(code);
+        const url = await renderDiagram(code, dark);
         if (active) setDiagram({ code, url });
       } catch {
         // Keep the copyable Markdown source available on parse or render failure.
       }
     })();
     return () => { active = false; };
-  }, [code, running]);
+  }, [code, dark, running]);
 
-  if (!running && diagram?.code === code) {
-    return <MermaidPreview key={code} src={diagram.url} />;
-  }
-
-  return <Pre><Code node={node} className={`language-${language}`}>{code}</Code></Pre>;
-}
-
-function MermaidPreview({ src }: { src: string }) {
   const [open, setOpen] = useState(false);
+  const [source, setSource] = useState(false);
+  const src = !running && diagram?.code === code ? diagram.url : undefined;
+  const enlarge = uiText("放大 Mermaid 图表");
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+      <CodeHeader language="Mermaid" code={code}>
+        {src && <>
+          <PreviewSwitch label="Mermaid" preview={!source} onChange={preview => setSource(!preview)} />
+          <DialogTrigger asChild>
+            <TooltipIconButton tooltip={enlarge}><Maximize2Icon aria-hidden="true" /></TooltipIconButton>
+          </DialogTrigger>
+        </>}
+      </CodeHeader>
+      {src && !source ? (
         <button
           type="button"
-          aria-label={uiText("放大 Mermaid 图表")}
-          title={uiText("放大 Mermaid 图表")}
-          className="group relative block w-full cursor-zoom-in rounded-b-lg border border-t-0 border-border/50 bg-white p-3.5 focus-visible:outline-2 focus-visible:outline-ring"
+          aria-label={enlarge}
+          onClick={() => setOpen(true)}
+          className="block w-full cursor-zoom-in rounded-b-lg border border-t-0 border-border/50 bg-background p-2 focus-visible:outline-2 focus-visible:outline-ring"
         >
           <img className="mx-auto block h-auto max-w-full" src={src} alt="Mermaid" />
-          <Maximize2Icon aria-hidden="true" className="absolute right-2 top-2 size-7 rounded-md border border-border bg-background p-1.5 text-foreground group-hover:bg-accent" />
         </button>
-      </DialogTrigger>
+      ) : <CodeSource code={code} language={language} wrap />}
       <DialogContent className="shadcn-scope h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-xl p-0">
         <DialogTitle className="border-b border-border px-4 py-3 text-base">Mermaid</DialogTitle>
         <DialogDescription className="sr-only">{uiText("双指捏合或使用按钮缩放。放大后可拖动图表，也可用方向键滚动。")}</DialogDescription>
-        {open && <MermaidViewport src={src} />}
+        {open && src && <MermaidViewport src={src} />}
       </DialogContent>
     </Dialog>
   );
@@ -166,7 +178,7 @@ function MermaidViewport({ src }: { src: string }) {
       <section tabIndex={0}
         ref={viewport}
         aria-label={uiText("Mermaid 图表预览")}
-        className={`min-h-0 min-w-0 touch-none overflow-auto overscroll-contain bg-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${dragging ? "cursor-grabbing select-none" : zoom > 1 ? "cursor-grab" : ""}`}
+        className={`min-h-0 min-w-0 touch-none overflow-auto overscroll-contain bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${dragging ? "cursor-grabbing select-none" : zoom > 1 ? "cursor-grab" : ""}`}
         onPointerDown={event => {
           if (event.pointerType === "touch") {
             if (touches.current.size >= 2) return;
