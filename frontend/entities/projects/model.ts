@@ -15,6 +15,7 @@ export interface GitBranch {
   name: string; ref: string; kind: string; commit: string; upstream?: string; worktrees: string[];
 }
 export interface GitOverview {
+  tags?: string[]; recent?: string[];
   project: Project; branches: GitBranch[]; current?: string; master_source?: string;
   remotes: { name: string; url: string }[];
   credentials?: { available?: boolean; message?: string };

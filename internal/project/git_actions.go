@@ -43,7 +43,7 @@ func (a *Service) PerformGitAction(ctx context.Context, id string, in GitAction)
 	// Failed commands can still change a checkout; invalidate after every action,
 	// including service callers that do not pass through the HTTP adapter.
 	switch in.Action {
-	case "stage", "unstage", "commit", "switch", "pull", "push", "merge", "merge_abort":
+	case "stage", "unstage", "commit", "switch", "detach", "pull", "push", "merge", "merge_abort":
 		defer a.cache.expireDirectory(id, in.Path)
 	case "merge_preview", "merge_into_preview", "terminal":
 	default:
@@ -93,7 +93,7 @@ func (a *Service) PerformGitAction(ctx context.Context, id string, in GitAction)
 		result, err = a.fetchGit(ctx, p, v, in)
 	case "create_branch":
 		result, err = a.createGitBranch(ctx, p, v, in)
-	case "switch":
+	case "switch", "detach":
 		result, err = a.switchGitBranch(ctx, p, v, in)
 	case "pull":
 		result, err = a.pullGit(ctx, p, v, in)

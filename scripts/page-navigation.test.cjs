@@ -676,10 +676,13 @@ for (const desktop of [false,true]) test(`header destinations, search and refres
   assert.equal(await h.chrome.at(-1).props.refresh(),'pending');
   h.sidebar.refresh = async () => 'failed';
   assert.equal(await h.chrome.at(-1).props.refresh(),'failed');
+  // Task details still exist, but the retired standalone list falls back to sessions.
   for (const view of ['issues','tasks','settings','projects']) {
+    const destination = view === 'tasks' ? 'sessions' : view;
     h.chrome.at(-1).props.navigate(view);
-    assert.equal(h.w.location.hash,'#/' + view);
-    assert.equal(h.chrome.at(-1).props.activeView,view);
+    h.settle();
+    assert.equal(h.w.location.hash,'#/' + destination);
+    assert.equal(h.chrome.at(-1).props.activeView,destination);
     assert.equal(h.w.location.search,'?environment=remote');
   }
   const drafts = [];
@@ -1110,8 +1113,13 @@ for (const desktop of [false, true]) test(`independent right multi-tab panel ope
   assert.equal(h.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]').length, 2);
   assert.equal(h.w.document.querySelectorAll('#workspaceRightPanel [role="tab"]')[0].getAttribute('aria-selected'), 'true');
 
-  // Persists across restart and restores tabs independently of conversations.
-  await new Promise(resolve => setTimeout(resolve, 270));
+  // A late layout render can restart the 250ms debounce. Wait for the
+  // actual saved revision before checking every restored field.
+  for (let i=0; i<100; i++) {
+    const layout = JSON.parse(h.w.localStorage.getItem('workhub:pane-layout:v1:default'));
+    if (layout?.rightPanel?.tabs[0]?.line === 48) break;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
   const saved = JSON.parse(h.w.localStorage.getItem('workhub:pane-layout:v1:default'));
   assert.equal(saved.rightPanel.open, true);
   assert.equal(saved.rightPanel.tabs.length, 2);

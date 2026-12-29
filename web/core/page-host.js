@@ -1628,6 +1628,20 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     }
   }
 
+  // The run monitor wraps the pane store. Focusing it must leave the active
+  // reader (and the target of the next conversation command) intact.
+  function setNavigationFocus(owner) {
+    if (document.body.dataset.navigationFocus !== owner) document.body.dataset.navigationFocus = owner;
+  }
+  function trackNavigationFocus(event) {
+    if (event.target.closest?.('[data-resource-type="runs"]')) setNavigationFocus('runs');
+    else if (event.target.closest?.('.workspace-page, .pane-layout-pane')) setNavigationFocus('main');
+  }
+  for (const type of ['pointerdown', 'focusin']) {
+    pages.addEventListener(type, trackNavigationFocus, true);
+    rightPanelContainer.addEventListener(type, () => setNavigationFocus('resource'), true);
+  }
+
   function renderLayout(includeChrome = true) {
     hydrateEmptyPanes(allowInitialAutoSelect);
     renderRightPanel();
@@ -1725,7 +1739,15 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     pruneInactivePages();
 
     const focusedPage = panePages.get(activePaneId());
-    const selected = conversationsVisible && focusedPage ? listIdentity(focusedPage.snapshot) : '';
+    const runVisible = conversationsPresented && view.paneRects.has(runsPane.id);
+    const readerVisible = conversationsPresented && view.paneRects.has(activePaneId());
+    document.body.toggleAttribute('data-run-monitor', runVisible);
+    if (rightPanelVisible() && rightPanelStore.getState().displayMode === 'focus') setNavigationFocus('resource');
+    else if (!rightPanelVisible() || document.body.dataset.navigationFocus !== 'resource') {
+      if (runVisible && !readerVisible) setNavigationFocus('runs');
+      else if (!runVisible || document.body.dataset.navigationFocus !== 'runs') setNavigationFocus('main');
+    }
+    const selected = readerVisible && focusedPage ? listIdentity(focusedPage.snapshot) : '';
     const createdConversation = !!selected && focusedPage.createdConversation === selected;
     const allOpenSessions = view.allPanes
       .map(pane => {
@@ -1736,7 +1758,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const full = layoutEngine.countPanes(store.getLayout().root) >= SIDEBAR_PARALLEL_LIMIT;
     const canSplit = canSplitActive();
 
-    navigation?.handle?.setRoute(conversationsVisible ? focusedPage?.snapshot.route || '/sessions' : directMain.snapshot.route);
+    const destination = conversationsPresented ? focusedPage?.snapshot : directMain.snapshot;
+    navigation?.handle?.setRoute(destination?.route || '/sessions', destination?.environment);
     navigation?.handle?.setGroupState({
       targetTitle: focusedPage?.snapshot.title,
       target: conversationsVisible ? focusedPage?.snapshot : undefined,
@@ -2256,6 +2279,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       rightPanelStore.setOpen(false);
       schedulePersist();
     }
+    setNavigationFocus('main');
     if (clean.route === '/sessions' || isTerminal(clean)) {
       conversationsVisible = true;
       if (isPaneView(clean)) {
@@ -2384,6 +2408,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       return;
     }
     if (!isPaneView(clean)) { openPage(clean); return; }
+    setNavigationFocus('main');
     monitorZoom = null;
     narrowRuns = false;
     allowInitialAutoSelect = false;

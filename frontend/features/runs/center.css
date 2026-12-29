@@ -1,6 +1,6 @@
 .rc-file small {color:var(--primary)}
 .rc-lines [data-level="2"],.rc-center [role=alert] {color:var(--destructive)}
-.rc-lines [data-level="1"] {color:light-dark(#975400,#f3b76f)}
+.rc-lines [data-level="1"] {color:var(--nitra-warning)}
 .rc-center summary {padding:6px}
 .rc-lines {background:var(--muted);color:var(--foreground);padding:10px;font:13px/1.75 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:52vh;overflow:auto;border-radius:var(--nitra-radius-md);user-select:text;-webkit-user-select:text}
 .rc-lines>div {padding-block:2px}
@@ -26,7 +26,7 @@
 .rc-center :is(time,small,summary,.rc-empty) {font-size:var(--nitra-font-size-label);color:var(--muted-foreground)}
 .rc-center :is(time,dd,td) {font-variant-numeric:tabular-nums}
 .rc-toast button,.rc-file {border:0;background:transparent;border-radius:var(--ui-row-radius);color:var(--foreground);font:inherit;padding:7px 10px}
-.rc-file:hover {background:var(--accent);color:var(--accent-foreground)}
+.rc-file:hover:enabled {background:var(--interaction-hover);color:var(--foreground)}
 .rc-mark svg {width:17px;height:17px}
 .rc-file small {flex:none}
 .rc-log .rc-lines {min-height:160px}
@@ -64,18 +64,18 @@
   min-height:30px;
 }
 .rc-header .ui-resource-actions > button:is(:hover,[data-state=open]) {
-  color:var(--foreground);background:var(--muted)
+  color:var(--foreground);background:var(--interaction-hover)
 }
-.rc-start {--rc-start-ink:light-dark(#1c61ac,#94bfff)}
+.rc-start {--rc-start-ink:var(--nitra-primary-ink)}
 .rc-header .ui-resource-actions > button.rc-start,
 .rc-statuses button[aria-pressed=true], .rc-ranges button {
-  color:var(--nitra-link,light-dark(#1c61ac,#94bfff));
-  background:color-mix(in srgb,currentColor 9%,var(--background));
+  color:var(--nitra-primary-ink);
+  background:var(--interaction-selected);
   font-weight:550;
 }
 .rc-header .rc-number {background:var(--muted);padding:0 5px;border-radius:var(--nitra-radius-xs);font-variant-numeric:tabular-nums}
 .rc-header .rc-number[data-active=true] {
-  color:var(--nitra-success,#14795e);
+  color:var(--nitra-success);
   background:color-mix(in srgb,currentColor 11%,var(--background));
 }
 .rc-statuses {
@@ -104,15 +104,18 @@
   background-color:transparent;
 }
 .rc-statuses button {color:var(--muted-foreground)}
-.rc-statuses button:hover,.rc-options>div>button:not([data-slot]):hover {background:var(--muted)}
+.rc-statuses button:hover:enabled,.rc-options>div>button:not([data-slot]):hover:enabled {background:var(--interaction-hover)}
+.rc-statuses button[aria-pressed=true]:hover:enabled {background:var(--interaction-selected-hover)}
+.rc-statuses button:active:enabled,.rc-options>div>button:not([data-slot]):active:enabled {background:var(--interaction-pressed)}
+.rc-statuses button[aria-pressed=true]:active:enabled {background:var(--interaction-selected-pressed)}
 .rc-statuses span {font-size:11px;font-variant-numeric:tabular-nums}
 .rc-statuses button.rc-failures,.rc-statuses button.rc-failures[aria-pressed=true] {
   font-size:11px;gap:3px;
   padding:2px 6px;min-height:21px;
   color:var(--destructive);
-  background:color-mix(in srgb,currentColor 9%,var(--background));
+  background:var(--nitra-danger-soft);
 }
-.rc-statuses button[aria-pressed=true]:is(:hover,.rc-failures) {box-shadow:inset 0 0 0 1px currentColor}
+.rc-statuses button.rc-failures[aria-pressed=true] {outline:1px solid currentColor;outline-offset:-1px}
 .rc-statuses button:focus-visible {outline:2px solid var(--ring);outline-offset:-2px}
 .rc-header .rc-search {position:relative;width:clamp(115px,14cqw,202px);margin-inline:4px}
 .rc-header .rc-search .ui-search-field {width:100%}
@@ -153,7 +156,7 @@
 .rc-options > div, .rc-options > label {display:flex;align-items:center;justify-content:space-between;gap:6px}
 .rc-options > div {border-top:1px solid var(--border);padding-top:6px}
 .rc-options > div:first-child {border-top:0;padding:0 0 6px;border-bottom:1px solid var(--border)}
-.rc-options > div > button:not([data-slot]) {color:var(--nitra-link,light-dark(#1c61ac,#94bfff))}
+.rc-options > div > button:not([data-slot]) {color:var(--nitra-primary-ink)}
 .rc-options label > div {width:60%}
 .rc-options label select {height:30px;font-size:12px;cursor:pointer}
 .rc-options > span, .rc-options small {font-size:11px;color:var(--muted-foreground)}

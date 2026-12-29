@@ -52,7 +52,7 @@ type ChoiceProps = {label: string; options: SettingChoice[]; value: string; disa
 function SettingChoices({label, options, value, disabled, onChange}: ChoiceProps) {
   const name = useId();
   return <fieldset className="chat-setting-segments" disabled={disabled} aria-label={label}>
-    {options.map(({icon, ...option}) => <label key={option.value}>
+    {options.map(({icon, ...option}) => <label className="ui-choice" key={option.value}>
       <input type="radio" className="sr-only" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
       {icon}
       <span>{option.label}</span>
@@ -343,7 +343,7 @@ function ChatProviderPickerView({controller, onSelect}: {controller: ChatControl
       <DropdownMenu.Portal container={controller.options.pane?.host}>
         <DropdownMenu.Content className="shadcn-scope chat-control-overlay chat-setting-options" align="start" sideOffset={6} collisionPadding={12}
           onCloseAutoFocus={event=>{if(selected.current){event.preventDefault();selected.current=false;onSelect?.()}}}>
-          {creationProviders.map(provider=><DropdownMenu.Item key={provider} className="draft-agent-option" data-provider={provider} data-active={provider===s.provider} onSelect={()=>{selected.current=true;controller.setProvider(provider)}}>
+          {creationProviders.map(provider=><DropdownMenu.Item key={provider} className="draft-agent-option ui-choice" data-provider={provider} data-active={provider===s.provider} onSelect={()=>{selected.current=true;controller.setProvider(provider)}}>
             <AgentIcon agent={provider} size={15} decorative/>{providerLabel(provider)}
           </DropdownMenu.Item>)}
         </DropdownMenu.Content>

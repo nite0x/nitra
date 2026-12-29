@@ -15,11 +15,11 @@
   background: var(--background, var(--nitra-surface, #fff));
   white-space: nowrap;
   list-style: none;
-  transition: background-color .12s, border-color .12s;
+  transition: background-color var(--duration-interaction) ease-out, border-color var(--duration-interaction) ease-out;
 }
 .workspace-more > summary::-webkit-details-marker { display: none; }
 .workspace-more > summary svg { width: 16px; height: 16px; }
-.workspace-more > summary:hover { background: var(--muted); }
+.workspace-more > summary:hover { background: var(--interaction-hover); }
 .workspace-more > summary:focus-visible,
 .workspace-action-menu > summary:focus-visible,
 .workspace-project-details > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -56,12 +56,12 @@
   color: var(--foreground);
   cursor: pointer;
   list-style: none;
-  transition: background-color .12s;
+  transition: background-color var(--duration-interaction) ease-out;
 }
 .workspace-action-menu > summary::-webkit-details-marker { display: none; }
 .workspace-action-menu > summary svg { width: 14px; height: 14px; }
 .workspace-action-menu > summary:hover,
-.workspace-action-menu[open] > summary { background: var(--muted); }
+.workspace-action-menu[open] > summary { background: var(--interaction-hover); }
 .workspace-action-menu-body {
   position: fixed;
   z-index: 20;
@@ -77,7 +77,9 @@
 .workspace-action-menu-body > button { justify-content: flex-start; border: 0; box-shadow: none; font-weight: 400; }
 .workspace-action-menu-body hr { margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
 .workspace-split-accent .workspace-action-menu > summary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
-.workspace-split-accent .workspace-action-menu > summary:hover { background: color-mix(in srgb, var(--primary) 90%, transparent); }
+.workspace-split-accent .workspace-action-menu > summary:hover { background: var(--nitra-primary-hover); }
+.workspace-more > summary:active, .workspace-action-menu > summary:active { background: var(--interaction-pressed); }
+.workspace-split-accent .workspace-action-menu > summary:active { background: var(--nitra-primary-pressed); }
 
 /* Read-only project file & diff browser dialog. */
 .changes-dialog {
@@ -203,6 +205,17 @@
   white-space: normal;
   background: var(--background);
 }
+/* A checked path can be staged independently of the file open in the reader. */
+.commit-file:has(input:checked):not(:has([aria-pressed=true])) {
+  border-radius: var(--nitra-radius-xs);
+  background: var(--interaction-selected-inactive);
+}
+.browser-change-status[data-status=added] { color: var(--nitra-git-added); }
+.browser-change-status[data-status=modified] { color: var(--nitra-git-modified); }
+.browser-change-status[data-status=deleted] { color: var(--nitra-git-deleted); }
+.browser-change-status[data-status=conflict] { color: var(--nitra-git-conflict); }
+.file-context-menu .ui-menu-item:active:enabled { background: var(--interaction-pressed); }
+
 .browser-files {
   overflow: auto;
   overscroll-behavior: contain;
@@ -299,8 +312,8 @@
   text-align: start;
 }
 .file-context-menu .ui-menu-item:is(:hover, :focus-visible) {
-  background: var(--accent);
-  color: var(--accent-foreground);
+  background: var(--interaction-hover);
+  color: var(--foreground);
 }
 .file-context-menu .ui-menu-item > svg { width: 14px; height: 14px; flex: none; }
 .file-browser .file-preview-path {
@@ -361,7 +374,7 @@
   width: 2px;
   border-radius: 2px;
   background: transparent;
-  transition: background-color .12s;
+  transition: background-color var(--duration-interaction) ease-out;
 }
 .reading-splitter:hover::after,
 .reading-splitter:focus-visible::after {
@@ -392,7 +405,7 @@
   display: flex;
   flex-direction: column;
   container: project-tree / inline-size;
-  background: color-mix(in srgb, var(--muted) 42%, var(--background));
+  background: var(--nitra-panel);
   padding: 0;
 }
 .project-file-reader [data-stacked="false"] .file-tree-pane {
@@ -429,7 +442,7 @@
 }
 .project-explorer-modes {
   min-width: 0;
-  background: color-mix(in srgb, var(--foreground) 9%, var(--background));
+  background: var(--muted);
   border-radius: var(--nitra-radius-sm);
   padding: 2px;
 }
@@ -450,10 +463,6 @@
     border-radius: var(--nitra-radius-xs) !important;
   }
   .project-explorer-modes button:last-child { flex-shrink: 1 !important; min-width: 0; }
-  .project-explorer-modes button[aria-pressed="true"] {
-    color: var(--foreground) !important;
-    background: var(--background) !important;
-  }
   .project-explorer-toolbar button[data-size="icon-sm"] {
     width: 26px !important;
     height: 26px !important;
@@ -551,6 +560,30 @@
   }
   .project-viewer [data-size="icon-sm"] svg { width: 14px !important; height: 14px !important; }
   .project-viewer .file-preview-modes button { padding-inline: 6px !important; }
-  .project-viewer .file-preview-modes button[aria-pressed=true] { background: var(--background) !important; color: var(--foreground) !important; }
   .viewer-layout select { height: 27px !important; padding-left: 6px !important; }
+}
+
+.commit-file, .commit-select { display: flex; align-items: center; gap: 4px; }
+.commit-file { padding-inline-start: 7px; }
+.commit-file > button { flex: 1; }
+.commit-select { padding: 5px 11px; gap: 8px; font-size: var(--nitra-font-size-label); cursor: pointer; }
+.commit-file input, .commit-select input { flex: none; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.commit-editor {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  min-width: 0;
+  max-height: 52%;
+  overflow: auto;
+  padding: 8px;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.commit-editor textarea { width: 100%; min-width: 0; min-height: 52px; resize: vertical; font: inherit; font-size: 13px; }
+.commit-editor [role=alert] { margin: 0; overflow-wrap: anywhere; color: var(--destructive); font-size: 12px; }
+.commit-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+@layer utilities {
+  .commit-editor .commit-actions button { padding-inline: 6px !important; font-size: 12px !important; }
 }

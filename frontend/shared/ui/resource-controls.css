@@ -55,13 +55,15 @@
   font: inherit;
   white-space: nowrap;
 }
-.ui-filter-group > button:hover { color: var(--foreground); }
+.ui-filter-group > button:hover:enabled { color: var(--foreground); background: var(--interaction-hover); }
 .ui-filter-group > button[aria-pressed=true] {
-  background: var(--background);
+  background: var(--interaction-selected);
   color: var(--foreground);
   font-weight: 600;
-  box-shadow: 0 1px 3px #0001;
 }
+.ui-filter-group > button[aria-pressed=true]:hover:enabled { background: var(--interaction-selected-hover); }
+.ui-filter-group > button:active:enabled { background: var(--interaction-pressed); }
+.ui-filter-group > button[aria-pressed=true]:active:enabled { background: var(--interaction-selected-pressed); }
 .ui-filter-group > button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .ui-filter-group span { font-variant-numeric: tabular-nums; font-weight: 400; }
 @media (max-width: 500px) {
@@ -72,3 +74,12 @@
 @media (pointer: coarse) {
   .ui-filter-group > button { min-height: 40px; }
 }
+
+/* Radio labels and single-choice menu options share selection and keyboard feedback. */
+.ui-choice:not(:has(:disabled)):hover { background: var(--interaction-hover); }
+.ui-choice:is([data-active=true],:has(:checked)) { background: var(--interaction-selected); }
+.ui-choice:is([data-active=true],:has(:checked:enabled)):hover { background: var(--interaction-selected-hover); }
+.ui-choice:not(:has(:disabled)):active { background: var(--interaction-pressed); }
+.ui-choice:is([data-active=true],:has(:checked:enabled)):active { background: var(--interaction-selected-pressed); }
+.ui-choice:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset:-2px; }
+.ui-choice:has(:disabled) { cursor:default; opacity:var(--interaction-disabled-opacity); }

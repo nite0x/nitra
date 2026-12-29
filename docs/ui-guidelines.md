@@ -18,7 +18,7 @@ The [frontend module guide](../frontend/README.md) defines feature ownership and
 
 | Layer | Source | Responsibility |
 | --- | --- | --- |
-| Palette | `web/core/appearance.css`, `web/core/appearance.js` | Saved palette, light/dark appearance and semantic color tokens |
+| Palette | `web/core/appearance.css`, `web/core/appearance.js` | Appearance bootstrap, mode resolution, surface and interaction tokens |
 | Typography | `web/core/typography.css` | Font families, text sizes and weights |
 | Component tokens | `frontend/shared/styles/base.css`, `frontend/app/styles/workspace.css` | Generic tokens and application-level style composition |
 | Application frame | `web/core/chrome.css`, `desktop-frame.css`, `page-host.css` | Shared navigation, pane surfaces, elevation, gutters and host geometry |
@@ -98,7 +98,7 @@ alongside names. Group live working-directory, Git branch and filename/relative-
 matches below the conversation and message results. Show the project, branch, path
 and execution environment needed to distinguish checkouts. Directory and checked-out
 branch results locate the matching project directory. Other branch results open the
-project's branch list. File results open the existing right-side preview, retaining
+project's branch picker. File results open the existing right-side preview, retaining
 the conversation panes and their drafts. Conversation-only and project-only pickers
 keep their resource types. Preserve available results during live filesystem search,
 report partial or truncated results, and cancel superseded requests.
@@ -113,9 +113,9 @@ Use the existing `workspace-pane` class for product list/detail surfaces. The ap
 | List width | `--workspace-list-width`, default 280px, owned by the existing list-width preference |
 | Pane radius | `--panel-radius` (12px) |
 | Pane elevation | `--panel-shadow` and `--panel-active-shadow` |
-| Small controls and selected tabs | `--nitra-chip-radius`, `--nitra-elevation-sm` |
+| Small controls and selected tabs | `--nitra-chip-radius`, flat `--interaction-selected` fill |
 | Floating controls | `--nitra-elevation-float` |
-| Composer elevation | `--nitra-shadow-float`, with the edge drawn by the composer's border |
+| Composer edge | Static border with an accent focus state |
 | Narrow layout | Existing 760px product-page breakpoint |
 
 The host creates each retained work surface with `Panel(variant, tag)` in `web/core/page-host.js`. Use the same element as the React mount. Keep split branches transparent. Leaves share half the gutter at each internal edge and pay the window inset once. Keep resize handles on the logical split with an independent 8px target. The fixed sidebar header and footer share the navigation surface. Keep file trees, tab contents and embedded terminals inside their owner. Render floating menus through the existing portals.
@@ -136,17 +136,31 @@ Use the tokens in `web/core/appearance.css` across browser and desktop surfaces.
 
 | Token | Utility | Size | Use |
 | --- | --- | --- | --- |
+| `--nitra-radius-xxs` | | 3px | Small inset marks |
+| `--nitra-radius-row` | | 5px | Conversation rows |
 | `--nitra-radius-xs` | `rounded-sm` | 4px | Compact labels, counters and inline code |
 | `--nitra-radius-sm` | `rounded-md` | 6px | Buttons, inputs, selects, tabs and selected rows |
 | `--nitra-radius-md` | `rounded-lg` | 8px | Cards, menus, message bubbles, tables and code blocks |
 | `--nitra-radius-lg` | `rounded-xl` | 12px | Panes, dialogs and the conversation composer |
 | `--nitra-radius-full` | `rounded-full` | Full | Circular actions, avatars, status dots, switches and pills |
 
-Keep joined edges square and match exposed corners to their container. Use a smaller radius for inset controls. Preserve layout overrides through `--panel-radius` and the per-pane tokens. The standalone sign-in page uses matching pixel values because it loads before authenticated styles are available.
+Keep joined edges square and match exposed corners to their container. Use a smaller radius for inset controls. Preserve layout overrides through `--panel-radius` and the per-pane tokens. The sign-in page also loads the shared palette before drawing the form.
 
 ## Color and typography
 
 Use semantic palette values such as `--nitra-canvas`, `--nitra-surface`, `--nitra-foreground`, `--nitra-muted-ink`, `--nitra-primary`, `--nitra-selected`, `--nitra-border` and `--nitra-ring`. Components inside `.shadcn-scope` use the corresponding `--background`, `--foreground`, `--muted-foreground`, `--primary`, `--accent`, `--border` and `--ring` aliases. Changes to a shared palette or text role belong in its source file.
+
+### Appearance and interaction states
+
+The Go settings endpoint stores one `appearance` object with `mode`, `accent` and `backgroundTint` in `ui_appearance:v2`. First use migrates the old `ui_color_theme:v1` value inside a transaction. The default is light graphite with tint off. All HTML entry points use the server bootstrap. Keep the requested mode in `data-color-preference` and the resolved mode in `data-color-scheme`. Only the top-level desktop window sets native appearance. The system choice clears any host override.
+
+Use `window.NitraTheme.update` for local previews and `apply` to notify same-origin windows after saving. Read `current()` for the requested values. Subscribe to `nitra:appearance` only when CSS cannot update an existing renderer. Preserve instance identities and dispose subscriptions with the owning surface. Keep the mode previews on the shared `data-preview-scheme` palette.
+
+Use `--nitra-sidebar`, `--nitra-nav` and `--nitra-panel` for optional tint. Use neutral `--nitra-surface` for primary content and `--nitra-elevated` for menus and dialogs. Pair solid `--nitra-primary` with `--nitra-on-primary`. Run status, Git, ANSI and syntax colors keep their own semantics.
+
+Apply neutral `--interaction-hover` to enabled items. Reserve `:active` for a transient press. Current items use `--interaction-selected`, `--interaction-selected-hover` and `--interaction-selected-pressed`. Use the inactive selection fill for a visible reader while its monitor owns focus, and conversely for the monitor while editing. Disable feedback on unavailable controls. Keep `:focus-visible` independent of selection and avoid shadows, transforms or changes to row geometry. Respect reduced motion and the shared interaction durations.
+
+### Typography roles
 
 Use the existing typography roles.
 
@@ -218,9 +232,9 @@ Sending with an existing primary directory uses it even when another conversatio
 
 New local coding drafts render a compact horizontal agent picker directly above the composer (`Codex`, `Antigravity`, `Cursor`, `OpenCode`, `Pi`) using the shared `AgentIcon`, rather than burying agent selection inside the settings popover. Pointer selection returns focus to the composer while preserving unsent draft text, and **Cmd/Ctrl+Shift+A** cycles through available agents when the draft is active and no modal dialog is open. Hide this bar for existing conversations, read-only readers, Bot drafts and Codex Cloud drafts.
 
-Each new search or status filter opens its matching groups and keeps their expansion choices until the criteria change. Clearing the search and filters restores the saved groups. A conversation can show the matching branch or working directory in its secondary line during search. Selected and parallel conversation rows share the same selection fill, title color and agent icon treatment. Collapsed project rows use the default group styling and identify the current conversation's group through an accessible description. In the grouped list, the arrow keys move through group, conversation and preview controls. Enter activates the focused control. Down from the search field goes to the first result and falls back to a group header if all matching groups are collapsed.
+Each new search or status filter opens its matching groups and keeps their expansion choices until the criteria change. Clearing the search and filters restores the saved groups. A conversation can show the matching branch or working directory in its secondary line during search. Only the focused conversation receives strong selection. Other open panes retain their agent identity and open marker. Window blur softens selection without changing the active pane. Expanding a project does not select its details. Collapsed project rows use the default group styling and identify the current conversation's group through an accessible description. In the grouped list, the arrow keys move through group, conversation and preview controls. Enter activates the focused control. Down from the search field goes to the first result and falls back to a group header if all matching groups are collapsed.
 
-A collapsed group places its run indicator before the count. Group headers show their count at the trailing edge. On hover-capable devices, available header actions cover the count on hover or keyboard focus and keep the group name in place. Conversation rows put the agent icon inside the selectable row before the title, with the same accessible name used by the agent picker. In the sidebar, mute agent icons with grayscale and reduced opacity until the row is hovered, keyboard-focused or selected. In the grouped sidebar, align section labels and resource icons on one leading edge. Indent child conversations by 4px and reserve 12px for the agent icon with a 6px gap. Keep the full-width selection fill on conversation rows. The docked Bot entry uses accent text alone when current. Align secondary lines and More conversations with the corresponding titles. Place the run or unread indicator beside the timestamp and keep timestamps visible on hover without a trailing hover split button; drag a conversation onto the main canvas or **Cmd/Ctrl+Click** to open it side-by-side.
+A collapsed group places its run indicator before the count. Group headers show their count at the trailing edge. On hover-capable devices, available header actions cover the count on hover or keyboard focus and keep the group name in place. Conversation rows put the agent icon inside the selectable row before the title, with the same accessible name used by the agent picker. In the sidebar, mute agent icons with grayscale and reduced opacity until the row is hovered, keyboard-focused or selected. In the grouped sidebar, align section labels and resource icons on one leading edge. Indent child conversations by 4px and reserve 12px for the agent icon with a 6px gap. Keep the full-width selection fill on conversation rows. The current docked destination uses a flat selected fill, an accent icon and primary text. Align secondary lines and More conversations with the corresponding titles. Place the run or unread indicator beside the timestamp and keep timestamps visible on hover without a trailing hover split button; drag a conversation onto the main canvas or **Cmd/Ctrl+Click** to open it side-by-side.
 
 Use `ConversationHeader` and `ConversationStatusBadge` for native coding conversations. The header title identifies the active conversation. Context and controls use the component's existing slots.
 
@@ -292,7 +306,7 @@ Use the assistant-ui selection toolbar and composer quote preview for replies. S
 
 During a local running turn, use the shared ComposerActivityBorder and retain the live status label for screen readers. Appearance controls the effect, speed and brightness. Dim inactive panes by half. With reduced motion, keep the label visible and use a static border when enabled. Show other run feedback in one compact, borderless row above the input. Show pending message submission only in this row. Running-turn supplements remain pending until a complete provider echo or RPC acknowledgement confirms delivery. A confirmation timeout alone is not a send failure. Reconcile late confirmations automatically, clearing only the matching send error, restored text and submitted attachments while preserving newer draft edits; do not require a manual delivery confirmation. Place supplementary runtime notices behind the labelled **Status details** popover beside the run indicator; retain keyboard and touch access and keep the popover inside the conversation's dialog when applicable. Blocked states, reconnect progress, draft notices, errors and handoff actions remain directly visible. While the **Opened in another app** card is visible, hide the composer and retain its draft. Hide empty status rows and avoid extra footer gaps when the turn finishes. If a pane misses the completion event and the server has expired the run, a fresh idle poll clears the indicator and stop button. Ignore idle responses that predate newer run activity. Browser and desktop use the same components and spacing.
 
-Keep the conversation toolbar on one line. Saved coding conversations place the labelled **Working details** icon immediately before the overflow menu on the right. Align its popover with the right edge of the pane header. Coding conversation headers have no bottom divider. Let messages scroll behind the full header, from its top edge to its bottom. Blend them into the pane background so the title and controls stay clear. Reserve the measured header height at the start of the thread and use the readable edge below the header for restored scroll positions. In split view, the active header blends its theme accent tint into the pane background above the message fade. The grouped navigator and popover show the project and branch. Open files through Working details. Keep message search and history refresh in the overflow menu. Separate pane controls from conversation actions with a hairline divider. Use the **Working details** popover for the vertical associated-directory list, filter and add action. Each binding row shows its directory identity, observed branch, Git line diff counts when changed, effective access or pending state, and a direct jump to the existing file and diff readers. Expand a binding row inline for its full selectable path, warnings, changed files and management actions, while keeping session-level environment facts in a collapsible footer. On send, attach each distinct, unambiguous `@project` in the current environment as an additional read-only directory. A message without explicit project mentions can still attach a single uniquely named project. Show the bindings in **Working details** and preserve any access already set for a referenced directory. Selecting an `@` completion fills in the project name in the draft. A new reference during an active turn stays in the draft until the turn ends. Explicit directory management uses the existing path and access confirmation controls. Independent conversations can share writable directories directly; do not add occupancy checks, sharing confirmations or conflict prompts to creation, sending, resuming or binding directories. Show directory errors beside the affected directory. Busy or unsupported agent actions should leave the draft and saved bindings usable.
+Keep the conversation toolbar on one line. Saved coding conversations place the labelled **Working details** icon immediately before the overflow menu on the right. Align its popover with the right edge of the pane header. Coding conversation headers have no bottom divider. Let messages scroll behind the full header, from its top edge to its bottom. Blend them into the pane background so the title and controls stay clear. Reserve the measured header height at the start of the thread and use the readable edge below the header for restored scroll positions. In split view, the active header blends its theme accent tint into the pane background above the message fade. The grouped navigator and popover show the project and branch. Open files through Working details. Keep message search and history refresh in the overflow menu. Separate pane controls from conversation actions with a hairline divider. Use the **Working details** popover for the vertical associated-directory list, filter and add action. Each binding row shows its directory identity, observed branch, Git line diff counts when changed, effective access or pending state, and a direct jump to the existing file and diff readers. For ready, writable project bindings in active conversations, use the shared Git branch picker. Open its actions and the Changes shortcut in the existing right-side project workspace for that environment and checkout. Keep the binding-based readers for read-only, archived and unregistered contexts. Expand a binding row inline for its full selectable path, warnings, activity and management actions, while keeping session-level environment facts in a collapsible footer. On send, attach each distinct, unambiguous `@project` in the current environment as an additional read-only directory. A message without explicit project mentions can still attach a single uniquely named project. Show the bindings in **Working details** and preserve any access already set for a referenced directory. Selecting an `@` completion fills in the project name in the draft. A new reference during an active turn stays in the draft until the turn ends. Explicit directory management uses the existing path and access confirmation controls. Independent conversations can share writable directories directly; do not add occupancy checks, sharing confirmations or conflict prompts to creation, sending, resuming or binding directories. Show directory errors beside the affected directory. Busy or unsupported agent actions should leave the draft and saved bindings usable.
 
 Mermaid code fences render as static diagrams after message streaming finishes. Use Beautiful Mermaid with light and dark GitHub themes and shape-specific colors for supported syntax. Let ELK route orthogonal edges around nodes. Share ports for three or more parallel steps with identical inputs and outputs, keeping labeled and styled paths separate. Round bends without moving endpoints. Load the full Mermaid renderer on demand for other syntax and diagram types. Select a diagram to open the shared dialog at fit-to-window scale. The preview provides zoom buttons, pinch gestures on touchscreens and trackpads, drag-to-pan, and keyboard scrolling. The header groups Source, Preview, enlarge and copy controls, and invalid or unavailable diagrams fall back to the original code block.
 
@@ -316,7 +330,7 @@ Use one visible category at a time. Preferences contains Appearance and layout a
 
 Ordinary single selects keep their visible form control and share the top-layer listbox in `web/core/choice.js`. Preserve native change events, disabled options and controlled rollback. Searchable branch and directory pickers, grouped controls, multi-selects and command menus retain their own interaction models. Use 208 × 32px preference controls and compact toolbar triggers. Menus use 5px padding, 8px corners and rows at least 34px high.
 
-Single-choice preferences (appearance palette cards, per-agent new-conversation defaults, send shortcut, title model and preset terminal tools) apply and save automatically on change with inline status feedback and alert-level error reporting. Actions that reload the UI (interface language) or require multi-field input before applying (custom terminal executable path, LAN browser access) reveal or highlight their scoped primary action when modified. Consolidate model refresh into one action in the Models and permissions section header. The environment picker belongs inside the new-conversation form. Keep settings labels and controls visible without persistent descriptive paragraphs. Remove redundant descriptions and place necessary scope, behavior and connection notes in `HelpTip` icons beside their labels. Tips open on hover, keyboard focus or click, dismiss with Escape or outside interaction, and stay within the viewport. Initialize static help with `setupHelpTips` at its owning page boundary. `Field` supports `helpDisplay="tooltip"` for this pattern; its default remains inline help. Keep errors, save feedback and diagnostic results visible. Include the title-generation environment and application-wide shortcut scope in their tips.
+Single-choice preferences (appearance mode, accent and tint, per-agent new-conversation defaults, send shortcut, title model and preset terminal tools) apply and save automatically on change with inline status feedback and alert-level error reporting. Actions that reload the UI (interface language) or require multi-field input before applying (custom terminal executable path, LAN browser access) reveal or highlight their scoped primary action when modified. Consolidate model refresh into one action in the Models and permissions section header. The environment picker belongs inside the new-conversation form. Keep settings labels and controls visible without persistent descriptive paragraphs. Remove redundant descriptions and place necessary scope, behavior and connection notes in `HelpTip` icons beside their labels. Tips open on hover, keyboard focus or click, dismiss with Escape or outside interaction, and stay within the viewport. Initialize static help with `setupHelpTips` at its owning page boundary. `Field` supports `helpDisplay="tooltip"` for this pattern; its default remains inline help. Keep errors, save feedback and diagnostic results visible. Include the title-generation environment and application-wide shortcut scope in their tips.
 
 The new-conversation settings form saves a default agent per execution environment, independently of the agent selected for editing. Fresh drafts use that default; restored drafts and existing conversations retain their selected agent. Agent configuration opens from an icon-labelled list and saves model, response speed, reasoning effort and permissions separately for each agent and execution environment. Show the available speeds and efforts for the selected model using shared selectors that retain every supported value. Confirm unrestricted access before saving and restore the previous choice on cancellation. Antigravity determines speed through its model and exposes its sandbox permissions. The defaults apply at creation, and the composer allows a draft to override them. Managed Codex conversations enforce their directory access grants unless full access is explicitly selected.
 
@@ -363,7 +377,9 @@ Use the arrow keys to move, Enter to choose and Escape to dismiss.
 
 Project details show the directory table above the selected checkout. Use a
 44px project header, a sticky 30px table header, 32px rows and a 40px checkout
-toolbar. Keep the checkout switcher available when the table is collapsed.
+toolbar. When the table is collapsed, move the checkout toolbar into the
+44px project header and combine the directory and project menus. Show directory
+counts and search only with the table. Keep Worktree creation in the branch picker.
 Use a dash for known clean directories and explicit loading and error states
 when status is unavailable. Keep the default table height to five rows and
 persist resizing and collapse independently of search. Keep the selected
@@ -374,8 +390,19 @@ viewer toolbars. Collapse the tree independently without unmounting the preview.
 Scope reading positions, expanded folders, mode and file selection to the
 environment, project and checkout path. Keep staged and working diffs distinct
 even when they share a path.
-Open related conversations from the row or toolbar. Git operations and
-whole-file commits use the same Git dialog and checkout lock.
+Open related conversations from the row or toolbar. Use the branch picker for Git actions and the Changes explorer for whole-file
+commits. The Commit shortcut reveals the existing editor without discarding
+the selection or draft. Keep remote repository navigation and project refresh
+in the project menu. Preserve the checkout lock during mutations.
+In the Changes explorer, checkboxes select whole files independently of the
+diff preview. Both rows for a partially staged file share one selection. Keep
+the commit controls below the scrolling list and preserve the message during
+staging and refresh. Filtered select-all applies to matching paths only.
+The checkout toolbar’s branch button opens a searchable popover for actions,
+recent checkouts, local and remote branches, and tags. Search full names
+across collapsed folders. Open the owning worktree for a busy branch and
+prefill the Git dialog for mutations. Tag and revision checkout uses detached
+HEAD and the same clean-directory and shared-conversation checks as switching.
 
 Bot delegation messages reuse the small Run center card identity, timer, activity
 wave and stop command. Waiting cards load the live request for the exact run

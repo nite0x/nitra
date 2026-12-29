@@ -27,6 +27,7 @@ struct Host {
     working: AtomicBool,
     chinese: AtomicBool,
     backend_stopped: AtomicBool,
+    scheme: Mutex<Option<String>>,
 }
 
 fn stop_backend_once(app: &tauri::AppHandle) -> Result<(), String> {
@@ -60,7 +61,7 @@ fn window_capability(identifier: impl Into<String>) -> tauri::ipc::CapabilityBui
     capability
 }
 
-fn status_url(_app: &tauri::AppHandle, message: &str) -> tauri::Url {
+fn status_url(app: &tauri::AppHandle, message: &str) -> tauri::Url {
     // Use the same bundled origin on Windows/Linux and macOS. There is no
     // general filesystem or process command on either page.
     let mut url = tauri::Url::parse(if cfg!(windows) || cfg!(target_os = "linux") {
@@ -69,6 +70,9 @@ fn status_url(_app: &tauri::AppHandle, message: &str) -> tauri::Url {
         "tauri://localhost/index.html"
     })
     .unwrap();
+    if let Some(scheme) = app.state::<Host>().scheme.lock().unwrap().as_deref() {
+        url.query_pairs_mut().append_pair("scheme", scheme);
+    }
     url.query_pairs_mut().append_pair("error", message);
     url
 }
@@ -115,7 +119,8 @@ fn connect(app: tauri::AppHandle, stop: bool) {
                         tauri::ipc::CapabilityBuilder::new(format!("ui-language-{}", service.pid))
                             .window("main")
                             .remote(format!("{}/*", url.origin().ascii_serialization()))
-                            .permission("allow-set-ui-language"),
+                            .permission("allow-set-ui-language")
+                            .permission("allow-set-appearance"),
                     ) {
                         show_error(&app, &error.to_string());
                         host.working.store(false, Ordering::SeqCst);
@@ -154,6 +159,30 @@ fn connect(app: tauri::AppHandle, stop: bool) {
         }
         host.working.store(false, Ordering::SeqCst);
     });
+}
+
+#[tauri::command]
+fn set_appearance(window: tauri::WebviewWindow, mode: &str, scheme: &str) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Unsupported window".into());
+    }
+    let theme = match mode {
+        "system" => None,
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => return Err("Unsupported appearance".into()),
+    };
+    let background = match scheme {
+        "light" => tauri::window::Color(255, 255, 255, 255),
+        "dark" => tauri::window::Color(32, 33, 38, 255),
+        _ => return Err("Unsupported scheme".into()),
+    };
+    window.state::<Host>().scheme.lock().unwrap().replace(scheme.to_owned());
+    if let Some(notice) = window.app_handle().get_webview_window("notice") {
+        let _ = notice.eval(format!("document.documentElement.style.colorScheme = '{scheme}'"));
+    }
+    window.set_theme(theme).map_err(|e| e.to_string())?;
+    window.set_background_color(Some(background)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -270,7 +299,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            set_ui_language, show_app_menu,
+            set_ui_language, set_appearance, show_app_menu,
             #[cfg(target_os = "macos")]
             paste_bitmap
         ])
@@ -306,7 +335,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let agent = app.path().resource_dir()?.join("agents").join(format!("nitra-linux-{}", if cfg!(target_arch = "aarch64") { "arm64" } else { "amd64" }));
             app.manage(Host { options, binary, agent: agent.is_file().then_some(agent),
                 service: Mutex::new(None), origin: Mutex::new(None), working: AtomicBool::new(false), chinese: AtomicBool::new(false),
-                backend_stopped: AtomicBool::new(false) });
+                scheme: Mutex::new(None), backend_stopped: AtomicBool::new(false) });
             app.add_capability(tauri::ipc::CapabilityBuilder::new("startup-ui-language")
                 .window("main").permission("allow-set-ui-language"))?;
             #[cfg(any(target_os = "macos", windows))]
@@ -316,10 +345,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 // Let the shared HTML composer receive file drops in every frame.
                 .disable_drag_drop_handler()
+                // Keep the system-colored startup document out of a fast launch.
+                .visible(false)
+                .on_page_load(|view, payload| {
+                    if payload.event() == tauri::webview::PageLoadEvent::Finished
+                        && payload.url().host_str() == Some("127.0.0.1")
+                    {
+                        let _ = view.show();
+                    }
+                })
                 .title(app.config().product_name.as_deref().unwrap_or("Nitra")).inner_size(1380.0, 900.0).min_inner_size(900.0, 600.0).center()
                 .initialization_script_for_all_frames(format!("{}({:?});", include_str!("window-chrome.js"), std::env::consts::OS));
             #[cfg(windows)]
-            let builder = builder.decorations(false).visible(false);
+            let builder = builder.decorations(false);
             #[cfg(target_os = "macos")]
             let builder = {
                 // Match panels.css: canvas inset + panel border + half the header.
@@ -360,8 +398,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             {
                 // Hiding retains native menu accelerators and popup handling.
                 window.hide_menu()?;
-                window.show()?;
             }
+            // Still surface progress if the backend takes time to start.
+            let startup = window.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(900));
+                if startup.state::<Host>().scheme.lock().unwrap().is_none() {
+                    let _ = startup.show();
+                }
+            });
             let handle = app.handle().clone();
             window.on_window_event(move |event| {
                 if matches!(event, tauri::WindowEvent::Destroyed) {

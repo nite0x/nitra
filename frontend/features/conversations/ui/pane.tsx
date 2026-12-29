@@ -264,6 +264,14 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
             environment,
           },
         }),
+      openCheckout: (project, directory, section, ref) => {
+        if (!valid()) return
+        host.querySelector<HTMLDetailsElement>(".chat-workspace-context[open]")?.removeAttribute("open")
+        const params = new URLSearchParams({directory})
+        if (section) params.set("section", section)
+        if (ref) params.set("ref", ref)
+        openPage({snapshot: {route: `/projects/${encodeURIComponent(project)}?${params}`, environment}})
+      },
       openProject: (id, path, env) =>
         openPage({
           snapshot: {

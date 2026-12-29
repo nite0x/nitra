@@ -57,8 +57,10 @@ test('conversation scrollbars appear independently and fade without reserving sp
     getComputedStyle(node.querySelector('.session-browser-item-title')).color,
     getComputedStyle(node.querySelector('.session-browser-item-agent')).opacity,
   ]);
-  await expect.poll(async () => (await selection(first))[0]).not.toBe('rgba(0, 0, 0, 0)');
-  await expect.poll(async () => JSON.stringify(await selection(first)) === JSON.stringify(await selection(second))).toBe(true);
+  await expect(row(second)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await selection(first))[0]).toBe('rgba(0, 0, 0, 0)');
+  await expect.poll(async () => (await selection(second))[0]).not.toBe('rgba(0, 0, 0, 0)');
+  assert.deepEqual((await selection(first)).slice(1), (await selection(second)).slice(1));
 
   const checkScroll = async (viewport, bar, delta, inactive, drag = false) => {
     const thumb = bar.locator(':scope > div');
@@ -500,7 +502,16 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await projectHeading.hover();
   assert.equal(await rightEdge(projectName), restingEdges.project);
   await projectRow(second).hover();
-  await expect(timestamp).toHaveCSS('opacity','0.75');
+  await expect(timestamp).toHaveCSS('opacity','1');
+  assert(await timestamp.evaluate(el => {
+    const style = getComputedStyle(el);
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--nitra-muted-ink)';
+    el.append(probe);
+    const matches = getComputedStyle(probe).color === style.color;
+    probe.remove();
+    return matches;
+  }));
   assert.equal(await rightEdge(agent), restingEdges.agent);
   assert.equal(await rightEdge(title), restingEdges.title);
   assert.equal(await rightEdge(timestamp), restingEdges.time);
@@ -520,7 +531,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await expect(activePanel).toHaveAttribute('data-panel-active','');
   await expect(inactivePanel).not.toHaveCSS('border-color', await activePanel.evaluate(el => getComputedStyle(el).borderColor));
   const initialTheme = await page.evaluate(() => window.NitraTheme.current());
-  await page.evaluate(() => window.NitraTheme.apply('dark'));
+  await page.evaluate(() => window.NitraTheme.apply({...window.NitraTheme.current(), mode:'dark'}));
   await expect(activeHeader).toHaveCSS('background-image', /^linear-gradient\(/);
   await expect(activeHeader).not.toHaveCSS('background-image', initialGradient);
   await page.evaluate(theme => window.NitraTheme.apply(theme), initialTheme);
@@ -927,7 +938,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   const heading = project.locator('.session-collection-heading');
   for (const target of [compose, heading, heading.locator('.session-collection-actions button').first(), project.locator('.session-browser-item:not([aria-pressed="true"])').first()]) {
     await target.hover();
-    await expect(target).toHaveCSS('background-color', transparent);
+    await expect(target).not.toHaveCSS('background-color', transparent);
   }
   const before = await nav.boundingBox();
   await grid.focus();
@@ -1131,6 +1142,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} composer activi
   const settings = page.locator('.settings-activity');
   const previews = settings.locator('canvas');
   await expect(previews).toHaveCount(1);
+  await previews.scrollIntoViewIfNeeded();
   await expect.poll(()=>previews.evaluateAll(nodes=>nodes.every(el=>el.getContext('2d').getImageData(0,0,el.width,el.height).data.some(x=>x)))).toBe(true);
   await page.locator('#colorThemeGroup label:has([value=dark])').click();
   await expect(page.locator('html')).toHaveAttribute('data-color-scheme','dark');
@@ -1555,7 +1567,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} reuses unchang
   await writeFile(path.join(app.repository, 'README.md'), 'Changed primary checkout\n');
   await resource.locator(".project-more > summary").click();
   await resource.locator('[data-action="project-refresh"]:visible').first().click();
-  await expect(resource.locator('.matrix-tools [data-action=directory-changes]')).toContainText('1');
+  await expect(resource.locator('.matrix-line[data-selected=true] [data-action=directory-changes]')).toContainText('1');
   for (const node of [heading,filePane]) assert(await node.evaluate(el=>el.isConnected));
   await resource.locator('.directory-table [data-action="project-directory-select"]').filter({hasText:'feature/retention'}).click();
   await expect(resource.locator('[data-directory-path]')).toHaveAttribute('data-directory-path',worktree);
@@ -1664,4 +1676,55 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' loads relative
   await expect(page.locator('.workspace-conversation-pane:visible')).toHaveCount(2);
   await expect(image).toHaveJSProperty('naturalWidth', 1);
   assert.deepEqual(requests, []);
+});
+
+for (const entry of ['browser','desktop-chrome']) test(`${entry} conversation checkout actions reuse project controls`, {timeout:60000}, async t=>{
+  const app=await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  const browser=await chromium.launch({headless:true,executablePath:process.env.NITRA_BROWSER_EXECUTABLE});
+  t.after(async()=>{await browser.close(); await app.close()});
+  execFileSync('git',['-C',app.repository,'branch','topic/test']);
+  await writeFile(path.join(app.repository,'README.md'),'Conversation edits');
+  const reference=path.join(path.dirname(app.repository),'read-only');
+  execFileSync('git',['clone','--quiet',app.repository,reference]);
+  const second=await app.request('/api/projects','POST',{name:'Reference',path:reference});
+  await writeFile(path.join(reference,'README.md'),'Read only edits');
+  await app.request('/api/sessions/'+app.sessions[0].id+'/bindings','POST',{project_id:second.id,directory:reference,access:'read'});
+  await app.request('/api/state?refresh=1');
+  const page=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});
+  if(entry==='desktop-chrome') await page.addInitScript({content:await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8')+'("macos");'});
+  await app.openWithProjectExpanded(page);
+  await page.locator(`#workspaceSharedList [data-conversation-session="${app.sessions[0].id}"]`).first().click();
+  const chat=page.locator('.workspace-conversation-pane').first();
+  const draft=chat.locator('textarea.aui-composer-input');
+  await draft.fill('keep this draft');
+  const details=chat.locator('.chat-workspace-context');
+  await details.locator('> summary').click();
+  const readOnly=details.locator('.session-dir-item').filter({hasText:'Reference'});
+  await expect(readOnly.locator('.session-dir-quick-action[title="查看改动"]')).toBeVisible();
+  await expect(readOnly.locator('[data-git-section=branches]')).toHaveCount(0);
+  const trigger=details.locator('[data-git-section=branches]');
+  await expect(trigger).toHaveText('main',{timeout:10000});
+  await trigger.click();
+  const picker=details.locator('.branch-picker');
+  await expect(picker.locator('[title=main]').first()).toBeVisible();
+  if(process.env.NITRA_PICKER_SCREENSHOTS) await page.screenshot({path:path.join(process.env.NITRA_PICKER_SCREENSHOTS,entry+'-conversation.png')});
+  await picker.locator('input').press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  await picker.locator('input').fill('topic/test');
+  await picker.locator('[title="topic/test"]').click();
+  await picker.locator('[data-git-section=create]').click();
+  const resource=page.locator('#workspaceRightPanel');
+  await expect(resource.locator('#gitBranchSource')).toHaveValue('refs/heads/topic/test',{timeout:10000});
+  await expect(resource.locator('.git-path')).toHaveText(app.repository);
+  await resource.locator('#gitDialog .close-dialog').first().click();
+  await resource.getByRole('tab').first().press('Escape');
+  await expect(resource).toBeHidden();
+  await page.setViewportSize({width:940,height:760});
+  await details.locator('> summary').click();
+  await details.locator('.session-dir-quick-action[title="查看改动"]').first().click();
+  await expect(resource.locator('.commit-editor')).toBeVisible({timeout:10000});
+  await expect(resource.locator('.commit-file')).toContainText('README.md');
+  await expect(draft).toHaveValue('keep this draft');
 });

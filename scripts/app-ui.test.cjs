@@ -561,28 +561,47 @@ test('send shortcut settings save immediately on selection and revert on failure
   assert.match(h.$('#chatInputError').textContent, /Save failed/);
 });
 
-test('appearance palettes apply immediately with rollback on failure, and language actions appear only when dirty', async t => {
+test('appearance changes apply immediately with rollback on failure, and language actions appear only when dirty', async t => {
   const h = await harness(t, true, {route:'/settings', intercept:(url, options, body) => {
     if (url === '/api/settings/appearance') return {ok:true,json:async()=>body};
   }});
-  const selectedTheme = () => h.$('#colorThemeGroup input[name="color_theme"]:checked')?.value;
-  assert.equal(selectedTheme(), 'mint');
+  const selectedTheme = () => h.$('#colorThemeGroup input[name="appearance_mode"]:checked')?.value;
+  const appearance = () => ({...h.window.NitraTheme.current()});
+  const defaults = {mode:'light', accent:'graphite', backgroundTint:false};
+  assert.equal(selectedTheme(), 'light');
+  assert.deepEqual(appearance(), defaults);
+  assert.deepEqual(Array.from(h.window.document.querySelectorAll('[name=appearance_accent]'), item => item.value), ['graphite','blue','violet','mint']);
+  assert.equal(h.$('[name=appearance_accent]:checked').value, 'graphite');
+  assert.equal(h.$('[name=backgroundTint]').checked, false);
   assert.equal(h.$('#saveLanguage').hidden, true);
   assert.equal(h.$('#cancelLanguage').hidden, true);
   h.click('#colorThemeGroup input[value="dark"]');
   await settle();
   assert.equal(selectedTheme(), 'dark');
-  assert.equal(h.window.NitraTheme.current(), 'dark');
+  assert.equal(appearance().mode, 'dark');
   assert.match(h.$('#appearanceStatus').textContent, /已保存/);
-  assert.deepEqual(h.requests.findLast(r => r.url === '/api/settings/appearance').body, {color_theme:'dark'});
+  const lastSave = () => h.requests.findLast(r => r.url === '/api/settings/appearance').body;
+  assert.deepEqual(lastSave(), {appearance:{...defaults, mode:'dark'}});
+  h.click('[name=appearance_accent][value=mint]');
+  h.click('[name=backgroundTint]');
+  await settle();
+  assert.deepEqual(appearance(), {mode:'dark', accent:'mint', backgroundTint:true});
+  assert.deepEqual(lastSave(), {appearance:appearance()});
   h.setIntercept(url => url === '/api/settings/appearance' ? {ok:false,json:async()=>({error:'Palette write failed'})} : undefined);
   h.click('#colorThemeGroup input[value="light"]');
   await settle();
-  assert.equal(h.window.NitraTheme.current(), 'dark');
+  assert.equal(appearance().mode, 'dark');
   assert.equal(selectedTheme(), 'dark');
   assert.equal(h.$('#appearanceError').hidden, false);
   assert.match(h.$('#appearanceError').textContent, /Palette write failed/);
+  assert.deepEqual(appearance(), {mode:'dark', accent:'mint', backgroundTint:true});
   h.change('#languageSelect', 'en');
+  h.setIntercept((url, options, body) => url === '/api/settings/appearance' ? {ok:true,json:async()=>body} : undefined);
+  h.click('#resetAppearance');
+  await settle();
+  assert.deepEqual(appearance(), defaults);
+  assert.deepEqual(lastSave(), {appearance:defaults});
+  assert.equal(h.$('#languageSelect').value, 'en');
   assert.equal(h.$('#saveLanguage').hidden, false);
   assert.equal(h.$('#cancelLanguage').hidden, false);
   h.click('#cancelLanguage');
@@ -1489,7 +1508,7 @@ test('project filters retain selection, distinguish directory changes and recove
   assert.equal(h.$('.project-list-item').dataset.id, 'backend');
   h.click('[data-action="select-project"][data-id="backend"]');
   assert.match(h.$('#projectDetail').textContent, /Repository unavailable/);
-  assert.equal(h.$('[data-action="new-worktree"]').disabled, true);
+  assert.equal(h.$('[data-action="new-worktree"]'), null);
   h.click('[data-action="project-list"]');
   h.input('#search', 'no match');
   assert.match(h.$('.project-list-empty').textContent, /没有匹配的项目/);

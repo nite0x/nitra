@@ -1,6 +1,6 @@
 /* The retained desktop attribute selects the shared application layout.
    Native window integration is supplied separately by the desktop host. */
-html[data-workhub-desktop], html[data-workhub-desktop] body { background: var(--nitra-subtle,#f3f5fa); }
+html[data-workhub-desktop], html[data-workhub-desktop] body { background: var(--nitra-subtle); }
 html[data-workhub-desktop] .sidebar {
   --nitra-rail-control-size: 36px;
   --nitra-rail-icon-size: 20px;
@@ -49,8 +49,8 @@ html[data-workhub-desktop] .sidebar .codex-quota-mount { display: flex; justify-
 html[data-workhub-desktop] .sidebar .codex-quota-trigger { justify-content: center; min-height: 0; padding: 0; }
 html[data-workhub-desktop] .sidebar .codex-quota-trigger :is(.codex-quota-copy,.codex-quota-chevron) { display: none; }
 
-html[data-workhub-desktop] .shell { margin: var(--workspace-pane-top-inset) var(--workspace-pane-inset) var(--workspace-pane-inset) var(--workspace-navigation-left,52px); border: 1px solid var(--nitra-border,#e0e5ef); background: var(--nitra-surface,#fff); }
-html[data-workhub-desktop] .shell main { background: var(--nitra-surface,#fff); }
+html[data-workhub-desktop] .shell { margin: var(--workspace-pane-top-inset) var(--workspace-pane-inset) var(--workspace-pane-inset) var(--workspace-navigation-left,52px); border: 1px solid var(--nitra-border); background: var(--nitra-surface); }
+html[data-workhub-desktop] .shell main { background: var(--nitra-surface); }
 html[data-workhub-desktop] :is(.workspaces-page,.projects-page,.sessions-page-open) main { padding: 0; }
 html[data-workhub-desktop] :is(#workContent,.session-browser) { border: 0; border-radius: 0; }
 html[data-workhub-desktop][data-workspace-conversation] body .shell { margin: 0; }
@@ -69,7 +69,7 @@ html[data-workhub-desktop] :is(.workspaces-page,.projects-page:not(.project-tool
 }
 
 html[data-workhub-desktop] .sidebar :where(.nav-item, #refreshButton,.codex-quota-trigger) { position: relative; }
-html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota-trigger):focus-visible { outline: 2px solid var(--nitra-ring,#818cf8); outline-offset: 1px; }
+html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota-trigger):focus-visible { outline: 2px solid var(--nitra-ring); outline-offset: 1px; }
 html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota-trigger):focus-visible::after {
   content: attr(title);
   position: absolute;
@@ -79,8 +79,8 @@ html[data-workhub-desktop] .sidebar :where(.nav-item,#refreshButton,.codex-quota
   transform: translateY(-50%);
   padding: 4px 7px;
   border-radius: var(--nitra-radius-sm);
-  background: var(--nitra-foreground,#334155);
-  color: var(--nitra-surface,#fff);
+  background: var(--nitra-foreground);
+  color: var(--nitra-surface);
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;

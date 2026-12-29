@@ -1,10 +1,10 @@
+import {BranchPicker, type LoadBranches} from "@/features/git/ui/branch-picker"
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "react"
 import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
   Folder,
-  GitPullRequest,
   MoreHorizontal,
   MessageSquare,
   Plus,
@@ -18,7 +18,7 @@ import {ProjectSwitcher, type ProjectSwitcherOptions} from "./project-switcher"
 import type {Project} from "@/entities/projects/model"
 import type {ProjectOpenTool} from "@/entities/projects/presentation"
 import {
-  BranchName, branchTitle, changeCount, DirectoryChanges, DirectoryRow, directoryState, type DirectoryItem as Item,
+  BranchName, branchTitle, changeCount, DirectoryRow, directoryState, type DirectoryItem as Item,
 } from "./directory-row"
 import {ConversationList} from "@/features/conversations/list/browser"
 import {
@@ -50,6 +50,7 @@ function matches({tree, name}: Item, text: string) {
 }
 export function DirectoryTable({
   switcher,
+  loadBranches,
   project,
   items,
   selected,
@@ -61,12 +62,13 @@ export function DirectoryTable({
   filesExpanded,
 }: {
   switcher?: ProjectSwitcherOptions
+  loadBranches?: LoadBranches
   files?: ReactNode
   filesExpanded?: boolean
   project: Project
   items: Item[]
   selected?: Item
-  actions: ReactNode
+  actions: (inline: boolean) => ReactNode
   tool: ProjectOpenTool
   readOnly: boolean
   conversations: ProjectConversations
@@ -177,7 +179,41 @@ export function DirectoryTable({
   const toggleLabel = folded ? uiText("展开工作目录列表") : uiText("收起工作目录列表")
   const unknown = items.some(({tree}) => !tree.missing && !tree.prunable && !tree.bare && changeCount(tree) === undefined)
   const summary = uiText("{0} 个有变更", unknown ? "—" : changed.length)
-  const restore = () => { if (folded) setLayout({height, folded: false}) }
+  const checkoutTools = selected && tree && (
+    <div className="matrix-tools" data-directory-path={tree.path}>
+      <Button variant="ghost" title={tree.path} onClick={(e) => open("directories", e.currentTarget)}>
+        <Folder />
+        <span>{selected.name}</span>
+        <ChevronDown />
+      </Button>
+      {loadBranches && <BranchPicker key={tree.path} id={project.id} tree={tree} disabled={!usable} readOnly={readOnly} load={loadBranches} title={branchTitle(tree)}><BranchName tree={tree} /></BranchPicker>}
+      <Button
+        className="matrix-conversations"
+        variant="ghost"
+        title={uiText("关联对话")}
+        aria-label={uiText("{0} 条关联对话", count(selected))}
+        onClick={(e) => open(selected, e.currentTarget)}
+      >
+        <MessageSquare />
+        <span>{uiText("已关联对话")}</span> {count(selected)}
+      </Button>
+      <Action
+        variant="default"
+        action="project-conversation-new"
+        {...target}
+        disabled={!usable || readOnly}
+        title={uiText("在此目录新建对话")}
+        aria-label={uiText("在此目录新建对话")}
+      >
+        <Plus />
+        <span>{uiText("新建对话")}</span>
+      </Action>
+      <IconButton size="icon-sm" label={uiText("{0} 更多操作", selected.name)} onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect()
+        openMenu(selected, rect.right, rect.bottom)
+      }}><MoreHorizontal /></IconButton>
+    </div>
+  )
   return (
     <div
       ref={host}
@@ -191,34 +227,30 @@ export function DirectoryTable({
           </a>
           <ProjectSwitcher project={project} options={switcher} />
         </div>
-        <span className="matrix-total">{items.length === 1 ? uiText("1 个工作目录") : uiText("{0} 个工作目录", items.length)}</span>
-        <Button
-          className="matrix-filter"
-          variant="ghost"
-          title={summary}
-          aria-label={summary}
-          data-dirty={changed.length > 0}
-          aria-pressed={dirty}
-          onClick={() => {
-            filter(!dirty)
-            restore()
-          }}
-        >
-          <span>{summary}</span>
-          <span>{unknown ? "—" : changed.length}</span>
-        </Button>
-        <Input
-          type="search"
-          className="ml-auto h-[28px] bg-[var(--nitra-subtle)] dark:bg-[var(--nitra-subtle)] shadow-none text-xs md:text-xs"
-          value={query}
-          aria-label={uiText("搜索工作目录")}
-          placeholder={uiText("目录、分支或路径")}
-          onChange={(e) => {
-            search(e.target.value)
-            restore()
-          }}
-        />
-        {actions}
+        {folded ? checkoutTools : <>
+          <span className="matrix-total">{items.length === 1 ? uiText("1 个工作目录") : uiText("{0} 个工作目录", items.length)}</span>
+          <Button
+            className="matrix-filter"
+            variant="ghost"
+            title={summary}
+            aria-label={summary}
+            data-dirty={changed.length > 0}
+            aria-pressed={dirty}
+            onClick={() => filter(!dirty)}
+          >
+            <span>{summary}</span>
+            <span>{unknown ? "—" : changed.length}</span>
+          </Button>
+          <Input
+            type="search"
+            className="ml-auto h-[28px] bg-[var(--nitra-subtle)] dark:bg-[var(--nitra-subtle)] shadow-none text-xs md:text-xs"
+            value={query}
+            aria-label={uiText("搜索工作目录")}
+            placeholder={uiText("目录、分支或路径")}
+            onChange={(e) => search(e.target.value)}
+          />
+        </>}
+        {(!folded || !checkoutTools) && actions(false)}
         <IconButton size="icon-sm" label={toggleLabel} aria-expanded={!folded} onClick={toggle}>
           {folded ? <ChevronDown /> : <ChevronUp />}
         </IconButton>
@@ -247,6 +279,7 @@ export function DirectoryTable({
         aria-valuenow={folded ? 0 : size}
         aria-valuemin={folded ? 0 : minimum}
         ref={handle}
+        hidden={folded}
         className="matrix-resize"
         role="separator"
         tabIndex={0}
@@ -262,63 +295,7 @@ export function DirectoryTable({
         }}
       />
       <div id="projectDetailWorkspace" className="project-detail-workspace" data-files-expanded={(usable && filesExpanded) || undefined} data-files-open={usable || undefined}>
-        {selected && tree && (
-          <div className="matrix-tools" data-directory-path={tree.path}>
-            <Button variant="ghost" title={tree.path} onClick={(e) => open("directories", e.currentTarget)}>
-              <Folder />
-              <span>{selected.name}</span>
-              <ChevronDown />
-            </Button>
-            <Action
-              variant="ghost"
-              action="git-open"
-              data-git-section="branches"
-              {...target}
-              disabled={!usable}
-              title={branchTitle(tree)}
-            >
-              <BranchName tree={tree} />
-              <ChevronDown />
-            </Action>
-            {usable && <DirectoryChanges project={project.id} tree={tree} toolbar />}
-            <Action
-              variant="outline"
-              action="git-open"
-              {...target}
-              disabled={!usable}
-              title={uiText("Git 操作")}
-              aria-label={uiText("Git 操作")}
-            >
-              <GitPullRequest />
-              <span>{uiText("Git 操作")}</span>
-            </Action>
-            <Button
-              className="matrix-conversations"
-              variant="ghost"
-              title={uiText("关联对话")}
-              aria-label={uiText("{0} 条关联对话", count(selected))}
-              onClick={(e) => open(selected, e.currentTarget)}
-            >
-              <MessageSquare />
-              <span>{uiText("已关联对话")}</span> {count(selected)}
-            </Button>
-            <Action
-              variant="default"
-              action="project-conversation-new"
-              {...target}
-              disabled={!usable || readOnly}
-              title={uiText("在此目录新建对话")}
-              aria-label={uiText("在此目录新建对话")}
-            >
-              <Plus />
-              <span>{uiText("新建对话")}</span>
-            </Action>
-            <IconButton size="icon-sm" label={uiText("{0} 更多操作", selected.name)} onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect()
-              openMenu(selected, rect.right, rect.bottom)
-            }}><MoreHorizontal /></IconButton>
-          </div>
-        )}
+        {!folded && checkoutTools}
         {!usable && (
           <div className="project-detail-empty">
             {project.error ||
@@ -351,6 +328,7 @@ export function DirectoryTable({
             if (event.newState === "closed") setMenu(undefined)
           }}>
           <DirectoryActions tree={menuItem.tree} primary={menuItem.primary} project={project.id} tool={tool} compact />
+          {folded && <><hr />{actions(true)}</>}
         </div>
       )}
       <div
@@ -400,16 +378,6 @@ export function DirectoryTable({
               ) : null
             })}
             {!items.some((item) => matches(item, term)) && <p>{uiText("没有匹配的工作目录")}</p>}
-            <Action
-              action="new-worktree"
-              id={project.id}
-              variant="ghost"
-              disabled={!!project.error}
-              onClick={() => pop.current?.hidePopover()}
-            >
-              <Plus />
-              {uiText("新建目录")}
-            </Action>
           </>
         ) : (
           <>

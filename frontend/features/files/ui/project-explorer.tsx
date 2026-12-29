@@ -48,11 +48,18 @@ export function ChangeStatus({file, scope, tree}: {file: ChangedFile; scope?: st
   const status = file.untracked ? "??" : scope === "index" ? file.index
     : scope === "working" && !conflicted(file) ? file.working : (file.index + file.working).trim()
   return <code aria-hidden={tree} className="shrink-0 browser-change-status" data-status={
-    conflicted(file) || status.includes("D") ? "deleted" : file.untracked || status.includes("A") ? "added" : "modified"
+    conflicted(file) ? "conflict" : status.includes("D") ? "deleted" : file.untracked || status.includes("A") ? "added" : "modified"
   }>{status}</code>
 }
 
-export function ChangeRows({files, selected, mode, choose, scope}: {
+type Selection = {
+  checked: Set<string>
+  toggle: (path:string) => void
+  disabled: boolean
+}
+
+export function ChangeRows({files, selected, mode, choose, scope, selection}: {
+  selection?: Selection
   files: ChangedFile[]
   selected: string
   mode: string
@@ -62,18 +69,24 @@ export function ChangeRows({files, selected, mode, choose, scope}: {
   return <div className="changes-file-list">{files.length ? files.map(file => {
     const active = file.path === selected && (!scope || scope === mode)
     const label = file.previous ? `${file.previous} → ${file.path}` : file.path
-    return <Button type="button" key={file.path} variant={active ? "secondary" : "ghost"}
-      className="h-auto w-full justify-start whitespace-normal text-left break-all aria-pressed:bg-[var(--nitra-selected)] aria-pressed:text-primary"
+    const row = <Button type="button" key={file.path} variant={active ? "secondary" : "ghost"}
+      className="h-auto w-full justify-start whitespace-normal text-left break-all rounded-sm"
       data-change-file={file.path} data-change-scope={scope} title={label}
       aria-pressed={active} onClick={() => choose(file.path, scope || mode)}>
       <FileTypeIcon path={file.path} />
       <ChangeStatus file={file} scope={scope} />
       <span>{label}</span>
     </Button>
+    return selection ? <div className="commit-file" key={file.path}>
+      <input type="checkbox" aria-label={label} checked={selection.checked.has(file.path)}
+        disabled={selection.disabled} onChange={() => selection.toggle(file.path)} />
+      {row}
+    </div> : row
   }) : <p className="quiet">{uiText("此区域没有改动。")}</p>}</div>
 }
 
-export function ChangeGroups({files, mode, selected, filter, choose, collapsedBy}: {
+export function ChangeGroups({files, mode, selected, filter, choose, collapsedBy, selection}: {
+  selection?: Selection
   collapsedBy?: object
   files: ChangedFile[]
   mode: string
@@ -104,7 +117,7 @@ export function ChangeGroups({files, mode, selected, filter, choose, collapsedBy
         onClick={() => setCollapsed(open ? [...collapsed, label] : collapsed.filter(item => item !== label))}>
         {open ? <ChevronDown /> : <ChevronRight />}{label} <span>{entries.length}</span>
       </Button>
-      {open && <ChangeRows files={entries} {...{selected, mode, scope, choose}} />}
+      {open && <ChangeRows files={entries} {...{selected, mode, scope, choose, selection}} />}
     </section>
   })
 }

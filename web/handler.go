@@ -12,29 +12,20 @@ import (
 type UISettings struct {
 	ComposerActivity         string
 	Language                 string
-	ColorTheme               string
+	Appearance               Appearance
 	SendShortcut             string
 	ConversationProjectOrder []string
 	PaneLayout               string
 	HostFileActions          func(*http.Request) bool
 }
 
-// ValidColorTheme reports whether a saved appearance choice may be written into
-// the page bootstrap. "system" is resolved in the browser from prefers-color-scheme.
-func ValidColorTheme(theme string) bool {
-	switch theme {
-	case "mint", "classic", "light", "dark", "system":
-		return true
-	}
-	return false
-}
-
-func BrowserLogin(w http.ResponseWriter, language string, failed bool) {
+func BrowserLogin(w http.ResponseWriter, language string, appearance Appearance, failed bool) {
 	if language != "en" && language != "zh-CN" {
 		language = "system"
 	}
 	b, _ := Assets.ReadFile("browser-login.html")
 	page := strings.ReplaceAll(string(b), "__UI_LANGUAGE__", language)
+	page = bootstrapAppearance(page, appearance)
 	hidden := "hidden"
 	if failed {
 		hidden = ""
@@ -88,7 +79,7 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		page := strings.ReplaceAll(string(b), "__CSRF_TOKEN__", token)
 		choice := "system"
-		theme := "mint"
+		appearance := DefaultAppearance()
 		var activity string
 		sendShortcut := "enter"
 		var projectOrder []string
@@ -100,8 +91,8 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 			if preferences.Language == "en" || preferences.Language == "zh-CN" {
 				choice = preferences.Language
 			}
-			if ValidColorTheme(preferences.ColorTheme) {
-				theme = preferences.ColorTheme
+			if preferences.Appearance.Valid() {
+				appearance = preferences.Appearance
 			}
 			if preferences.SendShortcut == "ctrlEnter" {
 				sendShortcut = preferences.SendShortcut
@@ -113,7 +104,7 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 			}
 		}
 		page = strings.ReplaceAll(page, "__UI_LANGUAGE__", choice)
-		page = strings.ReplaceAll(page, "__UI_COLOR_THEME__", theme)
+		page = bootstrapAppearance(page, appearance)
 		page = strings.ReplaceAll(page, "__UI_SEND_SHORTCUT__", sendShortcut)
 		page = strings.ReplaceAll(page, "__HOST_FILE_ACTIONS__", fileActions)
 		page = strings.ReplaceAll(page, "__STYLE_NONCE__", styleNonce)
@@ -134,4 +125,9 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 		}
 		_, _ = w.Write([]byte(page))
 	})
+}
+
+func bootstrapAppearance(page string, appearance Appearance) string {
+	raw, _ := json.Marshal(appearance)
+	return strings.ReplaceAll(page, "__UI_APPEARANCE__", html.EscapeString(string(raw)))
 }

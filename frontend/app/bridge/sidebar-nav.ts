@@ -34,7 +34,7 @@ export function createSidebarNavigation(
   let disposed = false
   let pendingVisible = true
   let pendingGroup: SidebarGroupState | undefined
-  let pendingRoute: string | undefined
+  let pendingRoute: Parameters<SidebarNavigationHandle["setRoute"]> | undefined
   const readOnly =
     document.querySelector<HTMLMetaElement>('meta[name="session-mode"]')?.content === "read-only"
 
@@ -43,7 +43,7 @@ export function createSidebarNavigation(
       if (disposed) return
       instance = module.mountSidebarNavigation(container, host)
       instance.setVisible(pendingVisible)
-      if (pendingRoute) instance.setRoute(pendingRoute)
+      if (pendingRoute) instance.setRoute(...pendingRoute)
       if (pendingGroup) instance.setGroupState(pendingGroup)
     })
     .catch(() => {})
@@ -67,9 +67,9 @@ export function createSidebarNavigation(
       pendingGroup = detail
       instance?.setGroupState(detail)
     },
-    setRoute(route) {
-      pendingRoute = route
-      instance?.setRoute(route)
+    setRoute(...args) {
+      pendingRoute = args
+      instance?.setRoute(...args)
     },
     createConversation(placement, environment) {
       if (instance) {

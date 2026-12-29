@@ -5,13 +5,10 @@ import {Badge} from "../primitives/badge"
 export type StatusTone = "neutral" | "success" | "warning" | "error" | "accent"
 const tones: Record<StatusTone, string> = {
   neutral: "border-border bg-secondary text-secondary-foreground",
-  success:
-    "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
-  warning:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300",
-  error: "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300",
-  accent:
-    "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-300",
+  success: "border-(--nitra-success-border) bg-(--nitra-success-soft) text-(color:--nitra-success)",
+  warning: "border-(--nitra-warning-border) bg-(--nitra-warning-soft) text-(color:--nitra-warning)",
+  error: "border-(--nitra-danger-border) bg-(--nitra-danger-soft) text-(color:--nitra-danger)",
+  accent: "border-border bg-(--nitra-info-soft) text-(color:--nitra-info)",
 }
 
 /** Domain owners supply the label and map their own statuses to a presentation tone. */

@@ -370,7 +370,7 @@ const ThreadScrollToBottom: FC<{behavior?: ScrollBehavior}> = ({ behavior }) => 
       <TooltipIconButton
         tooltip={uiText("滚动到底部")}
         variant="outline"
-        className="aui-thread-scroll-to-bottom dark:border-border dark:bg-background dark:hover:bg-accent absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
+        className="aui-thread-scroll-to-bottom dark:border-border dark:bg-background dark:hover:bg-hover absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible"
       >
         <span className="chat-unread-hint absolute end-full me-1 whitespace-nowrap rounded-md bg-background px-2 py-1 text-xs text-primary shadow-sm">{uiText("有新内容")}</span>
         <ArrowDownIcon />
@@ -403,7 +403,7 @@ const ThreadSuggestionItem: FC = () => {
       <SuggestionPrimitive.Trigger send asChild>
         <button
           type="button"
-          className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.03] focus-visible:ring-ring/50 flex w-full items-baseline gap-2.5 rounded-md px-2 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
+          className="aui-thread-welcome-suggestion group hover:bg-hover active:bg-pressed focus-visible:ring-ring/50 flex w-full items-baseline gap-2.5 rounded-md px-2 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
         >
           <span
             aria-hidden
@@ -453,7 +453,7 @@ export const Composer: FC<{
       <ComposerPrimitive.AttachmentDropzone asChild>
         <div
           data-slot="aui_composer-shell"
-          className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
+          className="border-foreground/10 focus-within:border-ring data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
         >
           <ComposerActivityBorder active={!!running} />
           <ComposerPrimitive.Quote className="nitra-composer-quote">
@@ -469,7 +469,7 @@ export const Composer: FC<{
             title={shortcut === "enter" ? uiText("Enter 发送；Shift+Enter 换行") : uiText("Ctrl+Enter 或 ⌘+Enter 发送；Enter 换行")}
             maxLength={input?.maxLength ?? 32000}
             addAttachmentOnPaste
-            className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
+            className="aui-composer-input caret-primary placeholder:text-muted-foreground max-h-48 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
             rows={1}
             autoFocus={autoFocus}
             enterKeyHint="send"
@@ -532,7 +532,7 @@ const ComposerAction: FC<{ controls?: ReactNode; leadingControls?: ReactNode; vo
               side="bottom"
               type="button"
               size="icon"
-              className="aui-composer-send size-7 rounded-md hover:bg-muted hover:text-foreground dark:hover:bg-muted"
+              variant="default" className="aui-composer-send size-7 rounded-full"
               aria-label={uiText("发送消息")}
               disabled={!canSend || voice.active}
             >
@@ -545,7 +545,7 @@ const ComposerAction: FC<{ controls?: ReactNode; leadingControls?: ReactNode; vo
             type="button"
             tooltip={uiText("补充到本轮")}
             aria-label={uiText("发送消息")}
-            className="aui-composer-send size-7 rounded-md hover:bg-muted hover:text-foreground dark:hover:bg-muted"
+            variant="default" className="aui-composer-send size-7 rounded-full"
             disabled={!canSend || voice.active}
             onClick={() => aui.composer.send()}
           >
@@ -577,7 +577,7 @@ const ComposerAction: FC<{ controls?: ReactNode; leadingControls?: ReactNode; vo
           <ComposerPrimitive.Cancel asChild>
             <Button
               type="button"
-              variant="default"
+              variant="destructive"
               size="icon"
               className="aui-composer-cancel size-7 rounded-full"
               aria-label={isSending ? uiText("取消发送") : uiText("停止")}
@@ -783,7 +783,7 @@ const AssistantActionBar: FC = () => {
           className="shadcn-scope aui-action-bar-more-content bg-popover text-popover-foreground data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:animate-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] overflow-hidden rounded-lg border p-1.5"
         >
           <ActionBarPrimitive.ExportMarkdown asChild>
-            <ActionBarMorePrimitive.Item className="aui-action-bar-more-item hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none">
+            <ActionBarMorePrimitive.Item className="aui-action-bar-more-item hover:bg-hover active:bg-pressed hover:text-foreground focus:bg-accent focus:text-accent-foreground flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none">
               <DownloadIcon className="size-4" />{uiText("导出为 Markdown")}</ActionBarMorePrimitive.Item>
           </ActionBarPrimitive.ExportMarkdown>
         </ActionBarMorePrimitive.Content>
@@ -876,7 +876,7 @@ const EditComposer: FC = () => {
       data-slot="aui_edit-composer-wrapper"
       className="flex flex-col px-2 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
     >
-      <ComposerPrimitive.Root className="aui-edit-composer-root border-foreground/10 focus-within:border-foreground/25 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color]">
+      <ComposerPrimitive.Root className="aui-edit-composer-root border-foreground/10 focus-within:border-ring ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg) transition-[border-color]">
         <ComposerPrimitive.Input
           className="aui-edit-composer-input text-foreground min-h-14 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-base outline-none"
           autoFocus

@@ -104,7 +104,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' opens and zoom
   await pane.getByRole('button', {name:'预览',exact:true}).click();
   await expect(image).toBeVisible();
   if (process.env.NITRA_TEST_ARTIFACT_DIR) await image.locator('../..').screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR, entry+'-diagram.png')});
-  await page.evaluate(() => window.NitraTheme.update('dark'));
+  await page.evaluate(() => window.NitraTheme.update({...window.NitraTheme.current(), mode:'dark'}));
   await expect(image).toHaveAttribute('src', /--fg%3A%23e6edf3/i);
   await page.setViewportSize({width:760,height:900});
   await expect(image).toBeInViewport();

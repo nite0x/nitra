@@ -130,6 +130,19 @@ export interface SidebarListDisplay {
   icons: boolean
   counts: boolean
 }
+export interface AppearancePreferences {
+  mode: "light" | "dark" | "system"
+  accent: "graphite" | "blue" | "violet" | "mint"
+  backgroundTint: boolean
+}
+
+// Static settings markup and the standalone component host have no bootstrap script.
+export const defaultAppearance: AppearancePreferences = {
+  mode: "light",
+  accent: "graphite",
+  backgroundTint: false,
+}
+
 export interface SettingsHost {
   context(): SettingsContext
   request<T>(path: string, options?: APIOptions): Promise<T>
@@ -151,7 +164,12 @@ export interface SettingsHost {
       apply(value: SidebarListDisplay): void
       subscribe(listener: () => void): () => void
     }
-    theme: {current(): string; apply(value: string): void}
+    theme: {
+      current(): AppearancePreferences
+      defaults(): AppearancePreferences
+      update(value: AppearancePreferences): void
+      apply(value: AppearancePreferences): void
+    }
     shortcut: {current(): string; apply(value: string): void}
     language: string
     flushDrafts(): Promise<boolean>

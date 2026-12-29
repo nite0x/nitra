@@ -97,7 +97,10 @@ body.projects-page { --resource-detail-width: 100%; }
 .resource-switcher-results h3 { margin: 10px 8px 4px; color: var(--nitra-muted-ink); font-size: var(--nitra-font-size-label); font-weight: 500; }
 .resource-switcher-option { display: grid; gap: 2px; width: 100%; min-width: 0; padding: 7px 9px; border-radius: var(--nitra-chip-radius); text-align: start; cursor: pointer; }
 .resource-switcher-option:hover { background: var(--nitra-hover); }
-.resource-switcher-option[aria-current="true"] { background: var(--nitra-selected); }
+.resource-switcher-option[aria-current=true] { background: var(--interaction-selected); }
+.resource-switcher-option[aria-current=true]:hover { background: var(--interaction-selected-hover); }
+.resource-switcher-option:active { background: var(--interaction-pressed); }
+.resource-switcher-option[aria-current=true]:active { background: var(--interaction-selected-pressed); }
 .resource-switcher-option :is(strong,span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .resource-switcher-option span, #resourceSwitcherEmpty { color: var(--nitra-muted-ink); font-size: var(--nitra-font-size-label); }
 #resourceSwitcherEmpty { margin: 0; padding: 10px 8px; }

@@ -4,7 +4,13 @@ import {createAPIClient} from "@/core/api-client"
 import {uiText} from "@/shared/i18n"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {mountSettings} from "../bridge"
-import type {Environment, SettingsHost, SidebarListDisplay, TerminalAvailability} from "../model/contracts"
+import {
+  defaultAppearance,
+  type Environment,
+  type SettingsHost,
+  type SidebarListDisplay,
+  type TerminalAvailability,
+} from "../model/contracts"
 import {EnvironmentForm} from "./forms"
 import {setupSettingsNavigation} from "./navigation"
 import {SettingsPage} from "./settings"
@@ -19,7 +25,7 @@ export interface DirectSettingsContext {
 
 interface HostGlobals {
   WorkHubResourcePanel?: SettingsHost["preferences"]["resourcePanel"]
-  NitraTheme?: {current(): string; apply(value: string): void}
+  NitraTheme?: SettingsHost["preferences"]["theme"]
   NitraChatInput?: {current(): string; apply(value: string): void}
   NitraI18n?: {language?: string}
 }
@@ -266,7 +272,12 @@ function mountDirectSettings(container: HTMLElement, initial: DirectSettingsCont
     preferences: {
       resourcePanel: globals.WorkHubResourcePanel,
       sidebarList: sidebarListPreference,
-      theme: globals.NitraTheme || {current: () => "moss", apply: () => {}},
+      theme: globals.NitraTheme || {
+        current: () => defaultAppearance,
+        defaults: () => defaultAppearance,
+        update: () => {},
+        apply: () => {},
+      },
       shortcut: globals.NitraChatInput || {current: () => "enter", apply: () => {}},
       language: globals.NitraI18n?.language || "system",
       async flushDrafts() {

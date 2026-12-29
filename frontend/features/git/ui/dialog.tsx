@@ -4,12 +4,14 @@ import {Feedback} from "@/shared/ui/feedback/message"
 import {ModalHeader, ModalFooter} from "@/shared/ui/layout/dialog"
 
 export function GitDialog({
+  title,
   children,
   progress,
   error,
   authHelp,
   result,
 }: {
+  title?: string
   children?: React.ReactNode
   progress?: string
   error?: string
@@ -18,7 +20,7 @@ export function GitDialog({
 } = {}) {
   return (
     <>
-      <ModalHeader id="gitTitle" title={uiText("Git 操作")} />
+      <ModalHeader id="gitTitle" title={title || uiText("Git 操作")} />
       {(!children || progress) && (
         <Feedback
           id="gitProgress"
@@ -49,7 +51,7 @@ export function GitDialog({
         </Feedback>
       )}
       <div id="gitContent">{children}</div>
-      <ModalFooter closeLabel={uiText("关闭")} />
+      {!title && <ModalFooter closeLabel={uiText("关闭")} />}
     </>
   )
 }

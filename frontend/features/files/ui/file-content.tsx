@@ -230,7 +230,7 @@ export function ProjectViewer(props: ViewerProps) {
   const actions = <>
     <div className="viewer-layout" hidden={!diff || source}>
       <NativeSelect id={`${idPrefix}Layout`} value={split ? "split" : "unified"} disabled={!diff || source}
-        size="sm" aria-label={uiText("差异布局")} className="border-0 shadow-none text-xs hover:bg-accent"
+        size="sm" aria-label={uiText("差异布局")} className="border-0 shadow-none text-xs hover:bg-hover"
         onChange={event => onSplit(event.target.value === "split")}>
         <NativeSelectOption value="split">{uiText("并排")}</NativeSelectOption>
         <NativeSelectOption value="unified">{uiText("内联")}</NativeSelectOption>

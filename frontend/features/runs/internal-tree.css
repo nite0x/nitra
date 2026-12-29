@@ -9,7 +9,7 @@
   position: relative;
   flex: none;
   margin-block: 2px;
-  --tree-blue: light-dark(#2565b5,#85baff);
+  --tree-blue: var(--nitra-status-running);
   font-size: 11px;
 }
 .rc-tree button {
@@ -30,7 +30,8 @@
   color: var(--tree-blue);
   background: color-mix(in srgb,currentColor 7%,transparent);
 }
-.rc-tree button:hover { background: color-mix(in srgb,var(--tree-blue) 12%,transparent); }
+.rc-tree button:hover { background: var(--interaction-hover); }
+.rc-tree button:active:enabled { background: var(--interaction-pressed); }
 .rc-tree button svg { flex: none; }
 .rc-tree button[aria-expanded=true] svg:last-of-type { transform: rotate(90deg); }
 .rc-tree button span:first-of-type { flex: 1; }

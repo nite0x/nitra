@@ -93,6 +93,19 @@ func (a *Service) switchGitBranch(ctx context.Context, p model.Project, v GitOve
 	if t.Dirty > 0 || t.Operation != "" {
 		return nil, gitIssue(gitConflict, "所选目录有未提交修改或未结束的 Git 操作，请先在终端或编辑器处理后再切换分支")
 	}
+	if in.Action == "detach" {
+		revision := strings.TrimSpace(in.Source)
+		if revision == "" || len(revision) > 1024 || strings.HasPrefix(revision, "-") || strings.ContainsAny(revision, "\r\n") {
+			return nil, gitIssue(gitInvalid, "无效的标签或修订")
+		}
+		commit, err := execution.Git(ctx, t.Path, "rev-parse", "--verify", "--end-of-options", revision+"^{commit}")
+		if err != nil {
+			return nil, gitIssue(gitInvalid, "找不到对应提交，请检查标签或修订")
+		}
+		hash := strings.TrimSpace(commit)
+		output, err := execution.Git(ctx, t.Path, "switch", "--detach", "--", hash)
+		return gitCommandResult("已检出 "+hash+" (detached HEAD)", output, err)
+	}
 	b, e := findBranch(v, in.Source, "")
 	if e != nil {
 		return nil, gitIssue(gitConflict, e.Error())

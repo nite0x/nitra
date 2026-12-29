@@ -326,7 +326,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await checkAnchor('right','middle');
   await expect(toolbar).toHaveCSS('width','52px');
   await expect.poll(async()=>{const box=await toolbar.boundingBox();return box.x+box.width}).toBeLessThanOrEqual(532);
-  await page.evaluate(()=>window.NitraTheme.apply('dark'));
+  await page.evaluate(()=>window.NitraTheme.apply({...window.NitraTheme.current(), mode:'dark'}));
   await trigger.click(); await expect(popover).toBeVisible();
   assert.deepEqual(errors,[]);
 });
@@ -945,7 +945,7 @@ for (const platform of ["browser","macos"]) test(platform+" navigation menus and
   await expect(page).toHaveURL(/#\/projects/)
   await back.click()
   await expect(page).toHaveURL(/#\/settings/)
-  await page.evaluate(()=>window.NitraTheme.apply("dark"))
+  await page.evaluate(()=>window.NitraTheme.apply({...window.NitraTheme.current(), mode:"dark"}))
   await capture("dark")
   await page.setViewportSize({width:480,height:800})
   const trigger=page.locator(".window-conversations-trigger")
@@ -1155,10 +1155,10 @@ for (const platform of ['browser', 'macos', 'windows']) test(`${platform} separa
     assert.equal(await commands(), beforeResource + Number(platform !== 'browser'));
     await page.locator('.right-panel-tab-trigger').first().click();
     if (platform !== 'browser' && width === 1440) {
-      await page.evaluate(() => window.NitraTheme.apply('dark'));
+      await page.evaluate(() => window.NitraTheme.apply({...window.NitraTheme.current(), mode:'dark'}));
       await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'dark');
       await page.screenshot({path:path.resolve(`bin/drag-hotspots-${platform}-dark.png`)});
-      await page.evaluate(() => window.NitraTheme.apply('mint'));
+      await page.evaluate(() => window.NitraTheme.apply(window.NitraTheme.defaults()));
       await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'light');
     }
     await page.screenshot({path:path.resolve(`bin/window-drag-${platform}-${width}.png`)});
