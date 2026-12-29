@@ -408,6 +408,8 @@ across collapsed folders. Open the owning worktree for a busy branch and
 prefill the Git dialog for mutations. Tag and revision checkout uses detached
 HEAD and the same clean-directory and shared-conversation checks as switching.
 
+Keep dispatch preferences in Bot settings. Show missing choices and optional confirmation inline on the originating topic. Use the existing event card and buttons. Keep the composer free of permanent routing controls and show decision sources in a disclosure.
+
 Bot delegation messages reuse the small Run center card identity, timer, activity
 wave and stop command. Waiting cards load the live request for the exact run
 and reuse Run center approval and question controls. Keep the bounded summary

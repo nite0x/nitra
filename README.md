@@ -147,11 +147,11 @@ Description: Show worktrees, branch names, files, and changes in project details
 
 ### Delegate work through a single assistant
 
-**Nitra Bot** keeps a continuous conversation across the projects you allow. Give it a project, a branch, and a question.
+**Nitra Bot** keeps a continuous conversation across the projects you allow. Describe the change or investigation. With a tool-capable Bot, Nitra matches a registered local project, selects an execution agent and asks about unresolved choices in the conversation. Changes use a new worktree by default.
 
 > Ask Codex to investigate why expired tokens return HTTP 500 on the local `main` branch of the API project. Report the cause without editing files.
 
-Bot delegates the investigation to a project conversation with its own history and permissions. Follow the run in Run Center, then return to Bot for the result or open the conversation to request a fix. Native subagents, when available, run within the coding agent's own session.
+Bot delegates the assignment to a project conversation with its own history and permissions. Follow the run in Run Center, then return to Bot for the result or open the conversation to request a fix. Native subagents, when available, run within the coding agent's own session.
 
 <!-- NITRA_MEDIA_START: bot
 Asset: docs/assets/readme/bot.gif
