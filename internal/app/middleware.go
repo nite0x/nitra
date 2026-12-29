@@ -10,13 +10,7 @@ import (
 )
 
 func (a *App) secureHandler(next http.Handler) http.Handler {
-	return httpx.Handler(a.token, func() bool { return a.Execution.ReadOnlySessions }, func() bool { return a.Execution.Closing.Load() }, func(r *http.Request) bool {
-		return isBrowserRequest(r) || httpx.IsLocalHost(r.Host)
-	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if isBrowserRequest(r) && (r.URL.Path == "/healthz" || strings.HasPrefix(r.URL.Path, "/api/service/") || r.URL.Path == "/api/dialogs/directory") {
-			httpx.WriteError(w, http.StatusForbidden, "请在主机上的 Nitra 中执行此操作")
-			return
-		}
+	return httpx.LocalHandler(a.token, func() bool { return a.Execution.ReadOnlySessions }, a.Execution.Closing.Load, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if a.Execution.Remote != nil {
 			r = r.WithContext(execution.WithClient(r.Context(), a.Execution.Remote))
 		}

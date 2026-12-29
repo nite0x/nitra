@@ -1,3 +1,4 @@
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import { ArrowUpRight, Folder, GitBranch } from "lucide-react"
 import { redactExecution } from "@/entities/conversations/execution"
 import { useId, useLayoutEffect, useRef } from "react"
@@ -89,14 +90,14 @@ function Details({ row, panel, controls, close, onDetachedSuccess }: DetailProps
           {row.session && <Button type="button" size="xs" onClick={() => controls.conversation(row)}>
             {waiting(row) ? t("前往处理") : t("打开对话")} <ArrowUpRight />
           </Button>}
-          {row.task && <Button size="xs" variant="outline" onClick={() => controls.go(row, { route: `/tasks/${row.task}` })}>
+          {hostCapabilities.projectTools && row.task && <Button size="xs" variant="outline" onClick={() => controls.go(row, { route: `/tasks/${row.task}` })}>
             {t("任务")}
           </Button>}
           {row.can_stop && !decision && !row.historical && !row.read_only && <Button size="xs" variant="outline" onClick={() => controls.select(row, "stop")}>
             {t("停止本轮")}
           </Button>}
-          <Ports row={row} controls={controls} />
-          <ServiceControls row={row} controls={controls} close={close} />
+          {hostCapabilities.services && <Ports row={row} controls={controls} />}
+          {hostCapabilities.services && <ServiceControls row={row} controls={controls} close={close} />}
         </>}
       />
       {decision && <div className="rc-detail-actions">

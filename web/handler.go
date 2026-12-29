@@ -10,6 +10,7 @@ import (
 )
 
 type UISettings struct {
+	Remote                   bool
 	ComposerActivity         string
 	Language                 string
 	Appearance               Appearance
@@ -87,6 +88,9 @@ func Handler(token string, readOnly bool, settings ...func() UISettings) http.Ha
 		fileActions := ""
 		if len(settings) > 0 {
 			preferences := settings[0]()
+			if preferences.Remote {
+				page = strings.Replace(page, "data-workhub-desktop", `data-workhub-desktop data-nitra-remote="true"`, 1)
+			}
 			activity = preferences.ComposerActivity
 			if preferences.Language == "en" || preferences.Language == "zh-CN" {
 				choice = preferences.Language

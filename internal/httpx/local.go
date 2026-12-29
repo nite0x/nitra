@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"context"
 	"crypto/subtle"
 	"net"
 	"net/http"
@@ -22,6 +23,25 @@ func IsLocalHost(host string) bool {
 // Handler retains the API's CSRF and same-origin checks for each authenticated
 // transport. The transport determines which request hosts it accepts.
 func Handler(token string, readOnly func() bool, closing func() bool, allowHost func(*http.Request) bool, next http.Handler) http.Handler {
+	return transportHandler(token, "http", readOnly, closing, allowHost, next)
+}
+
+type pairedBrowser struct{}
+
+// WithBrowser marks a request after the Web listener verifies its session.
+func WithBrowser(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pairedBrowser{}, true)
+}
+
+func BrowserContext(ctx context.Context) bool { return ctx.Value(pairedBrowser{}) == true }
+func IsBrowser(r *http.Request) bool          { return BrowserContext(r.Context()) }
+
+// BrowserHandler follows pairing and exact host validation on the Web listener.
+func BrowserHandler(token, scheme string, readOnly, closing func() bool, next http.Handler) http.Handler {
+	return transportHandler(token, scheme, readOnly, closing, IsBrowser, next)
+}
+
+func transportHandler(token, scheme string, readOnly, closing func() bool, allowHost func(*http.Request) bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
@@ -37,7 +57,7 @@ func Handler(token string, readOnly func() bool, closing func() bool, allowHost 
 			}
 			if origin := r.Header.Get("Origin"); origin != "" {
 				u, err := url.Parse(origin)
-				if err != nil || u.Host != r.Host || u.Scheme != "http" {
+				if err != nil || u.Host != r.Host || u.Scheme != scheme {
 					WriteError(w, 403, "拒绝跨站请求")
 					return
 				}

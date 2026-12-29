@@ -1,3 +1,5 @@
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
+import {RemoteNavigation} from "./remote-navigation"
 import type {HistoryProps} from "./history-controls"
 import type {ConversationPopoverProps, mountConversationPopover} from "./conversation-popover"
 import {setupFloatingToolbar} from "./floating-toolbar"
@@ -37,7 +39,7 @@ export { createSidebarNavigation } from "@/app/bridge/sidebar-nav"
 export { terminalPane } from "@/app/bridge/terminal-pane"
 
 const roots = new WeakMap<HTMLElement, Root>()
-type Destination = MenuDestination | "assistant" | "sessions" | "settings"
+type Destination = "runs" | MenuDestination | "assistant" | "sessions" | "settings"
 type RefreshResult = "updated" | "pending" | "failed" | "cancelled"
 interface WindowChromeProps extends HistoryProps {
   ready: boolean
@@ -148,6 +150,14 @@ function ConversationSlot(props: ConversationPopoverProps) {
   },[])
   useEffect(() => mounted.current?.render(props),[props])
   return <div ref={host} className="window-conversation-slot" />
+}
+
+function RemoteChrome(props: WindowChromeProps) {
+  const runs = useRunDock(props.openRunResource,props.runTarget,"bottom")
+  return <RemoteNavigation runs={runs} reader={props.activeView === "sessions"}
+    back={() => props.canGoBack ? props.back?.() : props.navigate("runs")}
+    list={!!props.conversationPopoverOpen} changeList={open => props.changeConversationPopover?.(open)}
+    create={props.canCreateConversation ? () => props.createConversation?.("current") : undefined}/>
 }
 
 function WindowChrome(props: WindowChromeProps) {
@@ -276,7 +286,7 @@ function WindowChrome(props: WindowChromeProps) {
 export function renderChrome(container: HTMLElement, props: WindowChromeProps) {
   let root = roots.get(container)
   if (!root) { root = createRoot(container); roots.set(container, root) }
-  flushSync(() => root.render(<WindowChrome {...props} />))
+  flushSync(() => root.render(hostCapabilities.compactNavigation ? <RemoteChrome {...props}/> : <WindowChrome {...props} />))
 }
 
 export function renderPaneLayout(container: HTMLElement, props: LayoutRootProps | null) {

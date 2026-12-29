@@ -137,7 +137,7 @@ func (a *App) runsHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if a.Execution.Remote != nil {
+	if a.Execution.Remote != nil || isBrowserRequest(r) {
 		writeList()
 		return
 	}

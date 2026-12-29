@@ -203,6 +203,15 @@ func (a *Service) ChatStartHandler(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeLimit(w, r, &input, chatRequestLimit) {
 		return
 	}
+	if httpx.IsBrowser(r) {
+		if input.NativeCommand != "" || input.Settings.Permission == "full" {
+			httpx.WriteError(w, 403, "远程对话不支持原生命令或完全访问")
+			return
+		}
+		if input.Settings.Permission == "" {
+			input.Settings.Permission = "ask"
+		}
+	}
 	state, status, err := a.StartTurn(r.Context(), r.PathValue("session"), input)
 	if err != nil {
 		writeConversationError(w, err)

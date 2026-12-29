@@ -21,6 +21,7 @@ import (
 )
 
 type App struct {
+	headless            bool
 	Execution           *execution.Service
 	Projects            *project.Service
 	Sessions            *session.Service

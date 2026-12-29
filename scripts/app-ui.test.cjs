@@ -446,6 +446,41 @@ test('browser access settings save on the host, retain drafts and rotate the sav
   assert.equal(h.$('#browserAccessCode').value, 'replacement-code');
 });
 
+test('remote access settings persist background mode, revoke devices and require stop confirmation', async t => {
+  let enabled = false;
+  let devices = [{id:'phone', name:'Test phone', last_seen:'2026-01-01T00:00:00Z'}];
+  const h = await harness(t, false, {route:'/settings', intercept:(url, options, body) => {
+    if (url === '/api/settings/background') {
+      if (options.method === 'PUT') enabled = body.enabled;
+      return {ok:true,json:async()=>({enabled,running:true,version:'test-version',headless:false})};
+    }
+    if (url === '/api/settings/browser-access') {
+      if (body?.revoke === 'phone') devices = [];
+      return {ok:true,json:async()=>({enabled:true,port:4318,code:'',running:true,can_manage:true,addresses:[],devices})};
+    }
+    if (url === '/api/service/stop?confirm=1') return {ok:true,json:async()=>({})};
+  }});
+  assert.match(h.$('#backgroundStatus').textContent, /test-version/);
+  h.click('#backgroundEnabled');
+  await settle();
+  assert.equal(enabled, true);
+  assert.equal(h.$('#copyBrowserAccessCode').disabled, true);
+  assert.match(h.$('#browserDevices').textContent, /Test phone/);
+  h.click('#browserDevices button');
+  await settle();
+  assert.equal(h.$('#browserDevices button'), null);
+  h.click('#stopBackground');
+  assert.equal(h.$('#stopBackgroundDialog').open, true);
+  h.click('#cancelBackgroundStop');
+  assert.equal(h.$('#stopBackgroundDialog').open, false);
+  assert.equal(h.requests.filter(r => r.url.startsWith('/api/service/stop')).length, 0);
+  h.click('#stopBackground');
+  h.click('#confirmBackgroundStop');
+  await settle();
+  assert.equal(h.requests.filter(r => r.url === '/api/service/stop?confirm=1').length, 1);
+  assert.equal(h.$('#confirmBackgroundStop').hidden, true);
+});
+
 test('remote browser settings hide host controls and provide sign-out', async t => {
   const h = await harness(t, true, {origin:'http://192.168.1.20:4318',route:'/settings',intercept:url => {
     if (url === '/api/settings/browser-access') return {ok:true,json:async()=>({enabled:true,port:4318,code:'',running:true,error:'',can_manage:false,addresses:[]})};

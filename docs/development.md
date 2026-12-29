@@ -37,13 +37,19 @@ bash scripts/run.sh --headless --listen 127.0.0.1:4317 \
   --data /path/to/test-data --root /path/to/test-worktrees
 ```
 
-Open `http://127.0.0.1:4317`. The script builds both frontend bundles before building and running `bin/nitra`. An installed or separately built Go binary can use the same flags. The primary `--listen` address accepts loopback addresses. Enable the separate LAN listener through **Settings → Connections and access → Browser access**. It defaults to port `4318` and serves the same embedded UI, API and terminal streams after pairing.
+Open `http://127.0.0.1:4317` only on the host. This development endpoint has desktop privileges. For the paired UI see [Headless quick start](guide.md#headless-quick-start).
 
-The desktop DEB and AppImage packages include browser access through their existing Go sidecar. The desktop handshake continues to discover the primary loopback endpoint. Browser access configuration is saved atomically to `browser-access.json` in the application data directory with owner-only file permissions, independently of environment metadata exports. Startup restores an enabled listener. A port conflict leaves the desktop endpoint available and appears in Settings for correction.
+```bash
+npm run build                        # shared Web shell, chat, manifest and budgets
+npm run headless:build               # native Go binary under bin/<os>-<arch>
+npm run headless:build -- linux/arm64
+npm run headless:build -- --all
+npm run desktop:build
+```
 
-The LAN listener binds IPv4 interfaces and accepts the host's assigned IPv4 addresses and loopback names on the configured port. Every application request, including terminal WebSockets, requires a signed browser-session cookie issued by pairing. API requests retain CSRF and same-origin checks. Browser sessions expire after 24 hours and are invalidated by backend restart, code rotation or listener configuration changes. Disabling the listener also closes hijacked WebSockets. Pairing settings, native directory dialogs and backend lifecycle controls are managed through the primary local endpoint.
+The headless script builds the frontend before embedding it and uses the same content fingerprint as desktop packaging. Targets are Linux amd64/arm64, Darwin amd64/arm64 and Windows amd64, with CGO disabled. Cross-compilation does not exercise runtime behavior. On Linux or macOS run `node scripts/smoke/headless.mjs /path/to/nitra` to check registration, pairing, revocation, desktop discovery, shutdown and persistence in an isolated profile.
 
-HTTP LAN pages load `core/browser-compat.js` before their application bundles. It supplies UUID generation using `crypto.getRandomValues` when the secure-context-only `crypto.randomUUID` API is unavailable.
+The paired listener verifies the exact host and origin, issues independent HttpOnly sessions and applies a method and route allowlist before dispatching to the shared handlers. It uses a separate CSRF value. Keep desktop privileges off this listener. Conversation streams carry revisioned snapshots and Run Center refreshes its shared feed on invalidation. The runtime owns admitted turns independently of HTTP contexts. Only desktop listener preferences persist in `browser-access.json`. Device sessions and pairing codes are held in memory.
 
 Browser and desktop entry points enable the same application layout in the HTML before styles and controllers load. The retained `data-workhub-desktop` attribute selects the shared navigation and pane layout. Native integration is initialized separately by Tauri through `data-workhub-platform` and its bridge. Browser pages reserve no native title-bar space.
 

@@ -108,6 +108,11 @@ func (a *Service) SessionImageHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		// This cache lives on the Nitra host, not in a remote execution root.
 		ctx = context.Background()
+	} else if httpx.IsBrowser(r) && platform.AbsoluteWorkspacePath(source) {
+		// Assistant Markdown may mention unrelated absolute paths. A signed
+		// reference authenticates its history entry, not directory access.
+		httpx.WriteError(w, 403, "请在本机查看此图片")
+		return
 	} else if !platform.AbsoluteWorkspacePath(source) {
 		// Resolve in the execution environment, never against the server process cwd.
 		if record.Provider == model.ProviderCodexCloud || !platform.AbsoluteWorkspacePath(record.Cwd) {

@@ -1,9 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { desktopVersion, targets } from './desktop-lib.mjs';
+import { backendVersion, targets } from './desktop-lib.mjs';
 
 await import('./build.mjs');
 
@@ -20,22 +19,7 @@ if (!target) throw new Error(`Unsupported desktop target: ${triple}`);
 const architecture = target.goarch;
 const os = target.platform === 'win32' ? 'windows' : target.platform;
 
-// Content identity prevents a newly built desktop host silently reusing an old
-// backend, including local edits which share the same Git commit.
-const hash = createHash('sha256');
-function fingerprint(directory) {
-  for (const entry of readdirSync(path.join(root, directory), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
-    const relative = path.join(directory, entry.name);
-    if (entry.isDirectory()) fingerprint(relative);
-    else if (relative.startsWith('web' + path.sep) || relative.endsWith('.json') || (relative.endsWith('.go') && !relative.endsWith('_test.go'))) {
-      hash.update(relative.replaceAll(path.sep, '/'));
-      hash.update(readFileSync(path.join(root, relative)));
-    }
-  }
-}
-for (const directory of ['internal', 'web']) fingerprint(directory);
-for (const file of ['main.go', 'go.mod', 'go.sum']) hash.update(readFileSync(path.join(root, file)));
-const version = `${desktopVersion()}-${hash.digest('hex').slice(0, 16)}`;
+const version = backendVersion();
 const output = path.join(root, 'src-tauri', 'binaries');
 mkdirSync(output, { recursive: true });
 const flags = `-s -w -X github.com/nite0x/nitra/internal/app.BuildVersion=${version}`;

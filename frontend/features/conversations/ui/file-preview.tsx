@@ -1,3 +1,4 @@
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {redactExecution} from "@/entities/conversations/execution"
 import {uiText} from "@/shared/i18n"
 import {createContext, useCallback, useContext, useMemo, type AnchorHTMLAttributes, type HTMLAttributes, type PropsWithChildren} from "react"
@@ -21,6 +22,7 @@ export function ChatFileProvider({controller, children}: PropsWithChildren<{cont
 
 export function ChatFileButton({reference, children}: PropsWithChildren<{reference: FileReference}>) {
   const links = useContext(LinkContext);
+  if (!hostCapabilities.files) return <span>{children}</span>;
   return <button type="button" className="chat-file-reference" title={redactExecution(reference.line ? uiText("打开 {0}:{1}", reference.path, reference.line) : reference.path)} disabled={!links} onClick={event => {event.preventDefault(); event.stopPropagation(); links?.open(reference);}}>{children}</button>;
 }
 
@@ -35,10 +37,12 @@ export function ChatMarkdownLink({href, children, title}: AnchorHTMLAttributes<H
   const links = useContext(LinkContext);
   if (!href) return <span>{children}</span>;
   const file = fileReference(href);
+  if (!hostCapabilities.files && (file || !/^https?:\/\//i.test(href))) return <span>{children}</span>;
   const project = links?.controller.isNitraAssistant() ? projectReference(href) : null;
   const openProject = links?.controller.options.openProject;
   if (href.startsWith("#/projects/") && !(project && openProject)) return <span>{children}</span>;
   return <a href={file ? "#file-preview" : href} data-chat-project-link={project ? "" : undefined} title={title || (file?.line ? `${file.path}:${file.line}` : file?.path)} className="aui-md-a text-primary hover:text-primary/80 underline decoration-primary/40 hover:decoration-primary underline-offset-3 transition-colors" target={file || project ? undefined : "_blank"} rel="noopener noreferrer" onClick={event => {
+    if (!hostCapabilities.openExternal) return;
     event.preventDefault();
     if (!links) return;
     if (file) links.open(file);

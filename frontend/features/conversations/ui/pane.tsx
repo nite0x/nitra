@@ -1,3 +1,4 @@
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {preferredTree} from "./project-choice"
 import {Activity} from "react"
 import {createRoot} from "react-dom/client"
@@ -219,7 +220,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       readOnly: document.querySelector<HTMLMetaElement>('meta[name="session-mode"]')?.content === "read-only",
       stream: (path, signal) =>
         fetch(path, {signal, headers: {"X-CSRF-Token": token, "X-Environment-ID": environment}}),
-      updateDraftBindings: (bindings) => {
+      updateDraftBindings: !hostCapabilities.projectTools ? undefined : (bindings) => {
         if (valid()) controller.options.target = {...controller.options.target, bindings}
       },
       created: (session) => {
@@ -254,7 +255,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       close: () => {
         if (valid()) props.onPaneCommand("close")
       },
-      openTask: (id) =>
+      openTask: !hostCapabilities.projectTools ? undefined : (id) =>
         openPage({
           snapshot: {
             route: id
@@ -264,7 +265,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
             environment,
           },
         }),
-      openCheckout: (project, directory, section, ref) => {
+      openCheckout: !hostCapabilities.projectTools ? undefined : (project, directory, section, ref) => {
         if (!valid()) return
         host.querySelector<HTMLDetailsElement>(".chat-workspace-context[open]")?.removeAttribute("open")
         const params = new URLSearchParams({directory})
@@ -272,15 +273,15 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
         if (ref) params.set("ref", ref)
         openPage({snapshot: {route: `/projects/${encodeURIComponent(project)}?${params}`, environment}})
       },
-      openProject: (id, path, env) =>
+      openProject: !hostCapabilities.projectTools ? undefined : (id, path, env) =>
         openPage({
           snapshot: {
             route: id ? "/projects/" + id + (path ? "?" + new URLSearchParams({directory: path}) : "") : "/projects",
             environment: env || environment,
           },
         }),
-      attachTerminal: (id) => openPage({placement: props.layout.canSplitRight ? "split" : "current", snapshot: {route: "/terminals", environment, terminal: {id}}}),
-      openTerminal: (b) =>
+      attachTerminal: !hostCapabilities.terminal ? undefined : (id) => openPage({placement: props.layout.canSplitRight ? "split" : "current", snapshot: {route: "/terminals", environment, terminal: {id}}}),
+      openTerminal: !hostCapabilities.terminal ? undefined : (b) =>
         openPage({
           placement: props.layout.canSplitRight ? "split" : "current",
           snapshot: {

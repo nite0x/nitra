@@ -14,6 +14,9 @@
     }
     if (host.location.origin !== location.origin) return;
   } catch { return; }
+  window.addEventListener('nitra:service-stopped', () => {
+    void host.__TAURI_INTERNALS__?.invoke('close_after_stop');
+  }, {once: true});
   if (platform === 'macos') {
     // WebKit exposes a BMP-only pasteboard as Files with an empty FileList.
     // Replay the converted file through the composer's normal attachment handler.

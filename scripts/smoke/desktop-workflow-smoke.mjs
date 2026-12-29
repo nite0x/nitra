@@ -254,8 +254,10 @@ try {
     const firstFrame = await reader.read();
     assert.equal(firstFrame.done, false);
     assert.match(Buffer.from(firstFrame.value).toString(), /^data: /);
+    await assert.rejects(run(binary, ['--stop', '--data', data]), /stop --force/);
+    assert.equal((await request(base + '/chat')).id, stopping.id);
     const startedStopping = performance.now();
-    await run(binary, ['--stop', '--data', data]);
+    await run(binary, ['--stop', '--force', '--data', data]);
     assert(performance.now() - startedStopping < 9000, 'backend waited for the HTTP shutdown deadline');
     while (!(await reader.read()).done) { /* Consume any final frames. */ }
   } finally {
@@ -285,7 +287,7 @@ try {
   daemon.close();
   await new Promise(resolve => server.close(resolve));
   try {
-    if (running) await run(binary, ['--stop', '--data', data]);
+    if (running) await run(binary, ['--stop', '--force', '--data', data]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

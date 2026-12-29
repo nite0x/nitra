@@ -426,7 +426,7 @@ func TestRemoteMCPSettingsRequiresHostAndPersists(t *testing.T) {
 		CanManage bool   `json:"can_manage"`
 		Code      string `json:"code"`
 	}
-	if err := json.NewDecoder(read.Body).Decode(&remoteView); err != nil || read.StatusCode != http.StatusOK || remoteView.CanManage || remoteView.Code != "" {
+	if err := json.NewDecoder(read.Body).Decode(&remoteView); err != nil || read.StatusCode != http.StatusForbidden || remoteView.CanManage || remoteView.Code != "forbidden" {
 		t.Fatalf("LAN browser received host remote MCP credentials: %d %+v %v", read.StatusCode, remoteView, err)
 	}
 	write := browserRequest(t, a, http.MethodPut, remoteMCPSettingsPath, `{"enabled":false,"port":4319}`, cookie, true)

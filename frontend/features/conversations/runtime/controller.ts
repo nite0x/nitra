@@ -1,3 +1,4 @@
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {redactExecution} from "@/entities/conversations/execution"
 import type {CreateSessionInput} from "@/api/contracts"
 import type {ChatOptions, SessionTarget, Snapshot} from "./contracts"
@@ -81,7 +82,7 @@ export class ChatController {
   private inactiveDraft = "";
   private draftPersistence: ReturnType<typeof createDraftPersistence>;
  private forkRequest?: {id:string;turn:string};
- private pageHide = () => this.persist();
+ private pageHide = () => this.draftPersistence.persist(true);
   private defaultsChanged = (event: Event) => {
     const detail = (event as CustomEvent<{environment:string; provider?:AgentProvider}>).detail;
     if (!this.options.readOnly && !this.snapshot.session && detail?.environment === this.options.environment &&
@@ -482,7 +483,9 @@ export class ChatController {
     catch (error) { this.update({error: (error as Error).message}); throw error; }
     const target: SessionTarget = before.session ? {}
       : before.cloudEnvironment !== undefined ? {cloud_environment:before.cloudEnvironment} : {...this.options.target, ...update};
-    const settings = this.isCloud() ? {} : before.settings;
+    const settings: TurnSettings = this.isCloud() ? {} : hostCapabilities.managedPermissions
+      ? {...before.settings, permission:before.settings.permission === "auto" ? "auto" : "ask", useDefaultPermission:undefined}
+      : before.settings;
     const createProvider: AgentProvider | undefined = !before.session && !this.isCloud() && before.provider !== "codex" ? before.provider : undefined;
     const samePending = !prepareWorktree && this.pending?.text === messageText && this.pending.project_id === target.project_id && this.pending.cwd === target.cwd && this.pending.cloud_environment === target.cloud_environment && this.pending.yolu_assistant === target.yolu_assistant
       && this.pending.provider === createProvider && this.pending.access === target.access

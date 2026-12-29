@@ -234,7 +234,7 @@ export function ProjectChoice({
                   uiText("其他项目"),
                   projects.filter((p) => !latest.includes(p)),
                 )}
-                <button
+                {controller.options.openProject && <button
                   type="button"
                   onClick={() => {
                     close()
@@ -243,7 +243,7 @@ export function ProjectChoice({
                 >
                   <Settings />
                   {uiText("管理项目")}
-                </button>
+                </button>}
               </>
             )}
           </Popover.Content>

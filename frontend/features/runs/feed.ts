@@ -1,3 +1,4 @@
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { redactExecution } from "@/entities/conversations/execution"
 import { uiText as t } from "@/shared/i18n"
@@ -140,7 +141,7 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
       if (open) {
         params.set("desk", "1")
         params.set("cards", "1")
-        if (id === "local") params.set("ports", "1")
+        if (hostCapabilities.services && id === "local") params.set("ports", "1")
         if (history) params.set("history", "1")
         if (detail) {
           const [target, kind, session, run] = JSON.parse(detail)
@@ -179,6 +180,9 @@ export function useRuns(open: boolean, detail: string, history: boolean) {
           })
           if (signal.aborted) return
           const next = Array.isArray(data) ? data : data.rows
+          // A retry replays the original command and its execution settings.
+          // Remote users can continue the conversation with a fresh message.
+          if (!hostCapabilities.retryRun) for (const row of next) row.can_retry = false
           if (!Array.isArray(data)) publishUnread(id,data.unread_sessions || [])
           const old = prev.current.get(id)
           if (probe) nextPorts = Date.now() + 3000

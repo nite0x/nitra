@@ -19,6 +19,10 @@ func (a *Service) DraftHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, 400, "草稿标识无效")
 		return
 	}
+	// Remote queued input must never be picked up by a trusted desktop composer.
+	if httpx.IsBrowser(r) {
+		key = "remote:" + key
+	}
 	if r.Method == "GET" {
 		payload, err := a.Execution.Store.Draft(r.Context(), key)
 		if errors.Is(err, sql.ErrNoRows) {

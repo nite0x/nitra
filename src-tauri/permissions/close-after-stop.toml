@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-close-after-stop"
+description = "Let the trusted, local main window exit after an explicitly confirmed Core shutdown."
+commands.allow = ["close_after_stop"]

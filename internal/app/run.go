@@ -78,7 +78,39 @@ func Run() {
 	stopService := flag.Bool("stop", false, "stop the background service when no Git operation is running")
 	prepareUpgrade := flag.Bool("prepare-upgrade", false, "safely stop an existing backend before replacing installed files; succeed when already stopped")
 	desktopStart := flag.Bool("desktop-start", false, "start or reuse the desktop backend and print its JSON handshake")
-	flag.Parse()
+	force := flag.Bool("force", false, "stop even with active agents")
+	var server *serverOptions
+	if len(os.Args) > 1 {
+		command := os.Args[1]
+		switch command {
+		case "--version", "version":
+			fmt.Println("Nitra", BuildVersion)
+			return
+		case "serve", "register", "status", "stop", "pair", "devices", "revoke":
+			options, argument, confirmed, err := serverFlags(command, os.Args[2:], *data, *root)
+			if errors.Is(err, flag.ErrHelp) {
+				return
+			}
+			if err != nil {
+				log.Fatal(err)
+			}
+			if command != "serve" {
+				if err := coreCommand(command, options.Data, argument, confirmed); err != nil {
+					log.Fatal(err)
+				}
+				return
+			}
+			server = &options
+			*data, *root, *readOnly, *headless, *addr = options.Data, options.Root, options.ReadOnly, true, "127.0.0.1:0"
+			log.SetOutput(os.Stdout)
+		}
+	}
+	if server == nil {
+		flag.Parse()
+		if flag.NArg() != 0 {
+			log.Fatalf("unknown command %q; use serve, register, status, pair, devices, revoke or stop", flag.Arg(0))
+		}
+	}
 	if *prepareUpgrade {
 		if *desktopStart || *stopService || *interactive {
 			log.Fatal("prepare-upgrade 不能与其他运行模式同时使用")
@@ -113,7 +145,7 @@ func Run() {
 		return
 	}
 	if *stopService {
-		if err := stopDesktopInstance(*data, *stopInstance); err != nil {
+		if err := stopDesktopInstance(*data, *stopInstance, *force); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -151,6 +183,10 @@ func Run() {
 	}
 	defer a.Close()
 	a.Execution.ReadOnlySessions = *readOnly
+	a.headless = server != nil
+	if server != nil {
+		a.browser.publicOrigin = server.PublicOrigin
+	}
 	hub, err := newEnvironmentHub(a)
 	if err != nil {
 		log.Fatal(err)
@@ -174,19 +210,31 @@ func Run() {
 	address := "http://" + listener.Addr().String()
 	_ = os.WriteFile(filepath.Join(*data, "instance-url"), []byte(address), 0600)
 	defer os.Remove(filepath.Join(*data, "instance-url"))
+	if server != nil {
+		if err := a.browser.serve(server.Port); err != nil {
+			log.Fatal(err)
+		}
+		origin := fmt.Sprintf("http://127.0.0.1:%d", server.Port)
+		if server.PublicOrigin != "" {
+			origin = server.PublicOrigin
+			log.Printf("WARNING: Paired clients can operate local projects via agents. Forward only the Web port %d through your HTTPS proxy.", server.Port)
+		}
+		log.Printf("Web: %s | Run nitra pair --data %q in another terminal", origin, *data)
+	} else if err := a.browser.restore(); err != nil {
+		log.Printf("Browser access: %v", err)
+	}
 	if err := writeDesktopService(*data, a.desktopInfo(address)); err != nil {
 		log.Fatal(err)
 	}
 	defer os.Remove(filepath.Join(*data, "service.json"))
-	if err := a.browser.restore(); err != nil {
-		log.Printf("Browser access: %v", err)
-	}
 	if a.remoteMCP != nil {
 		if err := a.remoteMCP.restore(); err != nil {
 			log.Printf("Remote MCP: %v", err)
 		}
 	}
-	log.Printf("Nitra: %s | SQLite: %s | worktrees: %s", address, *data, a.Execution.Root)
+	if server == nil {
+		log.Printf("Nitra: %s | SQLite: %s | worktrees: %s", address, *data, a.Execution.Root)
+	}
 	go func() {
 		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Print(err)

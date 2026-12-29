@@ -94,7 +94,7 @@ func TestMCPSettingsRequiresHostAndKnownAgent(t *testing.T) {
 	cookie := pairBrowser(t, a)
 	read := browserRequest(t, a, http.MethodGet, mcpSettingsPath, "", cookie, true)
 	var listing mcpAgentSettings
-	if err := json.NewDecoder(read.Body).Decode(&listing); err != nil || read.StatusCode != http.StatusOK || listing.CanManage || len(listing.Agents) != 0 {
+	if err := json.NewDecoder(read.Body).Decode(&listing); err != nil || read.StatusCode != http.StatusForbidden || listing.CanManage || len(listing.Agents) != 0 {
 		t.Fatalf("browser received host settings: %d %+v %v", read.StatusCode, listing, err)
 	}
 	write := browserRequest(t, a, http.MethodPost, mcpSettingsPath, `{"agent":"codex"}`, cookie, true)

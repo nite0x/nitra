@@ -277,6 +277,9 @@ func (a *Service) AsyncQuestionHandler(w http.ResponseWriter, r *http.Request) {
 	} else {
 		ctx, cancel := context.WithCancel(context.Background())
 		run := &ChatRun{session: record.ID, cwd: plan.Cwd, directoryRoots: uniqueDirectories(append([]string{plan.Cwd}, plan.AdditionalDirectories...)), managedBindings: plan.ManagedBindings, cancel: cancel, finished: make(chan struct{}), asyncRequest: requestID, started: make(chan struct{}), state: ChatState{ID: requestID, Status: "starting", Busy: true, Entries: []HistoryEntry{}, Approvals: []ChatApproval{}}}
+		if httpx.IsBrowser(r) {
+			run.settings.Permission = "ask"
+		}
 		if err := a.publishRun(run); err != nil {
 			cancel()
 			writeRunAdmissionError(w, err)

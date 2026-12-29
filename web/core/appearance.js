@@ -57,6 +57,13 @@
   let initial;
   try { initial = JSON.parse(document.querySelector('meta[name="ui-appearance"]')?.content); }
   catch { /* Missing or unexpanded bootstrap. */ }
+  if (root.dataset.nitraRemote === 'true') {
+    initial = defaults();
+    try { initial = JSON.parse(localStorage.getItem('nitra:remote-appearance')); } catch {}
+    window.addEventListener('nitra:appearance', () => {
+      try { localStorage.setItem('nitra:remote-appearance', JSON.stringify(preference)); } catch {}
+    });
+  }
   update(valid(initial) ? initial : defaults());
   const followSystem = () => { if (preference.mode === 'system') update(preference); };
   media?.addEventListener?.('change', followSystem);

@@ -1,0 +1,88 @@
+/* Paired clients use the retained workspace with one horizontal navigation row. */
+html[data-nitra-remote] {
+  --remote-bar: calc(48px + env(safe-area-inset-top));
+  --remote-content-top: calc(var(--remote-top, 0px) + var(--remote-bar));
+  --remote-content-height: calc(var(--remote-height, 100dvh) - var(--remote-bar) - env(safe-area-inset-bottom));
+}
+html[data-nitra-remote] body[data-sidebar-mode] .workhub-window-drag {
+  inset: var(--remote-top, 0px) 0 auto;
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  width: auto;
+  height: var(--remote-bar);
+  background: var(--nitra-canvas);
+}
+html[data-nitra-remote] body #workspacePages,
+html[data-nitra-remote] body #workspaceSharedList {
+  inset: var(--remote-content-top) env(safe-area-inset-right) auto env(safe-area-inset-left);
+  height: var(--remote-content-height);
+}
+html[data-nitra-remote] body #workspaceSharedList {
+  padding: 8px;
+  width: min(100%, 420px);
+  box-shadow: var(--nitra-elevation-float);
+}
+.remote-navigation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  color: var(--foreground);
+}
+.remote-navigation :is(button, output) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  white-space: nowrap;
+  gap: 7px;
+  border: 0;
+  padding-inline: 9px;
+  color: inherit;
+  border-radius: var(--nitra-radius-sm);
+  background: transparent;
+  font-size: var(--nitra-font-size-compact);
+}
+.remote-navigation button:is(:hover,[aria-expanded=true],[aria-current=page]) {
+  background: var(--nitra-hover);
+  color: var(--nitra-primary-ink);
+}
+.remote-navigation :is(button, output) svg { width: 18px; height: 18px; }
+.remote-navigation > output { margin-left: auto; color: var(--muted-foreground); }
+.remote-navigation output[data-online=true] svg { color: var(--nitra-success); }
+.remote-navigation output[data-online=false] { color: var(--destructive); }
+@media (pointer: coarse) {
+  html[data-nitra-remote] :is(.chat-question-tabs,.chat-question-actions,.rc-decisions,form[data-request-id]) button { min-height: 40px; }
+}
+@media (max-width: 700px) {
+  .remote-navigation { gap: 1px; }
+  html[data-nitra-remote] .remote-navigation .rc-dock { min-width: 40px; padding-inline: 6px; }
+  html[data-nitra-remote] .remote-navigation .rc-dock svg { width: 18px; height: 18px; }
+  html[data-nitra-remote] .chat-provider-bar button span { display: inline; }
+  html[data-nitra-remote] :is(.chat-provider-bar button,.chat-settings-trigger,.draft-project-row button,button[name="decision"],.rc-card-prompt button,.aui-composer-send,.aui-composer-cancel,.session-browser-item) { min-height: 40px; }
+  html[data-nitra-remote] .rc-header .ui-resource-actions > button { min-width: 40px; }
+  html[data-nitra-remote] :is(.chat-question-tabs,.chat-question-actions,.rc-decisions) button { min-height: 40px; }
+  html[data-nitra-remote] .chat-question-navigation button svg:only-child { min-width: 18px; }
+  html[data-nitra-remote] .chat-question-composer {
+    padding: 12px;
+    gap: 8px;
+    max-height: calc(var(--remote-content-height) - 72px);
+    overflow: auto;
+  }
+  html[data-nitra-remote] .chat-question-composer > :not(fieldset) { flex: none; }
+  html[data-nitra-remote] .chat-question-fields { min-height: 96px; }
+  html[data-nitra-remote] .chat-question-actions, html[data-nitra-remote] .chat-question-navigation { gap: 4px; }
+  html[data-nitra-remote] .chat-question-actions button { padding-inline: 8px; }
+  html[data-nitra-remote] .rc-center [data-elicitation-mode] label { min-height: 40px; }
+  html[data-nitra-remote] .rc-board .rc-card[data-decision=true] { height: auto; min-height: var(--rc-height); }
+  html[data-nitra-remote] .rc-board .rc-card[data-expanded=true] .rc-card-decision { height: auto; max-height: min(380px, 55dvh); }
+  html[data-nitra-remote] .rc-board .rc-card-prompt button { min-height: 40px; }
+  html[data-nitra-remote] .assistant-chat-scope > .conversation-surface-header + .chat-reading { --chat-header-overlap: 0px; }
+  html[data-nitra-remote] .rc-notice { display: none; }
+  .remote-navigation > :is(output,button) span,.remote-navigation .window-nav-label { display: none; }
+  html[data-nitra-remote] .rc-center .rc-scroll { padding: 12px; }
+  html[data-nitra-remote] .rc-center .rc-header h1 { font-size: var(--nitra-font-size-heading, 16px); }
+  html[data-nitra-remote] .rc-statuses button { min-height: 40px; }
+  html[data-nitra-remote] .chat-reading pre { overflow-x: auto; max-width: 100%; }
+  html[data-nitra-remote] textarea.aui-composer-input { font-size: 16px; }
+}

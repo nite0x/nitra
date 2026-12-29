@@ -262,6 +262,19 @@ You can also run Claude Code in the terminal or [connect it over MCP](docs/guide
 
 Desktop packaging targets macOS Apple Silicon and Intel (DMG), Windows x64 (NSIS installer), and Linux x64 (DEB and AppImage). Packaged Nitra runs without the Node.js, Go, or Rust build toolchains. Agent CLIs have their own requirements.
 
+### Headless quick start
+
+Run Core with an authenticated agent CLI on the host. From a source checkout:
+
+```bash
+npm ci
+npm run headless:build
+# Example for Linux x64
+bin/linux-amd64/nitra serve
+```
+
+In another terminal run `bin/linux-amd64/nitra pair` and enter the one-time code at `http://127.0.0.1:8765`. Use **Settings → Remote access** for desktop background mode. See [Web access and phone setup](docs/guide.md#browser-access) for project registration, configuration and HTTPS proxy instructions.
+
 ## How it works
 
 ```mermaid
@@ -284,7 +297,7 @@ Pi saves API keys in plain text in its local [authentication file](docs/guide.md
 
 Prompts and project context can reach your configured providers under their data policies. Codex Cloud runs remotely. Automatic conversation titles can trigger an [additional model request](docs/session-titles.md).
 
-Enable [LAN browser access](docs/guide.md#browser-access) only on a trusted network. A paired browser can modify local data over HTTP. Remote MCP is configured separately. Review its management permissions and Bot project access before authorizing a client.
+A [paired browser](docs/guide.md#browser-access) can direct agents to modify local projects. Use a dedicated HTTPS origin for remote devices and keep the privileged desktop endpoint private. Remote MCP is configured separately. Review its management permissions and Bot project access before authorizing a client.
 
 ## Development
 

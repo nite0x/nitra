@@ -125,6 +125,11 @@ func (h *environmentHub) connectLocked(e Environment) (*App, error) {
 func (h *environmentHub) listHandler(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	entries := []Environment{{ID: "local", Name: "本机 · " + runtime.GOOS, Root: h.local.Execution.Root, Connected: true}}
+	if isBrowserRequest(r) {
+		h.mu.Unlock()
+		httpx.WriteJSON(w, 200, map[string]any{"environments": entries, "distributions": []string{}, "platform": runtime.GOOS, "wsl_supported": false})
+		return
+	}
 	for _, e := range h.entries {
 		if a := h.apps[e.ID]; a != nil {
 			select {

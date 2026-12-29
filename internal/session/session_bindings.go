@@ -91,6 +91,25 @@ func (a *Service) inspectBinding(ctx context.Context, input bindingInput, files 
 			input.Directory = p.Path
 		}
 	}
+	// Validate membership before running Git or resolving symlinks in a
+	// browser-supplied directory. Recheck canonical membership below.
+	if input.ProjectID != "" && httpx.BrowserContext(ctx) {
+		raw, err := execution.Git(ctx, p.Path, "worktree", "list", "--porcelain", "-z")
+		if err != nil {
+			return v, err
+		}
+		found := false
+		for _, tree := range project.ParseWorktrees(raw) {
+			if !tree.Bare && platform.SameWorkspacePath(tree.Path, input.Directory) {
+				input.Directory = tree.Path
+				found = true
+				break
+			}
+		}
+		if !found {
+			return v, invalidSessionTarget("请选择已登记项目的 Worktree")
+		}
+	}
 	v.Directory, err = canonicalDirectory(ctx, input.Directory)
 	if err != nil {
 		return v, err
@@ -407,7 +426,11 @@ func (a *Service) InspectBindingHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	ctx := execution.WithClient(r.Context(), a.Execution.Remote)
-	v, err := a.inspectBinding(ctx, input, r.URL.Query().Get("include_files") != "false")
+	if httpx.IsBrowser(r) && input.ProjectID == "" {
+		httpx.WriteError(w, 403, "请使用已登记的项目")
+		return
+	}
+	v, err := a.inspectBinding(ctx, input, !httpx.IsBrowser(r) && r.URL.Query().Get("include_files") != "false")
 	if err != nil {
 		writeBindingError(w, err)
 		return
