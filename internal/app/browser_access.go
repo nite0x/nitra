@@ -30,10 +30,8 @@ func browserCookieName(port int) string {
 	return browserCookie + "_" + strconv.Itoa(port)
 }
 
-type browserRequestKey struct{}
-
 func isBrowserRequest(r *http.Request) bool {
-	return r.Context().Value(browserRequestKey{}) == true
+	return httpx.IsBrowser(r)
 }
 
 type browserConfig struct {
@@ -400,7 +398,7 @@ func (b *browserAccess) handler(next http.Handler) http.Handler {
 		defer cancel()
 		unregister := context.AfterFunc(d.ctx, cancel)
 		defer unregister()
-		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, browserRequestKey{}, true)))
+		next.ServeHTTP(w, r.WithContext(httpx.WithBrowser(ctx)))
 	})
 }
 

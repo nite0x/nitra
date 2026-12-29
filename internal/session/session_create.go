@@ -74,6 +74,21 @@ func (a *Service) NewSessionHandler(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeLimit(w, r, &input, chatRequestLimit) {
 		return
 	}
+	if httpx.IsBrowser(r) {
+		if input.Cwd != "" && input.Project == "" || input.NitraAssistant || input.Purpose != "" || input.CloudEnvironment != "" || input.Settings.Permission == "full" {
+			httpx.WriteError(w, 403, "请使用已登记的项目或无项目模式，并保留受管权限")
+			return
+		}
+		for _, binding := range input.Bindings {
+			if binding.ProjectID == "" {
+				httpx.WriteError(w, 403, "请使用已登记的项目")
+				return
+			}
+		}
+		if input.Settings.Permission == "" {
+			input.Settings.Permission = "ask"
+		}
+	}
 	logger := httpx.RequestLogger(r.Context()).With("creation_request_id", input.RequestID, "provider", model.NormalizeProvider(input.Provider))
 	result, err := a.CreateSession(r.Context(), input)
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/nite0x/nitra/internal/httpx"
 	"net/http"
 	"strings"
 
@@ -84,6 +85,9 @@ func (a *Service) startTurnLocked(ctx context.Context, session string, input Sta
 	record, err := a.resolveSession(ctx, session)
 	if err != nil {
 		return ChatState{}, 0, err
+	}
+	if httpx.BrowserContext(ctx) && (record.NitraAssistant || record.Provider == model.ProviderCodexCloud) {
+		return ChatState{}, 0, conversationFailure(403, "", "请在本机继续此对话")
 	}
 	if retry != nil && (model.NormalizeProvider(record.Provider) != model.NormalizeProvider(retry.provider) || a.ChatFor(record.ID) != retry) {
 		return ChatState{}, 0, conversationFailure(409, "stale_run", "页面运行已变化，请重新打开对话后重试")

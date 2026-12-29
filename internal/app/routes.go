@@ -22,6 +22,7 @@ func (a *App) handler() http.Handler {
 		info.Token = "" // Instance credentials never travel in the health response.
 		httpx.WriteJSON(w, 200, info)
 	})
+	mux.HandleFunc("POST /api/service/pair", a.pairHandler)
 	if a.shutdown != nil {
 		mux.HandleFunc("POST /api/service/stop", a.stopServiceHandler)
 	}
@@ -65,6 +66,9 @@ func (a *App) handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings/pane-layout", a.paneLayoutHandler)
 	mux.HandleFunc("GET /api/settings/chat-input", a.chatInputHandler)
 	mux.HandleFunc("PUT /api/settings/chat-input", a.chatInputHandler)
+	mux.HandleFunc("GET /api/settings/background", a.backgroundSettingsHandler)
+	mux.HandleFunc("PUT /api/settings/background", a.backgroundSettingsHandler)
+	mux.HandleFunc("POST /api/settings/background/open", a.openBrowserHandler)
 	mux.HandleFunc("GET /api/settings/browser-access", a.browserAccessHandler)
 	mux.HandleFunc("PUT /api/settings/browser-access", a.browserAccessHandler)
 	mux.HandleFunc("GET "+remoteMCPSettingsPath, a.remoteMCPSettingsHandler)
@@ -95,16 +99,36 @@ func (a *App) handler() http.Handler {
 	mux.HandleFunc("POST /api/runs/state", a.Sessions.RunStateHandler)
 	mux.HandleFunc("POST /api/runs/review", a.Sessions.ReviewRunHandler)
 	mux.Handle("/", a.assetsHandler())
-	return httpx.Diagnostics(a.secureHandler(mux))
+	local, remote := a.secureHandler(mux), a.browserHandler(mux)
+	return httpx.Diagnostics(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isBrowserRequest(r) {
+			remote.ServeHTTP(w, r)
+			return
+		}
+		local.ServeHTTP(w, r)
+	}))
 }
 
 func (a *App) assetsHandler() http.Handler {
-	return web.Handler(a.token, a.Execution.ReadOnlySessions, func() web.UISettings {
-		return web.UISettings{
-			Language: a.uiLanguage(), ColorTheme: a.uiColorTheme(), ComposerActivity: a.composerActivity(), SendShortcut: a.uiSendShortcut(),
-			ConversationProjectOrder: a.conversationProjectOrder(),
-			PaneLayout:               a.savedPaneLayout(context.Background(), defaultPaneLayoutCtx),
-			HostFileActions:          a.canOpenWorkspaceFile,
+	assets := func(token string, remote bool) http.Handler {
+		return web.Handler(token, a.Execution.ReadOnlySessions, func() web.UISettings {
+			prefs := web.UISettings{Remote: remote,
+				Language: a.uiLanguage(), ColorTheme: a.uiColorTheme(), ComposerActivity: a.composerActivity(), SendShortcut: a.uiSendShortcut(),
+				ConversationProjectOrder: a.conversationProjectOrder(),
+			}
+			if !remote {
+				prefs.PaneLayout = a.savedPaneLayout(context.Background(), defaultPaneLayoutCtx)
+				prefs.HostFileActions = a.canOpenWorkspaceFile
+			}
+			return prefs
+		})
+	}
+	local, remote := assets(a.token, false), assets(a.browserToken(), true)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isBrowserRequest(r) {
+			remote.ServeHTTP(w, r)
+			return
 		}
+		local.ServeHTTP(w, r)
 	})
 }

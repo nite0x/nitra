@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nite0x/nitra/internal/httpx"
 	"github.com/nite0x/nitra/internal/model"
 )
 
@@ -83,7 +84,7 @@ func TestWorkspaceFileActionsUseOnlyLocalTransport(t *testing.T) {
 		for _, paired := range []bool{false, true} {
 			req := httptest.NewRequest("GET", "http://localhost:4317"+path, nil)
 			if paired {
-				req = req.WithContext(context.WithValue(req.Context(), browserRequestKey{}, true))
+				req = req.WithContext(httpx.WithBrowser(req.Context()))
 			}
 			w := httptest.NewRecorder()
 			a.handler().ServeHTTP(w, req)
@@ -94,7 +95,7 @@ func TestWorkspaceFileActionsUseOnlyLocalTransport(t *testing.T) {
 		}
 	}
 	req := httptest.NewRequest("POST", "http://localhost:4317/api/files/open", nil)
-	req = req.WithContext(context.WithValue(req.Context(), browserRequestKey{}, true))
+	req = req.WithContext(httpx.WithBrowser(req.Context()))
 	req.Header.Set("X-CSRF-Token", a.token)
 	w := httptest.NewRecorder()
 	a.handler().ServeHTTP(w, req)
