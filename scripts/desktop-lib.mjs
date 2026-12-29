@@ -110,3 +110,22 @@ export function writeChecksums(directory, names) {
   writeFileSync(path.join(directory, 'SHA256SUMS'), files.map(f => `${f.sha256}  ${f.name}\n`).join(''));
   return files;
 }
+
+// Content identity prevents a newly built desktop host silently reusing an old
+// backend, including local edits which share the same Git commit.
+export function backendVersion() {
+  const hash = createHash('sha256');
+  function fingerprint(directory) {
+    for (const entry of readdirSync(path.join(root, directory), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+      const relative = path.join(directory, entry.name);
+      if (entry.isDirectory()) fingerprint(relative);
+      else if (relative.startsWith('web' + path.sep) || relative.endsWith('.json') || (relative.endsWith('.go') && !relative.endsWith('_test.go'))) {
+        hash.update(relative.replaceAll(path.sep, '/'));
+        hash.update(readFileSync(path.join(root, relative)));
+      }
+    }
+  }
+  for (const directory of ['internal', 'web']) fingerprint(directory);
+  for (const file of ['main.go', 'go.mod', 'go.sum']) hash.update(readFileSync(path.join(root, file)));
+  return `${desktopVersion()}-${hash.digest('hex').slice(0, 16)}`;
+}

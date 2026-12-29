@@ -19,6 +19,7 @@
     "web:watch": "node scripts/build-frontend.mjs --watch",
     "web:check": "npm run web:architecture && npm run ui:check && tsc --noEmit",
     "web:test": "npm run web:check && npm run web:build && npm run app:test && node --test scripts/*.test.cjs",
+    "headless:build": "node scripts/build-headless.mjs",
     "desktop:prepare": "node scripts/prepare-desktop.mjs",
     "desktop:dev": "node scripts/desktop-dev.mjs",
     "desktop:build": "node scripts/build-desktop.mjs",
