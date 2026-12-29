@@ -1,0 +1,216 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/nite0x/nitra/internal/assistant"
+	"github.com/nite0x/nitra/internal/model"
+	"github.com/nite0x/nitra/internal/session"
+)
+
+type dispatchFake struct {
+	*simulatedDelegation
+	instructions sync.Map
+	fail         bool
+	authFailure  string
+}
+
+func (f *dispatchFake) DelegationAgents(context.Context, string) (any, error) {
+	return map[string]any{"agents": []delegationAgent{{Provider: model.ProviderCodex, Available: true, ReadOnly: true}, {Provider: model.ProviderCursor, Available: true}}}, nil
+}
+func (f *dispatchFake) CheckDispatchAuth(_ context.Context, agent string) error {
+	if agent == f.authFailure {
+		return errors.New("not signed in")
+	}
+	return nil
+}
+func (f *dispatchFake) ResolveDelegation(ctx context.Context, d *assistant.DispatchState, _ string) error {
+	p, e := f.Execution.Store.Project(ctx, d.ProjectID)
+	if e != nil {
+		return e
+	}
+	d.Directory, d.ProjectName = d.WorktreeID, p.Name
+	if d.Branch == "" {
+		d.Branch = "trunk"
+	}
+	return nil
+}
+func (f *dispatchFake) CreateDelegation(ctx context.Context, d assistant.DispatchState, text, mode, id string) (string, error) {
+	f.instructions.Store(id, text)
+	if f.fail {
+		return "", errors.New("failed to start")
+	}
+	return f.simulatedDelegation.CreateDelegation(ctx, d, text, mode, id)
+}
+func automaticFixture(t *testing.T) (*dispatchFake, string, string) {
+	t.Helper()
+	a := testApp(t)
+	path := repo(t, "desktop", "trunk")
+	if err := os.WriteFile(filepath.Join(path, "README.md"), []byte("Run Center, login"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	id := register(t, a, "Nitra", path)
+	api := repo(t, "api", "develop")
+	if err := os.WriteFile(filepath.Join(api, "README.md"), []byte("API Schema and login"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	register(t, a, "APIx", api)
+	f := &dispatchFake{simulatedDelegation: &simulatedDelegation{App: a}}
+	a.delegations.runtime = f
+	a.delegations.observe = func(ctx context.Context, r assistant.DispatchRound, emit func(session.ChatState) error) error {
+		return emit(session.ChatState{ID: r.Request, Status: "completed", TurnID: "turn-" + r.Request})
+	}
+	return f, id, path
+}
+func (f *dispatchFake) submit(t *testing.T, text, kind string) int64 {
+	t.Helper()
+	reply := dispatchReply(t, f.App, text)
+	raw, _ := json.Marshal(dispatchSuggestion{Kind: kind, Title: "Card layout", Branch: "feat/card-layout"})
+	if _, err := f.Assistant.Deps.Delegation(t.Context(), reply, "dispatch_task", raw); err != nil {
+		t.Fatal(err)
+	}
+	f.delegations.wg.Wait()
+	return reply
+}
+func (f *dispatchFake) last(t *testing.T) assistant.DispatchState {
+	t.Helper()
+	rows, err := f.Assistant.Dispatches(t.Context(), 0, "", 0, "")
+	if err != nil || len(rows) == 0 {
+		t.Fatal(rows, err)
+	}
+	return rows[0].State
+}
+func TestDispatchIntents(t *testing.T) {
+	for _, text := range []string{"你好", "你觉得运行中心的卡片应该怎么设计？", "给我一份修改运行中心的 Codex 提示词。", "帮我看看下面这份 Codex 提示词有没有问题。\n修改 Nitra", "翻译以下内容\n优化 Nitra", "> 修改 Nitra", "我现在的任务调度偏好是什么？", "只分析，不修改代码", "以后开发任务都使用 Codex。", "这个方案怎么样？"} {
+		if validateSuggestion("development", text) == nil {
+			t.Errorf("unexpected write %q", text)
+		}
+	}
+	for _, text := range []string{"优化运行中心的任务卡片布局。", "好的，就按照刚才这个方案修改。", "这次使用 Gemini 重构运行中心。", "帮我修复运行中心的卡顿问题。", "# Nitra\n请重构 Bot\n```go\nfix()\n```"} {
+		if err := validateSuggestion("development", text); err != nil {
+			t.Errorf("%q %v", text, err)
+		}
+	}
+}
+func TestDispatchAutomaticLifecycle(t *testing.T) {
+	f, id, path := automaticFixture(t)
+	ctx := t.Context()
+	f.submit(t, "以后开发任务都使用 Codex。", "preferences")
+	text := "优化运行中心的任务卡片布局。\n```ts\n" + strings.Repeat("const sample = '/Users/example/app.ts'\n", 1550) + "```\n验收要求：运行测试。"
+	reply := dispatchReply(t, f.App, text)
+	var callers sync.WaitGroup
+	for range 6 {
+		callers.Go(func() {
+			if _, err := f.Assistant.Deps.Delegation(ctx, reply, "dispatch_task", []byte(`{"kind":"development","branch":"feat/card-layout","project_id":"forged","agent":"cursor","instruction":"changed"}`)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	callers.Wait()
+	f.delegations.wg.Wait()
+	d := f.last(t)
+	if d.Status != "completed" || d.Provider != "codex" || d.ProjectID != id || d.Directory == path || d.Branch != "feat/card-layout" || d.SessionID == "" || d.RunID == "" || f.created.Load() != 1 {
+		t.Fatal(d)
+	}
+	body, ok := f.instructions.Load(d.RunID)
+	if !ok || !strings.HasPrefix(body.(string), text) || strings.Count(body.(string), "const sample") != 1550 {
+		t.Fatal("lost or duplicated user content")
+	}
+	f.submit(t, "继续刚才的任务，把按钮间距再调整一下。", "continue")
+	next := f.last(t)
+	if next.Round != 2 || next.SessionID != d.SessionID || next.RunID == d.RunID || next.Directory != d.Directory || f.continued.Load() != 1 {
+		t.Fatal(next)
+	}
+	f.submit(t, "这次使用 Cursor 重构运行中心。", "development")
+	second := f.last(t)
+	if second.Provider != "cursor" || second.Directory == d.Directory || second.Branch == d.Branch {
+		t.Fatal(second)
+	}
+	f.submit(t, "优化运行中心的任务卡片布局。", "development")
+	if f.last(t).Provider != "codex" {
+		t.Fatal("temporary agent persisted")
+	}
+	follow := f.submit(t, "继续刚才那个任务。", "continue")
+	_, p, e := f.delegations.loadQuestion(ctx, 0, "", follow-1)
+	if e != nil || p.Status != "pending" || f.continued.Load() != 1 {
+		t.Fatal(p, e)
+	}
+}
+func TestDispatchQuestionsAndCancellation(t *testing.T) {
+	f, id, path := automaticFixture(t)
+	ctx := t.Context()
+	f.submit(t, "以后执行前先让我确认。", "preferences")
+	reply := f.submit(t, "优化一下登录页面。", "development")
+	_, p, err := f.delegations.loadQuestion(ctx, 0, "", reply-1)
+	if err != nil || !strings.Contains(string(p.Arguments), id) {
+		t.Fatal(p, err)
+	}
+	f.submit(t, "Nitra", "answer")
+	_, confirm, err := f.delegations.loadQuestion(ctx, 0, "", reply-1)
+	if err != nil || confirm.ID == p.ID || f.created.Load() != 0 {
+		t.Fatal(confirm, err)
+	}
+	selectChoice := func(id, choice string) int {
+		code, _ := call(t, f.App, "POST", "/api/assistant/delegation", map[string]any{"tool": "dispatch_choice", "input": map[string]string{"id": id, "choice": choice}})
+		return code
+	}
+	if selectChoice(p.ID, id) == 200 || selectChoice(confirm.ID, "cancel") != 200 {
+		t.Fatal("stale or cancelled selection")
+	}
+	f.delegations.wg.Wait()
+	if f.created.Load() != 0 || strings.Count(testGit(t, path, "worktree", "list", "--porcelain"), "worktree ") != 1 {
+		t.Fatal("unexpected side effect")
+	}
+	f.submit(t, "恢复默认调度设置。", "preferences")
+	f.authFailure = "codex"
+	reply = f.submit(t, "用 Codex 修改 Nitra 的 Bot 页面。", "development")
+	_, p, err = f.delegations.loadQuestion(ctx, 0, "", reply-1)
+	if err != nil || !strings.Contains(p.Title, "not signed in") || f.created.Load() != 0 {
+		t.Fatal(p, err)
+	}
+	if selectChoice(p.ID, "cursor") != 200 {
+		t.Fatal("agent choice")
+	}
+	f.delegations.wg.Wait()
+	if f.last(t).Provider != "cursor" {
+		t.Fatal(f.last(t))
+	}
+}
+func TestDispatchRetryAndReadOnly(t *testing.T) {
+	f, _, path := automaticFixture(t)
+	f.submit(t, "帮我审查 Nitra 的 Bot 实现。", "review")
+	if d := f.last(t); d.Mode != "investigate" || d.Directory != path || d.Isolate {
+		t.Fatal(d)
+	}
+	f.fail = true
+	f.submit(t, "重构 Nitra 的 Bot 页面。", "development")
+	failed := f.last(t)
+	if failed.Status != "failed" || failed.Baseline == "" || failed.Directory == path {
+		t.Fatal(failed)
+	}
+	f.fail = false
+	f.submit(t, "重试刚才的任务", "retry")
+	d := f.last(t)
+	if d.Status != "completed" || d.Directory != failed.Directory || d.Branch != failed.Branch {
+		t.Fatal(d)
+	}
+}
+
+func TestDispatchApprovedPlan(t *testing.T) {
+	f, id, _ := automaticFixture(t)
+	proposal := "运行中心卡片应折叠子任务并保留状态"
+	dispatchReply(t, f.App, proposal)
+	f.submit(t, "好的，就按照刚才这个方案修改。", "development")
+	d := f.last(t)
+	body, ok := f.instructions.Load(d.RunID)
+	if !ok || d.ProjectID != id || !strings.Contains(body.(string), proposal) {
+		t.Fatal(d)
+	}
+}
