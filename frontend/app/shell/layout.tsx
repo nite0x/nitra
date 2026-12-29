@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {RemoteNavigation} from "./remote-navigation"
 import type {HistoryProps} from "./history-controls"
 import type {ConversationPopoverProps, mountConversationPopover} from "./conversation-popover"
@@ -286,7 +286,7 @@ function WindowChrome(props: WindowChromeProps) {
 export function renderChrome(container: HTMLElement, props: WindowChromeProps) {
   let root = roots.get(container)
   if (!root) { root = createRoot(container); roots.set(container, root) }
-  flushSync(() => root.render(remoteControl ? <RemoteChrome {...props}/> : <WindowChrome {...props} />))
+  flushSync(() => root.render(hostCapabilities.compactNavigation ? <RemoteChrome {...props}/> : <WindowChrome {...props} />))
 }
 
 export function renderPaneLayout(container: HTMLElement, props: LayoutRootProps | null) {

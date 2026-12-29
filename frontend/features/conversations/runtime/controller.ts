@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {redactExecution} from "@/entities/conversations/execution"
 import type {CreateSessionInput} from "@/api/contracts"
 import type {ChatOptions, SessionTarget, Snapshot} from "./contracts"
@@ -483,7 +483,7 @@ export class ChatController {
     catch (error) { this.update({error: (error as Error).message}); throw error; }
     const target: SessionTarget = before.session ? {}
       : before.cloudEnvironment !== undefined ? {cloud_environment:before.cloudEnvironment} : {...this.options.target, ...update};
-    const settings: TurnSettings = this.isCloud() ? {} : remoteControl
+    const settings: TurnSettings = this.isCloud() ? {} : hostCapabilities.managedPermissions
       ? {...before.settings, permission:before.settings.permission === "auto" ? "auto" : "ask", useDefaultPermission:undefined}
       : before.settings;
     const createProvider: AgentProvider | undefined = !before.session && !this.isCloud() && before.provider !== "codex" ? before.provider : undefined;

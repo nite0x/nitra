@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {LinkBot} from "@/entities/conversations/link-bot"
 import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { DropdownMenu } from "radix-ui"
@@ -157,7 +157,7 @@ export function Board(props: BoardProps) {
   const { width, height, scroll } = useDimensions()
   const motion = useComposerActivity()
   const groups = useMemo(() => batches(rows, preferences), [rows, preferences])
-  const { columns, spans, density } = layout(groups, preferences, width, height, !!props.stacks?.length, remoteControl && width < 460)
+  const { columns, spans, density } = layout(groups, preferences, width, height, !!props.stacks?.length, hostCapabilities.compactNavigation && width < 460)
   const {handlers, edge, toggleStack, locate} = useInteractions(props, groups, scroll)
   const stacks = new Map(props.stacks?.map(group => [keyOf(group.anchor),group]))
   const matches = new Set(props.matches?.map(keyOf))
@@ -296,7 +296,7 @@ function Actions({ row, nested, stack, controls, handlers, pinned, previous, nex
                 {pinned ? t("取消固定并移出") : t("移出运行中心")}
               </DropdownMenu.Item>}
           </>}
-          {!remoteControl && row.session && row.kind==="agent" && <LinkBot className="ui-menu-item" session={row.session} run={row.id} environment={row.environment} request={request}/>}
+          {hostCapabilities.assistant && row.session && row.kind==="agent" && <LinkBot className="ui-menu-item" session={row.session} run={row.id} environment={row.environment} request={request}/>}
           {previous && <DropdownMenu.Item className="ui-menu-item" onSelect={() => handlers.current.reorder(row,previous)}>
             <ArrowUp/>{t("前移一位")}
           </DropdownMenu.Item>}
@@ -316,7 +316,7 @@ function Actions({ row, nested, stack, controls, handlers, pinned, previous, nex
 }
 
 function Context({ row, controls }: Pick<CardProps,"row"|"controls">) {
-  const port = !remoteControl && envKey(row) === "local" ? row.ports?.find(value => Number.isInteger(value) && value > 0 && value < 65536) : undefined
+  const port = hostCapabilities.services && envKey(row) === "local" ? row.ports?.find(value => Number.isInteger(value) && value > 0 && value < 65536) : undefined
   const branch = redactExecution(row.branch || "")
   const files = row.files?.length || 0
   return <div className="rc-card-context">

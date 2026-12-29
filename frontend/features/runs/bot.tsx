@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {Bot, ChevronDown, X} from "lucide-react"
 import {createContext, type Dispatch, type SetStateAction, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react"
 import type {AssistantHostContext, OpenRunResource} from "@/core/page-protocol"
@@ -54,7 +54,7 @@ function tags(groups:RunGroup[], selected:Run[]) {
 type Summary = NonNullable<AssistantHostContext["runQuery"]>["summary"]
 
 export function BotDock(props:Props) {
-  return remoteControl ? props.children : <AssistantDock {...props}/>
+  return !hostCapabilities.assistant ? props.children : <AssistantDock {...props}/>
 }
 
 function AssistantDock({references:selectionState,rows,groups,navigate,locate,refresh,children}:Props) {

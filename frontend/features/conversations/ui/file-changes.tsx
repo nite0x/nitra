@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {uiText} from "@/shared/i18n"
 import {createContext, Fragment, useContext, useId, useMemo, useState} from "react"
 import {useAuiState, type ToolCallMessagePartComponent} from "@assistant-ui/react"
@@ -119,7 +119,7 @@ export function ChatChangeSummary() {
             {!file.counts_unknown && <ChangeCounts additions={file.additions} deletions={file.deletions} />}
           </button>
           {filesOpen && open && <div className="chat-change-preview">
-            <div className="chat-change-preview-heading"><span>{uiText("本轮变更记录")}{file.patches.length > 1 ? uiText(" · {0} 次修改", file.patches.length) : ""}</span>{!remoteControl && <ChatFileButton reference={{path: file.path, line: file.line, binding_id:file.binding_id}}>{uiText("打开文件")}</ChatFileButton>}</div>
+            <div className="chat-change-preview-heading"><span>{uiText("本轮变更记录")}{file.patches.length > 1 ? uiText(" · {0} 次修改", file.patches.length) : ""}</span>{hostCapabilities.files && <ChatFileButton reference={{path: file.path, line: file.line, binding_id:file.binding_id}}>{uiText("打开文件")}</ChatFileButton>}</div>
             {file.patches.length ? file.patches.map((patch, index) => /* biome-ignore lint/a11y/useSemanticElements: Keep preformatted patch source as the named scrollable reading region. */
               /* biome-ignore lint/a11y/noNoninteractiveTabindex: Overflowing patch source must support keyboard scrolling. */
               /* biome-ignore lint/suspicious/noArrayIndexKey: Historical patch records and their stateless source lines retain their ordered positions. */
@@ -151,7 +151,7 @@ export function ChatChangeSummary() {
             }}>{step ? uiText("{0}失败",step.title) : uiText("验证失败")}</button>
           })}
           {missing && <p role="status">{uiText("未找到该步骤")}</p>}
-          {review?.changeScopeUnknown && <p>{uiText("变更范围未知")} {!remoteControl && context?.controller.options.pane && <button type="button" onClick={context.controller.options.pane.files}>{uiText("查看文件")}</button>}</p>}
+          {review?.changeScopeUnknown && <p>{uiText("变更范围未知")} {hostCapabilities.files && context?.controller.options.pane && <button type="button" onClick={context.controller.options.pane.files}>{uiText("查看文件")}</button>}</p>}
           <p>{[
             verificationLabel(verification),
             children?.length ? uiText("{0} 个子 Agent",children.length) : "",

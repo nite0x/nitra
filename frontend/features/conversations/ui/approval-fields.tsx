@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {useState} from "react"
 import {Card, CardContent, CardFooter, CardHeader, CardTitle} from "@/shared/ui/primitives/card"
 import {uiText} from "@/shared/i18n"
@@ -15,7 +15,7 @@ export function ElicitationFields({elicitation: e, disabled = false}: {elicitati
   return <div className="space-y-3" data-elicitation-mode={e.mode}>
     {e.server_name && <p className="m-0 text-xs text-muted-foreground">{uiText("工具服务 ·")}{" "}{cleanText(e.server_name)}</p>}
     {e.error ? <p role="alert" className="m-0 text-sm text-destructive">{cleanText(e.error)}</p> : null}
-    {e.mode === "url" && url && <div className="space-y-2 text-sm"><a data-elicitation-open={remoteControl && !disabled ? undefined : ""} className="block break-all text-primary underline" href={url} target="_blank" rel="noopener noreferrer" aria-disabled={disabled}>{uiText("在浏览器中打开 ↗")}<br />{cleanText(e.url)}</a><p className="m-0 text-xs text-muted-foreground">{uiText("在浏览器中完成登录或操作后，点击“已完成，继续”。打开链接不会自动提交确认。")}</p></div>}
+    {e.mode === "url" && url && <div className="space-y-2 text-sm"><a data-elicitation-open={!hostCapabilities.openExternal && !disabled ? undefined : ""} className="block break-all text-primary underline" href={url} target="_blank" rel="noopener noreferrer" aria-disabled={disabled}>{uiText("在浏览器中打开 ↗")}<br />{cleanText(e.url)}</a><p className="m-0 text-xs text-muted-foreground">{uiText("在浏览器中完成登录或操作后，点击“已完成，继续”。打开链接不会自动提交确认。")}</p></div>}
     {e.json_fallback ? <fieldset className="m-0 min-w-0 space-y-2 border-0 p-0 text-sm" disabled={disabled}><legend className="mb-2">{uiText("JSON 回答")}</legend><Textarea name="elicitation-json" aria-label={uiText("JSON 回答")} autoComplete="off" spellCheck={false} defaultValue="{}" className="min-h-28 font-mono text-xs" /><details className="text-xs"><summary>{uiText("查看工具要求的表单结构")}</summary><pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(e.schema, null, 2)}</pre></details></fieldset> : null}
     {(e.fields || []).map(f => {
       const name = `elicitation:${f.name}`;

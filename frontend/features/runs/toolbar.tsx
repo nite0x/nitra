@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import { CircleAlert, History, Plus, Server, SlidersHorizontal, X } from "lucide-react"
 import { Popover } from "radix-ui"
 import { useEffect, useId } from "react"
@@ -91,10 +91,10 @@ export function Toolbar({services,rows,range,count,prefs,update,search,find,scop
         {(awayCount > 0 || scope === "away") && status("away",t("离开期间"))}
         {scope === "away" && <button type="button" onClick={clear}>{t("清除标记")}</button>}
       </div>
-      {!remoteControl && <Button type="button" variant="ghost" className="rc-start text-[color:var(--rc-start-ink)]" size="sm" onClick={start}>
+      {hostCapabilities.services && <Button type="button" variant="ghost" className="rc-start text-[color:var(--rc-start-ink)]" size="sm" onClick={start}>
         <Plus/>{t("新任务")}
       </Button>}
-      {!remoteControl && <Button type="button" variant="ghost" size="sm" title={t("后台服务")} aria-label={t("后台服务")}
+      {hostCapabilities.services && <Button type="button" variant="ghost" size="sm" title={t("后台服务")} aria-label={t("后台服务")}
         onClick={() => show("services")}><Server/><span className="rc-number" data-active={services > 0}>{services}</span>
       </Button>}
       <Popover.Root>

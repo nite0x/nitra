@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {useLayoutEffect, useRef} from "react"
 import {uiText} from "@/shared/i18n"
 import {conversationPathKey} from "@/shared/lib/workspace-identity"
@@ -22,7 +22,7 @@ export function PaneCreation({
   const {pane, overview, target, environment} = controller.options
   const select = useRef<HTMLSelectElement>(null)
   const choices = useRef<HTMLDivElement>(null)
-  const local = !remoteControl && environment === "local" && !controller.isNitraAssistant()
+  const local = hostCapabilities.terminal && environment === "local" && !controller.isNitraAssistant()
   const paths = new Map<string, {id?: string; name: string; branch?: string}>()
   for (const project of overview?.projects || []) {
     if (project.error) continue

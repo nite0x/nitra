@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {ComposerActivityBorder} from "@/entities/conversations/composer-activity-border"
 import {uiText} from "@/shared/i18n"
 import {useSendShortcut} from "@/shared/hooks/use-send-shortcut"
@@ -509,7 +509,7 @@ const ComposerAction: FC<{ controls?: ReactNode; leadingControls?: ReactNode; vo
       </div>
       <div className="chat-composer-trailing flex min-w-0 items-center gap-1.5">
         {controls}
-        {!remoteControl && <DictationButton asChild><TooltipIconButton
+        {hostCapabilities.dictation && <DictationButton asChild><TooltipIconButton
           tooltip={voice.active ? uiText("停止听写") : uiText("语音输入（Codex）")}
           aria-label={voice.active ? uiText("停止听写") : uiText("语音输入（Codex）")}
           aria-pressed={voice.active}

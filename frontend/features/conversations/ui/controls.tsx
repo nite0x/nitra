@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {LinkBot} from "@/entities/conversations/link-bot"
 import {uiText} from "@/shared/i18n"
 import {memo, useEffect, useImperativeHandle, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject} from "react"
@@ -103,8 +103,8 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
   const defaultLabel = uiText("默认");
   const scoped = managedDirectories && s.provider === "codex";
   const assistant = controller.isNitraAssistant();
-  const permissions = permissionChoices(s.provider).filter(choice => (!assistant && !remoteControl) || choice.value !== "full");
-  const permission = remoteControl ? permissions.find(p => p.value === (s.settings.permission === "auto" ? "auto" : "ask")) : permissions.find(p => p.value === (s.session ? s.settings.permission : settings.permission));
+  const permissions = permissionChoices(s.provider).filter(choice => (!assistant && !hostCapabilities.managedPermissions) || choice.value !== "full");
+  const permission = hostCapabilities.managedPermissions ? permissions.find(p => p.value === (s.settings.permission === "auto" ? "auto" : "ask")) : permissions.find(p => p.value === (s.session ? s.settings.permission : settings.permission));
   const effectivePermission = permission || permissions.find(p => p.value === (s.session ? contextPermission(context) : undefined));
   const defaultPermissionLabel = scoped ? uiText("按目录授权") : defaultLabel;
   const permissionLabel = effectivePermission?.label || defaultPermissionLabel;
@@ -175,9 +175,9 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
               useDefaultSpeed: !value && usesSavedModel && s.defaults.serviceTier ? true : undefined,
             })} />
             : <span className="chat-setting-unavailable">{uiText("由模型决定")}</span>}</div>
-          <SettingPicker portal={portal} summary={uiText("权限")} display={permissionLabel} danger={effectivePermission?.danger} label={uiText("权限设置")} options={remoteControl ? permissions : [defaultPermissionOption, ...permissions]} value={selectedPermissionValue} disabled={disabled} onChange={value => controller.setSettings({
+          <SettingPicker portal={portal} summary={uiText("权限")} display={permissionLabel} danger={effectivePermission?.danger} label={uiText("权限设置")} options={hostCapabilities.managedPermissions ? permissions : [defaultPermissionOption, ...permissions]} value={selectedPermissionValue} disabled={disabled} onChange={value => controller.setSettings({
             ...s.settings,
-            permission: value && (remoteControl || !s.session || value !== contextPermission(context)) ? (value as PermissionMode) : undefined,
+            permission: value && (hostCapabilities.managedPermissions || !s.session || value !== contextPermission(context)) ? (value as PermissionMode) : undefined,
             useDefaultPermission: !value && !s.session && s.defaults.permission ? true : undefined,
           })} />
           <details className="chat-setting-more"><summary>{uiText("工作模式")}</summary><SettingChoices label={uiText("下轮工作模式")} options={modes} value={nextMode || ""} disabled={disabled || s.optionsLoading} onChange={value => controller.setSettings({...s.settings, mode: value && value !== context?.mode ? value : undefined})} /></details>
@@ -186,7 +186,7 @@ function ChatControlsView({controller, portal, managedDirectories}: ControlsProp
           <dl className="chat-context-facts mt-3 grid gap-2 text-xs"><dt>{uiText("对话引擎")}</dt><dd>{providerLabel(s.provider)}</dd><dt>{uiText("主工作目录")}</dt><dd>{isGeneralConversationDirectory(cwd) ? uiText("普通对话") : cwd || uiText("所选项目目录")}</dd><dt>{uiText("额外工作目录")}</dt><dd>{context?.additional_directories?.join("、") || uiText("未报告额外目录")}</dd><dt>{uiText("当前模型 / 思考强度")}</dt><dd>{model || unreported} / {effort ? effortLabel(effort) : uiText("未获取思考强度")}</dd><dt>{uiText("当前工作模式")}</dt><dd>{modeLabel(context?.mode)}</dd><dt>{uiText("审批策略")}</dt><dd>{approvalLabel(context?.approvalPolicy, s.provider)}</dd><dt>{uiText("批准方式")}</dt><dd>{context?.approvalsReviewer === "auto_review" || context?.approvalsReviewer === "guardian_subagent" ? uiText("帮我批准") : context?.approvalsReviewer === "user" ? uiText("手动批准") : unreported}</dd><dt>{uiText("沙箱")}</dt><dd>{context?.sandbox?.type || unreported}</dd></dl>
         </Collapsible.Content></Collapsible.Root>}
       </div>
-      {!remoteControl && <AgentPromptViewer controller={controller} />}
+      {hostCapabilities.promptInspector && <AgentPromptViewer controller={controller} />}
       {!readOnly && (changed || (s.chat.busy && nextTurnChanged)) && <footer className="chat-setting-footer">
         {s.chat.busy && nextTurnChanged && <p>{uiText("下轮生效")}</p>}
         {changed && <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => controller.setSettings({})}>{s.session ? uiText("恢复当前设置") : uiText("恢复默认设置")}</Button>}

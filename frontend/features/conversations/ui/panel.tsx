@@ -1,4 +1,4 @@
-import {remoteControl} from "@/shared/lib/host-capabilities"
+import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {BackgroundTray} from "./background-tray"
 import {ConversationQueue} from "./message-queue"
 import {VoiceContext,useCodexDictation} from "../voice/use-voice-input"
@@ -289,7 +289,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
   const voice=useCodexDictation(panel,controller);
   const speech = useMemo(()=>typeof SpeechSynthesisUtterance==="function" && window.speechSynthesis ? new WebSpeechSynthesisAdapter() : undefined,[]);
   const runtime = useConversationRuntime<ThreadMessage>(controller, {
-    adapters: {speech,dictation:remoteControl ? undefined : voice.adapter,...(cloud || remoteControl ?{}:{attachments})},
+    adapters: {speech,dictation:!hostCapabilities.dictation ? undefined : voice.adapter,...(cloud || !hostCapabilities.attachments ?{}:{attachments})},
     messageRepository,
     isRunning: state.chat.busy || state.submitting,
     isLoading: state.loading && messages.length === 0,
@@ -362,7 +362,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
     <ConversationFeedback messages={[status, state.nativeResumeNotice, state.draftNotice, state.chat.retrying]} error={state.error || (!occupied ? state.chat.error : undefined)}>
       {occupied && <OccupiedConversation controller={controller} send={() => runtime.thread.composer.send()} />}
       {notice && <ConversationNotice message={notice} portal={panel} />}
-      {!remoteControl && state.capabilities.handoff && state.chat.can_handoff && !state.chat.busy && <Button type="button" size="sm" variant="outline" disabled={state.submitting} onClick={() => void controller.handoff()}>{uiText("在这里继续（等终端本轮结束）")}</Button>}
+      {hostCapabilities.terminal && state.capabilities.handoff && state.chat.can_handoff && !state.chat.busy && <Button type="button" size="sm" variant="outline" disabled={state.submitting} onClick={() => void controller.handoff()}>{uiText("在这里继续（等终端本轮结束）")}</Button>}
     </ConversationFeedback>;
   const terminal = state.terminal;
   const showDirectoryPicker = !state.session && !!(controller.options.pane || document.getElementById("sessionBrowserDirectoryChoices"));
@@ -374,7 +374,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
   const contextTitle = [context.project || draftDirectoryName || (context.branch ? uiText("工作目录") : ""), context.branch].filter(Boolean).join(" · ") || (!state.session ? uiText("默认目录") : "");
   const workingDetails = <ConversationWorkingContext trigger={contextSummary} triggerTitle={contextTitle || undefined} header={directories.header}>
     {directories.context}
-    {controller.options.pane ? !remoteControl && path && !directories.suggestions.roots.length &&
+    {controller.options.pane ? hostCapabilities.projectTools && path && !directories.suggestions.roots.length &&
       <Button type="button" variant="ghost" size="sm" onClick={controller.options.pane.files}><FolderOpen />{uiText("查看文件")}</Button>
       : <ChatFileToggle />}
     <div className="chat-context-footer">
@@ -390,7 +390,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
             {additionalDirectories.length > 0 && <><dt>{uiText("额外工作目录")}</dt><dd>{additionalDirectories.map(directory => <code key={directory} className="chat-context-directory">{directory}</code>)}</dd></>}
           </dl>
         </details>
-        {!remoteControl && !readOnly && state.session && <Button type="button" size="xs" variant="outline" className="chat-workspace-resume" disabled={!state.session.available} onClick={() => void controller.resume()}><TerminalIcon aria-hidden="true" />{uiText("在终端继续")}</Button>}
+        {hostCapabilities.terminal && !readOnly && state.session && <Button type="button" size="xs" variant="outline" className="chat-workspace-resume" disabled={!state.session.available} onClick={() => void controller.resume()}><TerminalIcon aria-hidden="true" />{uiText("在终端继续")}</Button>}
       </div>
       {(state.session || state.submitting || state.chat.blocked || state.chat.status !== "idle") && <ChatStatus controller={controller} />}
       {readOnly && <div className="flex items-center gap-2"><ChatControls controller={controller} portal={panel} managedDirectories={directories.managed} />{state.session && <Button type="button" variant="ghost" size="sm" data-session-action="global-resume" data-session={state.session.id} onClick={() => void controller.resume()} disabled={!state.session.available}>{uiText("在终端继续 ↗")}</Button>}</div>}
@@ -405,7 +405,7 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
             {!readOnly && state.session && controller.options.newConversation && <TooltipIconButton tooltip={uiText("新建对话")} aria-label={uiText("新建对话")} onClick={controller.options.newConversation}><PlusIcon /></TooltipIconButton>}
             {!cloud && !readOnly && !controller.isNitraAssistant() && isGeneralConversationDirectory(path) && directories.link}
             {!cloud && !assistantDraft && !showDirectoryPicker && workingDetails}
-            {!remoteControl && <ChatSessionMenu layout={layout} onTrack={trackProcess} editorRef={editorRef} controller={controller} portal={panel} onSearch={() => setSearchOpen(true)} />}
+            {hostCapabilities.sessionTools && <ChatSessionMenu layout={layout} onTrack={trackProcess} editorRef={editorRef} controller={controller} portal={panel} onSearch={() => setSearchOpen(true)} />}
             {layout?.split && <ConversationPaneButtons {...layout} />}
         </>}
         context={!assistantDraft && cloud ? <span className="chat-workspace-project">{"Codex Cloud" + (state.session?.cloud_environment ? " · " + state.session.cloud_environment : "")}</span> : undefined}>
@@ -428,9 +428,9 @@ export function ChatPanel({controller, runFocus, openChild}: {controller: ChatCo
           {activeTerminalMode && <TerminalCreationTools controller={controller} projectId={directories.target.project_id} cwd={directories.target.cwd} disabled={state.submitting} onBusyChange={setTerminalLaunching} />}
           {!activeTerminalMode && state.cloudEnvironment !== undefined && <CloudEnvironmentField controller={controller} selected={state.cloudEnvironment} disabled={state.submitting} />}
         </ConversationCreationSetup>,
-        composerStatus: !readOnly && !activeTerminalMode && <>{!remoteControl && !cloud && !occupied && !question && !state.session?.archived && <ComposerMenu editorRef={editorRef} panel={panel} controller={controller} directories={directories} path={path} />}{!cloud && state.session && !state.session.archived && <><ConversationQueue controller={controller} send={directories.send}/>{!remoteControl && controller.options.environment === "local" && <BackgroundTray setTrackProcess={setTrackProcess} key={state.session.id} session={state.session.id} controller={controller}/>}</>}<div className="chat-composer-status">{feedback}<ChatRunIndicator preparing={directories.preparing} controller={controller} portal={panel} /></div></>,
+        composerStatus: !readOnly && !activeTerminalMode && <>{hostCapabilities.sessionTools && !cloud && !occupied && !question && !state.session?.archived && <ComposerMenu editorRef={editorRef} panel={panel} controller={controller} directories={directories} path={path} />}{!cloud && state.session && !state.session.archived && <><ConversationQueue controller={controller} send={directories.send}/>{hostCapabilities.services && controller.options.environment === "local" && <BackgroundTray setTrackProcess={setTrackProcess} key={state.session.id} session={state.session.id} controller={controller}/>}</>}<div className="chat-composer-status">{feedback}<ChatRunIndicator preparing={directories.preparing} controller={controller} portal={panel} /></div></>,
         composerLeadingControls: !activeTerminalMode && <ChatProviderPicker controller={controller} onSelect={focusComposer} />, components: chatComponents,
-        autoFocus: !remoteControl && !!controller.options.focusComposer && !readOnly && !activeTerminalMode && !state.session && !document.documentElement.hasAttribute("data-workspace-inactive"), readOnly,
+        autoFocus: hostCapabilities.autoFocus && !!controller.options.focusComposer && !readOnly && !activeTerminalMode && !state.session && !document.documentElement.hasAttribute("data-workspace-inactive"), readOnly,
         composer: occupied || activeTerminalMode ? null : question ? <QuestionComposer key={questionDraftKey(question, state.chat.id)} approval={question} controller={controller} /> : undefined,
         composerControls: cloud || activeTerminalMode ? undefined : <ChatControls controller={controller} portal={panel} managedDirectories={directories.managed} />,
       }}
