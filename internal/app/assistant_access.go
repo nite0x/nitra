@@ -330,7 +330,7 @@ func (s *delegationService) acceptProposal(ctx context.Context, src assistant.Di
 	err := s.bot.Store.DB.QueryRowContext(ctx, `SELECT t.id,t.content,t.segment_id FROM assistant_selections a
  JOIN yolu_assistant_timeline t ON t.id=a.source
  JOIN yolu_assistant_timeline card ON card.id=a.item
- WHERE a.topic=? AND a.id=? AND json_extract(card.payload,'$.proposal.status')='pending'`, src.Topic, id).Scan(&src.ID, &src.Text, &src.Segment)
+ WHERE a.topic=? AND a.id=? AND json_extract(card.payload,'$.proposal.action')='select_project' AND json_extract(card.payload,'$.proposal.status')='pending'`, src.Topic, id).Scan(&src.ID, &src.Text, &src.Segment)
 	if err != nil {
 		return src, errors.New("请选择当前话题的未处理请求")
 	}

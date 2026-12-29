@@ -67,6 +67,9 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)}
 	memWrite := &mcp.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true, OpenWorldHint: new(false)}
 
+	mcp.AddTool(server, &mcp.Tool{Name: "dispatch_task", Description: "Resolve and start one user-requested local task, answer a pending dispatch choice or manage dispatch preferences. The host reads the exact user message."}, func(ctx context.Context, _ *mcp.CallToolRequest, in dispatchSuggestion) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "dispatch_task", in)
+	})
 	type agentListInput struct {
 		EnvironmentID string `json:"environment_id" jsonschema:"Exact environment ID from list_projects."`
 	}
@@ -105,12 +108,16 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 		Session     string `json:"session_id,omitempty"`
 		Run         string `json:"run_id,omitempty"`
 		Log         bool   `json:"log,omitempty"`
-	}) (*mcp.CallToolResult, assistantToolEnvelope, error) { return invoke(ctx, "agent_runs", in) })
+	}) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_runs", in)
+	})
 	mcp.AddTool(server, &mcp.Tool{Name: "agent_stop", Description: "Stop the exact run explicitly requested by the user."}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
 		Environment string `json:"environment_id,omitempty"`
 		Session     string `json:"session_id"`
 		Run         string `json:"run_id"`
-	}) (*mcp.CallToolResult, assistantToolEnvelope, error) { return invoke(ctx, "agent_stop", in) })
+	}) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_stop", in)
+	})
 	mcp.AddTool(server, &mcp.Tool{Name: "agent_links", Description: "List conversations linked to the current Bot topic.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct{}) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "agent_links", in)
 	})
@@ -118,12 +125,16 @@ func newAssistantMCP(dataDir string, client *http.Client, grant string) *mcp.Ser
 		Environment string `json:"environment_id,omitempty"`
 		Session     string `json:"session_id"`
 		Run         string `json:"run_id,omitempty"`
-	}) (*mcp.CallToolResult, assistantToolEnvelope, error) { return invoke(ctx, "agent_link", in) })
+	}) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "agent_link", in)
+	})
 	mcp.AddTool(server, &mcp.Tool{Name: "project_preference", Description: "Save an explicitly requested default investigation provider for one project."}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
 		Environment string `json:"environment_id"`
 		Project     string `json:"project_id"`
 		Agent       string `json:"agent"`
-	}) (*mcp.CallToolResult, assistantToolEnvelope, error) { return invoke(ctx, "project_preference", in) })
+	}) (*mcp.CallToolResult, assistantToolEnvelope, error) {
+		return invoke(ctx, "project_preference", in)
+	})
 	mcp.AddTool(server, &mcp.Tool{Name: "agent_list", Description: "Check provider availability, read-only and resume support.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in agentListInput) (*mcp.CallToolResult, assistantToolEnvelope, error) {
 		return invoke(ctx, "agent_list", in)
 	})

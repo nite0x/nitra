@@ -78,7 +78,7 @@ func TestDelegationRequiresLiveTurnGrant(t *testing.T) {
 		calls++
 		return map[string]string{"tool": tool}, nil
 	}
-	tools := []string{"agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_links", "agent_link", "agent_runs", "agent_stop", "project_preference"}
+	tools := []string{"dispatch_task", "agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_links", "agent_link", "agent_runs", "agent_stop", "project_preference"}
 	for _, name := range tools {
 		req := ToolRequest{Tool: name, Input: json.RawMessage(`{"item_id":99}`)}
 		if _, status, err := svc.ExecuteTool(t.Context(), "unknown", req); err == nil || status != 403 {
@@ -102,7 +102,7 @@ func TestRunCenterGrantAllowsQueriesOnly(t *testing.T) {
 	svc.run = nil
 	var calls int
 	svc.Deps.Delegation = func(context.Context, int64, string, json.RawMessage) (any, error) { calls++; return nil, nil }
-	for _, name := range []string{"agent_delegate", "agent_continue", "agent_control", "agent_plan", "agent_stop", "agent_link", "project_preference", "personal_memory_delete", "personal_memory_upsert", "future_tool"} {
+	for _, name := range []string{"dispatch_task", "agent_delegate", "agent_continue", "agent_control", "agent_plan", "agent_stop", "agent_link", "project_preference", "personal_memory_delete", "personal_memory_upsert", "future_tool"} {
 		if _, code, err := svc.ExecuteTool(t.Context(), token, ToolRequest{Tool: name}); err == nil || code != 403 || calls != 0 {
 			t.Fatal(name, code, calls, err)
 		}

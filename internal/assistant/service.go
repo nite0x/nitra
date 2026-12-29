@@ -516,7 +516,7 @@ func (s *Service) ExecuteTool(ctx context.Context, token string, req ToolRequest
 		}
 	}
 	switch req.Tool {
-	case "agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_runs", "agent_stop", "agent_link", "agent_links", "project_preference":
+	case "dispatch_task", "agent_list", "agent_status", "agent_result", "agent_delegate", "agent_continue", "agent_plan", "agent_control", "agent_runs", "agent_stop", "agent_link", "agent_links", "project_preference":
 		if s.Deps.Delegation == nil {
 			return nil, 503, errors.New("Bot 委派服务不可用")
 		}

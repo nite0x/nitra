@@ -25,9 +25,11 @@ type delegationRuntime interface {
 }
 
 type delegationService struct {
-	groups  map[string]*agentGroup
-	leases  map[string]assistant.DispatchState
-	changed chan struct{}
+	summaries sync.Map
+	planning  sync.Mutex
+	groups    map[string]*agentGroup
+	leases    map[string]assistant.DispatchState
+	changed   chan struct{}
 
 	bot     *assistant.Service
 	runtime delegationRuntime
@@ -68,10 +70,11 @@ func (s *delegationService) close() {
 }
 
 type delegationInput struct {
-	ProposalID  string `json:"proposal_id,omitempty"`
-	ReferenceID string `json:"reference_id,omitempty"`
-	Isolate     bool   `json:"isolate,omitempty"`
-	Acceptance  string `json:"acceptance,omitempty"`
+	ProjectReason, AgentReason string `json:"-"`
+	ProposalID                 string `json:"proposal_id,omitempty"`
+	ReferenceID                string `json:"reference_id,omitempty"`
+	Isolate                    bool   `json:"isolate,omitempty"`
+	Acceptance                 string `json:"acceptance,omitempty"`
 
 	Agent       string   `json:"agent"`
 	Project     string   `json:"project_id"`
@@ -96,6 +99,8 @@ func (a *App) manualDelegation(w http.ResponseWriter, r *http.Request) {
 	var out any
 	var err error
 	switch req.Tool {
+	case "dispatch_choice":
+		out, err = a.delegations.dispatchChoice(r.Context(), req.Input)
 	case "list_sessions":
 		out, err = a.Assistant.Deps.ListSessions(r.Context(), "", "", 100)
 	case "agent_runs":
@@ -304,6 +309,10 @@ func (s *delegationService) call(ctx context.Context, reply int64, manual, tool 
 	if err = s.resolveAgent(ctx, &d, in.Mode); err != nil {
 		return nil, err
 	}
+	return s.admitDispatch(ctx, src, key, d, in.Instruction, in.ProposalID)
+}
+
+func (s *delegationService) admitDispatch(ctx context.Context, src assistant.DispatchSource, key string, d assistant.DispatchState, instruction, proposal string) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.ctx.Err() != nil {
@@ -316,10 +325,10 @@ func (s *delegationService) call(ctx context.Context, reply int64, manual, tool 
 		}
 		return nil, err
 	}
-	if in.ProposalID != "" {
-		s.resolveProposal(ctx, src, in.ProposalID)
+	if proposal != "" {
+		s.resolveProposal(ctx, src, proposal)
 	}
-	s.wg.Go(func() { s.executeRound(src, r, in.Instruction, "") })
+	s.wg.Go(func() { s.executeRound(src, r, instruction, "") })
 	return d, nil
 }
 

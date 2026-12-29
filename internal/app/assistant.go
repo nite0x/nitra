@@ -27,6 +27,8 @@ func (a *App) setupAssistant() {
 		Title: a.Sessions.BotTitle,
 		Delegation: func(ctx context.Context, item int64, tool string, input json.RawMessage) (any, error) {
 			switch tool {
+			case "dispatch_task", "agent_delegate", "agent_continue":
+				return a.delegations.dispatchTurn(ctx, item, tool, input)
 			case "agent_runs", "agent_stop", "agent_link", "agent_links":
 				return a.assistantAccessTool(ctx, item, tool, input)
 			}
