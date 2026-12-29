@@ -120,7 +120,7 @@ fn connect(app: tauri::AppHandle, stop: bool) {
                             .window("main")
                             .remote(format!("{}/*", url.origin().ascii_serialization()))
                             .permission("allow-set-ui-language")
-                            .permission("allow-set-appearance"),
+                            .permission("allow-set-appearance")
                             .permission("allow-close-after-stop"),
                     ) {
                         show_error(&app, &error.to_string());
