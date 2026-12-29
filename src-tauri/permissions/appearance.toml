@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-set-appearance"
+description = "Synchronize the main window with the saved appearance."
+commands.allow = ["set_appearance"]

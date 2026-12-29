@@ -115,7 +115,8 @@ fn connect(app: tauri::AppHandle, stop: bool) {
                         tauri::ipc::CapabilityBuilder::new(format!("ui-language-{}", service.pid))
                             .window("main")
                             .remote(format!("{}/*", url.origin().ascii_serialization()))
-                            .permission("allow-set-ui-language"),
+                            .permission("allow-set-ui-language")
+                            .permission("allow-set-appearance"),
                     ) {
                         show_error(&app, &error.to_string());
                         host.working.store(false, Ordering::SeqCst);
@@ -154,6 +155,26 @@ fn connect(app: tauri::AppHandle, stop: bool) {
         }
         host.working.store(false, Ordering::SeqCst);
     });
+}
+
+#[tauri::command]
+fn set_appearance(window: tauri::WebviewWindow, mode: &str, scheme: &str) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Unsupported window".into());
+    }
+    let theme = match mode {
+        "system" => None,
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => return Err("Unsupported appearance".into()),
+    };
+    let background = match scheme {
+        "light" => tauri::window::Color(255, 255, 255, 255),
+        "dark" => tauri::window::Color(32, 33, 38, 255),
+        _ => return Err("Unsupported scheme".into()),
+    };
+    window.set_theme(theme).map_err(|e| e.to_string())?;
+    window.set_background_color(Some(background)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -270,7 +291,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            set_ui_language, show_app_menu,
+            set_ui_language, set_appearance, show_app_menu,
             #[cfg(target_os = "macos")]
             paste_bitmap
         ])

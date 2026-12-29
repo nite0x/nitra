@@ -6,76 +6,17 @@ import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {Check} from "@/shared/ui/forms/check"
 import {Field} from "@/shared/ui/forms/field"
 import {HelpTip} from "@/shared/ui/help-tip"
-import {SectionHeading} from "@/shared/ui/layout/section-heading"
 import {Button} from "@/shared/ui/primitives/button"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
 import type {SettingsHost} from "../model/contracts"
 import type {createSettingsSaveQueue} from "../runtime/save-queue"
 
+import {AppearanceFields} from "./appearance"
 import {control} from "./controls"
 
 type Queue = ReturnType<typeof createSettingsSaveQueue>
 type Props = {host: SettingsHost; saves: Queue}
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
-const themes = [
-  {value: "mint", label: "Nitra 薄荷", desc: "暖白 · 深青 · 薄荷绿"},
-  {value: "classic", label: "经典蓝紫", desc: "冷白 · 蓝紫 · 淡紫"},
-  {value: "light", label: "浅色", desc: "纯白 · 中性灰 · 蓝色"},
-  {value: "dark", label: "深色", desc: "深灰 · 石板 · 天蓝"},
-  {value: "system", label: "跟随系统", desc: "自动切换浅色/深色"},
-]
-
-export function AppearanceFields({
-  value = "system",
-  onChange,
-  status = "",
-  error = "",
-}: {
-  value?: string
-  onChange?: (value: string) => void
-  status?: string
-  error?: string
-}) {
-  return (
-    <>
-      <SectionHeading
-        id="appearanceTitle"
-        title={uiText("界面配色")}
-        className="settings-card-heading"
-        actions={
-          <span id="appearanceStatus" role="status" className="settings-inline-status">
-            {status}
-          </span>
-        }
-      />
-      <fieldset id="colorThemeGroup" className="settings-theme-grid" aria-label={uiText("配色方案")}>
-        {themes.map((theme) => (
-          <label key={theme.value} className="settings-theme-option" title={uiText(theme.desc)}>
-            <input
-              type="radio"
-              className="sr-only"
-              name="color_theme"
-              value={theme.value}
-              checked={value === theme.value}
-              readOnly={!onChange}
-              onChange={() => onChange?.(theme.value)}
-            />
-            <span className="theme-mini" data-preview={theme.value} aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className="settings-theme-name">{uiText(theme.label)}</span>
-          </label>
-        ))}
-      </fieldset>
-      <Feedback id="appearanceError" tone="error" className="mt-3" hidden={!error}>
-        {error}
-      </Feedback>
-    </>
-  )
-}
 
 export function LanguageFields({
   value = "system",
@@ -208,70 +149,71 @@ export function ShortcutFields({
   )
 }
 
-function Preference({host, saves, kind}: Props & {kind: "appearance" | "chat-input"}) {
-  const adapter = kind === "appearance" ? host.preferences.theme : host.preferences.shortcut
+function usePreference<T>(
+  {host, saves}: Props,
+  kind: "appearance" | "chat-input",
+  field: "appearance" | "send_shortcut",
+  adapter: {current(): T; apply(value: T): void; update?(value: T): void},
+) {
   const [value, setValue] = useState(() => adapter.current())
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
   const saved = useRef(value)
   const revision = useRef(0)
   useEffect(() => {
-    const sync = () => setValue(adapter.current())
-    const event = kind === "appearance" ? "nitra:appearance" : "nitra:chat-input"
+    const sync = () => {
+      const next = adapter.current()
+      if (!revision.current) saved.current = next
+      setValue(next)
+    }
+    const event = `nitra:${kind}`
     window.addEventListener(event, sync)
     return () => window.removeEventListener(event, sync)
   }, [adapter, kind])
-  const change = async (choice: string) => {
+  const onChange = async (choice: T) => {
     const observed = ++revision.current
     setValue(choice)
     setError("")
     setStatus(uiText("保存中…"))
-    if (kind === "appearance") adapter.apply(choice)
+    adapter.update?.(choice)
     try {
       const result = await saves.enqueue(kind, () =>
-        host.request<{color_theme?: string; send_shortcut?: string}>(`/api/settings/${kind}`, {
+        host.request<Record<string, T>>(`/api/settings/${kind}`, {
           method: "PUT",
           environment: "local",
-          body: JSON.stringify(kind === "appearance" ? {color_theme: choice} : {send_shortcut: choice}),
+          body: JSON.stringify({[field]: choice}),
         }),
       )
-      saved.current = (kind === "appearance" ? result.color_theme : result.send_shortcut) || choice
+      saved.current = result[field] ?? choice
       if (observed !== revision.current) return
-      adapter.apply(saved.current)
-      setValue(saved.current)
       setStatus(uiText(kind === "appearance" ? "已保存" : "已保存并应用"))
     } catch (cause) {
       if (observed !== revision.current) return
-      adapter.apply(saved.current)
-      setValue(saved.current)
       setStatus("")
       setError(message(cause))
     }
+    revision.current = 0
+    adapter.apply(saved.current)
+    setValue(saved.current)
   }
+  return {value, onChange, status, error}
+}
+
+function AppearancePreference(props: Props) {
+  const theme = props.host.preferences.theme
+  const fields = usePreference(props, "appearance", "appearance", theme)
   return (
-    <form
-      id={kind === "appearance" ? "appearanceForm" : "chatInputForm"}
-      onSubmit={(event) => event.preventDefault()}
-    >
-      {kind === "appearance" ? (
-        <AppearanceFields
-          value={value}
-          onChange={(choice) => {
-            void change(choice)
-          }}
-          status={status}
-          error={error}
-        />
-      ) : (
-        <ShortcutFields
-          value={value}
-          onChange={(choice) => {
-            void change(choice)
-          }}
-          status={status}
-          error={error}
-        />
-      )}
+    <form id="appearanceForm" onSubmit={(event) => event.preventDefault()}>
+      <AppearanceFields {...fields} onReset={() => void fields.onChange(theme.defaults())} />
+    </form>
+  )
+}
+
+function ShortcutPreference(props: Props) {
+  const fields = usePreference(props, "chat-input", "send_shortcut", props.host.preferences.shortcut)
+  return (
+    <form id="chatInputForm" onSubmit={(event) => event.preventDefault()}>
+      <ShortcutFields {...fields} />
     </form>
   )
 }
@@ -449,8 +391,8 @@ export function mountPreferences(host: SettingsHost, saves: Queue) {
         <SidebarListPreference key="sidebar-list" adapter={host.preferences.sidebarList} />
       ),
     ],
-    ["#appearanceForm", <Preference key="appearance" host={host} saves={saves} kind="appearance" />],
-    ["#chatInputForm", <Preference key="chat-input" host={host} saves={saves} kind="chat-input" />],
+    ["#appearanceForm", <AppearancePreference key="appearance" host={host} saves={saves} />],
+    ["#chatInputForm", <ShortcutPreference key="chat-input" host={host} saves={saves} />],
     ["#languageForm", <LanguagePreference key="language" host={host} saves={saves} />],
   ] as const
   const roots = entries.map(([selector, content]) => {

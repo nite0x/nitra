@@ -159,7 +159,6 @@ function Catalog() {
           onClick={() => {
             const next = !dark
             setDark(next)
-            document.documentElement.dataset.colorTheme = next ? "dark" : "mint"
             document.documentElement.dataset.colorScheme = next ? "dark" : "light"
           }}
         >

@@ -25,7 +25,8 @@ import {Button} from "@/shared/ui/primitives/button"
 
 import {Input} from "@/shared/ui/primitives/input"
 import {NativeSelect, NativeSelectOption as Option} from "@/shared/ui/primitives/native-select"
-import {AppearanceFields, LanguageFields, ShortcutFields} from "./preferences"
+import {AppearanceFields} from "./appearance"
+import {LanguageFields, ShortcutFields} from "./preferences"
 
 const agents = [
   ["codex", "Codex"],

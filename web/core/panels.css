@@ -1,11 +1,11 @@
 /* Application canvas and shared work surfaces. Floating surfaces keep their own elevation. */
 :root {
-  --layout-background: #f2f3f5;
+  --layout-background: var(--nitra-canvas);
   --layout-padding: 4px;
   --layout-gap: 4px;
   --layout-resize-hit-size: 8px;
   --layout-separator: transparent;
-  --panel-surface: #fff;
+  --panel-surface: var(--nitra-surface);
   --panel-background: var(--panel-surface);
   --panel-radius: var(--nitra-radius-lg);
   --panel-border-width: 1px;
@@ -26,8 +26,6 @@
   --button-radius: var(--nitra-radius-sm);
 }
 :root[data-color-scheme=dark] {
-  --layout-background: color-mix(in srgb, var(--nitra-surface) 72%, black);
-  --panel-surface: var(--nitra-surface, #202124);
   --panel-ink: 255 255 255;
   --panel-border-color: rgb(var(--panel-ink) / 6%);
   --panel-active-border-color: rgb(var(--panel-ink) / 12%);

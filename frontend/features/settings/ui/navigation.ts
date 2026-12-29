@@ -9,7 +9,12 @@ export function setupSettingsNavigation() {
   const toggle = page?.querySelector<HTMLButtonElement>("#categoryToggle")
   const search = nav?.querySelector("input")
   const aliases: Record<string, string[]> = {
-    general: ["界面语言 language", "布局 资源栏 项目图标 对话数量", "流光 呼吸 光带 速度 亮度 动效"],
+    general: [
+      "界面语言 language",
+      "布局 资源栏 项目图标 对话数量",
+      "流光 呼吸 光带 速度 亮度 动效",
+      "外观 主题 配色 强调色 染色 石墨灰 经典蓝紫 薄荷 浅色 深色 跟随系统 appearance theme accent color tint graphite blue indigo mint light dark system",
+    ],
     conversation: ["快捷键 Enter", "标题模型"],
     defaults: ["环境 Agent 模型 权限 思考强度"],
     instructions: ["提示词 增强"],
@@ -20,7 +25,7 @@ export function setupSettingsNavigation() {
     diagnostics: ["ACP RPC 登录 CLI"],
   }
   const targets: Record<string, string[]> = {
-    general: ["languageTitle", "resourcePanelTitle", "composerActivityMount"],
+    general: ["languageTitle", "resourcePanelTitle", "composerActivityMount", "appearanceTitle"],
     keys: ["piProvider"],
     diagnostics: ["agyDiagnosticsTitle"],
     conversation: ["chatInputHeading", "sessionTitleHeading"],

@@ -156,7 +156,7 @@ export function animate(
   })
   host.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["data-workspace-inactive", "data-color-theme"],
+    attributeFilter: ["data-workspace-inactive", "data-color-scheme", "data-accent"],
   })
   size.observe(canvas)
   view.observe(canvas)

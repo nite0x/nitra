@@ -1,53 +1,82 @@
 'use strict';
 
-// The server-provided preference is authoritative at startup, including when
-// the desktop sidecar starts on a different port. Storage is only a live signal
-// for other same-origin windows; it never overrides the saved bootstrap value.
+// Bootstrap comes from the application database, even when the sidecar changes
+// ports. Cross-window messages are live notifications, never startup state.
 (() => {
-  const signalKey = 'nitra:appearance-signal:v1';
-  const palettes = {mint:'#f9fcfb', classic:'#fcfbff', light:'#ffffff', dark:'#1e2026'};
-  const valid = value => value === 'system' || Object.hasOwn(palettes, value);
-  const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)');
-  let preference = 'mint';
-  function resolve(choice) {
-    return choice === 'system' ? (systemDark?.matches ? 'dark' : 'light') : choice;
+  const root = document.documentElement;
+  const defaults = () => ({mode:'light', accent:'graphite', backgroundTint:false});
+  const valid = value => ['light','dark','system'].includes(value?.mode)
+    && ['graphite','blue','violet','mint'].includes(value.accent)
+    && typeof value.backgroundTint === 'boolean';
+  const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+  const resolve = mode => mode === 'system' ? (media?.matches ? 'dark' : 'light') : mode;
+  let preference, scheme, frame;
+  function update(value) {
+    if (!valid(value)) return;
+    const {mode, accent, backgroundTint} = value;
+    const next = resolve(mode);
+    const modeChanged = preference?.mode !== mode || scheme !== next;
+    if (!modeChanged && preference.accent === accent && preference.backgroundTint === backgroundTint) return;
+    if (preference && window.requestAnimationFrame) {
+      root.toggleAttribute('data-changing-appearance', true);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => root.removeAttribute('data-changing-appearance'));
+      });
+    }
+    preference = Object.freeze({mode, accent, backgroundTint});
+    root.dataset.colorPreference = mode;
+    root.dataset.accent = accent;
+    root.dataset.backgroundTint = String(backgroundTint);
+    if (scheme !== next) {
+      scheme = next;
+      root.dataset.colorScheme = scheme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = scheme === 'dark' ? '#202126' : '#ffffff';
+      const colorScheme = document.querySelector('meta[name="color-scheme"]');
+      if (colorScheme) colorScheme.content = scheme;
+    }
+    // Reset the host override when returning to system. The media query can
+    // still reflect the previous override until the native call completes.
+    if (modeChanged && window === window.top && window.__TAURI_INTERNALS__?.invoke) {
+      void window.__TAURI_INTERNALS__.invoke('set_appearance', {mode, scheme}).catch(() => {});
+    }
+    window.dispatchEvent(new CustomEvent('nitra:appearance', {detail:{appearance:preference, scheme}}));
   }
-  function update(choice) {
-    if (!valid(choice)) return;
-    preference = choice;
-    const palette = resolve(choice);
-    const root = document.documentElement;
-    root.dataset.colorPreference = choice;
-    root.dataset.colorTheme = palette;
-    root.dataset.colorScheme = palette === 'dark' ? 'dark' : 'light';
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = palettes[palette];
-    const scheme = document.querySelector('meta[name="color-scheme"]');
-    if (scheme) scheme.content = palette === 'dark' ? 'dark' : 'light';
-    window.dispatchEvent(new CustomEvent('nitra:appearance', {detail: {colorTheme:choice, palette}}));
+  const key = 'nitra:appearance-signal:v2';
+  function publish(signal) {
+    try { localStorage.setItem(key, JSON.stringify({...signal, changedAt:Date.now()})); }
+    catch { /* Storage can be disabled. The local page still updates. */ }
   }
-  function apply(choice) {
-    if (!valid(choice)) return;
-    // Apply directly even when browser storage is unavailable. This includes
-    // the page host, the shared sidebar, and each open conversation pane.
-    update(choice);
-    try { localStorage.setItem(signalKey, JSON.stringify({colorTheme:choice, changedAt:Date.now()})); } catch { /* Live application does not require storage. */ }
+  function apply(value) {
+    if (!valid(value)) return;
+    update(value);
+    publish({appearance:preference});
   }
-  window.NitraTheme = {current:() => preference, palette:() => resolve(preference), update, apply};
-  window.addEventListener('nitra:save-activity', ({detail}) => {
-    try { localStorage.setItem(signalKey, JSON.stringify({composerActivity:detail, changedAt:Date.now()})); } catch { /* The database is authoritative. */ }
+  window.NitraTheme = {current:() => preference, defaults, update, apply};
+  let initial;
+  try { initial = JSON.parse(document.querySelector('meta[name="ui-appearance"]')?.content); }
+  catch { /* Missing or unexpanded bootstrap. */ }
+  update(valid(initial) ? initial : defaults());
+  const followSystem = () => { if (preference.mode === 'system') update(preference); };
+  media?.addEventListener?.('change', followSystem);
+  window.addEventListener('pagehide', event => {
+    if (!event.persisted) media?.removeEventListener?.('change', followSystem);
   });
-  const initial = document.querySelector('meta[name="ui-color-theme"]')?.content;
-  update(valid(initial) ? initial : 'mint');
-  // Each window listens directly, so "system" follows the OS without a broadcast.
-  systemDark?.addEventListener?.('change', () => { if (preference === 'system') update('system'); });
+  // Focusing a child frame blurs the parent window without deactivating it.
+  const syncFocus = () => root.toggleAttribute('data-window-inactive', !document.hasFocus());
+  window.addEventListener('focus', syncFocus);
+  window.addEventListener('blur', () => queueMicrotask(syncFocus));
+  window.addEventListener('nitra:save-activity', ({detail}) => publish({composerActivity:detail}));
   window.addEventListener('storage', event => {
-    if (event.key !== signalKey || !event.newValue) return;
-    try { const signal = JSON.parse(event.newValue);
+    if (event.key !== key || !event.newValue) return;
+    try {
+      const signal = JSON.parse(event.newValue);
       if (signal.composerActivity) {
         const meta = document.querySelector('meta[name="ui-composer-activity"]');
         if (meta) meta.content = JSON.stringify(signal.composerActivity);
         window.dispatchEvent(new Event('nitra:composer-activity'));
-      } else update(signal.colorTheme); } catch { /* Ignore unrelated or malformed storage values. */ }
+      } else update(signal.appearance);
+    } catch { /* Ignore malformed notifications. */ }
   });
 })();
