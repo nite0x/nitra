@@ -21,6 +21,9 @@ for (const desktop of [false, true]) {
     const original = (await app.request("/api/assistant/state")).profile
     const access = await app.request("/api/assistant/access")
     await app.openWithProjectExpanded(page)
+    const mode = desktop ? "dark" : "light"
+    await page.evaluate(mode => window.NitraTheme.apply({...window.NitraTheme.current(), mode}), mode)
+    await expect(page.locator("html")).toHaveAttribute("data-color-scheme", mode)
     const dialog = page.locator("dialog.bot-delegation-dialog")
     const development = dialog.getByLabel("开发任务")
     const confirm = dialog.getByRole("switch", {name: "执行前确认"})
@@ -32,6 +35,10 @@ for (const desktop of [false, true]) {
     }
     await open()
     await expect(dialog.getByRole("switch", {name: "修改代码时创建独立 Worktree"})).toBeChecked()
+    await page.route("**/api/assistant/profile", route => route.fulfill({status: 400, json: {error: "Save failed"}}), {times: 1})
+    await confirm.click()
+    await expect(dialog.getByRole("alert")).toHaveText("Save failed")
+    await expect(confirm).not.toBeChecked()
     await development.selectOption("codex")
     await expect(development).toHaveValue("codex")
     await confirm.check()
