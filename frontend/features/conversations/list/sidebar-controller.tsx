@@ -1,3 +1,4 @@
+import {remoteControl} from "@/shared/lib/host-capabilities"
 import {renderToStaticMarkup} from "react-dom/server"
 import {createAPIClient} from "@/core/api-client"
 import type {PageSnapshot, ProjectDragContext} from "@/core/page-protocol"
@@ -525,7 +526,7 @@ export function mountSidebarNavigation(
       sessions: rows.filter((row) => row.kind === "session").map((row) => row.session),
       rows,
       sidebarMode: projectFilter ? "grouped" as const : listMode,
-      canReorderProjects: projectGroups.length > 1,
+      canReorderProjects: !remoteControl && projectGroups.length > 1,
       parallel: true,
       parallelSessions,
       parallelFull,
@@ -631,7 +632,7 @@ export function mountSidebarNavigation(
   }
 
   async function refreshTerminals(force = false) {
-    if (readOnly || disposed) return
+    if (remoteControl || readOnly || disposed) return
     if (terminalLoad) return terminalLoad
     if (!force && Date.now() - terminalsCheckedAt < 5000) return
     terminalsCheckedAt = Date.now()
@@ -774,7 +775,7 @@ export function mountSidebarNavigation(
   }
 
   const onPointerDown = (event: PointerEvent) => {
-    if (disposed || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey) return
+    if (remoteControl || disposed || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey) return
     const target = event.target instanceof Element ? event.target : null
     if (!target || target.closest("[data-conversation-group-toggle], [data-conversation-action]")) return
     const row = target.closest<HTMLElement>("[data-conversation-session], [data-conversation-terminal]")

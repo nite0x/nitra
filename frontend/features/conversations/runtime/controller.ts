@@ -1,3 +1,4 @@
+import {remoteControl} from "@/shared/lib/host-capabilities"
 import {redactExecution} from "@/entities/conversations/execution"
 import type {CreateSessionInput} from "@/api/contracts"
 import type {ChatOptions, SessionTarget, Snapshot} from "./contracts"
@@ -482,7 +483,9 @@ export class ChatController {
     catch (error) { this.update({error: (error as Error).message}); throw error; }
     const target: SessionTarget = before.session ? {}
       : before.cloudEnvironment !== undefined ? {cloud_environment:before.cloudEnvironment} : {...this.options.target, ...update};
-    const settings = this.isCloud() ? {} : before.settings;
+    const settings: TurnSettings = this.isCloud() ? {} : remoteControl
+      ? {...before.settings, permission:before.settings.permission === "auto" ? "auto" : "ask", useDefaultPermission:undefined}
+      : before.settings;
     const createProvider: AgentProvider | undefined = !before.session && !this.isCloud() && before.provider !== "codex" ? before.provider : undefined;
     const samePending = !prepareWorktree && this.pending?.text === messageText && this.pending.project_id === target.project_id && this.pending.cwd === target.cwd && this.pending.cloud_environment === target.cloud_environment && this.pending.yolu_assistant === target.yolu_assistant
       && this.pending.provider === createProvider && this.pending.access === target.access

@@ -1,3 +1,4 @@
+import {remoteControl} from "@/shared/lib/host-capabilities"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { uiText as t } from "@/shared/i18n"
 import { request } from "./common"
@@ -65,6 +66,7 @@ export function usePreferences() {
   const stamp = useRef(0)
   const current = useRef(prefs)
   useEffect(() => {
+    if (remoteControl) return
     const controller = new AbortController()
     request<RecordData>(url, {signal:controller.signal}).then(saved => {
       if (controller.signal.aborted || stamp.current || !saved.layout ||
@@ -85,6 +87,7 @@ export function usePreferences() {
     const body = JSON.stringify({version:1,context:key,updatedAt,layout})
     try { localStorage.setItem(key,body) } catch { /* The server is authoritative. */ }
     report("")
+    if (remoteControl) return
     void request(url, {method:"PUT", body}).catch(() => {
       if (stamp.current === updatedAt) report(t("显示选项未能同步"))
     })

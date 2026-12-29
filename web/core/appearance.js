@@ -38,7 +38,14 @@
     try { localStorage.setItem(signalKey, JSON.stringify({composerActivity:detail, changedAt:Date.now()})); } catch { /* The database is authoritative. */ }
   });
   const initial = document.querySelector('meta[name="ui-color-theme"]')?.content;
-  update(valid(initial) ? initial : 'mint');
+  if (document.documentElement.hasAttribute('data-nitra-remote')) {
+    let choice;
+    try { choice = localStorage.getItem('nitra:remote-appearance'); } catch {}
+    update(valid(choice) ? choice : 'light');
+    window.addEventListener('nitra:appearance', () => {
+      try { localStorage.setItem('nitra:remote-appearance', preference); } catch {}
+    });
+  } else update(valid(initial) ? initial : 'mint');
   // Each window listens directly, so "system" follows the OS without a broadcast.
   systemDark?.addEventListener?.('change', () => { if (preference === 'system') update('system'); });
   window.addEventListener('storage', event => {

@@ -1,3 +1,4 @@
+import {remoteControl} from "@/shared/lib/host-capabilities"
 import {ComposerActivityBorder} from "@/entities/conversations/composer-activity-border"
 import {uiText} from "@/shared/i18n"
 import {useSendShortcut} from "@/shared/hooks/use-send-shortcut"
@@ -508,7 +509,7 @@ const ComposerAction: FC<{ controls?: ReactNode; leadingControls?: ReactNode; vo
       </div>
       <div className="chat-composer-trailing flex min-w-0 items-center gap-1.5">
         {controls}
-        <DictationButton asChild><TooltipIconButton
+        {!remoteControl && <DictationButton asChild><TooltipIconButton
           tooltip={voice.active ? uiText("停止听写") : uiText("语音输入（Codex）")}
           aria-label={voice.active ? uiText("停止听写") : uiText("语音输入（Codex）")}
           aria-pressed={voice.active}
@@ -517,7 +518,7 @@ const ComposerAction: FC<{ controls?: ReactNode; leadingControls?: ReactNode; vo
           disabled={voice.state === "finishing" || !voice.active && inputDisabled}
         >
           {voice.state === "connecting" || voice.state === "finishing" ? <LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" /> : voice.active ? <SquareIcon className="size-3.5 fill-current" /> : <MicIcon className="size-4" />}
-        </TooltipIconButton></DictationButton>
+        </TooltipIconButton></DictationButton>}
         <AuiIf
           condition={(s) =>
             !s.thread.isRunning && (!s.composer.canCancel || !s.composer.isEmpty ||

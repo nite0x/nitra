@@ -1,3 +1,4 @@
+import {remoteControl} from "@/shared/lib/host-capabilities"
 import {preferredTree} from "./project-choice"
 import {Activity} from "react"
 import {createRoot} from "react-dom/client"
@@ -219,7 +220,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       readOnly: document.querySelector<HTMLMetaElement>('meta[name="session-mode"]')?.content === "read-only",
       stream: (path, signal) =>
         fetch(path, {signal, headers: {"X-CSRF-Token": token, "X-Environment-ID": environment}}),
-      updateDraftBindings: (bindings) => {
+      updateDraftBindings: remoteControl ? undefined : (bindings) => {
         if (valid()) controller.options.target = {...controller.options.target, bindings}
       },
       created: (session) => {
@@ -254,7 +255,7 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
       close: () => {
         if (valid()) props.onPaneCommand("close")
       },
-      openTask: (id) =>
+      openTask: remoteControl ? undefined : (id) =>
         openPage({
           snapshot: {
             route: id
@@ -264,15 +265,15 @@ function mount(host: HTMLElement, initial: ConversationPaneProps) {
             environment,
           },
         }),
-      openProject: (id, path, env) =>
+      openProject: remoteControl ? undefined : (id, path, env) =>
         openPage({
           snapshot: {
             route: id ? "/projects/" + id + (path ? "?" + new URLSearchParams({directory: path}) : "") : "/projects",
             environment: env || environment,
           },
         }),
-      attachTerminal: (id) => openPage({placement: props.layout.canSplitRight ? "split" : "current", snapshot: {route: "/terminals", environment, terminal: {id}}}),
-      openTerminal: (b) =>
+      attachTerminal: remoteControl ? undefined : (id) => openPage({placement: props.layout.canSplitRight ? "split" : "current", snapshot: {route: "/terminals", environment, terminal: {id}}}),
+      openTerminal: remoteControl ? undefined : (b) =>
         openPage({
           placement: props.layout.canSplitRight ? "split" : "current",
           snapshot: {

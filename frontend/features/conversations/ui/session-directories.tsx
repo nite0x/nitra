@@ -1,3 +1,4 @@
+import {remoteControl} from "@/shared/lib/host-capabilities"
 import {ProjectChoice, availableTrees} from "./project-choice"
 import {useEffect, useId, useRef, useState, type FormEvent} from "react"
 import {ChevronDown, CircleAlert, FileDiff, Folder, FolderOpen, GitBranch, Plus, Terminal, X} from "lucide-react"
@@ -249,7 +250,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
     const mentions = mentionedProjects(prose, projects)
     const natural = !mentions.explicit && !busy ? namedProject(prose, projects) : undefined
     const matches = natural ? [natural] : mentions.projects
-    if (!readOnly && !session?.archived && matches.length) {
+    if (!remoteControl && !readOnly && !session?.archived && matches.length) {
       const saved = base ? await request<BindingSet>(base) : undefined
       const managedSession = saved?.native_resume_requires_confirmation
       const projectIDs = new Set<string>()
@@ -305,7 +306,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
       </select>
       <ChevronDown aria-hidden="true" />
     </label> : <strong className="session-dir-heading">{uiText("关联目录")}</strong>}
-    {!readOnly && !session?.archived && <Button type="button" size="xs" variant="ghost" className="session-dir-add" aria-label={uiText("添加项目或目录")} onClick={addDirectory}><Plus aria-hidden="true" />{uiText("添加项目")}</Button>}
+    {!remoteControl && !readOnly && !session?.archived && <Button type="button" size="xs" variant="ghost" className="session-dir-add" aria-label={uiText("添加项目或目录")} onClick={addDirectory}><Plus aria-hidden="true" />{uiText("添加项目")}</Button>}
   </>
   const plannedRows = planned.map(binding => <div className="session-dir-item" key={binding.directory}>
     <div className="session-dir-row-bar session-context-chip session-context-draft session-dir-draft" title={binding.directory}>
@@ -345,14 +346,14 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
               <small className="session-dir-badge" data-status={binding.status} data-access={binding.access}>{binding.automatic ? uiText("自动关联") : bindingStatusLabel(binding)}</small>
             </span>
           </button>
-          {hasChanges && <button type="button" className="session-dir-quick-action" title={uiText("查看改动")}
+          {!remoteControl && <>{hasChanges && <button type="button" className="session-dir-quick-action" title={uiText("查看改动")}
             aria-label={uiText("查看 {0} 的改动", name)} onClick={() => showFiles(binding, undefined, "working")}>
             <FileDiff aria-hidden="true" />
           </button>}
           <button type="button" className="session-dir-quick-action" title={uiText("查看文件")}
             aria-label={uiText("查看 {0} 的文件", name)} onClick={() => showFiles(binding, undefined, "all")}>
             <FolderOpen aria-hidden="true" />
-          </button>
+          </button></>}
         </div>
         {alertText && <p className="session-dir-inline-alert" role="status">{alertText}</p>}
         {open && <BindingDetails binding={binding} close={() => setDetail("")}
@@ -372,8 +373,8 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   </section>
   return {
     send, target, header,
-    link: session && data && !session.archived && !session.primary_project_id && !bindings.some(b=>b.role==="primary") && <ProjectChoice controller={controller} disabled={busy} recent={recentProjects(environment)} remember={()=>{}} onLink={(project,directory)=>setPrompt({purpose:uiText("关联项目"),initial:{project_id:project.id,directory,role:"primary",access:"read"}})}/>,
-    choice: <ProjectChoice createWorktree={createWorktree} onCreateChange={setCreateWorktree} controller={controller} disabled={busy||preparing} recent={recentProjects(environment)} remember={id=>rememberProject(environment,id)}/> ,
+    link: !remoteControl && session && data && !session.archived && !session.primary_project_id && !bindings.some(b=>b.role==="primary") && <ProjectChoice controller={controller} disabled={busy} recent={recentProjects(environment)} remember={()=>{}} onLink={(project,directory)=>setPrompt({purpose:uiText("关联项目"),initial:{project_id:project.id,directory,role:"primary",access:"read"}})}/>,
+    choice: <ProjectChoice createWorktree={createWorktree} onCreateChange={remoteControl ? undefined : setCreateWorktree} controller={controller} disabled={busy||preparing} recent={recentProjects(environment)} remember={id=>rememberProject(environment,id)}/> ,
     context: <>
       {directoryList}
       {error && <p className="session-context-error" role="alert">{error}</p>}
@@ -385,9 +386,9 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
     suggestions: {
       projects: projects.filter(project => !excluded.has(project.id)),
       recent: () => recentProjects(environment),
-      add: !assistantDraft && !busy && !preparing && data?.capabilities?.multiple_directories !== false ?
+      add: !remoteControl && !assistantDraft && !busy && !preparing && data?.capabilities?.multiple_directories !== false ?
         (initial?:BindingInput) => setPrompt({initial,purpose:uiText("为此对话添加参考或开发目录。")}) : undefined,
-      worktree: !session && target.project_id && !busy && !preparing && !createWorktree ? () => setCreateWorktree(true) : undefined,
+      worktree: !remoteControl && !session && target.project_id && !busy && !preparing && !createWorktree ? () => setCreateWorktree(true) : undefined,
       roots: bindings.map(binding => ({...binding, open: () => showFiles(binding, undefined, "all"), diff: () => showFiles(binding, undefined, "working")})),
     },
     preparing,
@@ -429,20 +430,20 @@ function BindingDetails({binding, close, edit, remove, showFiles, openProject, o
       <strong>{uiText("目录 Git 改动 · {0}", files.length)}</strong>
       <span>{uiText("已暂存 {0} · 未暂存 {1}", staged, unstaged)}</span>
       <span>{uiText("新增 {0} · 删除 {1} · 未跟踪 {2}",additions,deletions,untracked)}</span>
-      <ul>{files.slice(0, 12).map(file => <li key={file.path}><code>{file.untracked ? "??" : file.index + file.working}</code><Button type="button" variant="link" size="xs" onClick={() => showFiles(file.path)}>{file.path}</Button></li>)}</ul>
+      <ul>{files.slice(0, 12).map(file => <li key={file.path}><code>{file.untracked ? "??" : file.index + file.working}</code>{remoteControl ? <code>{file.path}</code> : <Button type="button" variant="link" size="xs" onClick={() => showFiles(file.path)}>{file.path}</Button>}</li>)}</ul>
     </div> : <p className="session-context-empty">{uiText("此目录没有 Git 状态，文件浏览和运行记录仍可用。")}</p>}
     {!!observed.length && <details><summary>{uiText("运行期间观察到 {0} 个文件变化", observed.length)}</summary><ul className="session-binding-observations">
       {observed.slice(0, 24).map(file => <li key={file}><code>{observedPath(binding.directory,file)}</code></li>)}</ul></details>}
     {!!attributed.length && <details><summary>{uiText("工具记录明确关联 {0} 个文件", attributed.length)}</summary><ul className="session-binding-observations">
       {attributed.slice(0, 24).map(file => <li key={file}><code>{observedPath(binding.directory,file)}</code></li>)}</ul></details>}
     {!!binding.activities?.length && <ul className="session-binding-activity">{binding.activities.slice(-4).map(entry => <li key={entry.id}><code>{entry.command || entry.tool || entry.kind}</code><small>{entry.status}</small></li>)}</ul>}
-    <div className="session-binding-actions">
+    {!remoteControl && <div className="session-binding-actions">
       <Button type="button" size="sm" variant="outline" onClick={() => showFiles()}>{uiText("文件与改动")}</Button>
       {openTerminal && <Button type="button" size="sm" variant="outline" onClick={openTerminal}><Terminal aria-hidden="true" />{uiText("终端")}</Button>}
       {openProject && <Button type="button" size="sm" variant="ghost" onClick={openProject}>{uiText("打开项目")}</Button>}
       {edit && <Button type="button" size="sm" variant="ghost" onClick={edit}>{uiText("更改目录与权限")}</Button>}
       {remove && <Button type="button" size="sm" variant="ghost" onClick={remove}>{uiText("取消关联")}</Button>}
-    </div>
+    </div>}
   </section>
 }
 

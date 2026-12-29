@@ -3,6 +3,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
 // Retained React roots stay in place while the layout tree changes their geometry.
 (() => {
+  const remote = document.documentElement.hasAttribute('data-nitra-remote');
   const desktop = document.documentElement.hasAttribute('data-workhub-desktop');
   const sharedListWidth = window.WorkHubListWidth;
   const layoutEngine = window.WorkHubLayout.paneLayout;
@@ -15,7 +16,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   const runsKey = 'nitra.run-pane.v1';
   let monitor = null, monitorZoom = null, narrowRuns = false;
   try {
-    const saved = JSON.parse(localStorage.getItem(runsKey));
+    const saved = remote ? null : JSON.parse(localStorage.getItem(runsKey));
     if (['left','right','top','bottom'].includes(saved?.side) && saved.ratio >= 0.1 && saved.ratio <= 0.9 && Number.isFinite(saved.ratio)) monitor = saved;
   } catch {}
   function saveMonitor(next) {
@@ -173,7 +174,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   layoutSaveStatus.append(layoutSaveText, layoutSaveRetry);
   document.body.append(layoutSaveStatus);
   const persistence = layoutEngine.createPersistence({
-    context: 'default',
+    context: remote ? 'remote' : 'default',
     debounceMs: 250,
     onSaveStateChange: (state, copies) => {
       layoutSaveStatus.hidden = state === 'saved';
@@ -185,7 +186,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       layoutSaveRetry.hidden = state !== 'failed';
     },
     saveRemote: async (context, payload, saveOptions) => {
-      if (typeof fetch !== 'function') return;
+      if (remote || typeof fetch !== 'function') return;
       const response = await fetch('/api/settings/pane-layout?context=' + encodeURIComponent(context), {
         method: 'PUT',
         headers: {'Content-Type': 'application/json', 'X-CSRF-Token': searchToken},
@@ -347,6 +348,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     return Math.min(sidebar.expandedMaxWidth, innerWidth - required - reserve);
   }
   function sidebarMode() {
+    if (remote) return 'floating';
     // A live divider gesture controls the rendered mode until commit or cancellation.
     if (liveListWidth !== undefined) return liveListWidth === sidebar.compactWidth ? 'compact' : 'docked';
     return window.WorkHubLayout.effectiveSidebarMode(preferredMode,sidebarMaximum());
@@ -472,6 +474,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     return layoutEngine.computeLayoutView(visibleLayout(), visibleInteraction(), layoutViewport(), constraints);
   }
   function canSplitActive() {
+    if (remote) return false;
     const layout = store.getLayout();
     const id = activePaneId();
     if (!id) return false;
@@ -1025,7 +1028,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const workspaceLeft = pages.getBoundingClientRect().left;
     const leftEdge = workspaceLeft + 76;
     const resourcesOpen = rightPanelVisible();
-    const avoid = sidebarMode() === 'floating' && sidebarState.avoid !== false;
+    const avoid = !remote && sidebarMode() === 'floating' && sidebarState.avoid !== false;
     const toolbar = avoid ? header.querySelector('.floating-toolbar') : null;
     if (toolbar !== observedToolbar) {
       toolbarObserver?.disconnect();
@@ -1184,8 +1187,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       navigation.resizeHandle.style.left = !expanded ? 'calc(var(--workspace-navigation-width) - var(--half-gap) - var(--layout-resize-hit-size) / 2)' : `calc(${listWidth}px + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2)`;
     }
     const navigationSize = navigationWidth() + 'px';
-    pages.style.left = navigationSize;
-    header.style.width = expanded ? width : '0px';
+    pages.style.left = remote ? '' : navigationSize;
+    header.style.width = remote ? '' : expanded ? width : '0px';
     // During a wide drag only the rail, its footer and the stage edge move.
     // Avoid invalidating inherited styles in every retained reader each frame.
     // Mode changes and resource drawers still need the global geometry.
@@ -1500,6 +1503,10 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   }
 
   function workspaceKeydown(event) {
+    if (remote) {
+      if (event.key === 'Escape' && !event.defaultPrevented) changeConversationPopover(false);
+      return;
+    }
     if (event.defaultPrevented || event.isComposing || event.repeat) return;
     const mac = navigator.platform.startsWith('Mac');
     if (event.key.toLowerCase() === 'b' && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
@@ -1948,6 +1955,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         changeConversationPopover(false);
       },
       onOpenPage: message => {
+        if (remote) conversationPopoverOpen = false;
         if (message.placement === 'split' && !isFileSnapshot(normalize(message.snapshot))) {
           const existing = findExistingPaneInActiveLayout(identity(normalize(message.snapshot)));
           if (!existing && layoutEngine.countPanes(store.getLayout().root) >= SIDEBAR_PARALLEL_LIMIT) return;
@@ -2108,6 +2116,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     return snapshot.terminal?.projectID ? {kind: 'project', id: snapshot.terminal.projectID, environment: snapshot.environment} : {kind: 'all'};
   }
   function preferredCreation(snapshot) {
+    if (remote) return snapshot;
     const scope = pageScope(snapshot), projectID = snapshot.terminal?.projectID || (scope.kind === 'project' ? scope.id : undefined);
     if (snapshot.environment !== 'local' || !projectID || window.WorkHubLayout.conversationDefaults.get('kind') !== 'terminal') return snapshot;
     return {...snapshot, route: '/terminals', title: uiText("新建终端"), terminal: {...snapshot.terminal, projectID}};
@@ -2204,7 +2213,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     // navigator. Keep manual docking preferences separate from a temporary
     // side-by-side view opened by a card click.
     const layout = store.getLayout();
-    if (!focus.preview && !monitor && layoutEngine.countPanes(layout.root) < SIDEBAR_PARALLEL_LIMIT) {
+    if (!remote && !focus.preview && !monitor && layoutEngine.countPanes(layout.root) < SIDEBAR_PARALLEL_LIMIT) {
       const opposite = {left:'right', right:'left', top:'bottom', bottom:'top'};
       const candidate = {side:opposite[focus.edge] || 'left', ratio:0.5, temporary:true};
       const viewport = layoutViewport();
@@ -2221,6 +2230,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
 
   document.addEventListener('nitra:run-drag', event => {
     const {type,row,clientX,clientY} = event.detail || {};
+    if (remote) return;
     if (type === 'cancel') {
       if (externalDrag?.runFocus) cancelPaneDrag();
       return;
@@ -2243,6 +2253,10 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   });
 
   function openPage(snapshot, fullPage = false) {
+    if (remote) {
+      conversationPopoverOpen = false;
+      if (!['/sessions','/runs'].includes(snapshot.route)) return;
+    }
     const clean = normalize(snapshot);
     if (!fullPage && rightPanelEngine.fromSnapshot(clean)) {
       openResourceTab({...clean, title:snapshot.title});
@@ -2464,6 +2478,23 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (typeof requestAnimationFrame !== 'function') { renderLayout(); return; }
     if (!resizePending) resizePending = requestAnimationFrame(() => { resizePending = 0; renderLayout(); });
   });
+  if (remote && window.visualViewport) {
+    const viewport = window.visualViewport;
+    function fitViewport() {
+      if (viewport.scale !== 1) return;
+      const style = document.documentElement.style;
+      style.setProperty('--remote-height', viewport.height + 'px');
+      style.setProperty('--remote-top', viewport.offsetTop + 'px');
+      renderLayout();
+    }
+    viewport.addEventListener('resize', fitViewport);
+    viewport.addEventListener('scroll', fitViewport);
+    window.addEventListener('pagehide', event => {
+      if (event.persisted) return;
+      viewport.removeEventListener('resize', fitViewport);
+      viewport.removeEventListener('scroll', fitViewport);
+    });
+  }
   window.addEventListener('workhub:desktop-chrome', renderLayout);
   window.addEventListener('storage', event => {
     if (event.key !== null && event.key !== sidebarStorageKey) return;
@@ -2538,8 +2569,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   window.addEventListener('popstate', followURL);
 
   function locationSnapshot() {
+    if (remote && !location.hash.startsWith('#/sessions?session=')) return {route:'/runs', environment:'local'};
     const [route, query] = location.hash.slice(1).split('?');
-    const environment = new URLSearchParams(location.search).get('environment') || 'local';
+    const environment = remote ? 'local' : new URLSearchParams(location.search).get('environment') || 'local';
     if (route === '/files') {
       const params = new URLSearchParams(query);
       const file = Object.fromEntries([...params].filter(([key]) => ['cwd', 'path', 'projectId', 'sessionId', 'bindingId', 'mode'].includes(key)));

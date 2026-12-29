@@ -1,3 +1,4 @@
+import {remoteControl} from "@/shared/lib/host-capabilities"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Activity } from "lucide-react"
@@ -199,7 +200,7 @@ export function RunCenter({navigate,target,side}: Props) {
         refresh()
       },
       conversation: row => openConversation(row, row.historical ? "continue" : undefined),
-      split: (row,edge) => openConversation(row,undefined,edge),
+      split: remoteControl ? undefined : (row,edge) => openConversation(row,undefined,edge),
       select:(row,panel="overview") => {
         if (row.kind === "agent" && row.session && ["overview","conversation","review","steps"].includes(panel)) {
           openConversation(row, panel === "review" ? "review" : panel === "steps" ? "details" : undefined)
@@ -318,7 +319,7 @@ export function RunCenter({navigate,target,side}: Props) {
         {!previewing && <TooltipContent side={side} className="window-header-tooltip">{dockLabel}</TooltipContent>}
       </Tooltip>
     </TooltipProvider>
-    {!open && notice && createPortal(<div role="status" className="rc-toast shadcn-scope">
+    {!remoteControl && !open && notice && createPortal(<div role="status" className="rc-toast shadcn-scope">
       <button type="button" onClick={() => {
         feed.dismiss()
         const row = feed.rows.find(value => keyOf(value) === notice.key)

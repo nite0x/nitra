@@ -1,3 +1,4 @@
+import {remoteControl} from "@/shared/lib/host-capabilities"
 import {uiText, uiLocale} from "@/shared/i18n"
 import {ConversationCreationIntro} from "@/shared/ui/conversation-surface"
 import {ProjectIcon} from "@/shared/ui/resource-icons"
@@ -223,7 +224,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
       {rows.filter(row => row.kind === "group").map(row => <h3 className={collection ? "session-workspace-heading session-collection-heading" : "session-workspace-heading"} key={row.key}>
         <button type="button" data-conversation-group-toggle={group.key} data-conversation-list-row={row.key} aria-expanded={!group.collapsed}
           data-project-reorder={sortable ? "" : undefined} aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-          data-project-drag={group.collection === "project" && canCreate ? "" : undefined}
+          data-project-drag={!remoteControl && group.collection === "project" && canCreate ? "" : undefined}
           data-current-conversation={group.collapsed && group.containsSelection || undefined}
           aria-description={description || undefined}
           aria-label={collection ? uiText("展开或折叠 {0} 的对话", group.name) : undefined}
@@ -247,7 +248,7 @@ export function ConversationList({ sessions, rows, selected, search = "", showDi
           </span>
         </button>
         {collection && (group.href || group.collection !== "cloud") && <span className="session-collection-actions">
-          {group.href && <Button asChild variant="ghost" size="icon-sm" className="session-collection-details transition-colors">
+          {!remoteControl && group.href && <Button asChild variant="ghost" size="icon-sm" className="session-collection-details transition-colors">
             <a href={group.href} data-collection-href={group.href} data-collection-environment={group.environment} data-collection-name={group.name}
               aria-label={uiText("打开项目详情：{0}", group.name)} title={uiText("打开项目详情：{0}", group.name)}><PanelsTopLeft aria-hidden="true" /></a>
           </Button>}

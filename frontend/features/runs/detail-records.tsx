@@ -1,3 +1,4 @@
+import {remoteControl} from "@/shared/lib/host-capabilities"
 import { redactExecution } from "@/entities/conversations/execution"
 import { Check, ChevronRight, FileCode2, Terminal } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -34,7 +35,7 @@ export function RunFiles({ row, controls, review }: { row: Run; controls: Contro
               ))}
             </pre>
           )) : <p>{t("此文件没有可显示的文本差异，或差异预览已达到长度上限。")}</p>}
-          {row.cwd && row.session && (
+          {!remoteControl && row.cwd && row.session && (
             <Button type="button" size="xs" variant="ghost"
               onClick={() => controls.go(row, { route: "/files", file: { path: file.path, cwd: row.cwd, sessionId: row.session, bindingId:file.binding_id, line: file.line } })}>
               <FileCode2 /> {t("打开当前文件")}
