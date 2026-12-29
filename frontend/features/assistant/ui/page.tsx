@@ -1,6 +1,7 @@
 import {useTopicReader} from "../runtime/reader"
 import {useReferences} from "./references"
-import {freshID,listTopics,useTopicHeader,type Topic} from "./topics"
+import {currentBotTopic,freshID} from "@/entities/conversations/bot-topic"
+import {listTopics,useTopicHeader,type Topic} from "./topics"
 import type {BotRequest} from "../runtime/api"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, createContext, useContext, useId} from "react"
@@ -144,7 +145,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     if(saved!==null&&Number.isSafeInteger(Number(saved))){select(Number(saved));return}
     if(context.runQuery){select(freshID());return}
     let valid=true
-    listTopics(context.csrfToken).then(({items,last})=>{if(valid)select(last??items[0]?.id??freshID())}).catch(()=>{if(valid)select(freshID())})
+    currentBotTopic(()=>listTopics(context.csrfToken)).then(id=>{if(valid)select(id)}).catch(()=>{if(valid)select(freshID())})
     return ()=>{valid=false}
   },[key,context.csrfToken,select,context.runQuery])
   return id===undefined?null:<TopicPage key={id+"."+epoch} id={id} context={context} select={select}/>

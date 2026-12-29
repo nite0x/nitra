@@ -1,3 +1,4 @@
+import {freshID} from "@/entities/conversations/bot-topic"
 import {forgetDraft} from "../runtime/reader"
 import {useEffect, useState, useRef} from "react"
 import {Popover} from "radix-ui"
@@ -24,10 +25,6 @@ export function listTopics(token: string, q = "", offset = 0, id?: number) {
   const params = new URLSearchParams({q, offset: String(offset)})
   if (id !== undefined) params.set("topic", String(id))
   return requestJSON<{items: Topic[]; last?: number}>(token, "/api/assistant/topics?" + params)
-}
-export function freshID() {
-  const parts = crypto.getRandomValues(new Uint32Array(2))
-  return ((parts[0] % 1048576) + 1) * 4294967296 + parts[1]
 }
 function group(row: Topic) {
   if (row.pinned) return t("已固定")
