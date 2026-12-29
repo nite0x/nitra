@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/nite0x/nitra/internal/acp"
 	"github.com/nite0x/nitra/internal/codex"
 	"github.com/nite0x/nitra/internal/model"
 )
@@ -29,5 +30,31 @@ func TestCheckDispatchAuth(t *testing.T) {
 		if err := s.CheckDispatchAuth(t.Context(), model.ProviderCodex); (err == nil) != tc.allowed {
 			t.Fatalf("response %v, err %v", tc.response, err)
 		}
+	}
+}
+
+type dispatchProbeClient struct {
+	*fakeACPClient
+	failure error
+}
+
+func (p *dispatchProbeClient) Call(ctx context.Context, method string, params any, out any) error {
+	if p.failure != nil {
+		return p.failure
+	}
+	return p.fakeACPClient.Call(ctx, method, params, out)
+}
+
+func TestCheckDispatchAuthACPMetadataOnly(t *testing.T) {
+	probe := &dispatchProbeClient{fakeACPClient: newFakeACPClient("")}
+	s := &Service{openCursor: func(context.Context, ...string) (acp.Client, acp.InitializeResult, error) {
+		return probe, acp.InitializeResult{}, nil
+	}}
+	if err := s.CheckDispatchAuth(t.Context(), model.ProviderCursor); err != nil || len(probe.calls) != 1 || probe.calls[0] != "session/list" {
+		t.Fatalf("metadata probe: %v %v", probe.calls, err)
+	}
+	probe = &dispatchProbeClient{fakeACPClient: newFakeACPClient(""), failure: &acp.RPCError{Code: -32000, Message: "private provider details"}}
+	if err := s.CheckDispatchAuth(t.Context(), model.ProviderCursor); err == nil || err.Error() != acpLoginAdvice(model.ProviderCursor) {
+		t.Fatalf("expected safe login advice, got %v", err)
 	}
 }
