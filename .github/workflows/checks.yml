@@ -51,6 +51,7 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/nitra-backend" .
           node scripts/smoke/desktop-workflow-smoke.mjs "$RUNNER_TEMP/nitra-backend"
+          node scripts/smoke/headless.mjs "$RUNNER_TEMP/nitra-backend"
       - run: go test -race ./internal/acp ./internal/codex ./internal/store ./internal/project ./internal/session ./internal/terminal ./internal/execution ./internal/app ./internal/issue ./internal/task
 
   core:
@@ -79,6 +80,7 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/nitra-backend" .
           node scripts/smoke/desktop-workflow-smoke.mjs "$RUNNER_TEMP/nitra-backend"
+          node scripts/smoke/headless.mjs "$RUNNER_TEMP/nitra-backend"
       - run: go test -race ./internal/acp ./internal/codex ./internal/store ./internal/project ./internal/session ./internal/terminal ./internal/execution ./internal/app ./internal/issue ./internal/task
       - name: Install browser test runtime
         run: npx playwright install --with-deps chromium
