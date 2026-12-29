@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"io"
 	"net"
@@ -10,14 +11,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/nite0x/nitra/internal/terminal"
 )
 
 func freeBrowserPort(t *testing.T) int {
@@ -50,7 +49,7 @@ func browserRequest(t *testing.T, a *App, method, path, body string, cookie *htt
 		r.AddCookie(cookie)
 	}
 	if csrf {
-		r.Header.Set("X-CSRF-Token", a.token)
+		r.Header.Set("X-CSRF-Token", a.browserToken())
 	}
 	client := &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	t.Cleanup(client.CloseIdleConnections)
@@ -64,7 +63,7 @@ func browserRequest(t *testing.T, a *App, method, path, body string, cookie *htt
 
 func pairBrowser(t *testing.T, a *App) *http.Cookie {
 	t.Helper()
-	response := browserRequest(t, a, "POST", "/browser-login", url.Values{"code": {a.browser.config.Code}}.Encode(), nil, false)
+	response := browserRequest(t, a, "POST", "/browser-login", url.Values{"code": {a.browser.pairing.code}}.Encode(), nil, false)
 	if response.StatusCode != http.StatusSeeOther || len(response.Cookies()) != 1 {
 		t.Fatalf("pairing failed: %d", response.StatusCode)
 	}
@@ -89,7 +88,7 @@ func TestBrowserAccessAuthenticationAndSharedApplication(t *testing.T) {
 			t.Fatalf("unpaired page %s: %d", path, response.StatusCode)
 		}
 	}
-	for _, path := range []string{"/api/state", "/terminal-stream/example"} {
+	for _, path := range []string{"/api/state", "/api/runs/events", "/api/sessions/example/chat/events", "/terminal-stream/example"} {
 		if response := browserRequest(t, a, "GET", path, "", nil, true); response.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("instance token bypassed pairing for %s: %d", path, response.StatusCode)
 		}
@@ -100,7 +99,7 @@ func TestBrowserAccessAuthenticationAndSharedApplication(t *testing.T) {
 		t.Fatal("login forms must retain a same-origin Origin header")
 	}
 	page, _ := io.ReadAll(response.Body)
-	if response.StatusCode != 200 || strings.Contains(string(page), a.token) || strings.Contains(string(page), a.browser.config.Code) {
+	if response.StatusCode != 200 || strings.Contains(string(page), a.token) || strings.Contains(string(page), a.browser.pairing.code) {
 		t.Fatal("login page disclosed application credentials")
 	}
 	if response := browserRequest(t, a, "POST", "/browser-login", "code=wrong", nil, false); response.StatusCode != 401 {
@@ -109,7 +108,7 @@ func TestBrowserAccessAuthenticationAndSharedApplication(t *testing.T) {
 	cookie := pairBrowser(t, a)
 	response = browserRequest(t, a, "GET", "/", "", cookie, false)
 	page, _ = io.ReadAll(response.Body)
-	if response.StatusCode != 200 || !strings.Contains(string(page), a.token) {
+	if response.StatusCode != 200 || !strings.Contains(string(page), a.browserToken()) || strings.Contains(string(page), a.token) {
 		t.Fatal("authenticated browser did not receive the shared application")
 	}
 	if response := browserRequest(t, a, "GET", "/api/state", "", cookie, false); response.StatusCode != 403 {
@@ -123,11 +122,7 @@ func TestBrowserAccessAuthenticationAndSharedApplication(t *testing.T) {
 		t.Fatalf("browser did not use the host execution environment: %d %v", response.StatusCode, err)
 	}
 	response = browserRequest(t, a, "GET", "/api/settings/browser-access", "", cookie, true)
-	var settings struct {
-		Code      string `json:"code"`
-		CanManage bool   `json:"can_manage"`
-	}
-	if err := json.NewDecoder(response.Body).Decode(&settings); err != nil || settings.Code != "" || settings.CanManage {
+	if response.StatusCode != 403 {
 		t.Fatal("remote browser received pairing management credentials")
 	}
 	for _, path := range []string{"/api/settings/browser-access", "/api/service/stop", "/api/dialogs/directory"} {
@@ -140,12 +135,15 @@ func TestBrowserAccessAuthenticationAndSharedApplication(t *testing.T) {
 		}
 	}
 	response = browserRequest(t, a, "PUT", "/api/settings/language", `{"language":"en"}`, cookie, true)
-	if response.StatusCode != 200 || a.uiLanguage() != "en" {
-		t.Fatal("authenticated browser write did not update shared preferences")
+	if response.StatusCode != 403 {
+		t.Fatal("authenticated browser changed host preferences")
 	}
 	response = browserRequest(t, a, "POST", "/browser-logout", "", cookie, false)
 	if response.StatusCode != 303 || len(response.Cookies()) != 1 || response.Cookies()[0].MaxAge != -1 {
 		t.Fatal("browser logout did not clear its cookie")
+	}
+	if browserRequest(t, a, "GET", "/api/state", "", cookie, true).StatusCode != 401 {
+		t.Fatal("logged out cookie still usable")
 	}
 }
 
@@ -164,8 +162,8 @@ func TestBrowserAccessHostOriginAndCookieValidation(t *testing.T) {
 	}{
 		{"foreign-host", "/", "evil.example:" + strconv.Itoa(port), "", "", 403},
 		{"wrong-port", "/", "127.0.0.1:1", "", "", 403},
-		{"foreign-login-origin", "/browser-login", "", "http://evil.example", "code=" + a.browser.config.Code, 403},
-		{"missing-login-origin", "/browser-login", "", "", "code=" + a.browser.config.Code, 403},
+		{"foreign-login-origin", "/browser-login", "", "http://evil.example", "code=" + a.browser.pairing.code, 403},
+		{"missing-login-origin", "/browser-login", "", "", "code=" + a.browser.pairing.code, 403},
 		{"foreign-api-origin", "/api/settings/language", "", "http://evil.example", `{"language":"en"}`, 403},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
@@ -174,7 +172,7 @@ func TestBrowserAccessHostOriginAndCookieValidation(t *testing.T) {
 				r.Host = scenario.host
 			}
 			r.Header.Set("Origin", scenario.origin)
-			r.Header.Set("X-CSRF-Token", a.token)
+			r.Header.Set("X-CSRF-Token", a.browserToken())
 			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			r.AddCookie(cookie)
 			w := httptest.NewRecorder()
@@ -198,9 +196,12 @@ func TestBrowserAccessHostOriginAndCookieValidation(t *testing.T) {
 	if response := browserRequest(t, a, "GET", "/api/state", "", &bad, true); response.StatusCode != 401 {
 		t.Fatal("tampered cookie accepted")
 	}
-	expires := strconv.FormatInt(time.Now().Add(-time.Minute).Unix(), 10)
-	bad.Value = expires + "." + browserSignature(a.browser.sessionKey, expires)
-	if validBrowserSession(&bad, a.browser.sessionKey) {
+	a.browser.mu.Lock()
+	d := a.browser.devices[sha256.Sum256([]byte(cookie.Value))]
+	d.cancel()
+	d.ctx, d.cancel = context.WithDeadline(context.Background(), time.Now().Add(-time.Minute))
+	a.browser.mu.Unlock()
+	if browserRequest(t, a, "GET", "/api/state", "", cookie, true).StatusCode != 401 {
 		t.Fatal("expired cookie accepted")
 	}
 }
@@ -212,9 +213,9 @@ func TestBrowserAccessPersistencePortConflictAndRevocation(t *testing.T) {
 	if err := a.browser.configure(ctx, true, port, false); err != nil {
 		t.Fatal(err)
 	}
+	oldCode := a.browser.pairing.code
 	cookie := pairBrowser(t, a)
-	oldCode := a.browser.config.Code
-	occupied, err := net.Listen("tcp4", "0.0.0.0:0")
+	occupied, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,13 +232,17 @@ func TestBrowserAccessPersistencePortConflictAndRevocation(t *testing.T) {
 	if err := a.browser.configure(ctx, true, port, true); err != nil {
 		t.Fatal(err)
 	}
-	if a.browser.config.Code == oldCode {
+	if a.browser.pairing.code == "" {
 		t.Fatal("pairing code was not changed")
 	}
-	if response := browserRequest(t, a, "GET", "/api/state", "", cookie, true); response.StatusCode != 401 {
-		t.Fatal("old browser session survived code rotation")
+	if response := browserRequest(t, a, "GET", "/api/state", "", cookie, true); response.StatusCode != 200 {
+		t.Fatal("creating a second code disconnected another device")
 	}
-	data, root, code := a.Execution.DataDir, a.Execution.Root, a.browser.config.Code
+	data, root := a.Execution.DataDir, a.Execution.Root
+	saved, err := os.ReadFile(filepath.Join(data, "browser-access.json"))
+	if err != nil || strings.Contains(string(saved), "code") || strings.Contains(string(saved), oldCode) {
+		t.Fatal("credential saved on disk")
+	}
 	if err := a.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -249,8 +254,11 @@ func TestBrowserAccessPersistencePortConflictAndRevocation(t *testing.T) {
 	if err := reopened.browser.restore(); err != nil {
 		t.Fatal(err)
 	}
-	if reopened.browser.config.Code != code {
-		t.Fatal("saved pairing code did not survive restart")
+	if reopened.browser.pairing.code != "" || browserRequest(t, reopened, "GET", "/api/state", "", cookie, true).StatusCode != 401 {
+		t.Fatal("credential survived restart")
+	}
+	if _, err := reopened.browser.pair(); err != nil {
+		t.Fatal(err)
 	}
 	cookie = pairBrowser(t, reopened)
 	if err := reopened.browser.configure(ctx, false, port, false); err != nil {
@@ -259,7 +267,7 @@ func TestBrowserAccessPersistencePortConflictAndRevocation(t *testing.T) {
 	if reopened.browser.server != nil {
 		t.Fatal("disabled listener is still active")
 	}
-	l, err := net.Listen("tcp4", "0.0.0.0:"+strconv.Itoa(port))
+	l, err := net.Listen("tcp4", "127.0.0.1:"+strconv.Itoa(port))
 	if err != nil {
 		t.Fatalf("disabled listener retained its port: %v", err)
 	}
@@ -326,70 +334,207 @@ func TestBrowserAccessDisableClosesHijackedConnections(t *testing.T) {
 	}
 }
 
-func TestBrowserAccessTerminalRequiresPairingAndStreamTicket(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Unix shell integration")
-	}
+func TestBrowserAccessRejectsTerminal(t *testing.T) {
 	a := testApp(t)
-	project := register(t, a, "Repo", repo(t, "repo", "master"))
-	if err := a.browser.configure(context.Background(), true, freeBrowserPort(t), false); err != nil {
+	port := freeBrowserPort(t)
+	if err := a.browser.configure(context.Background(), true, port, false); err != nil {
 		t.Fatal(err)
 	}
 	cookie := pairBrowser(t, a)
-	body, _ := json.Marshal(map[string]any{"project_id": project, "profile_id": "custom", "executable": "/bin/sh", "args": []string{"-i"}})
-	response := browserRequest(t, a, "POST", "/api/terminals", string(body), cookie, true)
-	var info terminal.Info
-	if err := json.NewDecoder(response.Body).Decode(&info); err != nil || response.StatusCode != 201 {
-		t.Fatalf("create terminal: %d %v", response.StatusCode, err)
+	for _, path := range []string{"/api/terminals", "/api/terminals/example/ticket"} {
+		if got := browserRequest(t, a, "POST", path, "{}", cookie, true).StatusCode; got != 403 {
+			t.Fatalf("%s: %d", path, got)
+		}
 	}
-	response = browserRequest(t, a, "POST", "/api/terminals/"+info.ID+"/ticket", `{}`, cookie, true)
-	var ticket struct {
-		Ticket string `json:"ticket"`
-	}
-	if err := json.NewDecoder(response.Body).Decode(&ticket); err != nil || response.StatusCode != 200 {
-		t.Fatalf("issue stream ticket: %d %v", response.StatusCode, err)
-	}
-	address := "127.0.0.1:" + strconv.Itoa(a.browser.config.Port)
-	streamURL := "ws://" + address + "/terminal-stream/" + info.ID
+	address := "127.0.0.1:" + strconv.Itoa(port)
 	headers := http.Header{"Origin": {"http://" + address}}
-	if conn, response, err := websocket.DefaultDialer.Dial(streamURL, headers); err == nil {
-		conn.Close()
-		t.Fatal("unpaired browser opened a terminal stream")
-	} else if response == nil || response.StatusCode != 401 {
-		t.Fatalf("unpaired stream was not rejected: %v", err)
+	for _, want := range []int{401, 403} {
+		conn, resp, err := websocket.DefaultDialer.Dial("ws://"+address+"/terminal-stream/example", headers)
+		if err == nil {
+			conn.Close()
+			t.Fatal("browser opened a terminal socket")
+		}
+		if resp == nil || resp.StatusCode != want {
+			t.Fatalf("want %d, got %v", want, resp)
+		}
+		resp.Body.Close()
+		headers.Set("Cookie", cookie.Name+"="+cookie.Value)
 	}
-	headers.Set("Cookie", cookie.Name+"="+cookie.Value)
-	conn, _, err := websocket.DefaultDialer.Dial(streamURL, headers)
+}
+
+func TestBrowserAccessOneTimePairing(t *testing.T) {
+	a := testApp(t)
+	b := a.browser
+	port := freeBrowserPort(t)
+	if err := b.serve(port); err != nil {
+		t.Fatal(err)
+	}
+	if !b.listener.Addr().(*net.TCPAddr).IP.IsLoopback() {
+		t.Fatal("non-loopback listener")
+	}
+	code, err := b.pair()
+	if err != nil || len(code) != 8 {
+		t.Fatal("expected numeric pairing code")
+	}
+	for range 5 {
+		if browserRequest(t, a, "POST", "/browser-login", "code=wrong", nil, false).StatusCode != 401 {
+			t.Fatal("wrong code accepted")
+		}
+	}
+	if browserRequest(t, a, "POST", "/browser-login", "code="+code, nil, false).StatusCode != 401 {
+		t.Fatal("attempt limit bypassed")
+	}
+	code, err = b.pair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
-	if err := conn.WriteJSON(map[string]any{"ticket": ticket.Ticket}); err != nil {
+	b.mu.Lock()
+	b.pairing.expires = time.Now().Add(-time.Minute)
+	b.mu.Unlock()
+	if browserRequest(t, a, "POST", "/browser-login", "code="+code, nil, false).StatusCode != 401 {
+		t.Fatal("expired code accepted")
+	}
+	code, err = b.pair()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.WriteJSON(map[string]string{"type": "input", "data": "printf 'LAN_TERMINAL_OK\\n'\n"}); err != nil {
-		t.Fatal(err)
+	results := make(chan bool, 16)
+	for range cap(results) {
+		go func() { results <- b.exchange(port, code, "", b.cookie(port)) }()
 	}
-	_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
-	var output strings.Builder
-	for !strings.Contains(output.String(), "LAN_TERMINAL_OK") {
-		var message struct {
-			Data []byte `json:"data"`
+	accepted := 0
+	for range cap(results) {
+		if <-results {
+			accepted++
 		}
-		if err := conn.ReadJSON(&message); err != nil {
-			t.Fatalf("terminal output: %v", err)
-		}
-		output.Write(message.Data)
 	}
-	if err := a.browser.configure(context.Background(), false, a.browser.config.Port, false); err != nil {
+	if accepted != 1 {
+		t.Fatalf("code redeemed %d times", accepted)
+	}
+	if browserRequest(t, a, "POST", "/browser-login", "code="+code, nil, false).StatusCode != 401 {
+		t.Fatal("replayed code accepted")
+	}
+}
+
+func TestBrowserAccessRevokeDuringStream(t *testing.T) {
+	a := testApp(t)
+	b := a.browser
+	port := freeBrowserPort(t)
+	if err := b.configure(context.Background(), true, port, false); err != nil {
 		t.Fatal(err)
 	}
-	for {
-		if _, _, err := conn.ReadMessage(); err != nil {
-			if timeout, ok := err.(net.Error); ok && timeout.Timeout() {
-				t.Fatal("terminal stream survived disabling browser access")
-			}
-			break
+	one := pairBrowser(t, a)
+	if _, err := b.pair(); err != nil {
+		t.Fatal(err)
+	}
+	two := pairBrowser(t, a)
+	address := "http://127.0.0.1:" + strconv.Itoa(port)
+	started, done := make(chan struct{}), make(chan struct{})
+	req := httptest.NewRequest("GET", address+"/api/runs/events", nil)
+	req.AddCookie(one)
+	go func() {
+		defer close(done)
+		b.handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			close(started)
+			<-r.Context().Done()
+		})).ServeHTTP(httptest.NewRecorder(), req)
+	}()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("event stream did not start")
+	}
+	manage := func(id string) []browserDevice {
+		t.Helper()
+		method := "GET"
+		if id != "" {
+			method = "PUT"
+		}
+		r := httptest.NewRequest(method, "/api/settings/browser-access", strings.NewReader(`{"revoke":"`+id+`"}`))
+		w := httptest.NewRecorder()
+		a.browserAccessHandler(w, r)
+		var view struct {
+			Devices []browserDevice `json:"devices"`
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &view) != nil {
+			t.Fatal("device management failed")
+		}
+		return view.Devices
+	}
+	if len(manage("")) != 2 {
+		t.Fatal("expected two devices")
+	}
+	b.mu.Lock()
+	id := b.devices[sha256.Sum256([]byte(one.Value))].ID
+	b.mu.Unlock()
+	if len(manage(id)) != 1 {
+		t.Fatal("device removal failed")
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("revoked stream remained open")
+	}
+	if browserRequest(t, a, "GET", "/api/state", "", one, true).StatusCode != 401 || browserRequest(t, a, "GET", "/api/state", "", two, true).StatusCode != 200 {
+		t.Fatal("revocation was not device specific")
+	}
+	if len(manage("*")) != 0 || browserRequest(t, a, "GET", "/api/state", "", two, true).StatusCode != 401 {
+		t.Fatal("bulk revocation failed")
+	}
+}
+
+func TestBrowserAccessPublicOrigin(t *testing.T) {
+	a := testApp(t)
+	b := a.browser
+	port := freeBrowserPort(t)
+	for _, bad := range []string{"http://nitra.example", "https://nitra.example/path", "https://name@nitra.example", "https://nitra.example?admin", "https://nitra.example#foo"} {
+		b.publicOrigin = bad
+		if err := b.serve(port); err == nil {
+			t.Fatal("invalid proxy origin accepted")
+		}
+	}
+	b.publicOrigin = "https://nitra.example"
+	if err := b.serve(port); err != nil {
+		t.Fatal(err)
+	}
+	code, err := b.pair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := b.handler(a.handler())
+	login := func(host, origin string) *http.Response {
+		r := httptest.NewRequest("POST", "http://"+host+"/browser-login", strings.NewReader("code="+code))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", origin)
+		r.Header.Set("X-Forwarded-Host", "nitra.example")
+		r.Header.Set("X-Forwarded-Proto", "https")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w.Result()
+	}
+	if login("127.0.0.1:"+strconv.Itoa(port), b.publicOrigin).StatusCode != 403 || login("nitra.example", "http://nitra.example").StatusCode != 403 {
+		t.Fatal("proxy header bypass")
+	}
+	resp := login("nitra.example", b.publicOrigin)
+	if resp.StatusCode != 303 || len(resp.Cookies()) != 1 || !resp.Cookies()[0].Secure || !strings.HasPrefix(resp.Cookies()[0].Name, "__Host-") {
+		t.Fatal("insecure proxy cookie")
+	}
+	for _, tc := range []struct {
+		origin, token string
+		want          int
+	}{
+		{b.publicOrigin, a.browserToken(), 200},
+		{"https://other.example", a.browserToken(), 403},
+		{b.publicOrigin, a.token, 403},
+	} {
+		r := httptest.NewRequest("GET", "http://nitra.example/api/state", nil)
+		r.Header.Set("Origin", tc.origin)
+		r.Header.Set("X-CSRF-Token", tc.token)
+		r.AddCookie(resp.Cookies()[0])
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != tc.want {
+			t.Fatalf("proxy API status %d, expected %d", w.Code, tc.want)
 		}
 	}
 }
