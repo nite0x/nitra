@@ -1,8 +1,8 @@
 /* Project selection and its working directories share one viewport. */
 .projects-page main { display: flex; flex-direction: column; overflow: hidden; padding: var(--workspace-page-padding); max-width: none; }
 .projects-page #workContent { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.projects-page #panelToolbar { flex-shrink: 0; flex-wrap: wrap; gap: 12px; padding: 12px 16px; }
-body[data-workspace-native-actions] .direct-projects-page > #panelToolbar { padding-inline-end: calc(16px + 3 * 46px); }
+.projects-page #panelToolbar { flex-shrink: 0; flex-wrap: wrap; gap: 12px; }
+html:not([data-workhub-desktop]) .projects-page #panelToolbar { padding: 12px 16px; }
 .projects-page .toolbar-actions { flex-wrap: wrap; gap: 8px; }
 .projects-page #panelTitle { font-size: 13px; }
 .projects-page #content { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
@@ -238,11 +238,12 @@ button.project-summary-stat[aria-pressed="true"] { color: var(--nitra-primary-in
 
 /* Shared project reader. Only the inventory and file surfaces scroll. */
 .project-matrix {
+  --title-offset: var(--page-rail-left, 0px);
   container: matrix / inline-size;
   overflow: hidden;
   font-size: var(--nitra-font-size-label);
-  width: calc(100% - var(--project-rail-left, 0px) - var(--project-rail-right, 0px));
-  margin-inline: var(--project-rail-left, 0px) var(--project-rail-right, 0px);
+  width: calc(100% - var(--page-rail-left, 0px) - var(--page-rail-right, 0px));
+  margin-inline: var(--page-rail-left, 0px) var(--page-rail-right, 0px);
 }
 @media (max-width: 560px) {
   [data-workspace-native-controls] .project-matrix {
@@ -270,7 +271,7 @@ button.project-summary-stat[aria-pressed="true"] { color: var(--nitra-primary-in
   padding-inline-end: calc(8px + var(--workspace-native-controls-inset, 0px));
 }
 .workspace-page[data-traffic-lights] .project-matrix [data-files-expanded] .file-split-layout {
-  padding-inline-start: max(0px, calc(80px - var(--workspace-navigation-width)));
+  padding-inline-start: max(0px, calc(var(--window-title-inset) - var(--page-rail-left, 0px)));
 }
 #gitDialog [hidden], .project-matrix [hidden] { display: none !important; }
 .directory-table { flex: none; max-height: max(62px, calc(100% - 280px)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; }

@@ -164,15 +164,18 @@ function WindowChrome(props: WindowChromeProps) {
   const toolbar = useRef<HTMLDivElement>(null)
   const botSlot = useRef<HTMLDivElement>(null)
   const historySlot = useRef<HTMLDivElement>(null)
-  const destinationSlot = useRef<HTMLDivElement>(null)
   const drag = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
   latest.current = props
   useLayoutEffect(() => {
-    if (props.sidebarExpanded || props.compactSidebar || !toolbar.current || !drag.current) return
-    return setupFloatingToolbar(toolbar.current,drag.current,props.toolbarPosition ?? null,
-      p => latest.current.saveToolbarPosition?.(p),() => latest.current.changeConversationPopover?.(false))
-  },[props.sidebarExpanded,props.compactSidebar,props.toolbarPosition])
+    if (props.sidebarExpanded || !toolbar.current || !drag.current) return
+    // Positions are saved by this controller. A later shell render can echo
+    // the last drop during the next drag; keep pointer capture until mode change.
+    return setupFloatingToolbar(toolbar.current,drag.current,latest.current.toolbarPosition ?? null,
+      p => latest.current.saveToolbarPosition?.(p),() => latest.current.changeConversationPopover?.(false),
+      !!props.compactSidebar, () => !!latest.current.canCompactSidebar,
+      pinned => latest.current.setSidebarMode?.(pinned ? "compact" : "floating"))
+  },[props.sidebarExpanded,props.compactSidebar])
   const dismiss = () => props.changeConversationPopover?.(false)
   const unread = props.assistantUnreadCount ?? 0
   const groupLabel = props.groupAction === "collapse" ? uiText("全部收起") : uiText("全部展开")
@@ -202,7 +205,7 @@ function WindowChrome(props: WindowChromeProps) {
   const tooltipSide = floating ? "right" : "bottom"
   const mode = props.sidebarExpanded ? "docked" : props.compactSidebar ? "compact" : "floating"
   const [summary,report] = useState({minimal:false,waiting:0,status:undefined as string|undefined})
-  const minimal = mode==="floating" && summary.minimal
+  const minimal = floating && summary.minimal
   const floatLabel = mode === "floating" ? uiText("固定到左侧") : uiText("切换为悬浮工具栏")
   const selectMode = (next: SidebarMode) => props.setSidebarMode?.(next)
   const floatButton = <Tooltip>
@@ -216,7 +219,7 @@ function WindowChrome(props: WindowChromeProps) {
       {floatLabel}{mode !== "floating" && (modifier === "⌘" ? " · ⌘⇧B" : " · Ctrl+Shift+B")}
     </TooltipContent>
   </Tooltip>
-  const functions = <FunctionsSlot key={mode} historySlot={historySlot} history={props} botSlot={botSlot} unread={unread} destinationSlot={destinationSlot} report={report} rail={props.projectRail} avoid={props.avoid} setAvoid={props.setAvoid}
+  const functions = <FunctionsSlot key={floating ? "toolbar" : "list"} historySlot={historySlot} history={props} botSlot={botSlot} unread={unread} report={report} rail={props.projectRail} avoid={props.avoid} setAvoid={props.setAvoid}
     environment={props.environment} search={props.search} assistantLabel={assistantLabel} canCreate={props.canCreateConversation} sidebarMode={mode} setSidebarMode={selectMode} canDock={props.canDockSidebar} canCompact={props.canCompactSidebar} side={tooltipSide} align="start" ready={props.ready} navigate={view => { dismiss(); props.navigate(view) }} activeView={props.activeView} />
   const actions = <div className="window-conversation-actions" role="group" aria-label={uiText("快捷操作")}>
     {!minimal && props.search && <Tooltip>
@@ -252,20 +255,17 @@ function WindowChrome(props: WindowChromeProps) {
     props.openRunResource?.(snapshot,focus)
   }), props.runTarget, tooltipSide)
   return <TooltipProvider delayDuration={450}>
-    {floating ? <div key="toolbar" ref={toolbar} data-density={props.compactSidebar ? "compact" : minimal ? "minimal" : "standard"} role="group" aria-label={props.compactSidebar ? uiText("导航") : uiText("悬浮工具栏")} className="window-header-row floating-toolbar" data-no-window-drag="" style={props.railStyle}
+    {floating ? <div key="toolbar" ref={toolbar} data-density={minimal ? "minimal" : "standard"} role="group" aria-label={uiText("悬浮工具栏")} className="window-header-row floating-toolbar" data-no-window-drag="" style={props.railStyle}
       onClickCapture={event => { if ((event.target as Element).closest(".floating-toolbar") && !(event.target as Element).closest(".window-conversations-trigger")) dismiss() }}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: The drag handle duplicates the keyboard-accessible Pin button on double-click. */}
-      {!props.compactSidebar && <div ref={drag} onDoubleClick={() => props.canCompactSidebar && selectMode("compact")} className="floating-toolbar-drag" data-no-window-drag="" />}
+      <div ref={drag} onDoubleClick={() => props.compactSidebar ? selectMode("floating") : props.canCompactSidebar && selectMode("compact")} className="floating-toolbar-drag" data-no-window-drag="" />
       <div className="toolbar-actions-scroll">
-        {props.compactSidebar ? <>
-          <div className="floating-toolbar-group rail-activity">{assistantButton}{run}</div>
-          <div className="floating-toolbar-group rail-destinations" ref={destinationSlot} />
-        </> : functions}
+        {functions}
         <div className="floating-toolbar-group rail-primary">{actions}
           <ConversationSlot filter={props.projectRail?.filter} dock={props.canDockSidebar ? () => selectMode("docked") : undefined} create={props.canCreateConversation ? () => props.createConversation?.("current") : undefined} status={summary.status} waiting={summary.waiting} list={props.conversationList} getScrollTop={props.navigationScrollTop} open={!!props.conversationPopoverOpen} change={props.changeConversationPopover || (() => {})} />
         </div>
-        {props.compactSidebar ? functions : <div className="floating-toolbar-group rail-activity">{run}{!minimal && assistantButton}</div>}
-        {!minimal && <div className="floating-toolbar-group toolbar-utilities">{props.compactSidebar && usage}<Tooltip><TooltipTrigger asChild>{settingsButton}</TooltipTrigger><TooltipContent side="right" className="window-header-tooltip">{settingsLabel}</TooltipContent></Tooltip></div>}
+        <div className="floating-toolbar-group rail-activity">{run}{!minimal && assistantButton}</div>
+        {!minimal && <div className="floating-toolbar-group toolbar-utilities"><Tooltip><TooltipTrigger asChild>{settingsButton}</TooltipTrigger><TooltipContent side="right" className="window-header-tooltip">{settingsLabel}</TooltipContent></Tooltip></div>}
         {!minimal && <div className="floating-toolbar-group rail-modes">{floatButton}</div>}
       </div>
     </div> : <div role="group" aria-label={uiText("主导航")} className="window-header-row">

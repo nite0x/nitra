@@ -1024,9 +1024,17 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function syncNativeWindowInsets() {
     const platform = document.documentElement.getAttribute('data-workhub-platform');
     const nativeActions = platform === 'windows';
-    const lights = platform === 'macos' && navigationWidth() === 0;
+    const lights = platform === 'macos' && !sidebarExpanded();
     const workspaceLeft = pages.getBoundingClientRect().left;
-    const leftEdge = workspaceLeft + 76;
+    // Window coordinates stay stable when the toolbar pins or a split moves.
+    function syncTitleInset(surface, box) {
+      const overlaps = lights && !surface.hidden && box.width > 0 && box.left < 76 && box.top < 36;
+      surface.toggleAttribute('data-traffic-lights', overlaps);
+      const inset = overlaps ? (82 - box.left - surface.clientLeft) + 'px' : '';
+      if (surface.style.getPropertyValue('--window-title-inset') !== inset) {
+        surface.style.setProperty('--window-title-inset', inset);
+      }
+    }
     const resourcesOpen = rightPanelVisible();
     const avoid = !remote && sidebarMode() === 'floating' && sidebarState.avoid !== false;
     const toolbar = avoid ? header.querySelector('.floating-toolbar') : null;
@@ -1045,22 +1053,25 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         surface.toggleAttribute('data-workspace-left', Math.abs(box.left - workspaceLeft) < 1);
         surface.toggleAttribute('data-window-actions', nativeActions && !resourcesOpen && box.top < 32 && box.right > innerWidth - 138);
       }
-      surface.toggleAttribute('data-traffic-lights', lights && !surface.hidden && box.width > 0 && box.left < leftEdge && box.top < 36);
+      surface.toggleAttribute('data-toolbar-edge', compactSidebar() && Math.abs(box.left - workspaceLeft) < 1);
+      syncTitleInset(surface, box);
     }
     const mainBox = mainView.getBoundingClientRect();
-    // The project table and explorer have controls at both edges of the main view.
+    // Full-page content clears the rail independently of the window title row.
     const toolbarEdge = sidebar.toolbarWidth + 12 + 8;
-    const projectEdge = avoid && rail ? toolbarEdge : 0;
-    mainView.style.setProperty('--project-rail-left', Math.max(0, right ? 0 : projectEdge - mainBox.left) + 'px');
-    mainView.style.setProperty('--project-rail-right', Math.max(0, right ? mainBox.right - innerWidth + projectEdge : 0) + 'px');
-    mainView.toggleAttribute('data-traffic-lights', lights && !mainView.hidden && mainBox.left < leftEdge && mainBox.top < 36);
+    const pageEdge = avoid && rail ? toolbarEdge : 0;
+    mainView.style.setProperty('--page-rail-left', Math.max(0, right ? 0 : pageEdge - mainBox.left) + 'px');
+    mainView.style.setProperty('--page-rail-right', Math.max(0, right ? mainBox.right - innerWidth + pageEdge : 0) + 'px');
+    mainView.toggleAttribute('data-toolbar-edge', compactSidebar() && Math.abs(mainBox.left - workspaceLeft) < 1);
+    syncTitleInset(mainView, mainBox);
     const mainInset = nativeActions && !resourcesOpen && !mainView.hidden && mainBox.top < 32
       ? Math.max(0, Math.min(138, mainBox.right - (innerWidth - 138))) : 0;
     document.documentElement.toggleAttribute('data-workspace-native-controls', mainInset > 0);
     document.documentElement.style.setProperty('--workspace-native-controls-inset', mainInset + 'px');
     for (const page of panePages.values()) {
       const box = page.element.getBoundingClientRect();
-      page.element.toggleAttribute('data-traffic-lights', lights && !page.element.hidden && box.left < leftEdge && box.top < 36);
+      page.element.toggleAttribute('data-toolbar-edge', compactSidebar() && Math.abs(box.left - workspaceLeft) < 1);
+      syncTitleInset(page.element, box);
       const inset = nativeActions && !resourcesOpen && !page.element.hidden && box.top < 32
         ? Math.max(0, Math.min(138, box.right - (innerWidth - 138))) : 0;
       const root = page.element;
@@ -1939,7 +1950,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     resizeHandle.setAttribute('aria-orientation', 'vertical');
     resizeHandle.setAttribute('aria-controls', wrapper.id);
     resizeHandle.setAttribute('aria-keyshortcuts', navigator.platform.startsWith('Mac') ? 'Meta+B' : 'Control+B');
-    resizeHandle.title = uiText("拖动调整宽度，双击切换宽窄侧栏");
+    resizeHandle.title = uiText("拖动调整宽度，双击展开或收起侧栏");
     wrapper.append(listSize);
     document.body.append(wrapper, resizeHandle);
     navigation = {

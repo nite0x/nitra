@@ -627,7 +627,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
     const sidebarMode = await page.locator('body').getAttribute('data-sidebar-mode');
     if (sidebarMode !== 'docked') {
       await expect(page.locator('.floating-toolbar')).toBeVisible();
-      assert.equal(canvas.x,sidebarMode === 'compact' ? 68 : 0);
+      assert.equal(canvas.x,sidebarMode === 'compact' ? 56 : 0);
       await expect(page.locator('#workspacePages')).not.toHaveAttribute('inert','');
     } else {
       const card = await navigator.boundingBox();
@@ -635,11 +635,8 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
       assert.equal(toolbar.y,card.y+1);
       assert.equal(canvas.x,card.width);
     }
-    if (sidebarMode === 'compact') await page.locator('.rail-destinations [data-view="projects"]').click();
-    else {
-      await page.locator('.window-functions').click();
-      await page.locator('.window-functions-menu [data-view="projects"]').click();
-    }
+    await page.locator('.window-functions').click();
+    await page.locator('.window-functions-menu [data-view="projects"]').click();
     const projectPage = page.locator('#workspaceMainView');
     await projectPage.getByRole('button', {name:'添加项目',exact:true}).click();
     const dialog = projectPage.locator('#projectDialog');

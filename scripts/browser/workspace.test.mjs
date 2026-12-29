@@ -62,7 +62,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   const openList=await listPopover.elementHandle();
   for (const [width,expected] of [[400,'floating'],[480,'compact']]) {
     await resizeSidebar(width,expected);
-    await expect(page.locator('.floating-toolbar-drag')).toHaveCount(expected==='floating'?1:0);
+    await expect(page.locator('.floating-toolbar-drag')).toHaveCount(1);
     await expect(sessionRow).toBeVisible();
     assert.ok(await openList.evaluate(node=>node.isConnected),'keep the open list mounted across toolbar modes');
   }
@@ -99,7 +99,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
     };
     toggle();
     const start=sample(0), midway=sample(45);
-    if(start.width!==midway.width || midway.left>=start.left || midway.left<=68)
+    if(start.width!==midway.width || midway.left>=start.left || midway.left<=56)
       throw Error('Collapse should move the edge without reflowing the reader');
     toggle();
     const reverse=sample(0), expanding=sample(45);
@@ -123,7 +123,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await dragWidth(110,false);
   await expect(page.locator('body')).toHaveAttribute('data-sidebar-mode','compact');
   await expect(nav).toBeHidden();
-  await expect(page.locator('.floating-toolbar')).toHaveCSS('width','60px');
+  await expect(page.locator('.floating-toolbar')).toHaveCSS('width','52px');
   await page.mouse.move(286,450);
   await expect(nav).toBeVisible();
   await page.mouse.move(110,450);
@@ -133,45 +133,44 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await dragWidth(110);
   const toolbar=page.locator('.floating-toolbar');
   await expect(toolbar).toBeVisible();
-  await expect(toolbar).toHaveCSS('width','60px');
+  await expect(toolbar).toHaveCSS('width','52px');
   await expect(nav).toBeHidden();
   await expect(splitter).toBeVisible();
-  await expect.poll(async () => (await page.locator('#workspacePages').boundingBox()).x).toBe(68);
-  await expect.poll(()=>toolbar.boundingBox()).toEqual({x:4,y:4,width:60,height:892});
-  await expect(toolbar).toHaveCSS('border-radius','12px');
-  await expect(reader).toHaveCSS('border-radius','12px');
-  await expect(toolbar).not.toHaveCSS('box-shadow','none');
+  await expect.poll(async () => (await page.locator('#workspacePages').boundingBox()).x).toBe(56);
+  await expect.poll(()=>toolbar.boundingBox()).toEqual({x:4,y:4,width:52,height:892});
+  await expect(toolbar).toHaveCSS('border-radius','12px 0px 0px 12px');
+  await expect(reader).toHaveCSS('border-radius','0px 12px 12px 0px');
+  await expect(toolbar).toHaveCSS('box-shadow','none');
   const header=reader.locator('.chat-panel-header');
-  assert.equal((await header.boundingBox()).x,69);
+  assert.equal((await header.boundingBox()).x,57);
   assert.equal((await header.boundingBox()).y,5);
-  assert.equal(await reader.evaluate(el=>el.hasAttribute('data-traffic-lights')),false);
+  assert.equal(await reader.evaluate(el=>el.hasAttribute('data-traffic-lights')),platform==='macos');
   if (platform==='macos') {
-    const actions=toolbar.locator('.toolbar-actions-scroll');
-    assert.equal((await actions.boundingBox()).y,41);
+    const actions=toolbar.locator('.floating-toolbar-drag');
+    assert.equal((await actions.boundingBox()).y,45);
   }
   const checkToolbar=async () => {
     const buttons=toolbar.locator('.window-utility-button');
-    const compact=await toolbar.getAttribute('data-density')==='compact';
-    await expect(buttons).toHaveCount(compact?10:8);
+    const pinned=await page.locator('body').getAttribute('data-sidebar-mode')==='compact';
+    await expect(buttons).toHaveCount(8);
     await expect(toolbar.locator('.rail-project')).toHaveCount(0);
-    await expect(toolbar.locator('.rail-destinations button')).toHaveCount(compact?2:0);
-    await expect(toolbar.locator('.window-functions')).toHaveCount(compact?0:1);
+    await expect(toolbar.locator('.rail-destinations button')).toHaveCount(0);
+    await expect(toolbar.locator('.window-functions')).toHaveCount(1);
     await expect(toolbar.locator('.rc-dock')).toBeVisible();
     await expect(toolbar.locator('[data-view=assistant]')).toBeVisible();
-    await expect(buttons.nth(compact?9:7)).toHaveClass(/sidebar-float-button/);
+    await expect(buttons.nth(7)).toHaveClass(/sidebar-float-button/);
     await expect(page.locator('.sidebar-mode-button')).toHaveCount(0);
-    if (compact) {
+    if (pinned) {
       await expect(toolbar.locator('.window-conversations-trigger')).toHaveCount(1);
-      await expect(buttons.nth(0)).toHaveAttribute('data-view','assistant');
-      await expect(buttons.nth(1)).toHaveClass(/rc-dock/);
-      for(const [i,view] of ['projects','issues'].entries()) await expect(buttons.nth(i+2)).toHaveAttribute('data-view',view);
+      await expect.poll(()=>buttons.evaluateAll(nodes=>nodes.sort((a,b)=>a.getBoundingClientRect().y-b.getBoundingClientRect().y).slice(0,2).map(el=>el.dataset.view))).toEqual(["assistant","runs"]);
+      await expect(toolbar.locator('.floating-toolbar-drag')).toBeVisible();
     }
     await expect(buttons.last()).toHaveCSS('border-radius','6px');
     await toolbar.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     const boxes=await buttons.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()).sort((a,b)=>a.y-b.y));
     boxes.forEach(({width,height,y},i)=>{
       assert.deepEqual([width,height],[36,36]);
-      if(i && i!==(compact?7:6)) assert.equal(y-boxes[i-1].y,(compact?[2,4,9]:[2,7]).includes(i)?48:40);
+      if(i && i!==6) assert.equal(y-boxes[i-1].y,[2,7].includes(i)?48:40);
     });
   };
   await checkToolbar();
@@ -226,7 +225,7 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(toolbar).toBeVisible(); await expect(nav).toBeHidden();
-  await expect(toolbar).toHaveCSS('width','60px');
+  await expect(toolbar).toHaveCSS('width','52px');
   const modeButton=page.locator('.sidebar-float-button');
   const mode=expected=>expect(page.locator('body')).toHaveAttribute('data-sidebar-mode',expected);
   const mod=await page.evaluate(()=>navigator.platform.startsWith('Mac')?'Meta':'Control');
@@ -276,12 +275,45 @@ for (const platform of ['browser','macos','windows']) test(`${platform} docked s
   await splitConversation(reader);
   await expect(page.locator('[data-panel=conversation]:visible')).toHaveCount(2);
   await splitter.dblclick();
-  await expect(toolbar).toHaveCSS('width','60px');
+  await expect(toolbar).toHaveCSS('width','52px');
   await expect.poll(()=>reader.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).paddingLeft).sort())).toEqual(['0px','0px']);
   await screenshots('05-split-compact');
   await splitConversation(reader.first(), '向下分屏');
   await expect(reader).toHaveCount(3);
-  await expect.poll(()=>reader.evaluateAll(nodes=>nodes.filter(el=>el.getBoundingClientRect().left===68).length)).toBe(2);
+  await expect.poll(()=>reader.evaluateAll(nodes=>nodes.filter(el=>el.getBoundingClientRect().left===56).length)).toBe(2);
+  const checkSplitTitles = async () => {
+    await expect.poll(() => reader.evaluateAll(nodes => nodes.map(node => {
+      const header = node.querySelector('.chat-panel-header');
+      const box = header.getBoundingClientRect();
+      return [box.height, box.x + parseFloat(getComputedStyle(header).paddingLeft) - (box.x < 76 && box.y < 36 && document.documentElement.dataset.workhubPlatform === 'macos' ? 82 : box.x + 12)];
+    }))).toEqual([[36,0],[36,0],[36,0]]);
+  };
+  await checkSplitTitles();
+  const grip=toolbar.locator('.floating-toolbar-drag');
+  const pull=async (x,cancel=false) => {
+    const box=await grip.boundingBox();
+    await page.mouse.move(box.x+box.width/2,box.y+4);
+    await page.mouse.down();
+    await page.mouse.move(x,340,{steps:8});
+    if(cancel) await page.keyboard.press('Escape');
+    await page.mouse.up();
+  };
+  const savedPlacement=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('workhub:sidebar-layout:v2')));
+  await pull(340,true); await mode('compact');
+  await pull(1100); await mode('floating');
+  await expect(toolbar).toHaveAttribute('data-edge','right');
+  await checkSplitTitles();
+  const detached=await savedPlacement();
+  assert.equal(detached.mode,'floating');
+  assert.equal(detached.toolbarPosition.anchor,'middle-right');
+  await pull(2,true); await mode('floating');
+  assert.deepEqual(await savedPlacement(),detached);
+  await pull(2); await mode('compact');
+  assert.equal((await savedPlacement()).mode,'compact');
+  assert.deepEqual((await savedPlacement()).toolbarPosition,detached.toolbarPosition);
+  await expect(reader).toHaveCount(3);
+  await expect.poll(()=>reader.evaluateAll(nodes=>nodes.filter(el=>el.getBoundingClientRect().left===56).length)).toBe(2);
+  await expect(page.locator('.floating-toolbar')).toHaveCount(1);
   await screenshots('06-stacked-compact');
   await page.setViewportSize({width:540,height:900});
   await expect(toolbar).toHaveCSS('width','52px');
@@ -1397,3 +1429,36 @@ for (const platform of ['browser', 'macos']) test(`${platform} settings links sc
 });
 
 
+
+test('macos full pages share one title row across toolbar placements', {timeout:60000}, async t => {
+  const app = await startBrowserApp(path.resolve(process.env.NITRA_TEST_BINARY));
+  t.after(() => app.close());
+  const browser = await chromium.launch({headless:true, ...(process.env.NITRA_BROWSER_EXECUTABLE ? {executablePath:process.env.NITRA_BROWSER_EXECUTABLE} : {})});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1380,height:900},locale:'zh-CN'});
+  const script = await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8');
+  await page.addInitScript({content:'window.__TAURI_INTERNALS__={invoke:()=>Promise.resolve(false)};'+script+'("macos");'});
+  await app.openWithProjectExpanded(page);
+  for (const mode of ['compact','floating','docked']) {
+    await page.evaluate(mode => localStorage.setItem('workhub:sidebar-layout:v2',JSON.stringify({
+      mode, dockedWidth:260, toolbarPosition:null,
+    })),mode);
+    await page.reload();
+    await expect(page.locator('body')).toHaveAttribute('data-sidebar-mode',mode);
+    for (const [route,selector] of Object.entries({
+      projects:'#panelTitle', runs:'#runsHeading', settings:'.settings-shell > header h1',
+      issues:'#issuesHeading', assistant:'.nitra-assistant-shell .chat-panel-title',
+    })) {
+      await page.evaluate(route => location.hash = '#/'+route,route);
+      const title = page.locator('#workspaceMainView '+selector);
+      await expect(title).toBeVisible();
+      const header = title.locator('xpath=ancestor::header[1]');
+      await expect(header).toHaveCSS('border-bottom-width','0px');
+      if (route !== 'assistant') await expect(header).toHaveCSS('box-shadow','none');
+      await expect.poll(() => title.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return [box.left,box.top+box.height/2,el.closest('header').offsetHeight,getComputedStyle(el).fontSize];
+      }), {message:mode+' '+route}).toEqual([mode==='docked'?281:82,23,36,'13px']);
+    }
+  }
+});

@@ -34,7 +34,7 @@ export function useRailDensity(mode:SidebarMode, rail?:ProjectRailState) {
   }
   const projects = rail?.projects ?? []
   const pinned = (key:string) => pins.includes(key)
-  const minimal = mode === "floating" && (focus || short)
+  const minimal = mode !== "docked" && (focus || short)
   // Conversations represents all groups in both compact and floating toolbars.
   const waiting = projects.reduce((sum,item) => sum+item.waiting,0)
   const status = waiting ? "waiting" : (["failed","unread","running"] as const).find(key => projects.some(item => item.group[key]))

@@ -9,7 +9,7 @@ function readOrder() {
   return defaults
 }
 
-// Keep the buttons in their original React roots, including the destination portal.
+// Keep the buttons in their original React roots, including the More apps menu.
 export function setupToolbarOrder() {
   const toolbar = document.querySelector<HTMLElement>(".floating-toolbar")
   if (!toolbar) return
@@ -18,7 +18,7 @@ export function setupToolbarOrder() {
   const items = new Map<string, HTMLElement>()
   function layout() {
     items.clear()
-    for (const el of bar.querySelectorAll<HTMLElement>(".rail-activity > [data-view], .run-dock, .rail-destinations > [data-view], [data-tool], .window-conversations-trigger, .window-functions")) {
+    for (const el of bar.querySelectorAll<HTMLElement>(".rail-activity > [data-view], .run-dock, [data-tool], .window-conversations-trigger, .window-functions")) {
       const id = el.dataset.view || el.dataset.tool || (el.matches(".run-dock") ? "runs" : el.matches(".window-functions") ? "features" : "conversations")
       if (order.includes(id)) items.set(id, el)
     }
@@ -27,7 +27,7 @@ export function setupToolbarOrder() {
     for (const id of order) {
       const item = items.get(id)
       if (!item) continue
-      const group = index === 0 || (density !== "minimal" && (index === 2 || (density === "compact" && index === 4)))
+      const group = index === 0 || (density !== "minimal" && index === 2)
       item.style.order = String(++index)
       item.style.marginBlock = group ? "0" : "-8px 0"
     }

@@ -371,11 +371,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(target_os = "macos")]
             let builder = {
                 // Match panels.css: canvas inset + panel border + half the header.
-                let card_inset = 4.0;
                 let header_center = window_buttons::HEADER_CENTER;
-                // Center the three native buttons in the 60pt compact card.
-                // Keep the same position when navigation expands.
-                let lights_x = card_inset + (60.0 - 54.0) / 2.0;
+                let lights_x = window_buttons::LIGHTS_X;
                 // The overlay's button centers sit 2pt below the Tao inset.
                 let lights_y = header_center - 2.0;
                 builder.title_bar_style(tauri::TitleBarStyle::Overlay)

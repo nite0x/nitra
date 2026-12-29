@@ -2,7 +2,7 @@ import {createResizeFrame} from "@/shared/lib/resize-frame"
 import {fitToolbar, SIDEBAR_LAYOUT, snapToolbar, toolbarTarget, type ToolbarPosition} from "./sidebar-layout"
 
 /** Geometry belongs to the toolbar; the retained list has no independent geometry. */
-export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, saved: ToolbarPosition | null, save: (position: ToolbarPosition) => void, close: () => void) {
+export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, saved: ToolbarPosition | null, save: (position: ToolbarPosition) => void, close: () => void, pinned: boolean, canPin: () => boolean, pin: (value: boolean) => void) {
   const win = toolbar.ownerDocument.defaultView!
   const viewport = () => ({width:win.innerWidth,height:win.innerHeight})
   // Older layouts stored the top-left corner within the toolbar's travel range.
@@ -23,28 +23,56 @@ export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, 
     toolbar.style.top = `${p.y}px`
   }
   const placement = () => fit(toolbarTarget(anchor,viewport(),toolbar.offsetHeight))
-  const update = () => { if (!drag) paint(placement()) }
-  const frame = createResizeFrame(win, () => { if (drag) paint(fit(drag.pending)) })
+  const update = () => { if (!pinned && !drag) paint(placement()) }
+  const reset = () => {
+    delete toolbar.dataset.edge
+    delete toolbar.dataset.dragging
+    delete toolbar.dataset.pinTarget
+    toolbar.style.removeProperty("left")
+    toolbar.style.removeProperty("top")
+    toolbar.style.removeProperty("max-height")
+  }
+  // Compare the unclamped leading edge, so grabbing either end of the grip works.
+  // Require extra travel to detach, keeping vertical motion from unpinning.
+  const shouldPin = (x: number) => canPin() && x <= (pinned ? 28 : 4)
+  const frame = createResizeFrame(win, () => {
+    if (!drag) return
+    const target = shouldPin(drag.pending.x)
+    toolbar.toggleAttribute("data-pin-target", target && !pinned)
+    if (pinned && target) { reset(); return }
+    toolbar.dataset.dragging = ""
+    paint(fit(drag.pending))
+  })
   const finish = (event?: PointerEvent) => {
     if (!drag) return
     const current = drag
     frame.cancel()
     drag = undefined
-    const commit = event && Math.hypot(event.clientX-current.x,event.clientY-current.y) >= 4
-    if (commit) anchor = snapToolbar({x:event.clientX,y:event.clientY},viewport(),anchor)
-    const position = placement()
-    paint(position)
     if (handle.hasPointerCapture?.(current.id)) handle.releasePointerCapture(current.id)
-    delete toolbar.dataset.dragging
-    if (commit) save({...position,anchor})
+    reset()
+    if (!event || Math.hypot(event.clientX-current.x,event.clientY-current.y) < 4) {
+      update()
+      return
+    }
+    if (shouldPin(current.start.x + event.clientX - current.x)) {
+      if (!pinned) pin(true)
+      return
+    }
+    anchor = snapToolbar({x:event.clientX,y:event.clientY},viewport(),anchor)
+    if (pinned) toolbar.dataset.dragging = ""
+    const position = placement()
+    if (pinned) reset()
+    else paint(position)
+    save({...position,anchor})
+    if (pinned) pin(false)
   }
   const down = (event: PointerEvent) => {
     if (event.button !== 0 || drag) return
     event.preventDefault()
     close()
-    const start = placement()
+    const box = toolbar.getBoundingClientRect()
+    const start = {x:box.left,y:box.top}
     drag = {id:event.pointerId,x:event.clientX,y:event.clientY,start,pending:start}
-    toolbar.dataset.dragging = ""
     handle.setPointerCapture?.(event.pointerId)
   }
   const move = (event: PointerEvent) => {
@@ -67,14 +95,10 @@ export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, 
   const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update)
   observer?.observe(toolbar)
   update()
-  if (saved && !saved.anchor) save({...placement(),anchor})
+  if (!pinned && saved && !saved.anchor) save({...placement(),anchor})
   return () => {
     cancel(); observer?.disconnect()
-    // The compact rail reuses this node and gets its geometry from CSS.
-    delete toolbar.dataset.edge
-    toolbar.style.removeProperty("left")
-    toolbar.style.removeProperty("top")
-    toolbar.style.removeProperty("max-height")
+    reset()
     handle.removeEventListener("pointerdown",down)
     handle.removeEventListener("pointermove",move)
     handle.removeEventListener("pointerup",up)

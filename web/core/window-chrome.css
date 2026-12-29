@@ -294,12 +294,22 @@ html[data-workspace-sidebar-chrome] .workhub-window-actions {
   z-index: 30;
 }
 .floating-toolbar-drag { height: 10px; flex: none; cursor: grab; touch-action: none; margin: -4px -4px -8px; }
-.floating-toolbar-drag:hover::after { content: ""; display: block; width: 16px; height: 2px; margin: 4px auto; border-radius: 2px; background: var(--nitra-border-strong); }
+.floating-toolbar-drag::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 3px;
+  margin: 4px auto 0;
+  border-radius: 3px;
+  background: var(--nitra-border-strong);
+}
+.floating-toolbar .floating-toolbar-drag:hover::before { background: var(--nitra-muted-ink); }
 .floating-toolbar[data-dragging],.floating-toolbar[data-dragging] .floating-toolbar-drag { cursor: grabbing; }
 .floating-toolbar[data-dragging] { user-select: none; }
 .floating-toolbar-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .floating-toolbar .window-conversation-actions, .floating-toolbar .window-conversation-slot { display: contents; }
 .floating-toolbar .window-utility-button {
+  align-self: center;
   position: relative; flex: none; width: 36px; height: 36px; padding: 0;
   border-radius: var(--nitra-radius-sm); justify-content: center; color: inherit;
 }
@@ -325,7 +335,7 @@ html[data-workspace-sidebar-chrome] .workhub-window-actions {
 .floating-toolbar .window-functions { margin-bottom: -8px; }
 .floating-toolbar-group { flex: none; }
 body:not([data-compact-sidebar]) .rail-projects { order: 1; }
-body:not([data-compact-sidebar]) :is(.rail-activity,.toolbar-utilities,.rail-modes) { order: 2; }
+body :is(.rail-activity,.toolbar-utilities,.rail-modes) { order: 2; }
 .floating-toolbar[data-density=minimal] .window-functions { order: 3; margin: -8px 0 0; }
 .floating-toolbar[data-density=minimal] .rail-activity { margin-top: -8px; }
 body[data-compact-sidebar] .rail-projects {
@@ -353,8 +363,8 @@ body[data-compact-sidebar] .rail-projects {
 .rail-project[data-project-drop="before"] { box-shadow: 0 -2px var(--nitra-primary-ink); }
 .rail-project[data-project-drop="after"] { box-shadow: 0 2px var(--nitra-primary-ink); }
 
-.floating-toolbar[data-sortable] :is(.rail-activity,.rail-destinations,.rail-primary) { display: contents; }
-.floating-toolbar :is(.rail-activity,.rail-destinations,.rail-primary,.window-functions-slot) button { touch-action: none; }
+.floating-toolbar[data-sortable] :is(.rail-activity,.rail-primary) { display: contents; }
+.floating-toolbar :is(.rail-activity,.rail-primary,.window-functions-slot) button { touch-action: none; }
 body .floating-toolbar .toolbar-utilities { order: 20; }
 body .floating-toolbar .rail-modes { order: 21; }
 .floating-toolbar[data-sorting] { cursor: grabbing; user-select: none; }

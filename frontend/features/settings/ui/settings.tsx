@@ -771,6 +771,7 @@ export function SettingsPage() {
   return (
     <div className="settings-shell">
       <header className="desktop-pane-header">
+        <h1>{uiText("设置")}</h1>
         <button
           type="button"
           id="categoryToggle"
@@ -780,7 +781,6 @@ export function SettingsPage() {
         >
           <Menu size={16} />
         </button>
-        <h1>{uiText("设置")}</h1>
       </header>
       <div className="settings-layout">
         <button type="button" id="categoryShade" aria-label={uiText("关闭")} tabIndex={-1} />

@@ -23,7 +23,6 @@ export interface FunctionsMenuProps {
   unread?: number
   historySlot?: React.RefObject<HTMLDivElement | null>
   history?: HistoryProps
-  destinationSlot?: React.RefObject<HTMLDivElement | null>
   rail?: ProjectRailState
   report?: (summary:{minimal:boolean; waiting:number; status:string|undefined})=>void
   environment?:string
@@ -63,7 +62,7 @@ function SidebarModeMenu({sidebarMode, setSidebarMode, canDock, canCompact,avoid
   const mac = navigator.platform.startsWith("Mac")
   const items = [
     ["docked", uiText("宽侧栏"), canDock],
-    ["compact", uiText("窄侧栏"), canCompact],
+    ["compact", uiText("固定到左侧"), canCompact],
     ["floating", uiText("悬浮工具栏"), true],
   ] as const
   return <DropdownMenu.Root open modal={false} onOpenChange={open => { if (!open) setPoint(null) }}>
@@ -124,7 +123,6 @@ function FunctionsMenu(props: FunctionsMenuProps) {
   function preserveHoverFocus(event: {preventDefault: () => void}) {
     if (hovering.current) event.preventDefault()
   }
-  const destinationSlot = props.destinationSlot?.current
   const focusHandlers = {onOpenAutoFocus: preserveHoverFocus, onCloseAutoFocus: preserveHoverFocus}
 
   return <>
@@ -136,13 +134,7 @@ function FunctionsMenu(props: FunctionsMenuProps) {
         {!!props.unread && <span className="window-nav-badge" aria-hidden="true">{props.unread}</span>}
       </button>, props.botSlot.current)}
     {props.sidebarMode === "docked" && props.historySlot?.current && createPortal(<HistoryControls {...props.history}/>,props.historySlot.current)}
-    {props.sidebarMode === "compact" ? destinationSlot && createPortal(<>
-      {destinations.map(({view,label,Icon}) => <button type="button" key={view} className="window-utility-button"
-        data-view={view} aria-current={props.activeView===view ? "page" : undefined}
-        title={uiText(label)} aria-label={uiText(label)} disabled={!props.ready} onClick={() => props.navigate(view)}>
-        <Icon aria-hidden="true"/>
-      </button>)}
-    </>, destinationSlot) : <DropdownMenu.Root modal={false} open={open} onOpenChange={changeOpen}>
+    <DropdownMenu.Root modal={false} open={open} onOpenChange={changeOpen}>
       <DropdownMenu.Trigger ref={trigger} className="window-utility-button window-functions" disabled={!props.ready} aria-label={uiText("更多应用")} aria-current={destinations.some(item => item.view === props.activeView) ? "page" : undefined}
         onPointerEnter={event => {
           if (event.pointerType !== "mouse" || event.buttons || !props.ready) return
@@ -154,10 +146,10 @@ function FunctionsMenu(props: FunctionsMenuProps) {
         }}
         onPointerLeave={leave}
         onClick={() => {
-          if (props.sidebarMode === "floating") changeOpen(hovering.current || !open)
+          if (props.sidebarMode !== "docked") changeOpen(hovering.current || !open)
         }}
         onPointerDown={event => {
-          if (props.sidebarMode === "floating" && event.button === 0 && !event.ctrlKey) {
+          if (props.sidebarMode !== "docked" && event.button === 0 && !event.ctrlKey) {
             cancelTimer()
             event.preventDefault()
           } else if (open && hovering.current && event.button === 0 && !event.ctrlKey) {
@@ -184,19 +176,19 @@ function FunctionsMenu(props: FunctionsMenuProps) {
             <DropdownMenu.Item className="ui-menu-item" onSelect={() => trigger.current && props.search?.(trigger.current)}>{uiText("搜索")}</DropdownMenu.Item>
             <DropdownMenu.Item className="ui-menu-item" onSelect={() => props.navigate("assistant")}>{props.assistantLabel}</DropdownMenu.Item>
             <DropdownMenu.Item className="ui-menu-item" onSelect={() => props.navigate(props.activeView==="settings" ? "sessions" : "settings")}>{uiText("设置")}</DropdownMenu.Item>
-            <DropdownMenu.Item className="ui-menu-item" disabled={props.canCompact===false} onSelect={() => props.setSidebarMode?.("compact")}>{uiText("固定到左侧")}</DropdownMenu.Item>
+            <DropdownMenu.Item className="ui-menu-item" disabled={props.sidebarMode==="floating" && props.canCompact===false} onSelect={() => props.setSidebarMode?.(props.sidebarMode==="compact" ? "floating" : "compact")}>{props.sidebarMode==="compact" ? uiText("切换为悬浮工具栏") : uiText("固定到左侧")}</DropdownMenu.Item>
             <DropdownMenu.Item className="ui-menu-item" disabled={props.canDock===false} onSelect={() => props.setSidebarMode?.("docked")}>{uiText("展开侧栏")}</DropdownMenu.Item>
           </>}
-          {props.sidebarMode==="floating" && <>
+          {props.sidebarMode!=="docked" && <>
             <DropdownMenu.Item className="ui-menu-item" onSelect={() => setUsage(trigger.current)}>{uiText("Agent 使用量")}</DropdownMenu.Item>
             <DropdownMenu.CheckboxItem className="ui-menu-item" checked={density.focus} onCheckedChange={density.toggleFocus}>
               <span style={{width:14}}><DropdownMenu.ItemIndicator>✓</DropdownMenu.ItemIndicator></span>{uiText("极简悬浮栏")}
             </DropdownMenu.CheckboxItem>
-            <AvoidItem {...props}/>
+            {props.sidebarMode==="floating" && <AvoidItem {...props}/>}
           </>}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
-    </DropdownMenu.Root>}
+    </DropdownMenu.Root>
     {usage && <AgentUsage anchorButton={usage} dismiss={setUsage} load={loadUsage} environment={props.environment || "local"} expanded={false} side="right"/>}
     {props.setSidebarMode && <SidebarModeMenu {...props} />}
   </>

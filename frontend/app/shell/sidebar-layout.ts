@@ -1,3 +1,4 @@
+// "compact" is the persisted left pin of the same toolbar (v2 layouts).
 export type SidebarMode = "docked" | "compact" | "floating"
 const anchors = ["top-left","middle-left","bottom-left","top-right","middle-right","bottom-right"] as const
 type ToolbarAnchor = typeof anchors[number]
@@ -7,7 +8,7 @@ export interface SidebarLayoutState {avoid?:boolean; mode: SidebarMode; lastFixe
 export const SIDEBAR_STORAGE_KEY = "workhub:sidebar-layout:v2"
 export const SIDEBAR_LAYOUT = {
   expandedMinWidth: 220, expandedDefaultWidth: 260, expandedMaxWidth: 360,
-  compactWidth: 68, collapseThreshold: 150, dividerHitWidth: 8, toolbarWidth: 52, margin: 8, toolbarTop: 48,
+  compactWidth: 56, collapseThreshold: 150, dividerHitWidth: 8, toolbarWidth: 52, margin: 8, toolbarTop: 48,
 }
 export function effectiveSidebarMode(mode: SidebarMode, maximum: number): SidebarMode {
   if (mode === "floating" || maximum < SIDEBAR_LAYOUT.compactWidth) return "floating"

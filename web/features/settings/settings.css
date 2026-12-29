@@ -23,16 +23,16 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: 204px minmax(0, 1fr);
   overflow: hidden;
 }
 .settings-index {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 24px 15px;
+  padding: 16px 12px;
   border-inline-end: 1px solid var(--nitra-border);
-  background: var(--nitra-nav);
+  background: var(--nitra-surface);
   overflow: auto;
 }
 .settings-category {
@@ -426,7 +426,7 @@
 .settings-layout {position:relative;color:var(--nitra-foreground);font-size:13px}
 .settings-index button {font-size:13px;color:inherit}
 .settings-index button::after {content:attr(data-warnings);margin-left:auto;color:var(--nitra-warning)}
-.settings-search {display:flex;flex:none;align-items:center;gap:8px;border:1px solid var(--nitra-border);padding:0 10px;height:32px;border-radius:var(--nitra-radius-sm);color:var(--nitra-muted-ink)}
+.settings-search {background:var(--nitra-subtle);display:flex;flex:none;align-items:center;gap:8px;border:1px solid var(--nitra-border);padding:0 10px;height:32px;border-radius:var(--nitra-radius-sm);color:var(--nitra-muted-ink)}
 .settings-search input {min-width:0;width:100%;background:none;border:none;outline:none;font:inherit;font-size:12px}
 .settings-search:focus-within {border-color:var(--nitra-ring)}
 #categoryToggle,#categoryShade {display:none}
@@ -600,8 +600,6 @@
   .settings-shell .settings-activity-slider input {height:4px!important}
 }
 @container settings (max-width:740px) {
-  body:has(.floating-toolbar[data-edge=left]) .settings-layout {margin-left:60px}
-  body:has(.floating-toolbar[data-edge=right]) .settings-layout {margin-right:60px}
   .settings-sections {scrollbar-gutter:auto}
 }
 

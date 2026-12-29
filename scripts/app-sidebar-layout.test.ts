@@ -7,7 +7,7 @@ const storage = (initial: Record<string,string> = {}) => {
   return {getItem:(key:string) => values.get(key) ?? null,setItem:(key:string,value:string) => {values.set(key,value)},removeItem:(key:string) => {values.delete(key)}}
 }
 test("only leftward targets below 150 switch to compact; rightward drag stops at 360", () => {
-  for (const raw of [0,100,149]) assert.equal(sidebarDragWidth(raw,360),68)
+  for (const raw of [0,100,149]) assert.equal(sidebarDragWidth(raw,360),56)
   for (const raw of [150,180,219,220,260,360,400,900]) assert.equal(sidebarDragWidth(raw,360),Math.max(220,Math.min(raw,360)))
   assert.equal(sidebarDragWidth(800,280),280)
 })
@@ -33,8 +33,8 @@ test("toolbar stays in resized windows and clears pane headers on both edges", (
 
 test("narrow windows step down through compact to floating", () => {
   assert.equal(effectiveSidebarMode("docked",219),"compact")
-  assert.equal(effectiveSidebarMode("compact",67),"floating")
-  assert.equal(effectiveSidebarMode("compact",68),"compact")
+  assert.equal(effectiveSidebarMode("compact",55),"floating")
+  assert.equal(effectiveSidebarMode("compact",56),"compact")
   assert.equal(effectiveSidebarMode("docked",220),"docked")
   assert.equal(effectiveSidebarMode("floating",900),"floating")
 })
@@ -63,7 +63,7 @@ test("six pointer zones persist independently of window and toolbar size", () =>
 })
 
 test("compact drag restores the saved width or resizes directly beyond 220", () => {
-  assert.equal(sidebarDragWidth(140,360,310),68)
+  assert.equal(sidebarDragWidth(140,360,310),56)
   assert.equal(sidebarDragWidth(150,360,310),310)
   assert.equal(sidebarDragWidth(270,360,310),270)
   assert.equal(sidebarDragWidth(190,250,310),250)

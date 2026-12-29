@@ -452,8 +452,9 @@
   .nitra-assistant-shell:has(.nitra-assistant-welcome) .aui-thread-viewport-footer {padding-bottom:6px!important}
 }
 #workspaceMainView .nitra-assistant-shell {
-  margin-left: var(--project-rail-left, 0px);
-  margin-right: var(--project-rail-right, 0px);
+  --title-offset: var(--page-rail-left, 0px);
+  margin-left: var(--page-rail-left, 0px);
+  margin-right: var(--page-rail-right, 0px);
 }
 @layer utilities {
   .nitra-assistant-shell [data-slot=aui_message-group]:not(:empty) {margin-top:12px!important}

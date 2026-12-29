@@ -50,7 +50,7 @@ export function RunCenter({navigate,target,side}: Props) {
   useLayoutEffect(() => {
     const area = container.current
     const toolbar = document.querySelector<HTMLElement>(".floating-toolbar")
-    if (!target || !area || !toolbar || side === "bottom") return
+    if (!target || !area || !toolbar || side === "bottom" || target.id === "runsPage") return
     const fit = () => {
       if (toolbar.hasAttribute("data-dragging")) return
       if (!document.body.hasAttribute("data-avoid-toolbar")) {
