@@ -105,6 +105,9 @@ func (a *App) attachRunDelegations(ctx context.Context, runs []liveRun) error {
 				continue
 			}
 			runs[i].Delegation = &link
+			if d.Automatic && runs[i].ID == request && link.Title != "" {
+				runs[i].Title = link.Title
+			}
 		}
 	}
 	return rows.Err()

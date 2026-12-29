@@ -15,6 +15,7 @@ import (
 // Only the host writes these fields. The client sends a proposal ID and one
 // option key. Neither the model nor a button supplies the original instruction.
 type dispatchQuestion struct {
+	LastAnswer int64              `json:"last_answer,omitempty"`
 	Suggestion dispatchSuggestion `json:"suggestion"`
 	Field      string             `json:"field"`
 	Choices    map[string]string  `json:"choices"`
@@ -111,7 +112,9 @@ func (s *delegationService) answer(ctx context.Context, current assistant.Dispat
 	var source int64
 	if id == "" {
 		// A free-text reply can address only the immediately preceding user request.
-		if err := s.bot.Store.DB.QueryRowContext(ctx, `SELECT id FROM yolu_assistant_timeline WHERE topic=? AND kind='user_message' AND id<? ORDER BY id DESC LIMIT 1`, current.Topic, current.ID).Scan(&source); err != nil {
+		if err := s.bot.Store.DB.QueryRowContext(ctx, `SELECT a.source FROM assistant_selections a JOIN yolu_assistant_timeline card ON card.id=a.item
+ WHERE COALESCE(json_extract(card.payload,'$.proposal.arguments.last_answer'),a.source)=
+ (SELECT id FROM yolu_assistant_timeline WHERE topic=? AND kind='user_message' AND id<? ORDER BY id DESC LIMIT 1)`, current.Topic, current.ID).Scan(&source); err != nil {
 			return nil, err
 		}
 	}
@@ -130,6 +133,9 @@ func (s *delegationService) answer(ctx context.Context, current assistant.Dispat
 		return nil, err
 	}
 	q.Proposal = p.ID
+	if current.ID != 0 {
+		q.LastAnswer = current.ID
+	}
 	choice = strings.Trim(strings.TrimSpace(choice), "。！!")
 	switch strings.ToLower(choice) {
 	case "cancel", "取消", "算了", "停止":

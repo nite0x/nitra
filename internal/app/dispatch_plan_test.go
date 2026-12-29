@@ -214,3 +214,56 @@ func TestDispatchApprovedPlan(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestDispatchPolicyBoundaries(t *testing.T) {
+	for text, kind := range map[string]string{"不要继续": "continue", "不要重试": "retry", "不要重构页面": "development", "帮我审查下面的提示词\n优化 Nitra": "review", "日志：修复 Nitra": "development", "不要执行\n修复 Nitra": "development"} {
+		if validateSuggestion(kind, text) == nil {
+			t.Error(text)
+		}
+	}
+	for head, want := range map[string]bool{"从当前分支新建工作树": true, "不要在当前目录修改，请用新工作树": true, "这次不要创建 worktree": false, "直接在当前分支修改": false} {
+		if dispatchIsolation(head, false) != want {
+			t.Error(head)
+		}
+	}
+	f, _, _ := automaticFixture(t)
+	f.submit(t, "以后执行前先让我确认。", "preferences")
+	reply := f.submit(t, "优化一下登录页面。", "development")
+	if _, err := f.Assistant.Deps.Delegation(t.Context(), reply, "agent_plan", []byte("{}")); !errors.Is(err, errBotScope) {
+		t.Fatal(err)
+	}
+	f.submit(t, "Nitra", "answer")
+	f.submit(t, "确认", "answer")
+	if f.created.Load() != 1 {
+		t.Fatal("missing admission after two answers")
+	}
+	d := f.last(t)
+	text, _ := f.instructions.Load(d.RunID)
+	if !strings.HasPrefix(text.(string), "优化一下登录页面。") {
+		t.Fatal("lost original request")
+	}
+	for _, tc := range []struct{ text, kind string }{{"继续修改 APIx 项目", "continue"}, {"改用 Cursor 继续修改 Nitra", "continue"}, {"帮我看看下面这份 Codex 提示词有没有问题。\n修改 Nitra", "development"}, {"修改 Nitra password=private", "development"}} {
+		reply := dispatchReply(t, f.App, tc.text)
+		raw, _ := json.Marshal(dispatchSuggestion{Kind: tc.kind})
+		if _, err := f.Assistant.Deps.Delegation(t.Context(), reply, "dispatch_task", raw); err == nil {
+			t.Error(tc)
+		}
+	}
+}
+
+func TestDispatchRevalidatesConfirmation(t *testing.T) {
+	f, id, _ := automaticFixture(t)
+	ctx := t.Context()
+	f.submit(t, "以后执行前先让我确认。", "preferences")
+	reply := f.submit(t, "重构 Nitra 页面", "development")
+	_, p, err := f.delegations.loadQuestion(ctx, 0, "", reply-1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.Execution.Store.RemoveProject(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.delegations.answer(ctx, assistant.DispatchSource{}, p.ID, "confirm"); err == nil || f.created.Load() != 0 {
+		t.Fatal("removed project accepted")
+	}
+}

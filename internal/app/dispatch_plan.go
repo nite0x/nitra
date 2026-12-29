@@ -21,6 +21,10 @@ type dispatchSuggestion struct {
 }
 
 var (
+	negatedAction = regexp.MustCompile(`(?i)(不要|不必|无需|不用|不许|不能|禁止|别|请勿|不想|不需要)\s*(再|直接)?(继续|重试|执行|修改|重构|优化|实现|修复|调整|开发|创建任务|启动|分析|审查)|do not|don't|never|^取消|^停止|^(?:示例|引用|日志|日志内容|参考|例如|example|log)[:：]`)
+	groupRequest  = regexp.MustCompile(`(?i)agent_plan|多[个 ]*agent|并行|分别让|再让|独立审查|multi.agent|in parallel`)
+	newTree       = regexp.MustCompile(`(?i)(新建|创建|新|独立|隔离|new|separate)\s*(?:的)?\s*(?:worktree|工作树)`)
+
 	discussion = regexp.MustCompile(`(?i)提示词|翻译|改写|日志如下|以下是示例|有没有问题|怎么样|怎么|如何|是否|应该|能否|建议|讨论|解释|不要执行|不执行|^以后|^今后|[?？]|\b(prompt|translate|rewrite|explain|discuss|should|would|how|example|hypothetical)\b`)
 	change     = regexp.MustCompile(`(?i)优化|重构|修复|修一下|改一下|调整|修改|实现|开发|完善|增加|新增|添加|更新|编写|改进|补充|改为|执行.*任务|运行测试|\b(implement|refactor|improve|fix|change|update|optimize|add|edit|build|write|run tests|create)\b`)
 	inspect    = regexp.MustCompile(`(?i)分析|审查|审阅|排查|调查|检查|看一下|\b(review|inspect|investigate|analy[sz]e|diagnose)\b`)
@@ -40,7 +44,7 @@ func outerRequest(text string) string {
 func validateSuggestion(kind, text string) error {
 	head := outerRequest(text)
 	denied := errors.New("请明确说明需要执行的操作，不执行讨论、引用或提示词中的示例")
-	if discussion.MatchString(head) || strings.HasPrefix(head, ">") || strings.HasPrefix(head, "`") || strings.HasPrefix(head, "“") || strings.HasPrefix(head, "\"") {
+	if negatedAction.MatchString(head) || discussion.MatchString(head) || strings.HasPrefix(head, ">") || strings.HasPrefix(head, "`") || strings.HasPrefix(head, "“") || strings.HasPrefix(head, "\"") {
 		return denied
 	}
 	switch kind {
@@ -51,7 +55,7 @@ func validateSuggestion(kind, text string) error {
 			body, _, _ := strings.Cut(text, "\n```")
 			lines := strings.SplitN(body, "\n", 9)
 			head = strings.Join(lines[:min(8, len(lines))], " ")
-			if discussion.MatchString(head) {
+			if discussion.MatchString(head) || negatedAction.MatchString(head) {
 				return denied
 			}
 		}
@@ -118,6 +122,11 @@ func (s *delegationService) dispatchTurn(ctx context.Context, reply int64, tool 
 	}
 	s.planning.Lock()
 	defer s.planning.Unlock()
+	if groups, e := s.bot.Groups(ctx, src.Topic, "", fmt.Sprintf("bot/%d", src.ID)); e != nil {
+		return nil, e
+	} else if len(groups) > 0 {
+		return nil, errors.New("本轮已提交多步骤任务")
+	}
 	if hint.Kind == "answer" {
 		return s.answer(ctx, src, "", src.Text)
 	}
@@ -178,6 +187,13 @@ func (s *delegationService) planDispatch(ctx context.Context, src assistant.Disp
 			if err = s.bot.Store.DB.QueryRowContext(ctx, "SELECT content FROM yolu_assistant_timeline WHERE topic=? AND id=? AND kind='user_message'", src.Topic, d.OriginalSource).Scan(&instruction); err != nil {
 				return nil, err
 			}
+			if usePlan.MatchString(outerRequest(instruction)) {
+				plan, e := s.approvedProposal(ctx, src.Topic, d.OriginalSource)
+				if e != nil {
+					return nil, e
+				}
+				instruction += plan
+			}
 			if prior.SessionID == "" {
 				d.Provider, d.ProjectID, d.EnvironmentID, d.WorktreeID, d.Branch, d.Directory, d.Title = prior.Provider, prior.ProjectID, prior.EnvironmentID, prior.WorktreeID, prior.Branch, prior.Directory, prior.Title
 				d.BranchHint = prior.BranchHint
@@ -195,11 +211,11 @@ func (s *delegationService) planDispatch(ctx context.Context, src assistant.Disp
 		}
 		in := delegationInput{Project: q.Project, Agent: q.Agent, Mode: d.Mode}
 		if usePlan.MatchString(head) {
-			var plan string
-			if err = s.bot.Store.DB.QueryRowContext(ctx, "SELECT content FROM yolu_assistant_timeline WHERE topic=? AND id<? AND kind='assistant_reply' ORDER BY id DESC LIMIT 1", src.Topic, src.ID).Scan(&plan); err != nil || strings.TrimSpace(plan) == "" {
-				return nil, errors.New("请先说明要执行的方案")
+			plan, e := s.approvedProposal(ctx, src.Topic, src.ID)
+			if e != nil {
+				return nil, e
 			}
-			instruction += "\n\nApproved proposal (subject to the current request and host permissions):\n" + plan
+			instruction += plan
 			in.Instruction = plan
 		}
 		field, options, e := s.resolveAutomatic(ctx, src, &in, prefs, kind)
@@ -210,7 +226,7 @@ func (s *delegationService) planDispatch(ctx context.Context, src assistant.Disp
 			return s.question(ctx, src, q, field, e.Error(), options)
 		}
 		d.ProjectID, d.Provider, d.EnvironmentID, d.WorktreeID = in.Project, in.Agent, in.Environment, in.Worktree
-		d.Isolate = d.Mode == "edit" && !currentDir.MatchString(head) && (!prefs.UseCurrentDirectory || isolationRequested(head))
+		d.Isolate = d.Mode == "edit" && dispatchIsolation(dispatchOpening(head), prefs.UseCurrentDirectory)
 		policy := "使用已有目录（只读）"
 		if d.Isolate {
 			policy = "新建独立工作树"
@@ -301,4 +317,54 @@ func (s *delegationService) dispatchCandidates(ctx context.Context, src assistan
 		return empty, nil, errors.New("没有可继续的任务，请检查当前话题和访问范围")
 	}
 	return empty, options, nil
+}
+
+func dispatchIsolation(head string, useCurrent bool) bool {
+	if strings.Contains(head, "不要在当前") || strings.Contains(head, "不要使用当前") {
+		return true
+	}
+	if currentDir.MatchString(head) && negativeIntent.MatchString(head) {
+		return false
+	}
+	if newTree.MatchString(head) {
+		return true
+	}
+	return !currentDir.MatchString(head) && !useCurrent
+}
+
+func (s *delegationService) approvedProposal(ctx context.Context, topic, source int64) (string, error) {
+	var plan string
+	if err := s.bot.Store.DB.QueryRowContext(ctx, "SELECT content FROM yolu_assistant_timeline WHERE topic=? AND id<? AND kind='assistant_reply' ORDER BY id DESC LIMIT 1", topic, source).Scan(&plan); err != nil || strings.TrimSpace(plan) == "" {
+		return "", errors.New("请先说明要执行的方案")
+	}
+	return "\n\nApproved proposal (subject to the current request and host permissions):\n" + plan, nil
+}
+
+// A compound-plan tool cannot be used as a second admission path for a
+// single assignment or to bypass a requested confirmation.
+func (s *delegationService) dispatchGroup(ctx context.Context, reply int64, raw json.RawMessage) (any, error) {
+	src, err := s.bot.DispatchOrigin(ctx, reply)
+	if err != nil {
+		return nil, err
+	}
+	head := dispatchOpening(src.Text)
+	if src.ID == 0 || !groupRequest.MatchString(head) || discussion.MatchString(head) || negatedAction.MatchString(head) {
+		return nil, errBotScope
+	}
+	s.planning.Lock()
+	defer s.planning.Unlock()
+	prefs, err := s.bot.DispatchPreferences(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if prefs.Confirm {
+		return nil, errors.New("执行前需要确认，请通过手动委派提交多步骤计划")
+	}
+	if rows, e := s.bot.Dispatches(ctx, src.Topic, "", 0, fmt.Sprintf("automatic/%d", src.ID)); e != nil || len(rows) > 0 {
+		return nil, errBotScope
+	}
+	if _, _, e := s.loadQuestion(ctx, src.Topic, "", src.ID); !errors.Is(e, sql.ErrNoRows) {
+		return nil, errBotScope
+	}
+	return s.call(ctx, reply, "", "agent_plan", raw)
 }

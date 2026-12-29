@@ -195,7 +195,8 @@ func (s *delegationService) restoreGroups() error {
 
 func (s *delegationService) control(ctx context.Context, src assistant.DispatchSource, in controlInput) (any, error) {
 	if src.ID != 0 {
-		if in.Action == "stop" && !stopIntent.MatchString(src.Text) || in.Action != "stop" && !regexp.MustCompile("(?i)重试|重跑|继续|再试|retry|resume").MatchString(src.Text) {
+		head := dispatchOpening(src.Text)
+		if negativeIntent.MatchString(head) || discussion.MatchString(head) || in.Action == "stop" && !stopIntent.MatchString(head) || in.Action != "stop" && !regexp.MustCompile("(?i)重试|重跑|继续|再试|retry|resume").MatchString(head) {
 			return nil, errors.New("请明确指定计划操作")
 		}
 		p, err := s.bot.Access(ctx)

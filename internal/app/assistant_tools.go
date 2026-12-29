@@ -40,7 +40,7 @@ func (a *App) assistantAccessTool(ctx context.Context, item int64, tool string, 
 		in.Environment = "local"
 	}
 	if tool == "agent_link" {
-		if negativeIntent.MatchString(src.Text) || !linkIntent.MatchString(src.Text) {
+		if negativeIntent.MatchString(src.Text) || discussion.MatchString(outerRequest(src.Text)) || !linkIntent.MatchString(dispatchOpening(src.Text)) {
 			return nil, errors.New("请明确指定要关联的已有对话")
 		}
 		return s.link(ctx, src, in)
@@ -55,7 +55,7 @@ func (a *App) assistantAccessTool(ctx context.Context, item int64, tool string, 
 		}
 	}
 	if tool == "agent_stop" {
-		if !p.Delegate || in.Run == "" || in.Session == "" || negativeIntent.MatchString(src.Text) || !stopIntent.MatchString(src.Text) {
+		if !p.Delegate || in.Run == "" || in.Session == "" || negativeIntent.MatchString(src.Text) || discussion.MatchString(outerRequest(src.Text)) || !stopIntent.MatchString(dispatchOpening(src.Text)) {
 			return nil, errBotScope
 		}
 		return a.assistantStopRun(ctx, p, in)
