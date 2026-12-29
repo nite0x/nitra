@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/nite0x/nitra/internal/assistant"
+	"github.com/nite0x/nitra/internal/execution"
 	"github.com/nite0x/nitra/internal/model"
 	"github.com/nite0x/nitra/internal/project"
 )
@@ -236,4 +237,46 @@ func (s *delegationService) resolveAutomatic(ctx context.Context, src assistant.
 		in.Worktree = p.Path
 	}
 	return s.resolveDispatchAgent(ctx, src, in, prefs, kind)
+}
+
+// A named existing checkout must be a live Git entry of this registration.
+// The requested label is never used as a path or a git argument.
+var requestedCheckout = regexp.MustCompile(`(?i)(?:在|使用已有|复用|on (?:existing )?branch |use existing worktree )\s*([a-z0-9][a-z0-9_./-]*)\s*(分支|工作树|worktree|\b)`)
+
+func (s *delegationService) requestedWorktree(ctx context.Context, projectID, head string) (string, error) {
+	var branch string
+	for _, m := range requestedCheckout.FindAllStringSubmatch(head, -1) {
+		if m[2] == "" && (strings.HasPrefix(m[0], "在") || strings.HasPrefix(m[0], "复用") || strings.HasPrefix(m[0], "使用已有")) {
+			continue
+		}
+		if branch != "" && branch != m[1] {
+			return "", errors.New("请选择一个目标工作树")
+		}
+		branch = m[1]
+	}
+	if branch == "" {
+		return "", nil
+	}
+	p, err := s.bot.Store.Project(ctx, projectID)
+	if err != nil {
+		return "", err
+	}
+	raw, err := execution.Git(ctx, p.Path, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return "", err
+	}
+	var path string
+	for _, wt := range project.ParseWorktrees(raw) {
+		if wt.Branch != branch || wt.Prunable || wt.Bare {
+			continue
+		}
+		if path != "" {
+			return "", errors.New("目标工作树不唯一，请在手动委派中选择")
+		}
+		path = wt.Path
+	}
+	if path == "" {
+		return "", errors.New("指定分支没有可用工作树，请在项目页核对分支")
+	}
+	return path, nil
 }

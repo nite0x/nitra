@@ -99,6 +99,9 @@ func (s *delegationService) dispatchTurn(ctx context.Context, reply int64, tool 
 		if err = json.Unmarshal(raw, &legacy); err != nil {
 			return nil, err
 		}
+		if legacy.Environment != "" && legacy.Environment != "local" {
+			return nil, errors.New("请通过手动委派指定远程执行环境")
+		}
 		hint.Title, hint.Kind = legacy.Title, "analysis"
 		if legacy.Mode == "edit" {
 			hint.Kind = "development"
@@ -129,6 +132,9 @@ func (s *delegationService) dispatchTurn(ctx context.Context, reply int64, tool 
 	}
 	if hint.Kind == "answer" {
 		return s.answer(ctx, src, "", src.Text)
+	}
+	if hint.Kind == "development" && resumeTask.MatchString(dispatchOpening(src.Text)) && !usePlan.MatchString(dispatchOpening(src.Text)) {
+		hint.Kind = "continue"
 	}
 	if err = validateSuggestion(hint.Kind, src.Text); err != nil {
 		return nil, err
@@ -227,11 +233,21 @@ func (s *delegationService) planDispatch(ctx context.Context, src assistant.Disp
 		}
 		d.ProjectID, d.Provider, d.EnvironmentID, d.WorktreeID = in.Project, in.Agent, in.Environment, in.Worktree
 		d.Isolate = d.Mode == "edit" && dispatchIsolation(dispatchOpening(head), prefs.UseCurrentDirectory)
+		tree, err := s.requestedWorktree(ctx, d.ProjectID, head)
+		if err != nil {
+			return nil, err
+		}
+		if tree != "" {
+			d.WorktreeID, d.Isolate = tree, false
+		}
+		if q.OverrideIsolation != nil && d.Mode == "edit" {
+			d.Isolate = *q.OverrideIsolation
+		}
 		policy := "使用已有目录（只读）"
 		if d.Isolate {
 			policy = "新建独立工作树"
 		} else if d.Mode == "edit" {
-			policy = "使用当前目录"
+			policy = "使用已有工作目录"
 		}
 		d.Decision = strings.Join([]string{in.ProjectReason, in.AgentReason, policy}, " · ")
 	}
@@ -254,13 +270,25 @@ func (s *delegationService) planDispatch(ctx context.Context, src assistant.Disp
 	if q.Confirmed && (d.Directory != q.Directory || d.Branch != q.Branch || d.Isolate != q.Isolate || d.ProjectID != q.Project || d.Provider != q.Agent) {
 		return nil, errors.New("执行目标已变化，请取消并重新提交")
 	}
-	if prefs.Confirm && !q.Confirmed {
+	if (prefs.Confirm || q.RequireConfirmation) && !q.Confirmed {
+		q.RequireConfirmation = true
 		q.Project, q.Agent, q.Branch, q.Directory, q.Isolate = d.ProjectID, d.Provider, d.Branch, d.Directory, d.Isolate
 		branch := d.Branch
 		if d.Isolate {
 			branch += " → " + d.BranchHint
 		}
-		return s.question(ctx, src, q, "confirm", strings.Join([]string{d.Title, d.ProjectName, d.Provider, branch, d.Decision}, " · "), map[string]string{"confirm": "确认执行"})
+		options := map[string]string{"confirm": "确认执行"}
+		if kind != "retry" && kind != "continue" {
+			options["change_agent"] = "更换执行 Agent"
+			if d.Mode == "edit" {
+				if d.Isolate {
+					options["reuse"] = "使用已有目录"
+				} else {
+					options["isolate"] = "创建独立工作树"
+				}
+			}
+		}
+		return s.question(ctx, src, q, "confirm", strings.Join([]string{d.Title, d.ProjectName, d.Provider, branch, d.Decision}, " · "), options)
 	}
 	if field, options, e := s.checkDispatchAuth(ctx, d.Provider, kind); e != nil {
 		if kind == "continue" || kind == "retry" {
@@ -289,14 +317,19 @@ func (s *delegationService) dispatchCandidates(ctx context.Context, src assistan
 	}
 	options := map[string]string{}
 	seen := map[string]bool{}
+	seenSource := map[int64]bool{}
 	var candidates []assistant.DispatchRound
 	for _, r := range rows {
 		d := r.State
 		id := d.DelegationID
-		if seen[id] || selected != "" && selected != id {
+		if seen[id] || retry && d.OriginalSource != 0 && seenSource[d.OriginalSource] {
 			continue
 		}
 		seen[id] = true
+		seenSource[d.OriginalSource] = true
+		if selected != "" && selected != id {
+			continue
+		}
 		if retry && (!d.Automatic || d.Status != "failed") || !retry && d.SessionID == "" || s.authorizeRead(ctx, d) != nil {
 			continue
 		}
@@ -305,7 +338,7 @@ func (s *delegationService) dispatchCandidates(ctx context.Context, src assistan
 	}
 	for _, r := range candidates {
 		d := r.State
-		if len(candidates) > 1 && !unambiguousFollowup(candidates, d.DelegationID, src.Text) {
+		if len(candidates) > 1 && (retry || !unambiguousFollowup(candidates, d.DelegationID, src.Text)) {
 			continue
 		}
 		if !r.Done || d.Status == "unknown" {

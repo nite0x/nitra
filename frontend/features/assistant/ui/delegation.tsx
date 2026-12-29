@@ -231,7 +231,7 @@ export function DelegationCard({
           )}
         </div>
       </RunCard>
-      {d.decision && <details className="bot-delegation-result"><summary>{t("调度依据")}</summary>{d.decision}</details>}
+      {d.decision && <details className="bot-delegation-result"><summary>{t("调度依据")}</summary>{d.decision.split(" · ").map(part => t(part)).join(" · ")}</details>}
       {error && <div role="alert">{error}</div>}
       {waiting && row.session && row.id ? (
         <DelegationRequest
@@ -790,10 +790,10 @@ export function DispatchChoice({proposal, csrfToken, refresh, readOnly}: {
   }
   const choices = Object.entries(proposal.arguments?.choices ?? {})
   return <article className="nitra-assistant-event-card">
-    <strong>{proposal.title}</strong>
+    <strong>{proposal.arguments?.field === "confirm" ? proposal.title : t(proposal.title)}</strong>
     {proposal.status === "pending" && !readOnly && <div className="flex flex-wrap gap-2">
       {choices.map(([id, label]) => <Button key={id} variant="outline" size="sm" disabled={pending}
-        onClick={() => select(id)}>{id === "confirm" ? t("确认执行") : String(label)}</Button>)}
+        onClick={() => select(id)}>{proposal.arguments?.field === "confirm" ? t(String(label)) : String(label)}</Button>)}
       <Button variant="ghost" size="sm" disabled={pending} onClick={() => select("cancel")}>{t("取消")}</Button>
     </div>}
     {proposal.status === "rejected" && <span>{t("已取消")}</span>}

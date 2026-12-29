@@ -15,18 +15,20 @@ import (
 // Only the host writes these fields. The client sends a proposal ID and one
 // option key. Neither the model nor a button supplies the original instruction.
 type dispatchQuestion struct {
-	LastAnswer int64              `json:"last_answer,omitempty"`
-	Suggestion dispatchSuggestion `json:"suggestion"`
-	Field      string             `json:"field"`
-	Choices    map[string]string  `json:"choices"`
-	Project    string             `json:"project,omitempty"`
-	Agent      string             `json:"agent,omitempty"`
-	Task       string             `json:"task,omitempty"`
-	Branch     string             `json:"branch,omitempty"`
-	Directory  string             `json:"directory,omitempty"`
-	Isolate    bool               `json:"isolate,omitempty"`
-	Confirmed  bool               `json:"-"`
-	Proposal   string             `json:"-"`
+	RequireConfirmation bool               `json:"require_confirmation,omitempty"`
+	OverrideIsolation   *bool              `json:"override_isolation,omitempty"`
+	LastAnswer          int64              `json:"last_answer,omitempty"`
+	Suggestion          dispatchSuggestion `json:"suggestion"`
+	Field               string             `json:"field"`
+	Choices             map[string]string  `json:"choices"`
+	Project             string             `json:"project,omitempty"`
+	Agent               string             `json:"agent,omitempty"`
+	Task                string             `json:"task,omitempty"`
+	Branch              string             `json:"branch,omitempty"`
+	Directory           string             `json:"directory,omitempty"`
+	Isolate             bool               `json:"isolate,omitempty"`
+	Confirmed           bool               `json:"-"`
+	Proposal            string             `json:"-"`
 }
 
 func (s *delegationService) question(ctx context.Context, src assistant.DispatchSource, q dispatchQuestion, field, title string, options map[string]string) (any, error) {
@@ -165,7 +167,21 @@ func (s *delegationService) answer(ctx context.Context, current assistant.Dispat
 	case "task":
 		q.Task = choice
 	case "confirm":
-		q.Confirmed = true
+		switch choice {
+		case "confirm":
+			q.Confirmed = true
+		case "change_agent":
+			options, _, err := s.dispatchAgents(ctx, q.Suggestion.Kind)
+			if err != nil {
+				return nil, err
+			}
+			return s.question(ctx, src, q, "agent", "请选择执行 Agent", options)
+		case "isolate", "reuse":
+			isolate := choice == "isolate"
+			q.OverrideIsolation = &isolate
+		default:
+			return nil, errBotScope
+		}
 	default:
 		return nil, errors.New("invalid choice field")
 	}

@@ -267,3 +267,41 @@ func TestDispatchRevalidatesConfirmation(t *testing.T) {
 		t.Fatal("removed project accepted")
 	}
 }
+
+func TestDispatchEditBeforeConfirmation(t *testing.T) {
+	f, _, path := automaticFixture(t)
+	f.submit(t, "以后执行前先让我确认。", "preferences")
+	f.submit(t, "修改 Nitra 的按钮", "development")
+	f.submit(t, "更换执行 Agent", "answer")
+	f.submit(t, "Cursor", "answer")
+	f.submit(t, "使用已有目录", "answer")
+	if f.created.Load() != 0 {
+		t.Fatal("plan changes started the agent")
+	}
+	f.submit(t, "确认", "answer")
+	if d := f.last(t); d.Provider != "cursor" || d.Directory != path || d.Isolate {
+		t.Fatal(d)
+	}
+}
+
+func TestDispatchExistingWorktree(t *testing.T) {
+	f, id, path := automaticFixture(t)
+	other := filepath.Join(t.TempDir(), "other")
+	testGit(t, path, "worktree", "add", "-b", "fix/layout", other)
+	other, err := filepath.EvalSymlinks(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	wt, err := f.delegations.requestedWorktree(ctx, id, "请在 fix/layout 分支修改 Nitra")
+	if err != nil || wt != other {
+		t.Fatal(wt, err)
+	}
+	if _, err = f.delegations.requestedWorktree(ctx, id, "请在 missing 分支修改 Nitra"); err == nil {
+		t.Fatal("unknown branch accepted")
+	}
+	f.submit(t, "请在 fix/layout 分支修改 Nitra", "development")
+	if d := f.last(t); d.Directory != other || d.Isolate {
+		t.Fatal(d)
+	}
+}
