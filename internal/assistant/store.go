@@ -44,12 +44,30 @@ FROM yolu_assistant_profile WHERE id = 1`).Scan(
 	if proactiveRaw != "" {
 		_ = json.Unmarshal([]byte(proactiveRaw), &p.Proactive)
 	}
+	p.Dispatch, err = s.DispatchPreferences(ctx)
+	if err != nil {
+		return Profile{}, err
+	}
 	p.UnreadCount, _ = s.unreadTimeline(ctx)
 	_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM yolu_assistant_memories WHERE deleted_at = 0`).Scan(&p.MemoryCount)
 	return p, nil
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, update ProfileUpdate) (Profile, error) {
+	// Dispatch settings are shared by all topics. Never write back a stale
+	// provider or active segment while updating them.
+	if update.Dispatch != nil {
+		if update.Provider != nil || update.Model != nil || update.ReasoningEffort != nil || update.Proactive != nil {
+			return Profile{}, errors.New("请单独保存调度设置")
+		}
+		_, err := s.changeDispatch(ctx, func(p *DispatchPreferences) error {
+			return decodeDispatch(update.Dispatch, p)
+		})
+		if err != nil {
+			return Profile{}, err
+		}
+		return s.GetProfile(ctx)
+	}
 	current, err := s.GetProfile(ctx)
 	if err != nil {
 		return Profile{}, err

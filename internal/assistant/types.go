@@ -43,18 +43,20 @@ type ProactiveConfig struct {
 }
 
 type Profile struct {
-	Provider        string          `json:"provider"`
-	Model           string          `json:"model,omitempty"`
-	ReasoningEffort string          `json:"reasoning_effort,omitempty"`
-	ActiveSegmentID string          `json:"active_segment_id,omitempty"`
-	Proactive       ProactiveConfig `json:"proactive"`
-	LastReadItemID  int64           `json:"last_read_item_id"`
-	UnreadCount     int             `json:"unread_count"`
-	MemoryCount     int             `json:"memory_count"`
-	UpdatedAt       int64           `json:"updated_at"`
+	Dispatch        DispatchPreferences `json:"dispatch"`
+	Provider        string              `json:"provider"`
+	Model           string              `json:"model,omitempty"`
+	ReasoningEffort string              `json:"reasoning_effort,omitempty"`
+	ActiveSegmentID string              `json:"active_segment_id,omitempty"`
+	Proactive       ProactiveConfig     `json:"proactive"`
+	LastReadItemID  int64               `json:"last_read_item_id"`
+	UnreadCount     int                 `json:"unread_count"`
+	MemoryCount     int                 `json:"memory_count"`
+	UpdatedAt       int64               `json:"updated_at"`
 }
 
 type ProfileUpdate struct {
+	Dispatch        json.RawMessage  `json:"dispatch,omitempty"`
 	Provider        *string          `json:"provider,omitempty"`
 	Model           *string          `json:"model,omitempty"`
 	ReasoningEffort *string          `json:"reasoning_effort,omitempty"`
