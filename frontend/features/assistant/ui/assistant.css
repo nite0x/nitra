@@ -70,23 +70,6 @@
   border-bottom: 1px solid color-mix(in srgb, var(--destructive, #dc2626) 24%, transparent);
 }
 
-.nitra-assistant-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--nitra-muted-ink, var(--muted-foreground));
-  font-size: 11px;
-  margin: 6px 0;
-}
-
-.nitra-assistant-divider::before,
-.nitra-assistant-divider::after {
-  content: "";
-  flex: 1 1 auto;
-  height: 1px;
-  background: var(--nitra-border, var(--border));
-}
-
 .nitra-assistant-time {
   display: block;
   margin-top: 4px;
@@ -470,31 +453,25 @@
   }
 }
 
-.nitra-assistant-welcome-mark, .nitra-assistant-starters, .nitra-assistant-starters button, .nitra-assistant-select-wrap,.topic-pending {
+.nitra-assistant-welcome-mark, .nitra-assistant-select-wrap {
   display:flex;align-items:center;gap:7px;color:var(--nitra-muted-ink);font-size:12px;
 }
 .nitra-assistant-welcome h2 {font-size:24px;font-weight:600;margin:14px 0 18px}
 .nitra-assistant-shell [data-slot=aui_thread-viewport]>div:has(.nitra-assistant-welcome) {padding-bottom:10vh}
-.nitra-assistant-starters {gap:16px;flex-wrap:wrap;padding:4px 8px}
-.nitra-assistant-starters button {background:none;border:0;cursor:pointer;padding:4px 0}
-.nitra-assistant-starters button:hover {color:var(--nitra-foreground)}
 .nitra-assistant-select-wrap select {border:0;box-shadow:none;padding-inline:4px 23px;text-overflow:ellipsis}
 .nitra-assistant-shell .nitra-assistant-memory-card {border:0;border-radius:0;background:none;padding:14px 0;border-bottom:1px solid var(--nitra-border)}
 .nitra-assistant-shell .nitra-assistant-count-pill {background:none;color:inherit;min-width:0;padding:0}
 @container bot (max-width:540px) {
   .nitra-assistant-select-wrap {max-width:30cqw}
-  .nitra-assistant-starters {gap:8px}
 }
 .nitra-assistant-shell [data-slot=aui_thread-viewport]>div:has(.nitra-assistant-welcome) {display:flex;flex-direction:column;justify-content:center}
 .nitra-assistant-shell .conversation-start:has(.nitra-assistant-welcome), .nitra-assistant-welcome {display:contents}
 
-.nitra-assistant-starters {order:2}
 @layer utilities {
   .nitra-assistant-shell .nitra-assistant-select-wrap select {border:0!important;box-shadow:none!important;padding:0 21px 0 4px!important;font-size:12px!important;height:28px!important}
   .nitra-assistant-shell .nitra-assistant-select-wrap [data-slot=native-select-icon] {right:4px!important;width:13px!important}
   .nitra-assistant-shell:has(.nitra-assistant-welcome) .aui-composer-input {min-height:108px!important}
   .nitra-assistant-shell:has(.nitra-assistant-welcome) .aui-thread-viewport-footer {padding-bottom:6px!important}
-  .nitra-assistant-shell .aui-composer-root {box-shadow:0 4px 16px #0000000a!important}
 }
 @media(max-width:740px) {
   body:has(.floating-toolbar[data-edge=left]) .nitra-assistant-shell {margin-left:60px}
@@ -589,3 +566,36 @@
 .bot-delegate-fields > :first-child {grid-column:1/-1}
 .bot-delegate-card .bot-delegate-target summary {color:var(--nitra-muted-ink)}
 .bot-delegate-card select,.bot-delegate-card input {max-width:100%}
+.nitra-assistant-identity button {flex-shrink:1;max-width:100%;padding-inline:4px}
+.nitra-assistant-welcome-mark {justify-content:center}
+.nitra-assistant-welcome h2 {text-align:center}
+.nitra-assistant-controls {gap:2px}
+.nitra-assistant-controls button {width:28px;height:28px}
+.bot-pop.shadcn-scope {
+ position:relative;z-index:1000;color:var(--foreground);background:var(--popover);
+ border:1px solid var(--border);border-radius:var(--nitra-radius-lg);box-shadow:var(--shadow-lg);
+ padding:6px;max-width:calc(100vw - 16px);font-size:var(--nitra-font-size-compact)
+}
+.bot-menu {display:grid;min-width:148px}
+.bot-menu button {justify-content:flex-start}
+.bot-history {display:flex;flex-direction:column;gap:8px;padding:6px;width:min(320px,calc(100vw - 44px));max-height:min(70dvh,calc(var(--radix-popover-content-available-height) - 18px))}
+.bot-history-list {overflow:auto;min-height:0;overscroll-behavior:contain}
+.bot-history-list small {display:block;color:var(--muted-foreground);font-size:var(--nitra-font-size-meta);padding:10px 8px 4px}
+.bot-history-row {display:flex;align-items:center;gap:4px;padding-right:4px;border-radius:var(--nitra-radius-sm)}
+.bot-history-row:hover,.bot-history-row[data-focus=true] {background:var(--accent)}
+.bot-history-row[data-current=true] {background:color-mix(in srgb,var(--primary) 12%,transparent)}
+.bot-history-row>button:first-child {flex:1;min-width:0;text-align:left;padding:8px;cursor:pointer}
+.bot-history-row span,.bot-history-row small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0}
+.bot-history-row i {width:6px;height:6px;border-radius:50%;background:var(--primary)}
+@media (hover:hover) {
+ .bot-history-row:not(:hover,:focus-within,:has([data-state=open]))>button:last-child {opacity:0}
+}
+@container bot (max-width:560px) {
+ .bot-delegate span {display:none}
+ .nitra-assistant-shell .chat-composer-trailing {flex-shrink:0}
+ .nitra-assistant-select-wrap [data-slot=native-select-wrapper] {min-width:0}
+}
+.bot-references {max-height:min(50vh,380px);max-width:min(320px,80vw);overflow:auto;grid-template-columns:minmax(0,1fr)}
+.bot-ref-tags {display:flex;gap:4px;max-width:24cqw;overflow:auto}
+.bot-ref-tags button {max-width:140px}
+.nitra-assistant-shell .chat-composer-trailing {flex-shrink:0}

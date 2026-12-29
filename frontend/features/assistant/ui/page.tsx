@@ -1,3 +1,6 @@
+import {useReferences} from "./references"
+import {freshID,listTopics,useTopicHeader,type Topic} from "./topics"
+import type {BotRequest} from "../runtime/api"
 import {AgentIcon} from "@/entities/conversations/agent-icon"
 import {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, createContext, useContext, useId} from "react"
 import {ExportedMessageRepository, MessageNotSentError, useAuiState, useExternalStoreRuntime, type ThreadMessage} from "@assistant-ui/react"
@@ -7,11 +10,8 @@ import {
   AlertCircle,
   Bell,
   SendHorizontal,
-  Brain,
   CheckCircle2,
   LoaderCircle,
-  MessageSquarePlus,
-  Search, Activity, Settings2,
   Wrench,
 } from "lucide-react"
 import {uiText} from "@/shared/i18n"
@@ -51,12 +51,6 @@ const PROVIDERS: {value: AssistantProvider; label: string}[] = [
   {value: "opencode", label: "OpenCode"},
   {value: "pi", label: "Pi"},
 ]
-
-const STARTERS = [
-  ["项目进度","帮我汇总最近的项目进度",Activity],
-  ["检索历史对话","帮我检索历史对话：",Search],
-  ["记录偏好","请记住我的偏好：",Brain],
-] as const
 
 function parseNitraLink(href: string) {
   if (!href.startsWith("#/")) return null
@@ -134,7 +128,32 @@ function toolDisplayName(name: string): string {
 }
 
 export function AssistantPage({context}: {context: AssistantPageContext}) {
-  const {csrfToken, active, runQuery, onUnreadChange, onDispatch} = context
+  const key=context.runQuery?"nitra.bot.query":"nitra.bot.last"
+  const [id,setId]=useState<number>()
+  const [epoch,reset]=useState(0)
+  const select=useCallback((next:number,remount=false)=>{
+    localStorage.setItem(key,String(next))
+    setId(next)
+    if(remount)reset(n=>n+1)
+  },[key])
+  useEffect(()=>{
+    const saved=localStorage.getItem(key)
+    if(saved!==null&&Number.isSafeInteger(Number(saved))){select(Number(saved));return}
+    if(context.runQuery){select(freshID());return}
+    let valid=true
+    listTopics(context.csrfToken).then(({items})=>{if(valid)select(items[0]?.id??0)}).catch(()=>{if(valid)select(freshID())})
+    return ()=>{valid=false}
+  },[key,context.csrfToken,select,context.runQuery])
+  return id===undefined?null:<TopicPage key={id+"."+epoch} id={id} context={context} select={select}/>
+}
+
+function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;select:(id:number,reset?:boolean)=>void}){
+  const {active,runQuery,onUnreadChange,onDispatch}=context
+  const csrfToken=useMemo(()=>({token:context.csrfToken,topic:id}),[context.csrfToken,id])
+  const [topic,setTopic]=useState<Topic>()
+  const refreshTopic=useCallback(()=>{
+    void listTopics(csrfToken.token,"",0,id).then(({items})=>setTopic(items[0])).catch(e=>setError(e.message))
+  },[csrfToken,id])
   const paused = !!runQuery && !active
   const [profile, setProfile] = useState<AssistantProfile | null>(null)
   const [live, setLive] = useState<AssistantLiveState | null>(null)
@@ -142,6 +161,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const refs=useReferences(csrfToken,setError)
   const [submitting, setSubmitting] = useState(false)
   const [models, setModels] = useState<ProviderModelOption[]>([])
   const [memoryOpen, setMemoryOpen] = useState(false)
@@ -168,6 +188,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       if(ticket !== generation.current) return
       dispatchRevision.current = data.live.dispatch_revision || 0
       setProfile(data.profile)
+      refreshTopic()
       prevBusyRef.current = !!data.live?.busy
       setLive(data.live)
       const recent = data.items || []
@@ -180,7 +201,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     } finally {
       if (ticket === generation.current) setLoading(false)
     }
-  }, [csrfToken, onUnreadChange])
+  }, [csrfToken, onUnreadChange,refreshTopic])
 
   useEffect(() => {
     if (!paused) void loadState()
@@ -196,8 +217,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
         prev
           ? {
               ...prev,
-              provider: next.provider || prev.provider,
-              model: next.model ?? prev.model,
+              provider: next.busy ? prev.provider : next.provider || prev.provider,
+              model: next.busy ? prev.model : next.model ?? prev.model,
               unread_count: next.unread_count,
               memory_count: next.memory_count,
             }
@@ -217,19 +238,20 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     return unsubscribe
   }, [csrfToken, onUnreadChange, onDispatch, loadState, paused])
 
-  const unreadCount = profile?.unread_count || 0
+  const unreadCount = topic?.unread && !live?.busy ? items.at(-1)?.id || 0 : 0
   // Mark timeline read when assistant view becomes active.
   useEffect(() => {
     if (!active) return
     if (unreadCount > 0) {
-      void markAssistantRead(csrfToken)
+      void markAssistantRead(csrfToken,unreadCount)
         .then(res => {
           setProfile(res.profile)
-          context.onUnreadChange?.(res.profile.unread_count || 0)
+          setTopic(prev=>prev&&({...prev,unread:false}))
+          onUnreadChange?.(res.profile.unread_count || 0)
         })
         .catch(() => {})
     }
-  }, [active, csrfToken, unreadCount, context])
+  }, [active, csrfToken, unreadCount, onUnreadChange])
   useEffect(()=>{
     if(active) panel.current?.querySelector("textarea")?.focus({preventScroll:true})
   },[active])
@@ -280,35 +302,15 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     }
   }
 
-  const [pendingTopic,setPendingTopic]=useState(false)
-  const visibleItems=useMemo(()=>{
-    const list:TimelineItem[]=[]
-    let divider:TimelineItem|undefined
-    const latest = new Map<string,number>()
-    for(const item of items) {
-      const d = item.payload.dispatch
-      if(d?.delegation_id) latest.set(`${d.delegation_id}/${d.round}`,item.id)
-    }
-    for(const item of items){
-      const d = item.payload.dispatch
-      if(d?.delegation_id && latest.get(`${d.delegation_id}/${d.round}`)!==item.id) continue
-      if(item.kind==="topic_divider"){divider=item;continue}
-      if(divider && list.length)list.push(divider)
-      divider=undefined
-      list.push(item)
-    }
-    return list
-  },[items])
-  const focusEditor=()=>panel.current?.querySelector("textarea")?.focus({preventScroll:true})
-  const handleNewTopic=()=>{
-    if(visibleItems.length)setPendingTopic(true)
-    focusEditor()
-  }
+  const visibleItems=items
+  const focusEditor=useCallback(()=>panel.current?.querySelector("textarea")?.focus({preventScroll:true}),[])
+  const header=useTopicHeader({token:context.csrfToken,id,row:topic,revision:live?.dispatch_revision||0,select,
+    create:()=>{if(items.length||topic)select(freshID());else focusEditor()},
+    memory:()=>setMemoryOpen(true),settings:()=>setAccessOpen(true),refresh:refreshTopic})
   const updateMemoryCount = useCallback((count:number)=>{
     setProfile(prev=>prev && prev.memory_count!==count ? {...prev,memory_count:count}:prev)
   },[])
-  const memoryButton=useRef<HTMLButtonElement>(null)
-  const closeMemory=useCallback(()=>{setMemoryOpen(false);memoryButton.current?.focus({preventScroll:true})},[])
+  const closeMemory=useCallback(()=>{setMemoryOpen(false);focusEditor()},[focusEditor])
   useEffect(()=>{
     if(!memoryOpen || !active)return
     const handleEscape=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!event.defaultPrevented)closeMemory()}
@@ -316,22 +318,22 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
     return ()=>window.removeEventListener("keydown",handleEscape)
   },[memoryOpen,closeMemory,active])
 
-  const pendingSend = useRef<{text:string; topic:boolean; id:string} | null>(null)
+  const pendingSend = useRef<{text:string; id:string} | null>(null)
   const handleSend = async (text: string) => {
     if (!text.trim() || submitting || live?.busy) throw new MessageNotSentError()
     setSubmitting(true)
     setError("")
     try {
-      if (pendingSend.current?.text !== text || pendingSend.current.topic !== pendingTopic) {
-        pendingSend.current = {text, topic:pendingTopic, id:assistantRequestID()}
+      if (pendingSend.current?.text !== text) {
+        pendingSend.current = {text, id:assistantRequestID()}
       }
-      const res = await sendAssistantMessage(csrfToken, text, pendingTopic, pendingSend.current.id, runQuery ? true : undefined)
+      const res = await sendAssistantMessage(csrfToken, text, false, pendingSend.current.id, runQuery ? true : undefined)
       pendingSend.current = null
-      setPendingTopic(false)
+      refreshTopic()
       setItems(prev => [...prev, ...[res.user_item,res.reply_item].filter(next=>!prev.some(i=>i.id===next.id))])
       setLive(res.live)
       prevBusyRef.current = res.live.busy
-      if (pendingTopic || !res.live.busy) void loadState()
+      if (!res.live.busy) void loadState()
     } catch (err) {
       const reason = (err as Error).message || uiText("发送失败")
       setError(reason)
@@ -409,14 +411,48 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
       const body = message.content.filter(part => part.type === "text").map(part => part.text).join("\n")
       const quote = message.metadata?.custom?.quote as {text: string} | undefined
       const text = quote ? `${quote.text.replace(/^/gm, "> ")}\n\n${body}` : body
-      await handleSend([text,runQuery?.references()].filter(Boolean).join("\n\n"))
+      await handleSend([text,refs.text,runQuery?.references()].filter(Boolean).join("\n\n"))
+      refs.clear()
     },
   })
+  useEffect(()=>{
+    const composer=runtime.thread.composer
+    const key="nitra.bot.draft."+id
+    const initial=localStorage.getItem(key)
+    if(initial)composer.setText(initial)
+    return composer.subscribe(()=>{
+      const state=composer.getState()
+      if(state.submission!==undefined)return
+      if(state.text)localStorage.setItem(key,state.text)
+      else localStorage.removeItem(key)
+    })
+  },[runtime,id])
+  useEffect(()=>{
+    if(loading||!active)return
+    const view=panel.current?.querySelector<HTMLElement>('[data-slot="aui_thread-viewport"]')
+    if(!view)return
+    const key="nitra.bot.scroll."+id
+    const saved=localStorage.getItem(key)
+    const frame=requestAnimationFrame(()=>{
+      if(saved!==null)view.scrollTo({top:Number(saved),behavior:"instant"})
+      view.addEventListener("scroll",store)
+    })
+    function store(){
+      if(!view?.clientHeight)return
+      if(view.scrollHeight-view.scrollTop-view.clientHeight<32)localStorage.removeItem(key)
+      else localStorage.setItem(key,String(view.scrollTop))
+    }
+    return ()=>{cancelAnimationFrame(frame);view.removeEventListener("scroll",store)}
+  },[loading,id,active])
   const openDispatch = (d:DispatchState)=>context.previewSession && !runQuery ? setPreview(d) : context.openSession?.(d.session_id,d.environment_id,d.run_id)
   const [answering, setAnswering] = useState("")
-  const draft = ()=>runtime.thread.composer.getState().text
+  const draft = ()=>[runtime.thread.composer.getState().text,refs.text].filter(Boolean).join("\n\n")
   return (
-    <div className="nitra-assistant-shell" data-memory-open={memoryOpen ? "true" : undefined}>
+    <section className="nitra-assistant-shell" aria-label="Nitra Bot"
+      onDragOver={e=>{if(!runQuery&&!delegation&&e.dataTransfer.types.includes("Files"))e.preventDefault()}}
+      onDropCapture={e=>{if(!runQuery&&!delegation&&e.dataTransfer.files.length){e.preventDefault();e.stopPropagation();void refs.attach(Array.from(e.dataTransfer.files))}}}
+      onPasteCapture={e=>{if(!runQuery&&!delegation&&e.clipboardData.files.length){e.preventDefault();e.stopPropagation();void refs.attach(Array.from(e.clipboardData.files))}}}
+      data-memory-open={memoryOpen ? "true" : undefined}>
       <BotContext.Provider value={{live, currentProvider, openDeepLink, query:!!runQuery,
         openDispatch, csrfToken, refresh:loadState,
         pick: proposal=>setDelegation({proposal,draft:String(proposal.arguments?.instruction||proposal.summary||"")}),
@@ -426,45 +462,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
           <ConversationPanel
             panelRef={panel}
             runtime={runtime}
-            header={runQuery ? <ConversationHeader titleID={titleID} title={uiText("向 Bot 查询（只读）")}/> : <ConversationHeader titleID={titleID} title={<span className="nitra-assistant-identity">
-              <img src="/nitra.svg" alt="" width={16} height={16} />
-              {uiText("Bot")}
-            </span>} actions={
-              <div className="nitra-assistant-controls">
-                <Button variant="ghost" size="sm" title={uiText("交给 Agent")} aria-label={uiText("交给 Agent")}
-                  disabled={!!delegation} onClick={()=>setDelegation({draft:runtime.thread.composer.getState().text})}>
-                  <SendHorizontal size={14} aria-hidden="true"/><span>{uiText("交给 Agent")}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={loading || busy || submitting}
-                  onClick={handleNewTopic}
-                  title={uiText("开启新话题分段（保留个人记忆）")}
-                >
-                  <MessageSquarePlus size={14} aria-hidden="true" />
-                  <span>{uiText("新话题")}</span>
-                </Button>
-
-                <Button variant="ghost" size="icon-sm" aria-label={uiText("Bot 权限与关联")} title={uiText("Bot 权限与关联")}
-                  onClick={()=>setAccessOpen(true)}><Settings2 size={14} aria-hidden="true"/></Button>
-                <Button
-                  type="button"
-                  ref={memoryButton}
-                  variant={memoryOpen ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setMemoryOpen(v => !v)}
-                  aria-pressed={memoryOpen}
-                >
-                  <Brain size={14} aria-hidden="true" />
-                  <span>{uiText("记忆")}</span>
-                  {(profile?.memory_count || 0) > 0 && (
-                    <span className="nitra-assistant-count-pill">{profile?.memory_count}</span>
-                  )}
-                </Button>
-              </div>
-            } />}
+            header={runQuery ? <ConversationHeader titleID={titleID} title={uiText("向 Bot 查询（只读）")}/> : <ConversationHeader titleID={titleID} title={header.title} actions={header.actions} />}
             beforeThread={error && (
               <div className="nitra-assistant-banner-error" role="alert">
                 <AlertCircle size={14} aria-hidden="true" />
@@ -489,7 +487,7 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
             </div>}
             composerRunning={busy || submitting}
             composerInput={{
-              placeholder: runQuery ? uiText("询问运行进展或请求汇总…") : uiText("向 Bot 询问项目进度、检索历史对话，或交代你的偏好与目标…"),
+              placeholder: runQuery ? uiText("询问运行进展或请求汇总…") : uiText("询问任何问题，或交给 Agent 处理…"),
               "aria-label": uiText("发送给 Bot 的消息"),
             }}
             thread={{
@@ -497,9 +495,13 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
                 csrfToken={csrfToken} {...delegation} refresh={loadState} close={()=>setDelegation(undefined)}/>,
               autoFocus: active,
               dockComposer: loading || !!visibleItems.length,
-              composerStatus:pendingTopic && <div className="topic-pending">{uiText("下一条消息将开启新话题")} <Button size="sm" variant="ghost" disabled={submitting} onClick={()=>{setPendingTopic(false);focusEditor()}}>{uiText("取消")}</Button></div>,
+              composerControls:!runQuery&&<Button variant="ghost" size="sm" className="bot-delegate" title={uiText("交给 Agent")} aria-label={uiText("交给 Agent")}
+                disabled={!!delegation||loading} onClick={()=>setDelegation({draft:draft()})}>
+                <SendHorizontal size={14}/><span>{uiText("交给 Agent")}</span>
+              </Button>,
               components: {AssistantMessage: BotMessage, Text: BotText},
               composerLeadingControls: <>
+                {!runQuery&&refs.controls}
                 <div className="nitra-assistant-select-wrap">
                   <span hidden>{PROVIDERS.map(p=><span key={p.value} data-icon-for={p.value}><AgentIcon agent={p.value} decorative/></span>)}</span><AgentIcon agent={currentProvider} decorative/><NativeSelect
                     data-agent-picker="" value={currentProvider}
@@ -533,16 +535,8 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
               </>,
               emptyState: (
                 loading ? <span aria-busy="true" /> : runQuery ? <span>{uiText("询问运行进展或请求汇总…")}</span> : <section className="nitra-assistant-welcome" aria-label={uiText("开始使用 Bot")}>
-                  <div className="nitra-assistant-starters">
-                    {STARTERS.map(([label,prompt,Icon])=><button key={label} type="button" disabled={busy||submitting}
-                      onClick={()=>{
-                        const composer=runtime.thread.composer
-                        if(!composer.getState().text)composer.setText(uiText(prompt))
-                        focusEditor()
-                      }}><Icon size={14}/>{uiText(label)}</button>)}
-                  </div>
-                  <div className="nitra-assistant-welcome-mark"><img src="/nitra.svg" alt="" width={24} height={24}/>Nitra Bot</div>
-                  <h2>{uiText("今天想了解什么？")}</h2>
+                  <div className="nitra-assistant-welcome-mark"><img src="/nitra.svg" alt="" width={36} height={36}/></div>
+                  <h2>{uiText("有什么可以帮你？")}</h2>
                 </section>
               ),
             }}
@@ -556,14 +550,15 @@ export function AssistantPage({context}: {context: AssistantPageContext}) {
         open={link=>{setAccessOpen(false);openDispatch(link)}}
         resume={source=>{setAccessOpen(false);setDelegation({source,draft:draft()})}}
         reference={reference=>{setAccessOpen(false);setDelegation({reference,draft:draft()})}}/>}
+      {active&&header.dialog}
       <MemoryDrawer
         open={memoryOpen}
-        csrfToken={csrfToken}
+        csrfToken={csrfToken.token}
         refreshTick={memoryRefreshTick}
         onClose={closeMemory}
         onChanged={updateMemoryCount}
       />
-    </div>
+    </section>
   )
 }
 
@@ -573,7 +568,7 @@ const BotContext = createContext<{
   currentProvider: AssistantProvider
   openDeepLink: (href: string) => boolean
   openDispatch: (d:DispatchState)=>void
-  csrfToken: string
+  csrfToken: BotRequest
   refresh: ()=>void
   pick: (proposal:ActionProposal)=>void
   resume: (d:DispatchState)=>void
@@ -601,16 +596,6 @@ function BotMessage() {
   if (!item) return <AssistantMessage />
   const {live, currentProvider, openMemory} = bot
   const busy = !!live?.busy
-  if (item.kind === "topic_divider") {
-    return (
-      <div className="nitra-assistant-divider">
-        <span>
-          {uiText("新话题")} · {formatTime(item.created_at)}
-        </span>
-      </div>
-    )
-  }
-
   // The board already owns the live cards, approvals and feed. Keep its
   // embedded Bot history navigable without mounting a second set of readers.
   if (bot.query && (item.payload.group || item.payload.dispatch)) {

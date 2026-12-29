@@ -1,3 +1,4 @@
+import type {BotRequest} from "../runtime/api"
 import {useState} from "react"
 import {uiText as t} from "@/shared/i18n"
 import {Button} from "@/shared/ui/primitives/button"
@@ -36,7 +37,7 @@ export function GroupCard({
   resume,
   refresh,
 }: {
-  csrfToken: string
+  csrfToken: BotRequest
   item: TimelineItem
   group: DispatchGroup
   open: (d: DispatchState) => void

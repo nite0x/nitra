@@ -25,7 +25,7 @@ export function LinkBot({
         setMessage(uiText("保存中…"))
         request("/api/assistant/links", {
           method: "POST",
-          headers: {"X-Environment-ID": "local"},
+          headers: {"X-Environment-ID": "local","X-Nitra-Topic":localStorage.getItem("nitra.bot.last")||"0"},
           body: JSON.stringify({session_id: session, run_id: run, environment_id: environment || "local"}),
         }).then(
           () => setMessage(uiText("已关联到 Bot")),

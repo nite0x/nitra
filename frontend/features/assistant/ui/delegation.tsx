@@ -1,3 +1,4 @@
+import type {BotRequest} from "../runtime/api"
 import {useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode} from "react"
 import {RunIdentity, RunWave} from "@/features/runs/board"
 import {command, pendingRun, RunActions} from "@/features/runs/actions"
@@ -140,7 +141,7 @@ export function DelegationCard({
   resume,
 }: {
   grouped?: boolean
-  csrfToken: string
+  csrfToken: BotRequest
   item: TimelineItem
   dispatch: DispatchState
   open: (d: DispatchState) => void
@@ -290,7 +291,7 @@ export function DelegationComposer({
   close,
   refresh,
 }: {
-  csrfToken: string
+  csrfToken: BotRequest
   source?: DispatchState
   proposal?: ActionProposal
   reference?: DispatchState
