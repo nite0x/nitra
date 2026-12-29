@@ -562,3 +562,28 @@
   .project-viewer .file-preview-modes button { padding-inline: 6px !important; }
   .viewer-layout select { height: 27px !important; padding-left: 6px !important; }
 }
+
+.commit-file, .commit-select { display: flex; align-items: center; gap: 4px; }
+.commit-file { padding-inline-start: 7px; }
+.commit-file > button { flex: 1; }
+.commit-select { padding: 5px 11px; gap: 8px; font-size: var(--nitra-font-size-label); cursor: pointer; }
+.commit-file input, .commit-select input { flex: none; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.commit-editor {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  min-width: 0;
+  max-height: 52%;
+  overflow: auto;
+  padding: 8px;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.commit-editor textarea { width: 100%; min-width: 0; min-height: 52px; resize: vertical; font: inherit; font-size: 13px; }
+.commit-editor [role=alert] { margin: 0; overflow-wrap: anywhere; color: var(--destructive); font-size: 12px; }
+.commit-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+@layer utilities {
+  .commit-editor .commit-actions button { padding-inline: 6px !important; font-size: 12px !important; }
+}

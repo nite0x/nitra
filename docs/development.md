@@ -126,12 +126,14 @@ first page. Adjust a budget deliberately with measured output and a reason.
 The conversation entry includes assistant-ui completion adapters, input history,
 quote selection, queued prompts, speech controls and the searchable project and
 Worktree picker. Execution disclosures and keyboard navigation in the image
-viewer share this entry. It measures about 1,323 kB raw and 410.7 kB gzip,
-with limits of 1,336 kB and 411 kB respectively. The conversation stylesheet
-uses about 49.7 kB raw and 9.1 kB gzip against limits of 50 kB and 9.2 kB.
+viewer share this entry. Working details also includes the shared Git branch
+picker so conversation panes can open checkout actions directly. This brings
+the entry to 1,338,481 bytes raw and 416,094 bytes gzip against limits of
+1,340,000 and 417,000 bytes. The conversation stylesheet uses about 51.1 kB
+raw and 9.4 kB gzip against limits of 51.5 kB and 9.5 kB.
 The workspace and host layout both render project identities and include the
 shared registry of selected Lucide icons. Their compressed sizes are about
-295 kB and 155 kB. The three critical scripts total 859.3 kB gzip against 860 kB.
+287 kB and 151 kB. The three critical scripts total 854.2 kB gzip against 859 kB.
 The host layout reuses the file browser for
 generic resource panes. Syntax highlighting and diff rendering remain lazy.
 Mermaid keeps `/chat/mermaid.js` as its stable lazy entry and loads graph modules

@@ -77,8 +77,10 @@ lucide-react/dist/esm/createLucideIcon.mjs:
 lucide-react/dist/esm/icons/activity.mjs:
 lucide-react/dist/esm/icons/archive-restore.mjs:
 lucide-react/dist/esm/icons/archive.mjs:
+lucide-react/dist/esm/icons/arrow-down-to-line.mjs:
 lucide-react/dist/esm/icons/arrow-down.mjs:
 lucide-react/dist/esm/icons/arrow-right.mjs:
+lucide-react/dist/esm/icons/arrow-up-from-line.mjs:
 lucide-react/dist/esm/icons/arrow-up.mjs:
 lucide-react/dist/esm/icons/atom.mjs:
 lucide-react/dist/esm/icons/audio-lines.mjs:
@@ -89,6 +91,8 @@ lucide-react/dist/esm/icons/check.mjs:
 lucide-react/dist/esm/icons/chevron-down.mjs:
 lucide-react/dist/esm/icons/chevron-left.mjs:
 lucide-react/dist/esm/icons/chevron-right.mjs:
+lucide-react/dist/esm/icons/chevrons-down-up.mjs:
+lucide-react/dist/esm/icons/chevrons-up-down.mjs:
 lucide-react/dist/esm/icons/circle-alert.mjs:
 lucide-react/dist/esm/icons/circle-check.mjs:
 lucide-react/dist/esm/icons/circle-minus.mjs:
@@ -109,10 +113,15 @@ lucide-react/dist/esm/icons/file-text.mjs:
 lucide-react/dist/esm/icons/file.mjs:
 lucide-react/dist/esm/icons/folder-git-2.mjs:
 lucide-react/dist/esm/icons/folder-open.mjs:
+lucide-react/dist/esm/icons/folder-tree.mjs:
 lucide-react/dist/esm/icons/folder.mjs:
 lucide-react/dist/esm/icons/gauge.mjs:
+lucide-react/dist/esm/icons/git-branch-plus.mjs:
 lucide-react/dist/esm/icons/git-branch.mjs:
+lucide-react/dist/esm/icons/git-commit-horizontal.mjs:
+lucide-react/dist/esm/icons/git-compare.mjs:
 lucide-react/dist/esm/icons/git-fork.mjs:
+lucide-react/dist/esm/icons/git-pull-request.mjs:
 lucide-react/dist/esm/icons/hand.mjs:
 lucide-react/dist/esm/icons/image-off.mjs:
 lucide-react/dist/esm/icons/image.mjs:
@@ -145,6 +154,7 @@ lucide-react/dist/esm/icons/shield-question-mark.mjs:
 lucide-react/dist/esm/icons/shield.mjs:
 lucide-react/dist/esm/icons/square-terminal.mjs:
 lucide-react/dist/esm/icons/square.mjs:
+lucide-react/dist/esm/icons/tag.mjs:
 lucide-react/dist/esm/icons/terminal.mjs:
 lucide-react/dist/esm/icons/text-wrap.mjs:
 lucide-react/dist/esm/icons/thumbs-down.mjs:

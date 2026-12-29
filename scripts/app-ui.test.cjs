@@ -1508,7 +1508,7 @@ test('project filters retain selection, distinguish directory changes and recove
   assert.equal(h.$('.project-list-item').dataset.id, 'backend');
   h.click('[data-action="select-project"][data-id="backend"]');
   assert.match(h.$('#projectDetail').textContent, /Repository unavailable/);
-  assert.equal(h.$('[data-action="new-worktree"]').disabled, true);
+  assert.equal(h.$('[data-action="new-worktree"]'), null);
   h.click('[data-action="project-list"]');
   h.input('#search', 'no match');
   assert.match(h.$('.project-list-empty').textContent, /没有匹配的项目/);

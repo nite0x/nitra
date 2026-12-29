@@ -316,3 +316,46 @@ func TestRemoteCredentialsAreNotReturned(t *testing.T) {
 		t.Fatal("credential leak", got)
 	}
 }
+
+func TestBranchPickerRevision(t *testing.T) {
+	a := testApp(t)
+	path := repo(t, "picker", "main")
+	id := register(t, a, "Picker", path)
+	testGit(t, path, "tag", "release/v1")
+	testGit(t, path, "switch", "-c", "feature/a")
+	testGit(t, path, "switch", "main")
+	ctx := context.Background()
+	p, err := a.RegisteredProject(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := InspectGit(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recent := recentBranches(v.Branches, "main", "checkout: moving from feature/a to main\ncheckout: moving from deleted to feature/a")
+	if strings.Join(recent, ",") != "main,feature/a" {
+		t.Fatal(recent)
+	}
+	in := GitAction{Action: "detach", Path: path, ExpectedBranch: "main", Source: "--help"}
+	if _, err := a.PerformGitAction(ctx, id, in); err == nil {
+		t.Fatal("accepted option")
+	}
+	in.Source = "refs/tags/release/v1"
+	if err := os.WriteFile(filepath.Join(path, "dirty"), []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.PerformGitAction(ctx, id, in); err == nil {
+		t.Fatal("detached dirty checkout")
+	}
+	if err := os.Remove(filepath.Join(path, "dirty")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.PerformGitAction(ctx, id, in); err != nil {
+		t.Fatal(err)
+	}
+	tree, err := selectedWorktree(ctx, p, path)
+	if err != nil || !tree.Detached {
+		t.Fatalf("%+v %v", tree, err)
+	}
+}

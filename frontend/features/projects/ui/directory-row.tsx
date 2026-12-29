@@ -69,10 +69,9 @@ export function changeCount(tree: Worktree) {
   return tree.conflicts?.length ? Math.max(tree.conflicts.length, tree.dirty ?? 0) : tree.dirty
 }
 
-export function DirectoryChanges({project, tree, toolbar}: {project: string; tree: Worktree; toolbar?: boolean}) {
+function DirectoryChanges({project, tree}: {project: string; tree: Worktree}) {
   const count = changeCount(tree)
   const conflicts = tree.conflicts?.length
-  if (!count && toolbar) return null
   const target = {id: project, "data-path": tree.path}
   if (count === undefined) {
     const error = tree.error || (tree.bare || tree.missing || tree.prunable ? directoryState(tree) : undefined)
@@ -84,7 +83,7 @@ export function DirectoryChanges({project, tree, toolbar}: {project: string; tre
   if (count === 0) return <Action action="project-directory-select" variant="ghost" tabIndex={-1} {...target} title={uiText("干净")}>—</Action>
   const title = conflicts ? uiText("{0} 个冲突", conflicts) : uiText("{0} 项改动", count)
   return <Action action="directory-changes" variant="ghost" {...target} data-dirty data-conflict={!!conflicts} title={title} aria-label={title}>
-    {conflicts ? <><TriangleAlert /> {conflicts}</> : toolbar ? <span>{title}</span> : count}
+    {conflicts ? <><TriangleAlert /> {conflicts}</> : count}
   </Action>
 }
 

@@ -31,6 +31,8 @@ type GitRemote struct {
 	URL  string `json:"url"`
 }
 type GitOverview struct {
+	Tags         []string          `json:"tags,omitempty"`
+	Recent       []string          `json:"recent,omitempty"`
 	Project      model.Project     `json:"project"`
 	Branches     []GitBranch       `json:"branches"`
 	Remotes      []GitRemote       `json:"remotes"`
@@ -193,6 +195,25 @@ func (a *Service) GitOverviewHandler(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteError(w, 422, err.Error())
 		return
+	}
+	if r.URL.Query().Get("picker") == "1" {
+		path := r.URL.Query().Get("path")
+		if path == "" {
+			path = p.Path
+		}
+		tags, err := execution.Git(r.Context(), p.Path, "tag", "--list", "--format=%(refname:strip=2)")
+		if err != nil {
+			httpx.WriteError(w, 422, err.Error())
+			return
+		}
+		v.Tags = strings.Fields(tags)
+		// Reflogs can be disabled or empty on a new checkout.
+		for _, tree := range v.Project.Worktrees {
+			if tree.Path == path {
+				log, _ := execution.Git(r.Context(), tree.Path, "reflog", "-n", "100", "--format=%gs", "HEAD")
+				v.Recent = recentBranches(v.Branches, tree.Branch, log)
+			}
+		}
 	}
 	v.Credentials = a.CredentialSupport()
 	httpx.WriteJSON(w, 200, v)
@@ -373,4 +394,30 @@ func EnsureTrackingRefspec(ctx context.Context, p model.Project, v GitOverview, 
 	}
 	_, err := execution.Git(ctx, p.Path, "config", "--local", "--add", key, "+"+exact)
 	return err
+}
+
+func recentBranches(branches []GitBranch, current, log string) []string {
+	available := map[string]bool{}
+	for _, b := range branches {
+		if b.Kind == "local" {
+			available[b.Name] = true
+		}
+	}
+	var recent []string
+	add := func(name string) {
+		if available[name] && len(recent) < 5 {
+			recent = append(recent, name)
+			delete(available, name)
+		}
+	}
+	add(current)
+	for _, line := range strings.Split(log, "\n") {
+		if rest, ok := strings.CutPrefix(line, "checkout: moving from "); ok {
+			if from, to, ok := strings.Cut(rest, " to "); ok {
+				add(to)
+				add(from)
+			}
+		}
+	}
+	return recent
 }

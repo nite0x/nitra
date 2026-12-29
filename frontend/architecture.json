@@ -11,10 +11,10 @@
   },
   "features": {
     "assistant": {"runs": ["board.tsx", "actions.tsx", "model.ts"], "conversations": ["ui/conversation-panel.tsx"]},
-    "conversations": {"files": ["ui/browser.tsx", "model/changes.ts"]},
+    "conversations": {"git": ["ui/branch-picker.tsx"], "files": ["ui/browser.tsx", "model/changes.ts"]},
     "files": {},
     "git": {},
-    "projects": {"conversations": ["list/browser.tsx"]},
+    "projects": {"git": ["ui/branch-picker.tsx"], "conversations": ["list/browser.tsx"]},
     "issues": {},
     "tasks": {},
     "runs": {"conversations": ["model/change-summary.ts", "model/messages.ts", "model/approval.ts", "ui/approval-fields.tsx"]},

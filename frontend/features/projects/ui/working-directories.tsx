@@ -196,9 +196,11 @@ export function DirectoryActions({tree, primary, project, tool, compact}: Direct
     <Action action={tool === "terminal" ? "project-terminal" : `project-open-${tool}`} {...target} data-project-open-primary disabled={!usable} title={uiText("用 {0} 打开工作目录", projectOpenLabels[tool])} aria-label={uiText("用 {0} 打开工作目录", projectOpenLabels[tool])}>{tool === "terminal" ? <Terminal aria-hidden="true" /> : <CodeXml aria-hidden="true" />}<span data-project-open-label>{uiText("{0} 打开", projectOpenLabels[tool])}</span></Action>
     {(["vscode", "idea", "terminal"] as const).filter(choice => choice !== tool).map(choice => <Action key={choice} action={choice === "terminal" ? "project-terminal" : `project-open-${choice}`} {...target} data-project-open-choice={choice} disabled={!usable}>{choice === "terminal" ? <Terminal aria-hidden="true" /> : <CodeXml aria-hidden="true" />}{projectOpenLabels[choice]}</Action>)}
     <Action action="project-open-folder" {...target} disabled={!usable}><FolderOpen aria-hidden="true" />{uiText("在文件管理器中打开")}</Action>
+    {!compact && <>
     <Action action="git-open" {...target} disabled={!usable}>{uiText("Git 操作")}</Action>
     <Action action="project-commit-plan" {...target} disabled={!usable}><Layers aria-hidden="true" />{uiText("分批提交")}</Action>
     <Action action="project-open-remote" {...target} disabled={!usable}>{uiText("打开远端仓库")}</Action>
+    </>}
     {!primary && !tree.bare ? <Action action="remove-worktree" {...target} disabled={issue}>{uiText("移除 Worktree")}</Action> : null}
   </>
 }

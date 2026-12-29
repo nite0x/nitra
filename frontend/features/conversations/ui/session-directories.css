@@ -51,11 +51,11 @@
 .session-binding-title, .session-binding-actions { display: flex; align-items: center; gap: 6px; }
 .session-binding-title { justify-content: space-between; }
 .session-binding-actions { flex-wrap: wrap; padding-top: 4px; border-top: 1px solid var(--border); }
-.session-binding-changes { display: flex; gap: 4px; flex-direction: column; }
-.session-binding-changes ul, .session-binding-activity { list-style: none; padding: 0; }
-.session-binding-changes li, .session-binding-activity li { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.session-binding-changes li button, .session-binding-activity code { overflow-wrap: anywhere; white-space: normal; min-width: 0; height: auto; text-align: left; }
-.session-binding-changes li button { flex-shrink: 1; }
+.session-binding-activity { list-style: none; padding: 0; }
+.session-binding-activity li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.session-binding-activity code { overflow-wrap: anywhere; white-space: normal; min-width: 0; }
+.session-dir-row-bar > [data-git-section=branches] { max-width: 30%; min-width: 0; gap: 3px; padding: 0 5px; font: var(--nitra-font-size-label) var(--font-mono); }
+.session-dir-row-bar > [data-git-section=branches] span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .session-binding-observations { padding: 4px 0; overflow-wrap: anywhere; }
 
 .session-binding-dialog { margin: auto; width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 16px; border: 1px solid var(--border); border-radius: var(--nitra-radius-lg); color: var(--foreground); background: var(--background); }

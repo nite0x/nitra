@@ -1,5 +1,6 @@
 import {ProjectChoice, availableTrees} from "./project-choice"
-import {useEffect, useId, useRef, useState, type FormEvent} from "react"
+import {BranchPicker, type LoadBranches} from "@/features/git/ui/branch-picker"
+import {useCallback, useEffect, useId, useRef, useState, type FormEvent} from "react"
 import {ChevronDown, CircleAlert, FileDiff, Folder, FolderOpen, GitBranch, Plus, Terminal, X} from "lucide-react"
 import {Button} from "@/shared/ui/primitives/button"
 import {Input} from "@/shared/ui/primitives/input"
@@ -105,6 +106,14 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   const base = session ? `/api/sessions/${encodeURIComponent(session.id)}/bindings` : ""
   const assistantDraft = !session && controller.isNitraAssistant()
   const { request, environment, overview, readOnly } = controller.options
+  const loadBranches = useCallback<LoadBranches>((id, path, signal) =>
+    request<GitOverview>(`/api/projects/${encodeURIComponent(id)}/git?${new URLSearchParams({path, picker:"1"})}`, {signal}), [request])
+  function checkout(binding: Binding) {
+    if (!binding.project_id || !binding.git || binding.access !== "write" || binding.status !== "ready" ||
+        readOnly || session?.archived || !controller.options.openCheckout) return
+    const project = binding.project_id
+    return (path: string, section?: string, ref?: string) => controller.options.openCheckout?.(project, path, section, ref)
+  }
   const projects = (overview?.projects || []).filter(project => {
     if (project.error) return false
     const mainTree = project.worktrees?.find(tree => conversationPathKey(tree.path) === conversationPathKey(project.path))
@@ -201,6 +210,8 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
     } catch (error) { setError(failure(error)) }
   }
   function showFiles(binding: Binding, path?: string, defaultMode?: "all" | "working" | "index") {
+    const open = checkout(binding)
+    if (open && !path && defaultMode === "working") return open(binding.directory, "commit")
     const files = binding.git?.files || []
     const file = path ? files.find(item => item.path === path) : undefined
     const hasWorking = files.some(item => item.untracked || item.working.trim())
@@ -320,6 +331,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
     {session ? visibleBindings.map(binding => {
       const name = binding.project_name || labelFor(binding, projects)
       const open = detail === binding.id
+      const openCheckout = checkout(binding)
       const additions = binding.git?.additions || 0
       const deletions = binding.git?.deletions || 0
       const fileCount = binding.git?.files?.length || 0
@@ -335,7 +347,7 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
             </span>
             <span className="session-dir-identity">
               <span className="session-dir-name">{name}</span>
-              {binding.branch && <><span className="session-dir-sep" aria-hidden="true">·</span><span className="session-context-branch session-dir-branch">{binding.branch}</span></>}
+              {!openCheckout && binding.branch && <><span className="session-dir-sep" aria-hidden="true">·</span><span className="session-context-branch session-dir-branch">{binding.branch}</span></>}
             </span>
             <span className="session-dir-trailing">
               {(additions > 0 || deletions > 0) ? <span className="session-dir-diff" role="img" aria-label={uiText("新增 {0} 行，删除 {1} 行", additions, deletions)}>
@@ -345,6 +357,12 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
               <small className="session-dir-badge" data-status={binding.status} data-access={binding.access}>{binding.automatic ? uiText("自动关联") : bindingStatusLabel(binding)}</small>
             </span>
           </button>
+          {openCheckout && binding.project_id && <BranchPicker key={binding.directory}
+            id={binding.project_id} tree={{path:binding.directory, branch:binding.branch, dirty:fileCount}}
+            load={loadBranches} disabled={false} readOnly={false} onAction={openCheckout}
+            title={uiText("分支 · {0}", binding.branch || "detached HEAD")}>
+            <span>{binding.branch || "detached HEAD"}</span>
+          </BranchPicker>}
           {hasChanges && <button type="button" className="session-dir-quick-action" title={uiText("查看改动")}
             aria-label={uiText("查看 {0} 的改动", name)} onClick={() => showFiles(binding, undefined, "working")}>
             <FileDiff aria-hidden="true" />
@@ -358,7 +376,6 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
         {open && <BindingDetails binding={binding} close={() => setDetail("")}
           edit={binding.automatic || readOnly || session?.archived ? undefined : () => setPrompt({binding,initial:binding,purpose:uiText("更新此目录的访问范围或工作目录。")})}
           remove={readOnly || session?.archived ? undefined : () => void remove(binding)}
-          showFiles={path => showFiles(binding, path, path ? undefined : hasChanges ? "working" : "all")}
           openProject={binding.project_id && controller.options.openProject ? () => controller.options.openProject?.(binding.project_id || "",binding.directory) : undefined}
           openTerminal={!binding.automatic && environment === "local" && controller.options.openTerminal ? () => controller.options.openTerminal?.(binding) : undefined} />}
       </div>
@@ -404,18 +421,12 @@ export function useSessionDirectories(controller: ChatController, session: Sessi
   }
 }
 
-function BindingDetails({binding, close, edit, remove, showFiles, openProject, openTerminal}: {
+function BindingDetails({binding, close, edit, remove, openProject, openTerminal}: {
   binding: Binding; close: () => void; edit?: () => void; remove?: () => void;
-  showFiles: (path?:string) => void; openProject?: () => void; openTerminal?: () => void;
+  openProject?: () => void; openTerminal?: () => void;
 }) {
-  const files = binding.git?.files || []
   const observed = binding.observed || []
   const attributed = binding.attributed || []
-  const additions = files.filter(file => !file.untracked && (file.index === "A" || file.working === "A")).length
-  const deletions = files.filter(file => file.index === "D" || file.working === "D").length
-  const untracked = files.filter(file => file.untracked).length
-  const staged = files.filter(file => !file.untracked && file.index.trim()).length
-  const unstaged = files.filter(file => file.untracked || file.working.trim()).length
   return <section className="session-binding-details" aria-label={uiText("目录详情")}>
     <div className="session-binding-title"><strong>{binding.project_name || binding.directory}</strong><Button type="button" size="icon-sm" variant="ghost" onClick={close} aria-label={uiText("关闭目录详情")}><X aria-hidden="true" /></Button></div>
     <dl>
@@ -425,19 +436,13 @@ function BindingDetails({binding, close, edit, remove, showFiles, openProject, o
       {!binding.automatic && <><dt>{uiText("访问范围")}</dt><dd>{binding.status === "ready" ? "" : uiText("请求权限 · ")}{binding.access === "read" ? uiText("只读") : uiText("可修改")}{binding.role === "primary" ? " · " + uiText("主项目") : ""}</dd></>}
     </dl>
     {(binding.warning || binding.error) && <p role="status" className="session-context-error">{[binding.warning,binding.error].filter(Boolean).join(" · ")}</p>}
-    {binding.git ? <div className="session-binding-changes">
-      <strong>{uiText("目录 Git 改动 · {0}", files.length)}</strong>
-      <span>{uiText("已暂存 {0} · 未暂存 {1}", staged, unstaged)}</span>
-      <span>{uiText("新增 {0} · 删除 {1} · 未跟踪 {2}",additions,deletions,untracked)}</span>
-      <ul>{files.slice(0, 12).map(file => <li key={file.path}><code>{file.untracked ? "??" : file.index + file.working}</code><Button type="button" variant="link" size="xs" onClick={() => showFiles(file.path)}>{file.path}</Button></li>)}</ul>
-    </div> : <p className="session-context-empty">{uiText("此目录没有 Git 状态，文件浏览和运行记录仍可用。")}</p>}
+    {!binding.git && <p className="session-context-empty">{uiText("此目录没有 Git 状态，文件浏览和运行记录仍可用。")}</p>}
     {!!observed.length && <details><summary>{uiText("运行期间观察到 {0} 个文件变化", observed.length)}</summary><ul className="session-binding-observations">
       {observed.slice(0, 24).map(file => <li key={file}><code>{observedPath(binding.directory,file)}</code></li>)}</ul></details>}
     {!!attributed.length && <details><summary>{uiText("工具记录明确关联 {0} 个文件", attributed.length)}</summary><ul className="session-binding-observations">
       {attributed.slice(0, 24).map(file => <li key={file}><code>{observedPath(binding.directory,file)}</code></li>)}</ul></details>}
     {!!binding.activities?.length && <ul className="session-binding-activity">{binding.activities.slice(-4).map(entry => <li key={entry.id}><code>{entry.command || entry.tool || entry.kind}</code><small>{entry.status}</small></li>)}</ul>}
     <div className="session-binding-actions">
-      <Button type="button" size="sm" variant="outline" onClick={() => showFiles()}>{uiText("文件与改动")}</Button>
       {openTerminal && <Button type="button" size="sm" variant="outline" onClick={openTerminal}><Terminal aria-hidden="true" />{uiText("终端")}</Button>}
       {openProject && <Button type="button" size="sm" variant="ghost" onClick={openProject}>{uiText("打开项目")}</Button>}
       {edit && <Button type="button" size="sm" variant="ghost" onClick={edit}>{uiText("更改目录与权限")}</Button>}

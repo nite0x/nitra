@@ -27,6 +27,7 @@ export interface ChatOptions {
   close: () => void;
   newConversation?: () => void;
   openTask?: (id?: string) => void;
+  openCheckout?: (project: string, directory: string, section?: string, ref?: string) => void;
   openProject?: (id: string, path?: string, environment?: string) => void;
   attachTerminal?: (id:string) => void;
   openTerminal?: (binding: {id:string; project_id?:string; directory:string}) => void;
