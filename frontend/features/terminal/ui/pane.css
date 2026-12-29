@@ -12,8 +12,8 @@
   height: 100%;
   overflow: hidden;
   container: chat-panel / inline-size;
-  background: var(--nitra-surface, #fff);
-  color: var(--nitra-foreground, #334155);
+  background: var(--nitra-surface);
+  color: var(--nitra-foreground);
   user-select: text;
 }
 .terminal-pane-host .terminal-pane-surface {
@@ -22,9 +22,9 @@
 .terminal-pane-host .terminal-pane-feedback {
   margin: 0;
   padding: 10px 16px;
-  background: var(--nitra-warning-soft, #fff7ed);
-  color: var(--nitra-warning, #9a3412);
-  border-bottom: 1px solid var(--nitra-warning-border, #fed7aa);
+  background: var(--nitra-warning-soft);
+  color: var(--nitra-warning);
+  border-bottom: 1px solid var(--nitra-warning-border);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -34,7 +34,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding: var(--conversation-content-gutter, 16px) 0 24px;
-  background: var(--nitra-surface, #fff);
+  background: var(--nitra-surface);
 }
 .terminal-pane-host .terminal-launch-content {
   width: 100%;
@@ -264,7 +264,7 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: var(--nitra-terminal-background, #1c2130);
+  background: var(--nitra-terminal-background);
   color-scheme: dark;
   box-shadow: inset 0 1px #ffffff05;
 }
@@ -325,7 +325,7 @@
   background: var(--nitra-hover);
 }
 .terminal-pane-host .danger {
-  color: var(--nitra-danger, #b45345);
+  color: var(--nitra-danger);
 }
 .terminal-pane-host .terminal-appearance-panel {
   min-width: 176px;
@@ -387,7 +387,7 @@
   color: var(--nitra-foreground);
 }
 .terminal-pane-host .terminal-stop-dialog::backdrop {
-  background: var(--nitra-backdrop, #171a2b4d);
+  background: var(--nitra-backdrop);
 }
 .terminal-pane-host .terminal-stop-dialog h2 {
   margin: 0 0 8px;

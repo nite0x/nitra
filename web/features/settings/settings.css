@@ -150,7 +150,7 @@
 .settings-card :is(h2, h3) { font-size: var(--nitra-font-size-row); font-weight: 600; color: var(--nitra-foreground); line-height: 1.4; margin: 0; }
 .settings-help {
   font-size: var(--nitra-font-size-label);
-  color: var(--muted-foreground, var(--nitra-muted-ink, #64748b));
+  color: var(--muted-foreground, var(--nitra-muted-ink));
   line-height: 1.6;
   margin: 3px 0 0;
 }
@@ -334,7 +334,7 @@
   background: var(--nitra-subtle);
 }
 .settings-facts > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: baseline; gap: 10px; }
-.settings-facts dt { color: var(--muted-foreground, var(--nitra-muted-ink, #64748b)); font-size: var(--nitra-font-size-label); font-weight: 500; }
+.settings-facts dt { color: var(--muted-foreground, var(--nitra-muted-ink)); font-size: var(--nitra-font-size-label); font-weight: 500; }
 .settings-facts dd { margin: 0; color: var(--nitra-foreground); overflow-wrap: anywhere; font-size: var(--nitra-font-size-label); }
 .settings-facts code { font: 12px/1.6 var(--font-mono, monospace); }
 .settings-card .field { max-width: 340px; margin-bottom: 12px; }

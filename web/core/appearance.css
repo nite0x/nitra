@@ -38,8 +38,8 @@
   --nitra-elevated: #fff;
   --nitra-foreground: #202229;
   --nitra-secondary-ink: #555b67;
-  --nitra-muted-ink: #626773;
-  --nitra-faint-ink: #6b707b;
+  --nitra-muted-ink: #5e636f;
+  --nitra-faint-ink: #646975;
   --nitra-border: rgb(24 25 36 / 10%);
   --nitra-border-subtle: rgb(24 25 36 / 6%);
   --nitra-border-strong: rgb(24 25 36 / 20%);
@@ -134,6 +134,7 @@
   --interaction-selected-pressed: color-mix(in srgb, var(--nitra-primary) var(--selected-pressed-alpha), transparent);
   --nitra-hover: var(--interaction-hover);
   --nitra-selected: var(--interaction-selected);
+  --nitra-divider: var(--nitra-border-subtle);
   --nitra-disabled-ink: color-mix(in srgb, var(--nitra-foreground) 48%, transparent);
   --nitra-input: var(--nitra-surface);
   --nitra-input-border: var(--nitra-border-strong);
@@ -219,9 +220,9 @@
   color:var(--nitra-foreground); box-shadow:0 6px 22px #0002;
   font:400 13px/1.4 var(--font-sans,sans-serif);
 }
-.nitra-choice-menu [role=option] {display:flex; align-items:center; gap:8px; height:34px; padding:0 9px; border-radius:var(--nitra-radius-sm); cursor:pointer}
+.nitra-choice-menu [role=option] {display:flex; align-items:center; gap:8px; height:34px; padding:0 9px; border-radius:var(--nitra-radius-xs); cursor:pointer}
 .nitra-choice-menu [role=option] span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.nitra-choice-menu [aria-disabled=true] {opacity:.5;cursor:default}
+.nitra-choice-menu [aria-disabled=true] {opacity:var(--interaction-disabled-opacity);cursor:default}
 .nitra-choice-menu [aria-selected=true]::after {content:'✓';margin-left:auto}
 .nitra-choice-menu .active:not([aria-disabled=true]) {background:var(--interaction-hover)}
 .nitra-choice-menu [role=option]:not([aria-disabled=true]):active {background:var(--interaction-pressed)}

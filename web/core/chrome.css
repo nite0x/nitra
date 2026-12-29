@@ -1,7 +1,7 @@
 /* Shared chrome and overlay tokens. The retained workspace loads panels.css last. */
 :root {
   --nitra-pane-header-height: 36px;
-  --nitra-shadow-ink: var(--nitra-foreground, #182a2b);
+  --nitra-shadow-ink: var(--nitra-foreground);
   --nitra-elevation-sm: 0 0 0 1px color-mix(in srgb, var(--nitra-shadow-ink) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--nitra-shadow-ink) 8%, transparent);
   --nitra-elevation: 0 0 0 1px color-mix(in srgb, var(--nitra-shadow-ink) 5%, transparent), 0 1px 2px color-mix(in srgb, var(--nitra-shadow-ink) 4%, transparent), 0 10px 28px -14px color-mix(in srgb, var(--nitra-shadow-ink) 18%, transparent);
   --nitra-shadow-float: 0 12px 32px -10px color-mix(in srgb, var(--nitra-shadow-ink) 22%, transparent);
@@ -31,8 +31,8 @@ html[data-workhub-desktop][data-workhub-platform=windows] {
 /* Opt-in, transient drag diagnostics. These overlays never receive input. */
 .workhub-drag-hotspots { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
 .workhub-drag-hotspots > [data-drag-kind] { position: absolute; box-sizing: border-box; pointer-events: none; }
-.workhub-drag-hotspots [data-drag-kind=window] { color: var(--nitra-primary-ink, #173f3d); background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 22%, transparent); }
-.workhub-drag-hotspots [data-drag-kind=pane] { color: var(--nitra-foreground); background: color-mix(in srgb, var(--nitra-warning, #d98b21) 25%, transparent); }
+.workhub-drag-hotspots [data-drag-kind=window] { color: var(--nitra-primary-ink); background: color-mix(in srgb, var(--nitra-primary) 22%, transparent); }
+.workhub-drag-hotspots [data-drag-kind=pane] { color: var(--nitra-foreground); background: color-mix(in srgb, var(--nitra-warning) 25%, transparent); }
 .workhub-drag-hotspots-legend { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--nitra-border); border-radius: var(--nitra-radius-md); background: var(--nitra-surface); color: var(--nitra-foreground); box-shadow: var(--nitra-elevation); font: 12px/1.4 var(--font-sans); }
 .workhub-drag-hotspots-legend > span { padding: 4px 6px; border-radius: var(--nitra-radius-xs); }
 /* Navigation uses one opaque surface, including the retained list. */
@@ -48,13 +48,13 @@ html[data-workhub-desktop] .workspace-shared-navigation[data-modal] { background
    changes and parallel readers keep the navigation/content distinction. */
 html[data-workhub-desktop][data-workspace-page]:not([data-workspace-navigation]),
 html[data-workhub-desktop][data-workspace-page]:not([data-workspace-navigation]) body,
-html[data-workhub-desktop] .workspace-page { background: var(--nitra-surface, #fff); }
+html[data-workhub-desktop] .workspace-page { background: var(--nitra-surface); }
 
 html[data-workhub-desktop] .shell,
 html[data-workhub-desktop] .workspace-pane {
   border: 0;
   border-radius: 0;
-  background: var(--nitra-surface, #fff);
+  background: var(--nitra-surface);
   box-shadow: none;
 }
 .workspace-list-placeholder {
@@ -63,12 +63,12 @@ html[data-workhub-desktop] .workspace-pane {
   background: var(--nitra-rail-canvas, var(--nitra-canvas));
   box-shadow: none;
 }
-html[data-workhub-desktop] .shell main { background: var(--nitra-surface, #fff); }
+html[data-workhub-desktop] .shell main { background: var(--nitra-surface); }
 html[data-workhub-desktop] .workspace-pane { background: transparent; }
 html[data-workhub-desktop] .assistant-chat-scope,
-.terminal-page { --background: var(--nitra-surface, #fff); }
+.terminal-page { --background: var(--nitra-surface); }
 .terminal-page { background: var(--background); }
-html[data-workhub-desktop] .workspaces-page .workspace-projects-view { background: var(--nitra-surface, #fff); }
+html[data-workhub-desktop] .workspaces-page .workspace-projects-view { background: var(--nitra-surface); }
 html[data-workhub-desktop] .workspace-directory-overview {
   padding: 0 0 18px;
   border: 0;
@@ -83,18 +83,18 @@ html[data-workhub-desktop][data-workspace-conversation] body .shell { border-rad
 /* Shared sidebar list splitter grip. Recursive pane split dividers are styled
    by frontend/app/pane-layout/components/pane-layout.css. */
 .workspace-shared-list-resize::after { width: 3px; inset: 50% auto auto 50%; height: 40px; transform: translate(-50%, -50%); border-radius: 3px; background: transparent; transition: background-color .15s; }
-.workspace-shared-list-resize:hover::after, .workspace-shared-list-resize:focus-visible::after, body[data-split-resizing] .workspace-shared-list-resize::after { background: color-mix(in srgb, var(--nitra-primary, #1f5f5a) 45%, transparent); }
+.workspace-shared-list-resize:hover::after, .workspace-shared-list-resize:focus-visible::after, body[data-split-resizing] .workspace-shared-list-resize::after { background: color-mix(in srgb, var(--nitra-primary) 45%, transparent); }
 
 /* Sidebar controls share a flat selection surface. */
 html[data-workhub-desktop] .sidebar nav .nav-item { padding: 0; }
 html[data-workspace-navigation]:not([data-workhub-desktop]) .sidebar .nav-item[data-view="sessions"] { color: var(--nitra-foreground); background: var(--interaction-selected); }
-html[data-workspace-navigation]:not([data-workhub-desktop]) .sidebar .nav-item[data-view="sessions"] .nav-icon { color: var(--nitra-primary, #1f5f5a); }
+html[data-workspace-navigation]:not([data-workhub-desktop]) .sidebar .nav-item[data-view="sessions"] .nav-icon { color: var(--nitra-primary); }
 html[data-workhub-desktop] .sidebar .nav-icon { color: inherit; }
 html[data-workhub-desktop] .sidebar .nav-count { font-variant-numeric: tabular-nums; }
 .sidebar-footer { border-top-color: transparent; }
 html[data-workhub-desktop] .sidebar-footer { border-top-color: transparent; }
 .codex-quota-trigger { border-radius: var(--nitra-chip-radius); }
-.codex-quota-trigger[data-tone=low] { box-shadow: inset 0 0 0 1px var(--nitra-warning-border, #f1dcb4); }
+.codex-quota-trigger[data-tone=low] { box-shadow: inset 0 0 0 1px var(--nitra-warning-border); }
 
 /* Conversation list: borderless tools, filled search, soft selection. */
 .session-browser-list-tools { padding: 16px 12px 8px; gap: 10px; border-bottom-color: transparent; }
@@ -106,23 +106,23 @@ html[data-workhub-desktop] .workspaces-page .page-heading h1 { font-size: var(--
 html[data-workhub-desktop] :is(.workspace-list-scroll .row-title,.project-list-name strong,.session-browser-item-title) { font-size: var(--nitra-font-size-row); font-weight: var(--nitra-font-weight-row); }
 /* Search fields are filled, not outlined. Utilities force a transparent
    background colour, so the fill is painted as a background image instead. */
-input[type="search"][data-slot="input"] { --input: transparent; --tw-shadow-color: transparent; background-image: linear-gradient(var(--nitra-subtle, #f4f7f5), var(--nitra-subtle, #f4f7f5)); }
+input[type="search"][data-slot="input"] { --input: transparent; --tw-shadow-color: transparent; background-image: linear-gradient(var(--nitra-subtle), var(--nitra-subtle)); }
 input[type="search"][data-slot="input"]:focus-visible { background-image: none; }
-.session-filter-picker > summary { border-color: transparent; border-radius: var(--nitra-radius-sm); background: var(--nitra-subtle, #f4f7f5); }
-.session-status-filters { padding: 3px; border-radius: var(--nitra-radius-md); background: var(--nitra-subtle, #f4f7f5); }
+.session-filter-picker > summary { border-color: transparent; border-radius: var(--nitra-radius-sm); background: var(--nitra-subtle); }
+.session-status-filters { padding: 3px; border-radius: var(--nitra-radius-md); background: var(--nitra-subtle); }
 .session-status-filters button { border-radius: var(--nitra-radius-sm); }
-.session-browser-group-heading { padding: 16px 12px 6px; color: var(--nitra-faint-ink, #8a9a95); font-weight: 600; }
+.session-browser-group-heading { padding: 16px 12px 6px; color: var(--nitra-faint-ink); font-weight: 600; }
 .session-browser-item { padding: 10px var(--session-row-inset, 12px); border-radius: var(--nitra-radius-row); }
 /* Conversation surface: open header, chat bubbles, floating composer. */
 .conversation-surface-header .chat-panel-toolbar .chat-panel-title { font-size: var(--nitra-font-size-compact); letter-spacing: -.01em; }
 .conversation-surface-header .chat-status { border-radius: var(--nitra-radius-full); }
-.conversation-icon-button { border-radius: var(--nitra-radius-sm); color: var(--nitra-secondary-ink, #435856); }
+.conversation-icon-button { border-radius: var(--nitra-radius-sm); color: var(--nitra-secondary-ink); }
 .conversation-icon-button:enabled:hover { color: var(--nitra-foreground); background: var(--interaction-hover); }
 .conversation-icon-button:enabled:active { background: var(--interaction-pressed); }
 .assistant-chat-scope .aui-user-message-content { --muted: var(--nitra-subtle); }
 /* The composer's own border draws the entire edge, including its focus state. */
-.assistant-chat-scope [data-slot="aui_composer-shell"] { --composer-bg: var(--nitra-surface, #fff); --composer-padding: 10px; box-shadow: var(--nitra-shadow-float); transition: border-color .15s; }
-.chat-permission-trigger { background: var(--nitra-subtle, #f4f7f5); }
+.assistant-chat-scope [data-slot="aui_composer-shell"] { --composer-bg: var(--nitra-surface); --composer-padding: 10px; box-shadow: none; transition: border-color var(--duration-interaction) ease-out; }
+.chat-permission-trigger { background: var(--nitra-subtle); }
 
 /* Legacy workspaces and project lists share the same flat selection. */
 .button { border-radius: var(--nitra-radius-sm); }
@@ -293,8 +293,8 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
   gap: 12px;
   min-height: 44px;
   padding: 6px 16px;
-  border-bottom: 1px solid color-mix(in srgb, var(--nitra-border, #e2e8e4) 70%, transparent);
-  background: var(--nitra-surface, #fff);
+  border-bottom: 1px solid var(--nitra-divider);
+  background: var(--nitra-surface);
 }
 .desktop-pane-header :is(h1, h2) {
   margin: 0;
@@ -364,9 +364,10 @@ html[data-workhub-desktop] main:has(> #settingsPage:not([hidden]), > #issuesPage
   font-size: var(--nitra-font-size-compact);
   font-weight: 500;
   text-decoration: none;
-  transition: background-color .12s, border-color .12s;
+  transition: background-color var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out;
 }
-.issues-open-button:hover { background: var(--nitra-subtle); border-color: var(--nitra-border-strong); }
+.issues-open-button:hover { background: var(--interaction-hover); }
+.issues-open-button:active { background: var(--interaction-pressed); }
 .issues-open-button:focus-visible { outline: 2px solid var(--nitra-ring); outline-offset: 2px; }
 .issues-open-button svg { width: 14px; height: 14px; flex: none; color: var(--nitra-muted-ink); }
 @media (max-width: 760px) {

@@ -51,7 +51,7 @@ for (const entry of ['browser','desktop-chrome']) test(entry+' Bot delegates a r
   await expect(cards.first().locator('.aui-md strong')).toHaveText('Reviewed')
   await expect(cards.first().locator('.aui-md li code')).toHaveText('composer')
   if(entry==='desktop-chrome') {
-    await page.evaluate(()=>window.NitraTheme.apply("dark"))
+    await page.evaluate(()=>window.NitraTheme.apply({...window.NitraTheme.current(), mode:"dark"}))
     await expect(page.locator('html')).toHaveAttribute('data-color-scheme','dark')
   }
   await editor.fill('Unsaved draft')

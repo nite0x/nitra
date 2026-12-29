@@ -287,11 +287,13 @@ Disconnected environments retain their locally stored project registrations. Rec
 
 ## Appearance
 
-### Color palette
+### Appearance
 
-In Settings, choose **General → Appearance** and select **Nitra Mint**, **Classic indigo**, **Light**, **Dark** or **Follow system**. Selection immediately updates the colors of open pages, conversations and terminals and saves automatically. A failed save restores the last saved palette. This does not reload pages or stop running work. The palette is stored in the local application database, shared across execution environments and retained when the backend port changes. Existing installations keep Classic indigo until a different palette is selected.
+Open **Settings → Appearance and layout → Appearance**. Choose Light, Dark or Follow system, then choose Graphite, Classic blue, Classic indigo or Nitra Mint. Follow system reacts to operating system changes while Nitra is open. Changing the mode keeps the accent and tint settings.
 
-Nitra Mint uses a warm white background, deep teal text and mint accents. Light is a neutral white and gray palette with blue accents, and Dark is its charcoal counterpart with sky blue accents. Follow system switches between Light and Dark with the operating system appearance, including while Nitra is open. Status colors and code syntax colors retain their separate meanings.
+Turn on **Tint sidebar background** to add a hint of the accent to the sidebar and secondary tools. The conversation, file and terminal reading surfaces stay neutral. The interaction preview shows how hover, press, selection and inactive selection differ.
+
+Changes apply immediately and save automatically to the application database, across environments and backend port changes. A failed save restores the last saved appearance. **Reset to default** restores Light and Graphite with tint off, leaving language, layout, shortcuts and agent preferences intact. Existing Mint and Classic indigo installations keep a tinted light interface. Existing Light, Dark and Follow system installations keep their mode with Classic blue and tint off.
 
 ## Interface language
 

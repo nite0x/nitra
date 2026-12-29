@@ -10,7 +10,7 @@
   --rc-top: 14px;
   --rc-height: 184px;
   --rc-decision: 96px;
-  --rc-success: var(--nitra-success, #14795e);
+  --rc-success: var(--nitra-success);
   display: grid;
   align-items: start;
   gap: 14px var(--rc-gap);
@@ -55,12 +55,12 @@
 .rc-card-menu svg { width: 14px; height: 14px; flex: none; }
 .rc-card {
   --rc-tint: var(--nitra-status-running);
-  --rc-ink: var(--nitra-secondary-ink, #566475);
-  --rc-muted: var(--nitra-faint-ink,#74808f);
+  --rc-ink: var(--nitra-secondary-ink);
+  --rc-muted: var(--nitra-faint-ink);
   box-sizing: border-box;
   background: var(--card);
   color: var(--rc-ink);
-  border: 1px solid var(--nitra-border, #dee2e8);
+  border: 1px solid var(--nitra-border);
   border-radius: var(--nitra-radius-md);
   transition: border-color var(--duration-interaction) ease-out;
   display: flex;
@@ -108,7 +108,7 @@
   align-items: center;
   gap: 6px;
 }
-.rc-card-top { color: var(--nitra-secondary-ink,#475363); font-weight: 500; height: 21px; position: relative; }
+.rc-card-top { color: var(--nitra-secondary-ink); font-weight: 500; height: 21px; position: relative; }
 .rc-card .rc-mark,
 .rc-card .rc-mark :is(svg,img) {
   width: 17px;
@@ -122,7 +122,7 @@
 .rc-card .rc-mark img[src="/agent-codex.png"] { transform: scale(1.4); }
 .rc-card .rc-mark { width: 18px; height: 20px; justify-content: center; }
 .rc-card .rc-card-time { flex: none; margin-left: auto; text-align: right; min-width: 72px; font-size: 11px; }
-.rc-card .rc-card-time time { color: var(--nitra-faint-ink,#7a8491); font-size: inherit; font-weight: 400; }
+.rc-card .rc-card-time time { color: var(--nitra-faint-ink); font-size: inherit; font-weight: 400; }
 .rc-card[data-pinned=true] .rc-card-time { padding-right: 50px; }
 .rc-card-tools {
   display: flex;
@@ -165,7 +165,7 @@
   height: 25px;
   flex: none;
   font-size: 11.5px;
-  color: var(--nitra-faint-ink,#828a97);
+  color: var(--nitra-faint-ink);
   gap: 5px;
 }
 .rc-card-context > .rc-clip { flex: 1; }
@@ -229,7 +229,7 @@
 .rc-card-notes .rc-clip { flex: 1; }
 .rc-card .rc-card-notes time {
   font-size: 10px;
-  color: var(--nitra-faint-ink,#778291);
+  color: var(--nitra-faint-ink);
   text-align: right;
 }
 /* Reserve the branch line inside the button so compact history participates

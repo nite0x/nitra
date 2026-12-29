@@ -1,4 +1,4 @@
-.git-dialog{width:min(1050px,calc(100vw - 32px))}.git-section{padding:19px 0;border-bottom:1px solid var(--nitra-border,#e1e3ee)}.git-section:last-child{border-bottom:0}.git-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:15px;margin-bottom:16px}.git-section-title h3{font-size:15px;font-weight:600;margin:0;color:var(--nitra-foreground,#404665)}.git-section-title>span{font-size:13px;color:var(--nitra-muted-ink,#797d97)}.git-inline{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.git-inline .field{margin-bottom:0}.git-inline .grow{flex:1;min-width:200px}.git-help{font-size:13px;line-height:1.8;color:var(--nitra-muted-ink,#71809e);display:block;margin-top:12px}.git-result{margin-top:18px;background:var(--nitra-subtle,#ecedf5);border:1px solid var(--nitra-border-strong,#d2d5e7);border-radius:var(--nitra-radius-sm);padding:13px 15px}.git-result strong{font-size:14px;font-weight:550;color:var(--nitra-primary-ink,#475082)}.git-result pre{font:13px/1.8 Consolas,monospace;color:var(--nitra-secondary-ink,#5e627e);white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow-y:auto;margin:8px 0 0}.git-result pre:empty{display:none}.git-dialog .field{margin-bottom:14px}.git-dialog .git-inline .field{margin-bottom:0}.git-dialog td .path{max-width:500px}.git-dialog .form-grid{margin-bottom:0}.git-dialog th{font-size:13px}.git-dialog .branch{margin-bottom:5px}@media(max-width:760px){.git-section-title{align-items:flex-start;flex-direction:column;gap:7px}.git-inline .grow{min-width:100%}.git-dialog .field{margin-bottom:14px}}
+.git-dialog{width:min(1050px,calc(100vw - 32px))}.git-section{padding:19px 0;border-bottom:1px solid var(--nitra-border)}.git-section:last-child{border-bottom:0}.git-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:15px;margin-bottom:16px}.git-section-title h3{font-size:15px;font-weight:600;margin:0;color:var(--nitra-foreground)}.git-section-title>span{font-size:13px;color:var(--nitra-muted-ink)}.git-inline{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.git-inline .field{margin-bottom:0}.git-inline .grow{flex:1;min-width:200px}.git-help{font-size:13px;line-height:1.8;color:var(--nitra-muted-ink);display:block;margin-top:12px}.git-result{margin-top:18px;background:var(--nitra-subtle);border:1px solid var(--nitra-border-strong);border-radius:var(--nitra-radius-sm);padding:13px 15px}.git-result strong{font-size:14px;font-weight:550;color:var(--nitra-primary-ink)}.git-result pre{font:13px/1.8 Consolas,monospace;color:var(--nitra-secondary-ink);white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow-y:auto;margin:8px 0 0}.git-result pre:empty{display:none}.git-dialog .field{margin-bottom:14px}.git-dialog .git-inline .field{margin-bottom:0}.git-dialog td .path{max-width:500px}.git-dialog .form-grid{margin-bottom:0}.git-dialog th{font-size:13px}.git-dialog .branch{margin-bottom:5px}@media(max-width:760px){.git-section-title{align-items:flex-start;flex-direction:column;gap:7px}.git-inline .grow{min-width:100%}.git-dialog .field{margin-bottom:14px}}
 
 #gitError{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}#gitAuthHelp{display:flex;align-items:center;justify-content:space-between;gap:12px}#gitAuthHelp[hidden]{display:none}.git-progress{position:sticky;top:0;z-index:1;margin:10px 0!important}.git-result{margin:12px 0}.git-dialog #gitAuthHelp{flex-wrap:wrap}
 
@@ -86,16 +86,18 @@
   font-size: var(--nitra-font-size-label);
   font-weight: 500;
   text-decoration: none;
-  transition: background-color .12s, color .12s;
+  transition: background-color var(--duration-interaction) ease-out, color var(--duration-interaction) ease-out;
 }
-.git-section-navigation a:hover { color: var(--nitra-foreground); text-decoration: none; }
+.git-section-navigation a:hover { background: var(--interaction-hover); color: var(--nitra-foreground); text-decoration: none; }
 .git-section-navigation a[aria-current="location"] {
-  background: var(--nitra-surface);
+  background: var(--interaction-selected);
   color: var(--nitra-foreground);
-  font-weight: 600;
-  box-shadow: var(--nitra-elevation-sm);
+  font-weight: 500;
   text-decoration: none;
 }
+.git-section-navigation a[aria-current=location]:hover { background: var(--interaction-selected-hover); }
+.git-section-navigation a:active { background: var(--interaction-pressed); }
+.git-section-navigation a[aria-current=location]:active { background: var(--interaction-selected-pressed); }
 .git-sections { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .git-operation-section { overflow: visible; scroll-margin-top: 12px; }
 body.project-tool-page main > :not(#gitDialog):not(#worktreeDialog) { display: none !important; }

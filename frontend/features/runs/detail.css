@@ -31,7 +31,7 @@
   --gutter: 14px;
 }
 .rc-center dialog.rc-inspector::backdrop {
-  background: color-mix(in srgb, var(--nitra-backdrop, #171a2b4d) 45%, transparent);
+  background: color-mix(in srgb, var(--nitra-backdrop) 45%, transparent);
   backdrop-filter: none;
 }
 .rc-center dialog.rc-inspector .dialog-header {
@@ -90,7 +90,7 @@ dialog.rc-inspector .rc-log {grid-template-columns:minmax(0,1fr)}
 dialog.rc-inspector .rc-log .rc-log-search {grid-column:1}
 dialog.rc-inspector .rc-log .rc-bar {display:flex; flex-wrap:wrap; align-items:center}
 dialog.rc-inspector .rc-log .rc-lines {max-height:48dvh}
-dialog.rc-inspector .rc-log .rc-lines mark {color:var(--foreground); background:var(--nitra-warning-soft,#ffe9a8)}
+dialog.rc-inspector .rc-log .rc-lines mark {color:var(--foreground); background:var(--nitra-warning-soft)}
 dialog.rc-inspector :is(.rc-records,.rc-diffs) {min-width:0; overflow-wrap:anywhere}
 dialog.rc-inspector :is(.rc-record,.rc-file) {
   display:flex;
@@ -118,9 +118,9 @@ dialog.rc-inspector :is(.rc-records,.rc-diffs) pre {
   border-radius:var(--ui-row-radius);
 }
 dialog.rc-inspector .rc-diffs pre span {display:block}
-dialog.rc-inspector .rc-add {color:var(--nitra-success,#006c25)}
-dialog.rc-inspector .rc-del {color:var(--nitra-danger,#b52020)}
-dialog.rc-inspector pre .rc-add {background:var(--nitra-success-soft,#eaf8ed)}
-dialog.rc-inspector pre .rc-del {background:var(--nitra-danger-soft,#fff0f0)}
+dialog.rc-inspector .rc-add {color:var(--nitra-success)}
+dialog.rc-inspector .rc-del {color:var(--nitra-danger)}
+dialog.rc-inspector pre .rc-add {background:var(--nitra-success-soft)}
+dialog.rc-inspector pre .rc-del {background:var(--nitra-danger-soft)}
 dialog.rc-inspector .ui-detail-meta .rc-activity-window {gap:2px; align-items:center; min-height:16px}
 .rc-activity-window i {width:3px; border-radius:2px; background:var(--nitra-status-running)}

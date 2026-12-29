@@ -101,7 +101,7 @@ for (const entry of ["browser","desktop-chrome"]) test(entry+" delegation layout
   await page.locator(".rc-bot-minimize").click()
   for(const [width,height,size] of [[1280,800,"中"],[1920,1080,"小"],[540,760,"大"],[1440,900,"大"]]){
     await page.setViewportSize({width,height})
-    await page.evaluate(dark=>window.NitraTheme.update(dark?"dark":"light"),width!==1440)
+    await page.evaluate(dark=>window.NitraTheme.update({...window.NitraTheme.current(), mode:dark?"dark":"light"}),width!==1440)
     await page.getByRole("button",{name:"显示选项"}).click()
     await page.locator(".rc-options").getByText(size,{exact:true}).click()
     await page.keyboard.press("Escape")

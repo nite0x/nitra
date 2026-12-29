@@ -254,10 +254,21 @@ test('Windows mounts right-side controls and a native menu on startup pages', as
   } finally {dom.window.close();}
 });
 
-test('the shared sidebar toolbar removes utilities while retaining destinations, creation and native controls', () => {
+test('the shared sidebar toolbar removes utilities while retaining destinations, creation and native controls', async () => {
   const {dom,doc,requests} = setup('windows');
+  const channels = [];
   try {
-    dom.window.eval(readFileSync('web/ui/page-layout.js', 'utf8') + '\nwindow.WorkHubLayout = WorkHubLayout;');
+    const {MessageChannel} = require('node:worker_threads');
+    Object.assign(dom.window,{TextEncoder,TextDecoder,ReadableStream,WritableStream,TransformStream,
+      MessageChannel:class extends MessageChannel { constructor() {super(); channels.push(this);} }});
+    // jsdom does not resolve the shell's absolute module URL. Mount the real
+    // lazy sidebar bundle in this window, including its Bot and history portals.
+    const sidebar = require('esbuild').transformSync(readFileSync('web/ui/sidebar-nav.js','utf8'),
+      {format:'iife', globalName:'SidebarNav'}).code;
+    dom.window.eval(sidebar + '\nwindow.SidebarNav = SidebarNav;');
+    const layout = readFileSync('web/ui/page-layout.js','utf8')
+      .replace('import("/ui/sidebar-nav.js")','Promise.resolve(window.SidebarNav)');
+    dom.window.eval(layout + '\nwindow.WorkHubLayout = WorkHubLayout;');
     dom.window.ResizeObserver = class {observe() {} disconnect() {}};
     const controls = doc.getElementById('workhubWindowControls');
     const actions = doc.querySelector('.workhub-window-actions');
@@ -270,18 +281,20 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
       appMenu:trigger => dom.window.WorkHubDesktopWindow.showMenu(true, trigger),
     });
     render(true);
+    for (let i=0; i<100 && !controls.querySelector('.sidebar-bot-row button'); i++)
+      await new Promise(resolve => setTimeout(resolve,10));
     assert.equal(doc.querySelector('.window-app-menu'), null);
     assert.equal(doc.querySelector('.window-history'), null);
     assert.equal(doc.querySelector('.window-search-trigger'), null);
     assert.equal(doc.querySelector('.window-utilities'), null);
     assert.equal(doc.querySelector('.codex-quota-trigger'), null);
-    assert(controls.querySelector('[data-view="assistant"] img[src="/nitra.svg"]'));
+    assert(controls.querySelector('.sidebar-bot-row [data-view="assistant"] svg'));
     const navigation = controls.querySelector('.window-destinations');
-    assert.equal(navigation.querySelectorAll('button').length, 1);
+    assert.equal(navigation.querySelectorAll('[data-view=assistant]').length, 1);
     assert(controls.querySelector('.window-header-leading .window-functions-slot'));
     const assistant = navigation.querySelector('[data-view="assistant"]');
-    assert.equal(assistant.querySelector('.window-nav-label').textContent, 'Bot');
-    assert.equal(assistant.getAttribute('aria-label'), 'Bot');
+    assert.equal(assistant.querySelector('.window-nav-label').textContent, 'Nitra Bot');
+    assert.equal(assistant.getAttribute('aria-label'), 'Nitra Bot');
     assistant.click();
     assert.deepEqual(navigated, ['assistant']);
     const settingsButton = controls.querySelector('.window-sidebar-footer [data-view="settings"]');
@@ -297,6 +310,7 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     assert.deepEqual(drafts,['current']);
     assert.equal(doc.querySelector('.window-sidebar-toggle'), null);
     render(false);
+    assert(controls.querySelector('.floating-toolbar [data-view="assistant"] img[src="/nitra.svg"]'));
     assert(controls.querySelector('.floating-toolbar .window-functions-slot'));
     assert.equal(doc.querySelector('.window-sidebar-toggle,.toolbar-grip'), null);
     assert.deepEqual(toggles,[]);
@@ -306,7 +320,11 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     dom.window.WorkHubDesktopWindow.showMenu(true);
     assert.equal(requests.at(-1).command, 'show_app_menu');
     assert.equal(requests.at(-1).args.ready, true);
-  } finally {dom.window.close();}
+  } finally {
+    await new Promise(resolve => setImmediate(resolve));
+    for (const {port1,port2} of channels) { port1.close(); port2.close(); }
+    dom.window.close();
+  }
 });
 
 test('Windows updates maximize and restore labels after resize and focus, ignoring stale responses', async () => {

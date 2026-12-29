@@ -57,8 +57,10 @@ test('conversation scrollbars appear independently and fade without reserving sp
     getComputedStyle(node.querySelector('.session-browser-item-title')).color,
     getComputedStyle(node.querySelector('.session-browser-item-agent')).opacity,
   ]);
-  await expect.poll(async () => (await selection(first))[0]).not.toBe('rgba(0, 0, 0, 0)');
-  await expect.poll(async () => JSON.stringify(await selection(first)) === JSON.stringify(await selection(second))).toBe(true);
+  await expect(row(second)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await selection(first))[0]).toBe('rgba(0, 0, 0, 0)');
+  await expect.poll(async () => (await selection(second))[0]).not.toBe('rgba(0, 0, 0, 0)');
+  assert.deepEqual((await selection(first)).slice(1), (await selection(second)).slice(1));
 
   const checkScroll = async (viewport, bar, delta, inactive, drag = false) => {
     const thumb = bar.locator(':scope > div');
@@ -500,7 +502,16 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await projectHeading.hover();
   assert.equal(await rightEdge(projectName), restingEdges.project);
   await projectRow(second).hover();
-  await expect(timestamp).toHaveCSS('opacity','0.75');
+  await expect(timestamp).toHaveCSS('opacity','1');
+  assert(await timestamp.evaluate(el => {
+    const style = getComputedStyle(el);
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--nitra-muted-ink)';
+    el.append(probe);
+    const matches = getComputedStyle(probe).color === style.color;
+    probe.remove();
+    return matches;
+  }));
   assert.equal(await rightEdge(agent), restingEdges.agent);
   assert.equal(await rightEdge(title), restingEdges.title);
   assert.equal(await rightEdge(timestamp), restingEdges.time);
@@ -520,7 +531,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
   await expect(activePanel).toHaveAttribute('data-panel-active','');
   await expect(inactivePanel).not.toHaveCSS('border-color', await activePanel.evaluate(el => getComputedStyle(el).borderColor));
   const initialTheme = await page.evaluate(() => window.NitraTheme.current());
-  await page.evaluate(() => window.NitraTheme.apply('dark'));
+  await page.evaluate(() => window.NitraTheme.apply({...window.NitraTheme.current(), mode:'dark'}));
   await expect(activeHeader).toHaveCSS('background-image', /^linear-gradient\(/);
   await expect(activeHeader).not.toHaveCSS('background-image', initialGradient);
   await page.evaluate(theme => window.NitraTheme.apply(theme), initialTheme);
@@ -927,7 +938,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   const heading = project.locator('.session-collection-heading');
   for (const target of [compose, heading, heading.locator('.session-collection-actions button').first(), project.locator('.session-browser-item:not([aria-pressed="true"])').first()]) {
     await target.hover();
-    await expect(target).toHaveCSS('background-color', transparent);
+    await expect(target).not.toHaveCSS('background-color', transparent);
   }
   const before = await nav.boundingBox();
   await grid.focus();
@@ -1131,6 +1142,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} composer activi
   const settings = page.locator('.settings-activity');
   const previews = settings.locator('canvas');
   await expect(previews).toHaveCount(1);
+  await previews.scrollIntoViewIfNeeded();
   await expect.poll(()=>previews.evaluateAll(nodes=>nodes.every(el=>el.getContext('2d').getImageData(0,0,el.width,el.height).data.some(x=>x)))).toBe(true);
   await page.locator('#colorThemeGroup label:has([value=dark])').click();
   await expect(page.locator('html')).toHaveAttribute('data-color-scheme','dark');

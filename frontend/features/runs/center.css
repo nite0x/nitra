@@ -75,7 +75,7 @@
 }
 .rc-header .rc-number {background:var(--muted);padding:0 5px;border-radius:var(--nitra-radius-xs);font-variant-numeric:tabular-nums}
 .rc-header .rc-number[data-active=true] {
-  color:var(--nitra-success,#14795e);
+  color:var(--nitra-success);
   background:color-mix(in srgb,currentColor 11%,var(--background));
 }
 .rc-statuses {

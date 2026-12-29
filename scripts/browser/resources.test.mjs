@@ -88,9 +88,15 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
   await f.locator('#projectFilesLayout').selectOption('unified');
   await expect(content).toContainText('Updated **fixture** content');
   await expect(viewer.locator('pre')).toHaveAttribute('data-diff-type', 'single');
-  await page.evaluate(()=>window.NitraTheme.apply('dark'));
+  const mountedDiff = await viewer.elementHandle();
+  await page.evaluate(()=>window.NitraTheme.apply({...window.NitraTheme.current(), mode:'dark'}));
   await expect(page.locator('html')).toHaveAttribute('data-color-scheme','dark');
   await expect(viewer).toHaveCSS('color-scheme', 'dark');
+  assert(await mountedDiff.evaluate(node => node.isConnected));
+  if (process.env.NITRA_TEST_ARTIFACT_DIR) {
+   await mkdir(process.env.NITRA_TEST_ARTIFACT_DIR,{recursive:true});
+   await page.screenshot({path:path.join(process.env.NITRA_TEST_ARTIFACT_DIR,entry+'-diff.png')});
+  }
   await expect(content).toContainText('Updated **fixture** content');
   await f.locator('#projectFilesMode button').first().click();
   await f.locator('[data-change-file="README.md"]').click();
@@ -129,10 +135,13 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} preserves file 
   }
   await f.locator('#gitDialog .close-dialog').first().click();
   if(entry==='desktop-chrome') {
-   const create=await f.locator('[data-action="new-worktree"]').boundingBox();
+   const controls=f.locator('.project-detail-heading button[aria-expanded]:visible, [data-action="new-worktree"]:visible');
    const native=await page.locator('.workhub-window-actions').boundingBox();
-   assert(create&&native);
-   assert(create.x+create.width<=native.x || create.y>=native.y+native.height, 'Native window controls do not cover Project header actions');
+   assert(native && await controls.count()>0);
+   for (const button of await controls.all()) {
+    const box=await button.boundingBox();
+    assert(box && (box.x+box.width<=native.x || box.y>=native.y+native.height), 'Native window controls do not cover Project header actions');
+   }
   }
   await f.locator('[data-action="new-worktree"]').click();
   await f.locator('#worktreeSlug').fill('frontend-regression');
@@ -606,7 +615,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} completes a ta
   await mkdir(artifactDirectory, {recursive:true});
   for (const theme of ['light','dark']) for (const width of [1440,760]) {
     await page.setViewportSize({width,height:950});
-    await page.evaluate(value => window.NitraTheme.apply(value), theme);
+    await page.evaluate(value => window.NitraTheme.apply({...window.NitraTheme.current(), mode:value}), theme);
     await expect(sidePage().getByRole('heading',{name:title,exact:true})).toBeVisible();
     await expect.poll(async () => {
       const box = await resource.boundingBox();
@@ -691,6 +700,13 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends
   await input.press('Enter');
   await expect.poll(() => output).toContain('NITRA_OK');
   await expectRendered('NITRA_OK');
+  const terminal = await terminalPane.locator('.xterm').elementHandle();
+  let newStreams = 0;
+  page.on('websocket', socket => { if (socket.url().includes('/terminal-stream/')) newStreams++; });
+  await page.evaluate(() => window.NitraTheme.apply({mode:'dark',accent:'violet',backgroundTint:true}));
+  await expectRendered('NITRA_OK');
+  assert(await terminal.evaluate(node => node.isConnected));
+  assert.equal(newStreams,0,'changing appearance should preserve the PTY connection');
   const reconnected = page.waitForEvent('websocket', {predicate:socket => socket.url().includes('/terminal-stream/')});
   await terminalPane.getByRole('button', {name:'重连终端',exact:true}).click();
   await reconnected;
