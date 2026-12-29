@@ -65,7 +65,7 @@ export function GroupCard({
   }
   const waiting = group.steps.filter((step) => ["approval", "question"].includes(step.dispatch?.status || ""))
   return (
-    <details className="bot-group">
+    <details className="bot-group" open={waiting.length>0||["failed","blocked","verification_failed"].includes(group.status)||undefined}>
       <summary>
         {group.title} · {stageLabel(group.status)} ·{" "}
         {group.steps.filter((step) => step.status === "completed").length}/{group.steps.length}

@@ -85,31 +85,6 @@
   gap: 8px;
 }
 
-.nitra-assistant-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.nitra-assistant-tool-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: var(--nitra-radius-sm);
-  font-size: 11px;
-  background: var(--muted, rgba(0, 0, 0, 0.04));
-  color: var(--nitra-muted-ink, var(--muted-foreground));
-}
-
-.nitra-assistant-tool-pill[data-status="running"] {
-  color: var(--nitra-primary, var(--primary));
-}
-
-.nitra-assistant-tool-pill[data-status="failed"] {
-  color: var(--destructive, #dc2626);
-}
-
 .nitra-assistant-deep-link {
   display: inline;
   padding: 0;
@@ -599,3 +574,15 @@
 .bot-ref-tags {display:flex;gap:4px;max-width:24cqw;overflow:auto}
 .bot-ref-tags button {max-width:140px}
 .nitra-assistant-shell .chat-composer-trailing {flex-shrink:0}
+
+.bot-tools {font-size:var(--nitra-font-size-compact);color:var(--nitra-muted-ink)}
+.bot-tools summary {cursor:pointer;overflow-wrap:anywhere}
+.bot-tools details {margin:6px 0 0 16px}
+.bot-tools svg {display:inline;vertical-align:middle}
+.bot-tools pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto}
+.bot-tools [role=alert] {color:var(--destructive)}
+.nitra-assistant-reply-body {position:relative;gap:4px}
+.nitra-assistant-meta-stamp {position:absolute;right:0;bottom:6px;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (hover:hover) {
+ .nitra-assistant-reply-body:not(:hover,:focus-within) :is(.nitra-assistant-meta-stamp,[data-slot=aui_assistant-message-footer]) {opacity:0}
+}

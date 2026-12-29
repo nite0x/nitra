@@ -1,5 +1,5 @@
 import {LinkBot} from "@/entities/conversations/link-bot"
-import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { DropdownMenu } from "radix-ui"
 import {
   ArrowDown, ArrowUp, Check, CircleX, Minus, ChevronRight, Cloud, Ellipsis, ExternalLink, FileText, GitBranch, List,
@@ -426,7 +426,7 @@ const Card = memo(function Card(props: CardProps) {
   const count = stepCountLabel(row)
   const title = redactExecution(row.title)
   const branch = redactExecution(row.branch || "")
-  return <article className="rc-card" data-stack={stack && (stack.open ? "open":"closed")} data-phase={state} data-pinned={pinned} data-decision={decision} data-expanded={expanded}>
+  return <RunCard row={row} stack={stack && (stack.open ? "open":"closed")} pinned={pinned} decision={decision} expanded={expanded}>
     <button type="button" className="rc-row" data-key={keyOf(row)} aria-pressed={selected}
       aria-expanded={shell ? stack.open : undefined}
       title={shell ? stack.group.title : [title, branch, prompt, count].filter(Boolean).join("\n")}
@@ -448,9 +448,14 @@ const Card = memo(function Card(props: CardProps) {
     <Footer {...props} />
     </>}
     {stack && <StackToggle stack={stack}/>}
-  </article>
+  </RunCard>
 })
 
+export function RunCard({row,stack,pinned,decision,expanded,children,status}:{
+  row:Run;stack?:string;pinned?:boolean;decision?:boolean;expanded?:boolean;children:ReactNode;status?:string
+}){
+ return <article className="rc-card" data-stack={stack} data-phase={phase(row)} data-pinned={pinned} data-decision={decision} data-expanded={expanded} data-status={status}>{children}</article>
+}
 
 export function RunWave() {
   return <span className="rc-card-wave" aria-hidden="true"><i/><i/><i/><i/><i/></span>

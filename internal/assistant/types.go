@@ -74,6 +74,7 @@ type Segment struct {
 }
 
 type ToolActivity struct {
+	Input   string `json:"input,omitempty"`
 	ID      string `json:"id,omitempty"`
 	Name    string `json:"name"`
 	Status  string `json:"status"`
@@ -155,13 +156,15 @@ type TimelinePayload struct {
 }
 
 type TimelineItem struct {
-	ID        int64           `json:"id"`
-	SegmentID string          `json:"segment_id,omitempty"`
-	Kind      string          `json:"kind"`
-	Content   string          `json:"content"`
-	Payload   TimelinePayload `json:"payload"`
-	CreatedAt int64           `json:"created_at"`
-	UpdatedAt int64           `json:"updated_at"`
+	Instruction    string          `json:"instruction,omitempty"`
+	ManualDispatch bool            `json:"manual_dispatch,omitempty"`
+	ID             int64           `json:"id"`
+	SegmentID      string          `json:"segment_id,omitempty"`
+	Kind           string          `json:"kind"`
+	Content        string          `json:"content"`
+	Payload        TimelinePayload `json:"payload"`
+	CreatedAt      int64           `json:"created_at"`
+	UpdatedAt      int64           `json:"updated_at"`
 }
 
 type Memory struct {

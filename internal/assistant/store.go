@@ -256,9 +256,11 @@ func (s *Service) ListTimeline(ctx context.Context, beforeID int64, limit int) (
 		limit = 60
 	}
 	ctx = s.scoped(ctx)
-	rows, err := s.Store.DB.QueryContext(ctx, `SELECT id,segment_id,kind,content,payload,created_at,updated_at
- FROM yolu_assistant_timeline WHERE (?1<=0 OR id<?1) AND (?2 IS NULL OR (topic=?2 AND kind!='topic_divider'))
- AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE g.card=yolu_assistant_timeline.id AND (g.operation LIKE 'group/%' OR (?2 IS NOT NULL AND g.notification IS NOT NULL AND g.notification!=g.card)))
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT id,segment_id,kind,content,payload,created_at,updated_at,
+ CASE WHEN ?2 IS NOT NULL AND kind='dispatch_card' THEN coalesce((SELECT u.content FROM assistant_dispatch_rounds r JOIN yolu_assistant_timeline u ON u.id=r.source WHERE r.card=t.id OR r.notification=t.id),'') ELSE '' END,
+ kind='user_message' AND (EXISTS(SELECT 1 FROM assistant_dispatch_rounds r WHERE r.source=t.id AND r.operation LIKE 'manual/%') OR EXISTS(SELECT 1 FROM assistant_groups g WHERE g.source=t.id AND g.operation LIKE 'manual/%'))
+ FROM yolu_assistant_timeline t WHERE (?1<=0 OR id<?1) AND (?2 IS NULL OR (topic=?2 AND kind!='topic_divider'))
+ AND NOT EXISTS(SELECT 1 FROM assistant_dispatch_rounds g WHERE (g.card=t.id AND g.operation LIKE 'group/%') OR (?2 IS NOT NULL AND g.notification=t.id AND g.notification!=g.card))
  ORDER BY id DESC LIMIT ?3`, beforeID, ctx.Value(topicKey{}), limit+1)
 	if err != nil {
 		return nil, false, err
@@ -268,7 +270,7 @@ func (s *Service) ListTimeline(ctx context.Context, beforeID int64, limit int) (
 	for rows.Next() {
 		var item TimelineItem
 		var raw string
-		if err := rows.Scan(&item.ID, &item.SegmentID, &item.Kind, &item.Content, &raw, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.SegmentID, &item.Kind, &item.Content, &raw, &item.CreatedAt, &item.UpdatedAt, &item.Instruction, &item.ManualDispatch); err != nil {
 			return nil, false, err
 		}
 		if raw != "" {

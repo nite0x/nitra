@@ -24,6 +24,7 @@ export interface AssistantProfile {
 }
 
 export interface ToolActivity {
+  input?:string
   id?: string
   name: string
   status: string
@@ -97,6 +98,8 @@ export interface TimelinePayload {
 }
 
 export interface TimelineItem {
+  instruction?:string
+  manual_dispatch?:boolean
   id: number
   segment_id?: string
   kind:

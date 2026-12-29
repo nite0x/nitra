@@ -12,7 +12,7 @@ import {
   SendHorizontal,
   CheckCircle2,
   LoaderCircle,
-  Wrench,
+
 } from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {Button} from "@/shared/ui/primitives/button"
@@ -36,7 +36,7 @@ import type {
   AssistantProfile,
   AssistantProvider,
   ProviderModelOption,
-  TimelineItem,
+  TimelineItem, ToolActivity,
   DispatchState, ActionProposal,
 } from "../model/types"
 import {ConversationPreview, DelegationComposer, DelegationCard} from "./delegation"
@@ -243,7 +243,7 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
   useEffect(() => {
     if (!active) return
     if (unreadCount > 0) {
-      void markAssistantRead(csrfToken,unreadCount)
+      void markAssistantRead(csrfToken)
         .then(res => {
           setProfile(res.profile)
           setTopic(prev=>prev&&({...prev,unread:false}))
@@ -302,7 +302,7 @@ function TopicPage({context,id,select}:{context:AssistantPageContext;id:number;s
     }
   }
 
-  const visibleItems=items
+  const visibleItems=useMemo(()=>items.filter(item=>!item.manual_dispatch),[items])
   const focusEditor=useCallback(()=>panel.current?.querySelector("textarea")?.focus({preventScroll:true}),[])
   const header=useTopicHeader({token:context.csrfToken,id,row:topic,revision:live?.dispatch_revision||0,select,
     create:()=>{if(items.length||topic)select(freshID());else focusEditor()},
@@ -617,7 +617,7 @@ function BotMessage() {
   if (proposal?.action==="select_project") {
     return <article className="nitra-assistant-event-card">
       <strong>{proposal.title}</strong>
-      <div>{String(proposal.arguments?.instruction||proposal.summary||"")}</div>
+      <details><summary>{uiText("执行指令")}</summary>{String(proposal.arguments?.instruction||proposal.summary||"")}</details>
       {!bot.query && proposal.status==="pending" && <Button variant="outline" size="sm" onClick={()=>bot.pick(proposal)}>{proposal.arguments?.delegation_id?uiText("继续对话"):uiText("请选择项目")}</Button>}
     </article>
   }
@@ -652,35 +652,10 @@ function BotMessage() {
   return (
     <article>
       <div className="nitra-assistant-reply-body">
-        {tools.length > 0 && (
-          <div className="nitra-assistant-tools">
-            {tools.map((tool, index) => (
-              <span
-                key={tool.id || `${tool.name}-${index}`}
-                className="nitra-assistant-tool-pill"
-                data-status={tool.status}
-              >
-                {tool.status === "running" ? (
-                  <LoaderCircle size={11} className="nitra-spin" aria-hidden="true" />
-                ) : tool.status === "failed" ? (
-                  <AlertCircle size={11} aria-hidden="true" />
-                ) : (
-                  <Wrench size={11} aria-hidden="true" />
-                )}
-                <span>{toolDisplayName(tool.name)}</span>
-              </span>
-            ))}
-          </div>
-        )}
-
-        <AssistantMessage />
-        {!displayText && isStreaming ? (
-          <div className="nitra-assistant-thinking">
-            <LoaderCircle size={14} className="nitra-spin" aria-hidden="true" />
-            <span>{uiText("正在思考并检查工作台状态…")}</span>
-          </div>
-        ) : null}
-
+        {tools.length>0&&<ToolGroup tools={tools} streaming={isStreaming}/>}
+        {(displayText||!isStreaming)&&<AssistantMessage />}
+        {!displayText && isStreaming && !tools.length && !live?.approval &&
+          <div className="nitra-assistant-thinking"><LoaderCircle size={14} className="nitra-spin"/>{uiText("思考中…")}</div>}
         {itemError && (
           <div className="nitra-assistant-inline-error" role="alert">
             <AlertCircle size={13} aria-hidden="true" />
@@ -712,4 +687,22 @@ function BotMessage() {
       </div>
     </article>
   )
+}
+
+function ToolGroup({tools,streaming}:{tools:ToolActivity[];streaming:boolean}){
+ const running=streaming&&tools.slice().reverse().find(tool=>tool.status==="running")
+ const failed=tools.filter(tool=>tool.status==="failed")
+ return <details className="bot-tools" open={failed.length>0||undefined}>
+  <summary>
+   {running?<><LoaderCircle size={13} className="nitra-spin"/> {toolDisplayName(running.name)}…</>:
+    failed.length?<span role="alert">{uiText("{0} 项操作失败",failed.length)}</span>:
+    tools.every(tool=>tool.status==="completed")?uiText("已完成 {0} 项操作",tools.length):uiText("{0} 项操作",tools.length)}
+  </summary>
+  {tools.map((tool,index)=><details key={tool.id||`${tool.name}-${index}`} open={tool.status==="failed"||undefined}>
+   <summary>{tool.status==="failed"?<AlertCircle size={12}/>:tool.status==="completed"?<CheckCircle2 size={12}/>:null} {toolDisplayName(tool.name)}</summary>
+   {tool.input&&<pre>{uiText("输入")} · {tool.input}</pre>}
+   {tool.summary&&<pre>{tool.status==="failed"?uiText("错误"):uiText("输出")} · {tool.summary}</pre>}
+   {!tool.summary&&!tool.input&&<small>{tool.status}</small>}
+  </details>)}
+ </details>
 }
