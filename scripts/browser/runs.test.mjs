@@ -296,7 +296,7 @@ test("Preview prioritizes attention, scrolls and follows all rail modes", {timeo
   ].map((item,i)=>({kind:"agent",session:app.sessions[i%2].id,id:String(i),started:Math.floor(Date.now()/1000)-100+i,title:"Run "+i,
     project:"Project "+i%2,status:"running",...item}))
   await page.route(/\/api\/runs(\?|$)/,route => route.fulfill({json:rows}))
-  await page.goto(app.url)
+  await app.openWithProjectExpanded(page)
   const dock = page.locator(".rc-dock")
   const panel = page.locator(".rc-preview-body")
   const outside = async () => {
@@ -323,6 +323,7 @@ test("Preview prioritizes attention, scrolls and follows all rail modes", {timeo
     await panel.locator(".rc-card").last().scrollIntoViewIfNeeded()
     await expect(panel.locator("header")).toBeInViewport()
     expect(await panel.locator(".rc-preview-list").evaluate(node=>node.scrollTop)).toBeGreaterThan(0)
+    await expect(panel.locator(".overlay-scrollbar")).toHaveAttribute("data-visible","")
     if (process.env.NITRA_PREVIEW_SCREENSHOT) await panel.screenshot({path:process.env.NITRA_PREVIEW_SCREENSHOT+(await page.locator("body").getAttribute("data-sidebar-mode"))+(right?"right":"left")+".png"})
     await outside()
   }
@@ -343,7 +344,7 @@ test("Preview prioritizes attention, scrolls and follows all rail modes", {timeo
   await page.evaluate(()=>window.NitraTheme.apply({...window.NitraTheme.current(),mode:"dark"}))
   await check(true)
   await handle.dblclick()
-  await expect(page.locator("body")).toHaveAttribute("data-sidebar-mode","compact")
+  await expect(page.locator("body")).toHaveAttribute("data-sidebar-mode","docked")
   await check(false)
   rows.splice(0,rows.length,{...rows.at(-1),files:[{path:"preview.txt",additions:1,deletions:0}]})
   await page.setViewportSize({width:390,height:660})
@@ -658,6 +659,7 @@ test("Run cards keep controls stationary, respect the floating toolbar and persi
   const {page,cards,rows,order,click,drag,open,url} = await workspace(t,data)
   await page.addInitScript(() => localStorage.setItem("run-center.v1", JSON.stringify({layout:{size:"auto",group:"none"}})))
   await page.goto(url)
+  await page.locator(".sidebar-float-button").click()
   await open()
   const original = await order()
   await expect.poll(() => page.locator(".rc-grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(5)

@@ -1,3 +1,4 @@
+import {setupPaneScrollbar} from "@/shared/lib/overlay-scrollbar"
 import {ExternalLink, FolderOpen} from "lucide-react"
 import {type HTMLAttributes, useEffect, useLayoutEffect, useRef, useState} from "react"
 import {createPortal} from "react-dom"
@@ -56,7 +57,7 @@ export function FileContextMenu({onAction, ...props}: HTMLAttributes<HTMLElement
   }
 
   return <>
-    <nav {...props} onContextMenu={event => {
+    <nav ref={setupPaneScrollbar} {...props} onContextMenu={event => {
       const row = onAction && fileRow(event.target)
       if (!row) return
       event.preventDefault()

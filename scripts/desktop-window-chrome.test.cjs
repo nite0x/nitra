@@ -276,7 +276,7 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     const render = (expanded, activeView = 'projects') => dom.window.WorkHubLayout.renderChrome(controls, {
       ready:true, activeView, navigate:view => navigated.push(view),
       canCreateConversation:true, createConversation:placement => drafts.push(placement),
-      sidebarExpanded:expanded, toggleSidebar:() => toggles.push(!expanded),
+      sidebarMode:expanded ? 'docked' : 'floating', setSidebarMode:mode => toggles.push(mode),
       search:() => {}, refresh:async () => 'updated', toggleRightPanel:() => {},
       appMenu:trigger => dom.window.WorkHubDesktopWindow.showMenu(true, trigger),
     });
@@ -313,7 +313,8 @@ test('the shared sidebar toolbar removes utilities while retaining destinations,
     assert(controls.querySelector('.floating-toolbar [data-view="assistant"] img[src="/nitra.svg"]'));
     assert(controls.querySelector('.floating-toolbar .window-functions-slot'));
     assert.equal(doc.querySelector('.window-sidebar-toggle,.toolbar-grip'), null);
-    assert.deepEqual(toggles,[]);
+    controls.querySelector('.sidebar-float-button').click();
+    assert.deepEqual(toggles,['docked']);
     assert.equal(doc.querySelector('.workhub-window-actions'), actions);
     assert.equal(actions.children.length, 3);
     // The native menu capability remains callable without a toolbar entry.

@@ -27,9 +27,9 @@ export function setupToolbarOrder() {
     for (const id of order) {
       const item = items.get(id)
       if (!item) continue
-      const group = index === 0 || (density !== "minimal" && index === 2)
+      const group = density !== "minimal" && index === 2
       item.style.order = String(++index)
-      item.style.marginBlock = group ? "0" : "-8px 0"
+      item.toggleAttribute("data-group-start",group)
     }
   }
   bar.dataset.sortable = ""
@@ -73,13 +73,15 @@ export function setupToolbarOrder() {
     let distance = Infinity
     for (const [id, el] of items) {
       const rect = el.getBoundingClientRect()
-      const dy = event.clientY - (rect.top + rect.height/2)
-      if (!rect.height || Math.abs(dy) >= distance) continue
-      distance = Math.abs(dy)
+      const horizontal = bar.hasAttribute("data-horizontal")
+      const delta = horizontal ? event.clientX - rect.left - rect.width/2 : event.clientY - rect.top - rect.height/2
+      if (!rect.height || Math.abs(delta) >= distance) continue
+      distance = Math.abs(delta)
       drag.target = id
-      drag.after = dy > 0
-      drag.marker.style.left = `${rect.left}px`
-      drag.marker.style.top = `${drag.after ? rect.bottom + 1 : rect.top - 3}px`
+      drag.after = delta > 0
+      drag.marker.toggleAttribute("data-horizontal",horizontal)
+      drag.marker.style.left = `${horizontal ? drag.after ? rect.right+1 : rect.left-3 : rect.left}px`
+      drag.marker.style.top = `${horizontal ? rect.top : drag.after ? rect.bottom+1 : rect.top-3}px`
     }
   }, options)
   window.addEventListener("pointerup", event => {

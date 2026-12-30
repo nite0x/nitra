@@ -1,5 +1,5 @@
 import type {Session} from "@/entities/conversations/catalog"
-import {setupConversationScrollbar} from "../scrollbar"
+import {setupOverlayScrollbar} from "@/shared/lib/overlay-scrollbar"
 import type {ConversationTreeRow} from "./tree"
 
 interface ListState {
@@ -21,7 +21,7 @@ export function createConversationList({list, sessionKey, render, remember}: {
   render: () => void
   remember: () => void
 }) {
-  const disposeScrollbar = setupConversationScrollbar(list)
+  const disposeScrollbar = setupOverlayScrollbar(list)
   list.ownerDocument.defaultView?.addEventListener("pagehide", event => {
     if (!event.persisted) disposeScrollbar()
   })

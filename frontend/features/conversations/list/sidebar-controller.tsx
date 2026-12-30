@@ -35,9 +35,7 @@ export interface SidebarGroupState {
 
 export interface ProjectRailState {
   projects: RailProject[]
-  beginDrag: (event:PointerEvent, button:HTMLButtonElement, project:RailProject, peers:RailProject[]) => void
   filter: (key?:string, query?:string) => void
-  move: (from:string, to:string, after:boolean) => void
 }
 export interface SidebarNavigationHost {
   onProjects?: (rail:ProjectRailState) => void
@@ -498,14 +496,7 @@ export function mountSidebarNavigation(
       view.listRows = view.listRows.filter(row => (key === "*" || row.group.key === key) && (row.kind !== "session" || !query ||
         [row.group.name,row.session.name,row.session.cwd,row.session.context?.branch].some(value => value?.toLowerCase().includes(query))))
     }
-    host.onProjects?.({
-      projects, filter:filterProject,
-      beginDrag:(event,button,project,peers) => {
-        const container = button.parentElement
-        if (container) projectOrdering.beginDrag(event,button,project.group,!readOnly,{container,groups:peers.map(item => item.group)})
-      },
-      move:(from,to,after) => projectOrdering.move(from,to,after,false,projects.filter(p => p.group.collection === "project").map(p => p.group)),
-    })
+    host.onProjects?.({projects, filter:filterProject})
     if (view.locateSelection && !projectFilter) {
       const target = view.listRows.find(row => row.kind === "session" && sessionKey(row.session) === view.locateSelection)
       if (target && !recent) setExpanded([target.group.key], true)

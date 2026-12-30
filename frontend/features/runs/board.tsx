@@ -1,3 +1,4 @@
+import {setupPaneScrollbar} from "@/shared/lib/overlay-scrollbar"
 import {hostCapabilities} from "@/shared/lib/host-capabilities"
 import {LinkBot} from "@/entities/conversations/link-bot"
 import { type ReactNode, type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -155,6 +156,7 @@ function useInteractions({ stack, setStack, stacks, matches, jump, preview, pref
 export function Board(props: BoardProps) {
   const { rows, selected, preferences, controls, expanded, update } = props
   const { width, height, scroll } = useDimensions()
+  useLayoutEffect(() => props.preview ? undefined : setupPaneScrollbar(scroll.current), [props.preview, scroll])
   const motion = useComposerActivity()
   const groups = useMemo(() => batches(rows, preferences), [rows, preferences])
   const { columns, spans, density } = layout(groups, preferences, width, height, !!props.stacks?.length, hostCapabilities.compactNavigation && width < 460)

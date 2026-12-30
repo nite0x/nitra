@@ -1,7 +1,7 @@
 import {useLayoutEffect, useRef} from "react"
 import type {ThreadRuntime} from "@assistant-ui/react"
 import {holdOffscreenMessages} from "./resize-history"
-import {setupConversationScrollbar} from "../scrollbar"
+import {setupOverlayScrollbar} from "@/shared/lib/overlay-scrollbar"
 import type {DraftRecord} from "./drafts"
 
 export interface ConversationReadingController {
@@ -20,7 +20,7 @@ export function useChatReading(controller: ConversationReadingController, thread
     const reader = container.current;
     const viewport = reader?.querySelector<HTMLElement>('[data-slot="aui_thread-viewport"]');
     if (!reader || !viewport) return;
-    const disposeScrollbar = setupConversationScrollbar(viewport);
+    const disposeScrollbar = setupOverlayScrollbar(viewport);
     const header = reader.parentElement?.querySelector(':scope > .conversation-surface-header');
     const syncHeaderHeight = () => {
       if (!header) return;

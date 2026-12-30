@@ -1,18 +1,22 @@
 /* The transparent inset bridges the anchor and the visible surface. */
 .rc-preview {
   z-index: 2000;
-  padding-inline: 6px;
-  width: min(372px, calc(100vw - 12px), var(--radix-popover-content-available-width));
+  padding-inline: 16px;
+  width: min(392px, calc(100vw - 12px), var(--radix-popover-content-available-width));
   box-sizing: border-box;
   --rc-shift: -4px;
   transform-origin: var(--radix-popover-content-transform-origin);
+}
+.rc-preview:is([data-side=top],[data-side=bottom]) {
+  padding: 16px 0;
+  width: min(360px, calc(100vw - 16px));
 }
 .rc-preview[data-side=left] { --rc-shift: 4px; }
 .rc-preview-body {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  max-height: min(70vh,680px);
+  max-height: min(70vh,680px,calc(var(--radix-popover-content-available-height,712px) - 32px));
   gap: 8px;
   padding: 10px;
   border-radius: var(--nitra-radius-md);

@@ -1,3 +1,4 @@
+import {setupPaneScrollbar} from "@/shared/lib/overlay-scrollbar"
 import {ResourceListHeader, ResourceFilters, ResourceRow} from "@/shared/ui/layout/resource-list"
 import {SearchField} from "@/shared/ui/forms/search-field"
 import {QueryError} from "@/shared/ui/feedback/query-error"
@@ -60,7 +61,7 @@ export function IssuesPage({context}: {context: TaskPageContext}) {
   </div>
 }
 function IssueRows({rows, context, connections}: {rows: Issue[]; context: TaskPageContext; connections: IssueConnection[]}) {
-  return <ul className="task-resource-list">{rows.map(issue => <li key={issue.id}><ResourceRow title={issue.title} status={<Badge variant="outline">{issue.remote_status}</Badge>}
+  return <ul ref={setupPaneScrollbar} className="task-resource-list">{rows.map(issue => <li key={issue.id}><ResourceRow title={issue.title} status={<Badge variant="outline">{issue.remote_status}</Badge>}
     metadata={<><span>{issue.identifier}</span><span>{connections.find(item => item.id === issue.connection_id)?.provider_id || ""}</span>{issue.priority !== undefined && <span>{uiText("优先级")}: {issue.priority}</span>}<span>{issue.assignees.map(item => item.name).join(", ")}</span>{!issue.available && <span>{uiText("来源暂不可用")}</span>}</>} onOpen={() => context.navigate(`/issues/${issue.id}`)}>
     <span className="task-issue-labels">{issue.labels.map(label => <Badge variant="secondary" key={label.id}>{label.name}</Badge>)}</span>
   </ResourceRow></li>)}</ul>

@@ -20,6 +20,7 @@
   overflow: hidden;
 }
 .settings-layout {
+  margin-inline-start: var(--page-rail-left, 0px);
   flex: 1;
   min-height: 0;
   display: grid;
@@ -70,7 +71,10 @@
   overscroll-behavior: contain;
   container-type: size;
   scroll-behavior: smooth;
-  padding: 36px 40px 64px;
+  /* Keep the scrollbar at the window edge when the toolbar is on the right. */
+  --settings-gutter: 40px;
+  padding-block: 36px 64px;
+  padding-inline: var(--settings-gutter) calc(var(--settings-gutter) + var(--page-rail-right, 0px));
   scrollbar-gutter: stable;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -527,13 +531,13 @@
 @container settings (max-width:1020px){
   .settings-layout {grid-template-columns:202px minmax(0,1fr)}
   .activity-columns {grid-template-columns:1fr;gap:8px}
-  .settings-sections {padding-inline:26px}
+  .settings-sections {--settings-gutter:26px}
   .settings-theme-grid {gap:10px}
   .activity-sample {padding:16px}
 }
 @container settings (max-width:740px){
   .settings-layout {display:flex}
-  .settings-sections {flex:1;padding:24px 19px 64px}
+  .settings-sections {flex:1;--settings-gutter:19px;padding-block-start:24px}
   #categoryToggle {display:flex}
   .settings-index {display:none}
   .drawer-open .settings-index {display:flex;position:absolute;inset:0 auto 0 0;width:min(230px,90%);z-index:3}

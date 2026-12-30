@@ -1,3 +1,4 @@
+import {setupPaneScrollbar} from "@/shared/lib/overlay-scrollbar"
 import {uiText} from "@/shared/i18n"
 import {FolderOpen, LayoutGrid, List, Plus} from "lucide-react"
 import {Action} from "@/shared/ui/actions/button"
@@ -32,7 +33,7 @@ export function Projects({environment="local", projects, selectedID, openTool = 
   return <div className="project-workspace shadcn-scope" data-pane={detailOpen ? "detail" : "list"}>
     <section id="projectListPane" className="project-browser resource-list-page workspace-pane" aria-label={uiText("项目列表")} hidden={detailOpen}>
       <fieldset className="project-filters m-0 min-w-0 border-x-0 border-t-0" aria-label={uiText("筛选项目")} hidden={!!status}>{filters.map(f => <Action key={f.value} action="project-filter" data-filter={f.value} variant={filter === f.value ? "secondary" : "ghost"} aria-pressed={filter === f.value}>{f.label}<span>{f.value === "running" && (activity.loading || activity.error) ? "—" : projects.filter(project => matches(project, f.value)).length}</span></Action>)}<span className="project-view-switch">{(["list", "card"] as const).map(mode => { const label = mode === "list" ? uiText("对齐列表") : uiText("轻卡片"); return <Action key={mode} action="project-view-mode" data-mode={mode} variant="ghost" size="icon-sm" aria-label={label} title={label} aria-pressed={listMode === mode}>{mode === "list" ? <List aria-hidden="true" /> : <LayoutGrid aria-hidden="true" />}</Action>})}</span></fieldset>
-      <div className="project-list-scroll resource-list-scroll">{activity.error ? <div role="alert" className="project-activity-feedback">{uiText("对话读取失败：")}{activity.error}<Action action="project-activity-refresh" variant="link">{uiText("重试")}</Action></div> : null}{visible.length ? <div className="project-list-group" data-view-mode={listMode}>{visible.map(project => {
+      <div ref={setupPaneScrollbar} className="project-list-scroll resource-list-scroll">{activity.error ? <div role="alert" className="project-activity-feedback">{uiText("对话读取失败：")}{activity.error}<Action action="project-activity-refresh" variant="link">{uiText("重试")}</Action></div> : null}{visible.length ? <div className="project-list-group" data-view-mode={listMode}>{visible.map(project => {
         const metric = metrics.get(project.id)
         if (!metric) return null
         const dirty = project.worktrees.reduce((sum, tree) => sum + (tree.dirty || 0), 0)

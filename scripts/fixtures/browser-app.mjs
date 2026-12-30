@@ -89,6 +89,8 @@ export async function startBrowserApp(binary, fixtureRoot = os.tmpdir(), paths =
     }
     async function openWithProjectExpanded(page) {
       await page.addInitScript(id => {
+        // This fixture opens a visible expanded project list. Preserve subsequent mode changes.
+        if (!localStorage.getItem('workhub:sidebar-layout:v2')) localStorage.setItem('workhub:sidebar-layout:v2',JSON.stringify({mode:'docked'}));
         const key = 'workhub:sidebar-expanded-groups:v1';
         if (localStorage.getItem(key) === null) {
           localStorage.setItem(key, JSON.stringify([JSON.stringify(['local','project',id])]));

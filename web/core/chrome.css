@@ -15,6 +15,29 @@
 }
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--nitra-shadow-ink) 16%, transparent) transparent; }
 
+[data-overlay-scroll-viewport], #sessionBrowserList[data-overlay-scroll-viewport], .settings-index, .floating-toolbar {
+  scrollbar-width: var(--pane-scrollbar, none);
+  scrollbar-color: auto;
+  scrollbar-gutter: auto;
+}
+@supports not (scrollbar-width: none) {
+  :root:not([data-always-scrollbars]) :is([data-overlay-scroll-viewport],.settings-index,.floating-toolbar)::-webkit-scrollbar { display: none; }
+}
+.overlay-scrollbar { display: var(--pane-track-display, block); position: absolute; z-index: 2; inset-block: 0; inset-inline-end: 0; width: 11px; pointer-events: none; }
+.overlay-scrollbar > div { position: absolute; top: 0; width: 100%; opacity: 0; touch-action: none; transition: opacity .15s ease; }
+.overlay-scrollbar > div::after { content: ""; position: absolute; inset: 0 3px; border-radius: var(--nitra-radius-full); background: var(--nitra-muted-ink); }
+.overlay-scrollbar[data-visible] > div { opacity: .55; pointer-events: auto; }
+.overlay-scrollbar[data-visible] > div:is(:hover, :active) { opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .overlay-scrollbar > div { transition: none; } }
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  :root { --pane-scrollbar: auto; --pane-track-display: none; }
+}
+:root[data-always-scrollbars] {
+  --pane-scrollbar: auto;
+  --pane-track-display: none;
+}
+
 html[data-workhub-desktop] {
   --workspace-pane-inset: 0px;
   --workspace-pane-top-inset: var(--workspace-pane-inset);

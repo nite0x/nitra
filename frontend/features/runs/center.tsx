@@ -53,7 +53,7 @@ export function RunCenter({navigate,target,side}: Props) {
     if (!target || !area || !toolbar || side === "bottom" || target.id === "runsPage") return
     const fit = () => {
       if (toolbar.hasAttribute("data-dragging")) return
-      if (!document.body.hasAttribute("data-avoid-toolbar")) {
+      if (toolbar.hasAttribute("data-horizontal") || !document.body.hasAttribute("data-avoid-toolbar")) {
         area.style.paddingLeft = area.style.paddingRight = ""
         return
       }
@@ -305,7 +305,7 @@ export function RunCenter({navigate,target,side}: Props) {
           loaded={feed.loaded} error={feed.error} anchor={<TooltipTrigger asChild>
           <button type="button" className="window-utility-button rc-dock" aria-label={dockLabel}
             data-view="runs" data-status={failures ? "failed" : waiting ? "waiting" : undefined}
-            aria-current={open ? "page" : undefined} onClick={launch}
+            aria-expanded={previewing} aria-current={open ? "page" : undefined} onClick={launch}
             onPointerEnter={preview.enter} onPointerLeave={preview.leave} onPointerDown={dismissPreview}>
             <Activity aria-hidden="true"/>
             {side === "bottom" && <span className="window-nav-label">{title}</span>}

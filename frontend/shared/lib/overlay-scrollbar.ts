@@ -1,24 +1,24 @@
 // Keep the native scroll container and draw the draggable thumb above its edge.
-export function setupConversationScrollbar(viewport: HTMLElement) {
+export function setupOverlayScrollbar(viewport: HTMLElement, pane?: {
+  align: (track: HTMLElement) => void
+  bind: (show: () => void, leave: () => void, signal: AbortSignal) => void
+  inside: boolean
+}) {
   const track = viewport.ownerDocument.createElement("div")
-  const thumb = viewport.ownerDocument.createElement("div")
-  track.className = "conversation-scrollbar"
+  const thumb = track.appendChild(viewport.ownerDocument.createElement("div"))
+  track.className = "overlay-scrollbar"
   track.setAttribute("aria-hidden", "true")
-  track.append(thumb)
   viewport.after(track)
-  viewport.setAttribute("data-conversation-scroll-viewport", "")
+  viewport.setAttribute("data-overlay-scroll-viewport", "")
 
   let hideTimer: ReturnType<typeof setTimeout> | undefined
   let dragOffset: number | undefined
-  let hovering = false
-  let lastTop = viewport.scrollTop
   const hide = () => {
-    hovering = false
     track.removeAttribute("data-visible")
   }
   const hideLater = () => {
     clearTimeout(hideTimer)
-    if (dragOffset === undefined && !hovering) hideTimer = setTimeout(hide, 700)
+    if (dragOffset === undefined && !thumb.matches(":hover") && !pane?.inside) hideTimer = setTimeout(hide, 800)
   }
   const measure = () => {
     const {clientHeight, scrollHeight, scrollTop} = viewport
@@ -28,6 +28,7 @@ export function setupConversationScrollbar(viewport: HTMLElement) {
     return {range, size, travel: height - size, scrollTop}
   }
   const update = () => {
+    pane?.align(track)
     const {range, size, travel, scrollTop} = measure()
     if (range <= 0 || travel <= 0) {
       hide()
@@ -42,23 +43,15 @@ export function setupConversationScrollbar(viewport: HTMLElement) {
   }
   const listeners = new AbortController()
   const {signal} = listeners
-  viewport.addEventListener("scroll", () => {
-    const top = viewport.scrollTop
-    if (top === lastTop) return
-    lastTop = top
+  const show = () => {
     if (!update()) return
     track.setAttribute("data-visible", "")
     hideLater()
-  }, {passive: true, signal})
-  thumb.addEventListener("pointerenter", event => {
-    if (event.pointerType === "touch") return
-    hovering = true
-    clearTimeout(hideTimer)
-  }, {signal})
-  thumb.addEventListener("pointerleave", () => {
-    hovering = false
-    hideLater()
-  }, {signal})
+  }
+  pane?.bind(show, hideLater, signal)
+  viewport.addEventListener("scroll", show, {passive: true, signal})
+  thumb.addEventListener("pointerenter", () => clearTimeout(hideTimer), {signal})
+  thumb.addEventListener("pointerleave", hideLater, {signal})
   thumb.addEventListener("pointerdown", event => {
     if (event.button !== 0 || !event.isPrimary) return
     event.preventDefault()
@@ -69,11 +62,10 @@ export function setupConversationScrollbar(viewport: HTMLElement) {
   thumb.addEventListener("pointermove", event => {
     if (dragOffset === undefined || !thumb.hasPointerCapture(event.pointerId)) return
     const {range, travel} = measure()
-    if (travel > 0) viewport.scrollTop = (event.clientY - track.getBoundingClientRect().top - dragOffset) * range / travel
+    if (travel > 0) viewport.scrollTo({top: (event.clientY - track.getBoundingClientRect().top - dragOffset) * range / travel, behavior: "instant"})
   }, {signal})
-  thumb.addEventListener("lostpointercapture", event => {
+  thumb.addEventListener("lostpointercapture", () => {
     dragOffset = undefined
-    hovering = event.pointerType !== "touch" && thumb.matches(":hover")
     hideLater()
   }, {signal})
   thumb.addEventListener("wheel", event => {
@@ -82,9 +74,9 @@ export function setupConversationScrollbar(viewport: HTMLElement) {
     viewport.scrollBy({top: event.deltaY * unit, behavior: "instant"})
   }, {passive: false, signal})
   const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(refresh)
-  resize?.observe(track)
+  resize?.observe(pane ? viewport : track)
   const content = new MutationObserver(refresh)
-  content.observe(viewport, {childList: true, subtree: true, characterData: true})
+  content.observe(viewport, {childList: true, subtree: true, characterData: true, attributes: !!pane})
 
   return () => {
     listeners.abort()
@@ -92,6 +84,34 @@ export function setupConversationScrollbar(viewport: HTMLElement) {
     resize?.disconnect()
     content.disconnect()
     track.remove()
-    viewport.removeAttribute("data-conversation-scroll-viewport")
+    viewport.removeAttribute("data-overlay-scroll-viewport")
   }
+}
+
+// Panes can share a parent with headers, filters or a commit form.
+export function setupPaneScrollbar(viewport: HTMLElement | null) {
+  if (!viewport) return
+  return setupOverlayScrollbar(viewport, {
+    inside: false,
+    bind(show, leave, signal) {
+      if (!viewport.matches(".browser-files,.resource-list-scroll,.task-resource-list,.project-worktree-scroll,.git-sections")) return
+      viewport.addEventListener("pointerenter", event => {
+        if (event.pointerType === "touch") return
+        this.inside = true
+        show()
+      }, {signal})
+      viewport.addEventListener("pointerleave", () => {
+        this.inside = false
+        leave()
+      }, {signal})
+    },
+    align(track) {
+      const top = viewport.offsetTop
+      const left = viewport.offsetLeft + viewport.offsetWidth - track.offsetWidth
+      const height = viewport.offsetHeight
+      track.style.top = top + "px"
+      track.style.left = left + "px"
+      track.style.height = height + "px"
+    },
+  })
 }

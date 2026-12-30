@@ -71,7 +71,7 @@
 }
 .chat-reading:not([data-chat-unread]) .chat-unread-hint { display: none; }
 .chat-reading .aui-thread-root { position: relative; }
-.chat-reading .conversation-scrollbar { inset-block-start: var(--chat-header-overlap, 0px); }
+.chat-reading .overlay-scrollbar { inset-block-start: var(--chat-header-overlap, 0px); }
 .chat-reading [data-slot="aui_thread-viewport"] {
   padding-block-start: var(--chat-header-overlap, 0px);
   scroll-padding-block-start: var(--chat-header-overlap, 0px);

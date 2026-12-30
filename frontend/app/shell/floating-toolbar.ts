@@ -2,44 +2,36 @@ import {createResizeFrame} from "@/shared/lib/resize-frame"
 import {fitToolbar, SIDEBAR_LAYOUT, snapToolbar, toolbarTarget, type ToolbarPosition} from "./sidebar-layout"
 
 /** Geometry belongs to the toolbar; the retained list has no independent geometry. */
-export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, saved: ToolbarPosition | null, save: (position: ToolbarPosition) => void, close: () => void, pinned: boolean, canPin: () => boolean, pin: (value: boolean) => void) {
+export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, saved: ToolbarPosition | null, save: (position: ToolbarPosition) => void, close: () => void) {
   const win = toolbar.ownerDocument.defaultView!
-  const viewport = () => ({width:win.innerWidth,height:win.innerHeight})
+  const viewport = () => ({
+    width:win.innerWidth, height:win.innerHeight,
+    top:(parseFloat(win.getComputedStyle(toolbar).getPropertyValue("--panel-header-height")) || 0) + 12,
+  })
   // Older layouts stored the top-left corner within the toolbar's travel range.
   let anchor = saved?.anchor ?? (saved ? snapToolbar(saved, {
     width:win.innerWidth-SIDEBAR_LAYOUT.toolbarWidth, height:win.innerHeight-toolbar.offsetHeight,
-  }) : "middle-left")
+  }) : "top-left")
   let drag: {id:number; x:number; y:number; start:ToolbarPosition; pending:ToolbarPosition} | undefined
   const fit = (p: ToolbarPosition) => {
     const area = viewport()
-    const top = SIDEBAR_LAYOUT.toolbarTop
+    const top = area.top
     const maximum = `${Math.max(0,area.height - top - SIDEBAR_LAYOUT.margin)}px`
     if (toolbar.style.maxHeight !== maximum) toolbar.style.maxHeight = maximum
-    return fitToolbar(p,area,toolbar.offsetHeight)
+    return fitToolbar(p,area,toolbar.offsetHeight,toolbar.offsetWidth)
   }
   const paint = (p: ToolbarPosition) => {
-    toolbar.dataset.edge = anchor.endsWith("right") ? "right" : "left"
+    toolbar.dataset.edge = anchor.split("-").pop()
     toolbar.style.left = `${p.x}px`
     toolbar.style.top = `${p.y}px`
   }
-  const placement = () => fit(toolbarTarget(anchor,viewport(),toolbar.offsetHeight))
-  const update = () => { if (!pinned && !drag) paint(placement()) }
-  const reset = () => {
-    delete toolbar.dataset.edge
-    delete toolbar.dataset.dragging
-    delete toolbar.dataset.pinTarget
-    toolbar.style.removeProperty("left")
-    toolbar.style.removeProperty("top")
-    toolbar.style.removeProperty("max-height")
+  const placement = () => {
+    toolbar.toggleAttribute("data-horizontal",anchor === "top" || anchor === "bottom")
+    return fit(toolbarTarget(anchor,viewport(),toolbar.offsetHeight,toolbar.offsetWidth))
   }
-  // Compare the unclamped leading edge, so grabbing either end of the grip works.
-  // Require extra travel to detach, keeping vertical motion from unpinning.
-  const shouldPin = (x: number) => canPin() && x <= (pinned ? 28 : 4)
+  const update = () => { if (!drag) paint(placement()) }
   const frame = createResizeFrame(win, () => {
     if (!drag) return
-    const target = shouldPin(drag.pending.x)
-    toolbar.toggleAttribute("data-pin-target", target && !pinned)
-    if (pinned && target) { reset(); return }
     toolbar.dataset.dragging = ""
     paint(fit(drag.pending))
   })
@@ -49,22 +41,15 @@ export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, 
     frame.cancel()
     drag = undefined
     if (handle.hasPointerCapture?.(current.id)) handle.releasePointerCapture(current.id)
-    reset()
+    delete toolbar.dataset.dragging
     if (!event || Math.hypot(event.clientX-current.x,event.clientY-current.y) < 4) {
       update()
       return
     }
-    if (shouldPin(current.start.x + event.clientX - current.x)) {
-      if (!pinned) pin(true)
-      return
-    }
     anchor = snapToolbar({x:event.clientX,y:event.clientY},viewport(),anchor)
-    if (pinned) toolbar.dataset.dragging = ""
     const position = placement()
-    if (pinned) reset()
-    else paint(position)
+    paint(position)
     save({...position,anchor})
-    if (pinned) pin(false)
   }
   const down = (event: PointerEvent) => {
     if (event.button !== 0 || drag) return
@@ -95,10 +80,10 @@ export function setupFloatingToolbar(toolbar: HTMLElement, handle: HTMLElement, 
   const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update)
   observer?.observe(toolbar)
   update()
-  if (!pinned && saved && !saved.anchor) save({...placement(),anchor})
+  if (saved && !saved.anchor) save({...placement(),anchor})
   return () => {
     cancel(); observer?.disconnect()
-    reset()
+    delete toolbar.dataset.dragging
     handle.removeEventListener("pointerdown",down)
     handle.removeEventListener("pointermove",move)
     handle.removeEventListener("pointerup",up)

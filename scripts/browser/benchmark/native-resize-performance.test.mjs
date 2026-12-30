@@ -19,6 +19,7 @@ async function exerciseNativeReaders(ids, measure, measureSwitches) {
     }
     throw Error('Timed out waiting for '+check+' on '+location.hash);
   };
+  if (document.body.dataset.sidebarMode === 'floating') (await wait(()=>document.querySelector('.sidebar-float-button'))).click();
   const groupToggle = await wait(()=>nav()?.querySelector('[data-collection="project"] .session-collection-toggle'));
   if (groupToggle.getAttribute('aria-expanded') === 'false') groupToggle.click();
   (await wait(()=>nav()?.querySelector(`[data-conversation-session="${ids[0]}"]`))).click();
@@ -108,7 +109,7 @@ async function exerciseNativeReaders(ids, measure, measureSwitches) {
   const started=performance.now();
   toggle();
   const collapseMs=performance.now()-started;
-  if(document.body.dataset.sidebarMode!=='compact' || retained.some(p=>p.querySelector('[data-chat-resize-held]')))
+  if(document.body.dataset.sidebarMode!=='floating' || retained.some(p=>p.querySelector('[data-chat-resize-held]')))
     throw Error('A single sidebar toggle must not rewrite distant rows');
   await nextFrame();
   results[0].firstFrame=Math.round(performance.now()-started);

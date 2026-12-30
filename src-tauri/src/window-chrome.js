@@ -1,5 +1,5 @@
 // Tauri supplies the platform before either the startup or backend page loads.
-(function initializeWindowChrome(platform) {
+(function initializeWindowChrome(platform, alwaysScrollbars) {
   'use strict';
   const overlay = platform === 'macos' || platform === 'windows';
   // Only the top-level shell owns native controls and the Tauri bridge.
@@ -9,7 +9,7 @@
     // Initial frame injection may precede its page document. Attach to the
     // window so initialization waits for the actual same-origin document.
     if (window !== host && location.href === 'about:blank') {
-      window.addEventListener('DOMContentLoaded', () => initializeWindowChrome(platform), {once:true});
+      window.addEventListener('DOMContentLoaded', () => initializeWindowChrome(platform, alwaysScrollbars), {once:true});
       return;
     }
     if (host.location.origin !== location.origin) return;
@@ -40,6 +40,7 @@
   const markDesktop = () => {
     document.documentElement?.setAttribute('data-workhub-desktop', '');
     document.documentElement?.setAttribute('data-workhub-platform', platform);
+    if (alwaysScrollbars) document.documentElement?.setAttribute('data-always-scrollbars', '');
   };
   if (document.documentElement) markDesktop();
   else {

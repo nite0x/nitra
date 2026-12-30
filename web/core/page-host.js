@@ -61,12 +61,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   const sidebarStorageKey = window.WorkHubLayout.SIDEBAR_STORAGE_KEY;
   let sidebarState;
   try { sidebarState = window.WorkHubLayout.readSidebarLayout(localStorage); }
-  catch { sidebarState = {mode:'docked',dockedWidth:260,toolbarPosition:null}; }
+  catch { sidebarState = {mode:'floating',dockedWidth:sidebar.expandedDefaultWidth,toolbarPosition:null}; }
   let projectRail;
-  let preferredMode = sidebarState.mode, liveListWidth, conversationPopoverOpen = false;
+  let liveListWidth, conversationPopoverOpen = false;
   sharedListWidth?.resize(sidebarState.dockedWidth);
   function saveSidebarState() {
-    sidebarState = {...sidebarState,mode:preferredMode};
     try { localStorage.setItem(sidebarStorageKey, JSON.stringify(sidebarState)); } catch {}
   }
   const navigationScrollTop = () => navigation?.scrollTop ?? 0;
@@ -350,15 +349,13 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   function sidebarMode() {
     if (remote) return 'floating';
     // A live divider gesture controls the rendered mode until commit or cancellation.
-    if (liveListWidth !== undefined) return liveListWidth === sidebar.compactWidth ? 'compact' : 'docked';
-    return window.WorkHubLayout.effectiveSidebarMode(preferredMode,sidebarMaximum());
+    if (liveListWidth !== undefined) return liveListWidth === 0 ? 'floating' : 'docked';
+    return window.WorkHubLayout.effectiveSidebarMode(sidebarState.mode,sidebarMaximum());
   }
   const sidebarExpanded = () => sidebarMode() === 'docked';
-  const compactWidth = sidebar.compactWidth;
-  const compactSidebar = () => sidebarMode() === 'compact';
   const preferredWidth = () => sidebarState.dockedWidth;
   const renderedConversationListWidth = () => liveListWidth ?? Math.max(sidebar.expandedMinWidth, Math.min(preferredWidth(), sidebarMaximum()));
-  const navigationWidth = () => sidebarExpanded() ? renderedConversationListWidth() : compactSidebar() ? compactWidth : 0;
+  const navigationWidth = () => sidebarExpanded() ? renderedConversationListWidth() : 0;
   // Commit the new mode synchronously. Animate from the visible edge so a
   // reversed drag can interrupt the transition without jumping to its end.
   const sidebarMotion = new Set();
@@ -392,31 +389,26 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     // makes WebKit composite both long conversations on every collapse.
     if (delta > 0) {
       sidebarMask.style.width = delta + 'px';
-      enter(sidebarMask, {transform:'scaleX(1)'}, {transform:'scaleX(0)'});
+      const animation = enter(sidebarMask, {transform:'scaleX(1)'}, {transform:'scaleX(0)'});
+      if (animation) movingEdge = {animation, delta};
     }
 
     const toolbar = header.querySelector('.floating-toolbar');
     if (sidebarMode() === 'floating') {
       enter(toolbar, {opacity:0, transform:'scale(.96)'});
     } else {
-      if (sidebarExpanded()) {
-        // Reveal the already sized rows and controls together without reflow.
-        // The second header row extends below its parent.
-        const reveal = right => ({clipPath:`inset(0 ${right}px -100% 0)`});
-        for (const node of [navigation.wrapper, header.querySelector('.window-header-leading'), header.querySelector('.window-sidebar-footer')]) {
-          enter(node, reveal(Math.max(0, -delta)), reveal(0));
-        }
-      } else {
-        enter(toolbar, {opacity:0, transform:'translateX(-6px)'});
+      const reveal = right => ({clipPath:`inset(0 ${right}px -100% 0)`});
+      for (const node of [navigation.wrapper, header.querySelector('.window-header-leading'), header.querySelector('.window-sidebar-footer')]) {
+        enter(node, reveal(Math.max(0, -delta)), reveal(0));
       }
       const animation = enter(navigation.resizeHandle, {transform:`translateX(${delta}px)`});
       if (animation) movingEdge = {animation, delta};
     }
   }
   function setSidebarMode(mode) {
+    if (mode !== 'floating' && mode !== 'docked') return;
     const previous = sidebarMode();
-    if (mode === 'floating' && previous !== 'floating') sidebarState.lastFixed = previous;
-    preferredMode = mode;
+    sidebarState.mode = mode;
     conversationPopoverOpen = false;
     saveSidebarState();
     // A mode switch reflows the same long readers as a divider drag.
@@ -436,7 +428,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     });
   }
   function toggleSidebar() {
-    if (sidebarExpanded()) setSidebarMode('compact');
+    if (sidebarExpanded()) setSidebarMode('floating');
     else if (sidebarMaximum() >= sidebar.expandedMinWidth) setSidebarMode('docked');
   }
   let resizingPane;
@@ -808,11 +800,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     if (controls) window.WorkHubLayout.renderChrome(controls, {
       ready,
       environment: page?.snapshot.environment || 'local',
-      sidebarExpanded: sidebarExpanded(),
-      compactSidebar: compactSidebar(),
+      sidebarMode: sidebarMode(),
       railStyle,
       setSidebarMode,
-      canCompactSidebar: sidebarMaximum() >= compactWidth,
       canDockSidebar: sidebarMaximum() >= sidebar.expandedMinWidth,
       projectRail,
       avoid:sidebarState.avoid !== false,
@@ -1044,7 +1034,8 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       if (toolbar) toolbarObserver?.observe(toolbar);
     }
     const rail = toolbar?.getBoundingClientRect();
-    const right = sidebarState.toolbarPosition?.anchor?.endsWith('right');
+    const right = toolbar?.dataset.edge === 'right';
+    const vertical = rail && !toolbar.hasAttribute('data-horizontal');
     document.body.toggleAttribute('data-avoid-toolbar',avoid);
     document.body.toggleAttribute('data-workspace-native-actions', nativeActions);
     for (const surface of [rightPanelContainer, ...paneChrome.querySelectorAll('.pane-layout-pane')]) {
@@ -1053,16 +1044,14 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
         surface.toggleAttribute('data-workspace-left', Math.abs(box.left - workspaceLeft) < 1);
         surface.toggleAttribute('data-window-actions', nativeActions && !resourcesOpen && box.top < 32 && box.right > innerWidth - 138);
       }
-      surface.toggleAttribute('data-toolbar-edge', compactSidebar() && Math.abs(box.left - workspaceLeft) < 1);
       syncTitleInset(surface, box);
     }
     const mainBox = mainView.getBoundingClientRect();
     // Full-page content clears the rail independently of the window title row.
     const toolbarEdge = sidebar.toolbarWidth + 12 + 8;
-    const pageEdge = avoid && rail ? toolbarEdge : 0;
+    const pageEdge = vertical ? toolbarEdge : 0;
     mainView.style.setProperty('--page-rail-left', Math.max(0, right ? 0 : pageEdge - mainBox.left) + 'px');
     mainView.style.setProperty('--page-rail-right', Math.max(0, right ? mainBox.right - innerWidth + pageEdge : 0) + 'px');
-    mainView.toggleAttribute('data-toolbar-edge', compactSidebar() && Math.abs(mainBox.left - workspaceLeft) < 1);
     syncTitleInset(mainView, mainBox);
     const mainInset = nativeActions && !resourcesOpen && !mainView.hidden && mainBox.top < 32
       ? Math.max(0, Math.min(138, mainBox.right - (innerWidth - 138))) : 0;
@@ -1070,14 +1059,14 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     document.documentElement.style.setProperty('--workspace-native-controls-inset', mainInset + 'px');
     for (const page of panePages.values()) {
       const box = page.element.getBoundingClientRect();
-      page.element.toggleAttribute('data-toolbar-edge', compactSidebar() && Math.abs(box.left - workspaceLeft) < 1);
       syncTitleInset(page.element, box);
       const inset = nativeActions && !resourcesOpen && !page.element.hidden && box.top < 32
         ? Math.max(0, Math.min(138, box.right - (innerWidth - 138))) : 0;
       const root = page.element;
+      root.toggleAttribute('data-toolbar-bottom', toolbar?.dataset.edge === 'bottom' && box.bottom > rail.top && box.left < rail.right && box.right > rail.left);
       // The edge toolbar is outside the split tree. Only inset the reader
       // that it actually overlaps, leaving adjacent panes at full width.
-      if (avoid && !root.hidden && (!rail || (box.top < rail.bottom && box.bottom > rail.top))) {
+      if (vertical && !root.hidden && box.top < rail.bottom && box.bottom > rail.top) {
         const overlap = right ? box.right - (innerWidth - toolbarEdge) : toolbarEdge - box.left;
         root.style.setProperty('--reader-inset', Math.max(0,overlap) + 'px');
         root.dataset.readerToolbar = right ? 'right' : 'left';
@@ -1191,11 +1180,11 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       if (expanded) navigation.wrapper.style.width = width;
       else navigation.wrapper.style.removeProperty('width');
       navigation.resizeHandle.hidden = sidebarMode() === 'floating' || sidebarMaximum() < sidebar.expandedMinWidth;
-      navigation.resizeHandle.setAttribute('aria-valuemin', String(expanded ? sidebar.expandedMinWidth : compactWidth));
+      navigation.resizeHandle.setAttribute('aria-valuemin', String(sidebar.expandedMinWidth));
       navigation.resizeHandle.setAttribute('aria-valuemax', String(Math.max(sidebarMaximum(), navigationWidth())));
       navigation.resizeHandle.setAttribute('aria-expanded', String(expanded));
       navigation.resizeHandle.setAttribute('aria-valuenow', String(navigationWidth()));
-      navigation.resizeHandle.style.left = !expanded ? 'calc(var(--workspace-navigation-width) - var(--half-gap) - var(--layout-resize-hit-size) / 2)' : `calc(${listWidth}px + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2)`;
+      navigation.resizeHandle.style.left = `calc(${listWidth}px + var(--sidebar-edge) + var(--half-gap) - var(--layout-resize-hit-size) / 2)`;
     }
     const navigationSize = navigationWidth() + 'px';
     pages.style.left = remote ? '' : navigationSize;
@@ -1212,7 +1201,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     header.style.removeProperty('--workspace-sidebar-toolbar-width');
     navigation?.wrapper.style.removeProperty('--workspace-shared-list-width');
     navigation?.wrapper.style.removeProperty('--workspace-conversation-list-width');
-    document.body.toggleAttribute('data-compact-sidebar', compactSidebar());
     document.body.dataset.sidebarMode = sidebarMode();
     document.body.style.setProperty('--workspace-navigation-width', navigationSize);
     document.body.style.setProperty('--workspace-sidebar-toolbar-width', expanded ? width : '0px');
@@ -1524,10 +1512,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       && !event.altKey && !event.target?.closest?.('input,textarea,select,[contenteditable],.xterm,.cm-editor,.monaco-editor,[role=textbox],dialog')
       && !document.querySelector('dialog[open],[data-split-resizing],.floating-toolbar[data-dragging]')) {
       event.preventDefault();
-      if (event.shiftKey) {
-        if (sidebarMode() !== 'floating') setSidebarMode('floating');
-        else if (sidebarMaximum() >= compactWidth) setSidebarMode(sidebarState.lastFixed ?? 'compact');
-      } else toggleSidebar();
+      toggleSidebar();
       return;
     }
     const direction = !event.shiftKey && (mac && event.metaKey && !event.ctrlKey && !event.altKey && ['[', ']'].includes(event.key)
@@ -1555,7 +1540,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       cancelPaneDrag();
       return;
     }
-    // A pane popover owns Escape before the host's compact navigator does.
+    // A pane popover owns Escape before the host's floating navigator does.
     if (event.key === 'Escape' && event.target?.closest?.('.chat-workspace-context[open]')) return;
     const hasOpenDialog = !!event.currentTarget?.querySelector?.('dialog[open]');
     const resources = rightPanelStore.getState();
@@ -1765,7 +1750,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       if (runVisible && !readerVisible) setNavigationFocus('runs');
       else if (!runVisible || document.body.dataset.navigationFocus !== 'runs') setNavigationFocus('main');
     }
-    const selected = readerVisible && focusedPage ? listIdentity(focusedPage.snapshot) : '';
+    // Publish the restored selection before the reader finishes mounting. Otherwise
+    // its first paint looks like a new selection and reopens a collapsed group.
+    const selected = conversationsVisible && focusedPage && view.paneRects.has(activePaneId()) ? listIdentity(focusedPage.snapshot) : '';
     const createdConversation = !!selected && focusedPage.createdConversation === selected;
     const allOpenSessions = view.allPanes
       .map(pane => {
@@ -1936,12 +1923,14 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     const wrapper = Panel('sidebar');
     wrapper.className = 'workspace-shared-navigation';
     wrapper.setAttribute('aria-label', uiText("共享导航与对话列表"));
+    wrapper.hidden = !sidebarExpanded();
     wrapper.id = 'workspaceSharedList';
     const listSize = document.createElement('div');
     listSize.className = 'workspace-shared-list-size';
     listSize.setAttribute('aria-hidden', 'true');
     listSize.innerHTML = uiText("<div class=\"workspace-list-placeholder\"><p>正在读取对话…</p></div>");
     const resizeHandle = document.createElement('div');
+    resizeHandle.hidden = wrapper.hidden;
     resizeHandle.className = 'workspace-shared-list-resize';
     resizeHandle.style.setProperty('--layout-resize-hit-size', sidebar.dividerHitWidth + 'px');
     resizeHandle.setAttribute('role', 'separator');
@@ -1950,7 +1939,7 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     resizeHandle.setAttribute('aria-orientation', 'vertical');
     resizeHandle.setAttribute('aria-controls', wrapper.id);
     resizeHandle.setAttribute('aria-keyshortcuts', navigator.platform.startsWith('Mac') ? 'Meta+B' : 'Control+B');
-    resizeHandle.title = uiText("拖动调整宽度，双击展开或收起侧栏");
+    resizeHandle.title = uiText("拖动调整宽度，双击切换为悬浮工具栏");
     wrapper.append(listSize);
     document.body.append(wrapper, resizeHandle);
     navigation = {
@@ -2025,9 +2014,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       },
     });
     navigation.handle = handle || null;
-    const rememberScroll = event => { if (event.target.id === 'sessionBrowserList' && !wrapper.hidden && !wrapper.closest('.rail-popover') && (sidebarExpanded() || wrapper.closest('.sidebar-conversation-popover'))) navigation.scrollTop = event.target.scrollTop; };
+    const rememberScroll = event => { if (event.target.id === 'sessionBrowserList' && !wrapper.hidden && (sidebarExpanded() || wrapper.closest('.sidebar-conversation-popover'))) navigation.scrollTop = event.target.scrollTop; };
     wrapper.addEventListener('scroll',rememberScroll,true);
-    let startedCompact, initialWidth;
+    let initialWidth;
     const saveWidth = width => {
       sidebarState = {...sidebarState,dockedWidth:width};
       if (sharedListWidth) { sharedListWidth.resize(width); sharedListWidth.save(); }
@@ -2035,25 +2024,17 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
     };
     const dispose = window.WorkHubLayout.setupSplitResize({
       handle: resizeHandle, container: document.body, panel: wrapper, axis: 'x',
-      bounds: () => sidebarMode() !== 'floating' && sidebarMaximum() >= sidebar.expandedMinWidth
-        ? {min:compactSidebar() ? compactWidth : sidebar.expandedMinWidth, max:sidebarMaximum()} : null,
+      bounds: () => (liveListWidth !== undefined || sidebarExpanded()) && sidebarMaximum() >= sidebar.expandedMinWidth
+        ? {min:sidebar.expandedMinWidth, max:sidebarMaximum()} : null,
       measure: navigationWidth,
       before: () => {
-        startedCompact = compactSidebar();
         initialWidth = renderedConversationListWidth();
       },
       cancelOnBlur: true,
       beforePointer: () => { resizeHandle.dataset.dragging = ''; startReaderResize(); },
-      pointerSize: raw => window.WorkHubLayout.sidebarDragWidth(raw, sidebarMaximum(), startedCompact ? initialWidth : undefined),
-      keyboardSize: (size,key) => {
-        if (startedCompact) {
-          if (key === 'End') return sidebarMaximum();
-          return key === 'ArrowRight' ? initialWidth : compactWidth;
-        }
-        return Math.max(sidebar.expandedMinWidth, Math.min(sidebarMaximum(), size));
-      },
+      pointerSize: raw => window.WorkHubLayout.sidebarDragWidth(raw, sidebarMaximum()),
       resize: width => {
-        const changedMode = compactSidebar() !== (width === compactWidth);
+        const changedMode = sidebarExpanded() !== (width > 0);
         liveListWidth = width;
         if (changedMode) {
           conversationPopoverOpen = false;
@@ -2063,11 +2044,9 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
       commit: () => {
         const width = liveListWidth;
         if (width === undefined) return;
-        const compact = width === compactWidth;
         liveListWidth = undefined;
-        if (compact !== startedCompact) preferredMode = compact ? 'compact' : 'docked';
-        if (!compact && width !== initialWidth) saveWidth(width);
-        else if (compact !== startedCompact) saveSidebarState();
+        if (!width) setSidebarMode('floating');
+        else if (width !== initialWidth) saveWidth(width);
       },
       after: () => {
         resizeHandle.removeAttribute('data-dragging');
@@ -2535,7 +2514,6 @@ var uiText = (message, ...values) => globalThis.NitraI18n ? globalThis.NitraI18n
   window.addEventListener('storage', event => {
     if (event.key !== null && event.key !== sidebarStorageKey) return;
     sidebarState = window.WorkHubLayout.readSidebarLayout(localStorage);
-    preferredMode = sidebarState.mode;
     sharedListWidth?.resize(sidebarState.dockedWidth);
     conversationPopoverOpen = false;
     renderLayout();

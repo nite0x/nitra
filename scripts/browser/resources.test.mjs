@@ -222,12 +222,29 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retai
   await expect(tabs).toHaveCount(1);
   await expect(editor).toHaveValue('Keep this unsent resource workspace draft');
   assert(await original.evaluate(node=>node.isConnected&&!node.hidden));
-  await resource.getByLabel('查看',{exact:true}).selectOption('all');
-  await resource.getByRole('button',{name:'README.md',exact:true}).click();
+  const explorer = resource.getByRole('complementary',{name:'文件与改动'});
+  await explorer.getByRole('button',{name:'文件',exact:true}).click();
+  const files = explorer.locator('.browser-files');
+  const thumb = explorer.locator('.overlay-scrollbar > div');
+  await expect(files.locator('[data-change-file="README.md"]')).toBeVisible();
+  await files.evaluate(el => {el.firstElementChild.style.minHeight='150%'});
+  await expect.poll(() => files.evaluate(el => el.scrollHeight-el.clientHeight)).toBeGreaterThan(0);
+  await files.hover();
+  await expect(thumb).toHaveCSS('opacity','0.55');
+  await files.evaluate(el => {el.firstElementChild.style.minHeight=''});
+  await expect(thumb).toHaveCSS('opacity','0');
+  await explorer.locator('[data-change-file="README.md"]').click();
   await expect(resource.getByRole('heading',{name:'Resource workspace'})).toBeVisible();
-  await resource.getByLabel('查看',{exact:true}).selectOption('working');
+  await explorer.getByRole('button',{name:/^变更/}).click();
   await resource.locator('[data-change-file="README.md"]').click();
   await expect(resource.locator('diffs-container')).toContainText('Changed fixture content.');
+  const diff = await resource.locator('diffs-container').elementHandle();
+  for (const mode of ['floating','docked']) {
+    await page.locator('.sidebar-float-button').click();
+    await expect(body).toHaveAttribute('data-sidebar-mode',mode);
+    assert(await diff.evaluate(node=>node.isConnected));
+    await expect(editor).toHaveValue('Keep this unsent resource workspace draft');
+  }
   await resource.locator('summary[aria-label="标签页与最近访问"]').click();
   await resource.getByRole('button',{name:'固定标签页',exact:true}).click();
   await resource.locator('summary[aria-label="标签页与最近访问"]').press('Escape');
@@ -280,7 +297,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} resources retai
   await expect(tabs).toHaveCount(2);
   for(const viewport of [{width:1440,height:900},{width:760,height:900}]) {
     await page.setViewportSize(viewport);
-    await resource.getByRole('tab',{name:/README.md/}).click();
+    await resource.getByRole('tab',{name:/Browser fixture/}).click();
     await expect(resource.locator('diffs-container')).toContainText('Changed fixture content.');
     await page.screenshot({path:path.resolve(`bin/resource-${entry}-${viewport.width}.png`)});
     const box=await resource.boundingBox();assert(box.x>=0&&box.width<=viewport.width);
@@ -722,6 +739,12 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} terminal sends
   const terminal = await terminalPane.locator('.xterm').elementHandle();
   let newStreams = 0;
   page.on('websocket', socket => { if (socket.url().includes('/terminal-stream/')) newStreams++; });
+  for (const mode of ['docked','floating']) {
+    await page.locator('.sidebar-float-button').click();
+    await expect(page.locator('body')).toHaveAttribute('data-sidebar-mode',mode);
+    assert(await terminal.evaluate(node=>node.isConnected));
+    assert.equal(newStreams,0,'switching navigation should preserve the PTY connection');
+  }
   await page.evaluate(() => window.NitraTheme.apply({mode:'dark',accent:'violet',backgroundTint:true}));
   await expectRendered('NITRA_OK');
   assert(await terminal.evaluate(node => node.isConnected));

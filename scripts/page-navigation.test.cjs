@@ -22,9 +22,9 @@ function harness(t, hash = '#/projects', {desktop = false, listWidth, runPane, w
   if (runPane) w.localStorage.setItem('nitra.run-pane.v1',JSON.stringify(runPane));
   if (listWidth) w.localStorage.setItem('workhub:conversation-list-width:v1',String(listWidth));
   if (savedLayout) w.localStorage.setItem('workhub:pane-layout:v1:default', savedLayout);
+  w.localStorage.setItem('workhub:sidebar-collapsed:v1','false');
   if (desktop) {
     w.document.documentElement.setAttribute('data-workhub-desktop','');
-    w.localStorage.setItem('workhub:sidebar-collapsed:v1','false');
     w.localStorage.setItem('workhub:sidebar-width:v1','360');
   }
   const layouts = [], splitters = [], chrome = [], rightPanels = [], mainWorkspaces = [];
@@ -444,7 +444,7 @@ test('run center and reader use the collapsed sidebar width in the same layout p
     width:h.w.innerWidth - parseFloat(pages.style.left) - panel.state.width, height:h.w.innerHeight,
   });
   panel.onSetDocked(true);
-  assert.equal(document.body.dataset.sidebarMode,'compact');
+  assert.equal(document.body.dataset.sidebarMode,'floating');
   assert.ok(document.querySelector('[data-pane-type="runs"]'));
   const [reader] = visible(h);
   assert.ok(logicalPercent(reader.style.left) > 0, reader.style.left);
@@ -557,15 +557,15 @@ for (const width of [1800, 760]) test(`sidebar collapse retains navigation, read
   const nav = h.nav(), reader = visible(h)[0];
   const originalWidth = h.w.document.body.style.getPropertyValue('--workspace-conversation-list-width');
   assert.equal(nav.hidden, false);
-  h.chrome.at(-1).props.setSidebarMode('compact');
-  assert.equal(JSON.parse(h.w.localStorage.getItem('workhub:sidebar-layout:v2')).mode,'compact');
-  assert.equal(h.chrome.at(-1).props.sidebarExpanded, false);
+  h.chrome.at(-1).props.setSidebarMode('floating');
+  assert.equal(JSON.parse(h.w.localStorage.getItem('workhub:sidebar-layout:v2')).mode,'floating');
+  assert.equal(h.chrome.at(-1).props.sidebarMode, 'floating');
   assert.equal(nav.hidden, true);
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '68px');
-  assert.equal(h.w.document.querySelector('.workspace-shared-list-resize').hidden, false);
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '0px');
+  assert.equal(h.w.document.querySelector('.workspace-shared-list-resize').hidden, true);
   assert(reader.isConnected && !reader.hidden);
   h.chrome.at(-1).props.setSidebarMode('docked');
-  assert.equal(h.chrome.at(-1).props.sidebarExpanded, true);
+  assert.equal(h.chrome.at(-1).props.sidebarMode, 'docked');
   assert.equal(nav.hidden, false);
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-conversation-list-width'), originalWidth);
   assert.equal(h.nav(), nav);
@@ -584,17 +584,17 @@ test('sidebar reversal preserves the animated edge without stretching the reader
     return animation;
   };
   const initial=parseFloat(stage.style.left);
-  h.chrome.at(-1).props.setSidebarMode('compact');
+  h.chrome.at(-1).props.setSidebarMode('floating');
   const mask=stage.querySelector('.workspace-sidebar-mask');
-  assert.equal(mask.style.width,`${initial-68}px`);
+  assert.equal(mask.style.width,`${initial}px`);
   assert.equal(motions.find(m=>m.node===mask).start.transform,'scaleX(1)');
   assert(!motions.some(m=>m.node===stage));
   h.chrome.at(-1).props.setSidebarMode('docked');
-  assert.equal(motions.filter(m=>m.node===edge).at(-1).start.transform,`translateX(${(68-initial)*0.25}px)`);
+  assert.equal(motions.filter(m=>m.node===edge).at(-1).start.transform,`translateX(${(-initial)*0.25}px)`);
   assert.ok(motions.every(m=>!m.start.width && (m.node===mask || !m.start.transform?.includes('scale'))));
 });
 
-test('sidebar drag saves the starting width before compact and never detaches rightward', t => {
+test('sidebar drag saves the starting width before floating and never detaches rightward', t => {
   const h=harness(t,'#/sessions',{width:1440});
   open(h,conversation('one')); h.settle();
   const list=h.splitters.find(options=>options.handle.className==='workspace-shared-list-resize');
@@ -605,9 +605,9 @@ test('sidebar drag saves the starting width before compact and never detaches ri
   assert.equal(h.w.document.body.dataset.sidebarMode,'docked');
   list.before(); list.beforePointer();
   list.resize(list.pointerSize(149)); list.commit(); list.after();
-  assert.equal(h.w.document.body.dataset.sidebarMode,'compact');
+  assert.equal(h.w.document.body.dataset.sidebarMode,'floating');
   assert.equal(JSON.parse(h.w.localStorage.getItem('workhub:sidebar-layout:v2')).dockedWidth,360);
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'),'68px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'),'0px');
   h.chrome.at(-1).props.setSidebarMode('docked');
   assert.equal(h.w.document.body.style.getPropertyValue('--workspace-conversation-list-width'),'360px');
 });
@@ -635,9 +635,9 @@ test('macOS reserves its native buttons when the sidebar narrows or collapses', 
   h.chrome.at(-1).props.setSidebarMode('docked');
   Object.defineProperty(h.w, 'innerWidth', {value: 450, configurable: true});
   h.w.dispatchEvent(new h.w.Event('resize'));
-  assert.equal(h.w.document.body.dataset.sidebarMode,'compact');
+  assert.equal(h.w.document.body.dataset.sidebarMode,'floating');
   assert.equal(h.nav().hidden,true);
-  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '68px');
+  assert.equal(h.w.document.body.style.getPropertyValue('--workspace-navigation-width'), '0px');
 });
 
 for (const desktop of [false,true]) test(`Bot opens via route and Alt+Shift+Y (desktop=${desktop})`, t => {
@@ -832,7 +832,7 @@ test('a deep-linked conversation starts restoring alongside the shared list', t 
 
 test('a narrow conversation launch restores its reader while the navigator is closed', t => {
   const h = harness(t,'#/sessions',{width:760});
-  h.chrome.at(-1).props.setSidebarMode('compact');
+  h.chrome.at(-1).props.setSidebarMode('floating');
   assert.equal(h.workspace,null);
   assert.equal(h.nav().hidden,true);
   assert.equal(h.pages().length,1);
@@ -1373,7 +1373,7 @@ test('internal moves reject a candidate that squeezes another branch below its m
   assert.equal(h.w.document.querySelectorAll('.pane-layout-divider').length,3);
 });
 
-test('a working-details popover keeps Escape ahead of the compact navigator', t => {
+test('a working-details popover keeps Escape ahead of the floating navigator', t => {
   const h = harness(t, '#/sessions', {width:760});
   h.ready(h.nav());
   const details = h.w.document.createElement('details');

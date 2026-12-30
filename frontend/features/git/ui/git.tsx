@@ -1,3 +1,4 @@
+import {setupPaneScrollbar} from "@/shared/lib/overlay-scrollbar"
 import {uiText} from "@/shared/i18n"
 import {useState, type ReactNode} from "react"
 import {ArrowDownToLine, ArrowUpFromLine, Search} from "lucide-react"
@@ -51,7 +52,7 @@ export function GitView({ overview: v, comparison, operation, path }: { overview
       <a href="#git-branches">{uiText("分支")}</a>
       <a href="#git-merge">{uiText("合并")}</a>
     </nav>}
-    <div className="git-sections">
+    <div ref={setupPaneScrollbar} className="git-sections">
       {show("sync", "push") && <section id="git-sync" className="git-operation-section" aria-label={uiText("同步")}>
         {show("sync") && <Section title={uiText("获取与拉取")} description={uiText("获取更新远端记录；拉取只允许快进")}>
           <div className="git-inline">

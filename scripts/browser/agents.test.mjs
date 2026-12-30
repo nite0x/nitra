@@ -375,7 +375,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' saves an OpenA
   const page = await browser.newPage({locale:'zh-CN',viewport:{width:1280,height:850}});
   if (entry === 'desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
   await page.goto(app.url);
-  await page.locator('.window-sidebar-footer [data-view="settings"]').click();
+  await page.locator('.window-sidebar-settings').click();
   await page.locator('[data-settings-section="settings-keys"]').click();
   await page.locator('.key-editor summary').click();
   const cli = path.resolve(app.repository,'../bin/opencode');

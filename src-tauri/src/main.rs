@@ -352,6 +352,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             app.add_capability(window_capability("startup-window-controls"))?;
             app.set_menu(menu(app.handle(), false)?)?;
             let handle = app.handle().clone();
+            #[cfg(target_os = "macos")]
+            let always_scrollbars = {
+                use objc2_foundation::{ns_string, NSUserDefaults};
+                NSUserDefaults::standardUserDefaults()
+                    .stringForKey(ns_string!("AppleShowScrollBars"))
+                    .is_some_and(|value| value.to_string() == "Always")
+            };
+            #[cfg(not(target_os = "macos"))]
+            let always_scrollbars = false;
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 // Let the shared HTML composer receive file drops in every frame.
                 .disable_drag_drop_handler()
@@ -365,7 +374,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 })
                 .title(app.config().product_name.as_deref().unwrap_or("Nitra")).inner_size(1380.0, 900.0).min_inner_size(900.0, 600.0).center()
-                .initialization_script_for_all_frames(format!("{}({:?});", include_str!("window-chrome.js"), std::env::consts::OS));
+                .initialization_script_for_all_frames(format!("{}({:?}, {always_scrollbars});", include_str!("window-chrome.js"), std::env::consts::OS));
             #[cfg(windows)]
             let builder = builder.decorations(false);
             #[cfg(target_os = "macos")]

@@ -2,6 +2,7 @@ import {renderToStaticMarkup} from "react-dom/server"
 import {Toaster, toast} from "sonner"
 import {createAPIClient} from "@/core/api-client"
 import {uiText} from "@/shared/i18n"
+import {setupPaneScrollbar} from "@/shared/lib/overlay-scrollbar"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {mountSettings} from "../bridge"
 import {
@@ -162,6 +163,7 @@ function mountDirectSettings(container: HTMLElement, initial: DirectSettingsCont
   section.className = "settings-page shadcn-scope"
   section.setAttribute("aria-label", uiText("设置"))
   section.innerHTML = renderToStaticMarkup(<SettingsPage />)
+  const disposeScrollbar = setupPaneScrollbar(section.querySelector(".settings-sections"))
 
   const envDialog = document.createElement("dialog")
   envDialog.id = "environmentDialog"
@@ -470,6 +472,7 @@ function mountDirectSettings(container: HTMLElement, initial: DirectSettingsCont
     dispose() {
       window.removeEventListener("storage", onStorage)
       window.removeEventListener("workhub:sidebar-display", syncSidebarSnapshot)
+      disposeScrollbar?.()
       nav.dispose()
       controller.dispose()
       container.replaceChildren()

@@ -230,7 +230,7 @@ export function ChatSessionMenu({controller, portal, onSearch, onTrack, editorRe
         {layout && <DropdownMenu.Sub>
           <DropdownMenu.SubTrigger className="chat-menu-item"><Columns2 />{uiText("分栏")}<ChevronRight className="ml-auto" /></DropdownMenu.SubTrigger>
           <DropdownMenu.Portal container={portal.current}>
-            <DropdownMenu.SubContent className={`${overlayClass} chat-session-menu`} sideOffset={4} collisionPadding={8}>
+            <DropdownMenu.SubContent collisionBoundary={portal.current?.closest("[data-panel=conversation]") ?? undefined} className={`${overlayClass} chat-session-menu`} sideOffset={4} collisionPadding={8}>
               {([
                 ["split-right", uiText("向右分屏"), layout.canSplitRight],
                 ["split-down", uiText("向下分屏"), layout.canSplitDown],

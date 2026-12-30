@@ -55,9 +55,8 @@ export function createConversationProjectOrdering({list, status, initialOrder, g
     })
   }
 
-  function move(source: string, target: string, after: boolean, restoreFocus = false, rail?: ConversationGroup[]) {
-    const {order, visible: listGroups} = groups()
-    const visible = rail ?? listGroups
+  function move(source: string, target: string, after: boolean, restoreFocus = false) {
+    const {order, visible} = groups()
     const from = visible.findIndex(group => group.key === source)
     const to = visible.findIndex(group => group.key === target)
     if (from < 0 || to < 0 || from === to) return
@@ -88,8 +87,7 @@ export function createConversationProjectOrdering({list, status, initialOrder, g
     if (adjacent) move(key, adjacent.key, down, true)
   })
 
-  type RailDrag = {container: HTMLElement; groups: ConversationGroup[]}
-  let drag: {rail?:RailDrag; pointerId: number; key: string; section: HTMLElement; point: Point; started: boolean; project?: ProjectDragContext} | undefined
+  let drag: {pointerId: number; key: string; section: HTMLElement; point: Point; started: boolean; project?: ProjectDragContext} | undefined
   function notifyProjectDrag(phase: "start" | "move" | "end" | "cancel", point?: Point) {
     if (!drag?.project) return
     window.dispatchEvent(new window.CustomEvent("workhub:project-drag", {detail: {
@@ -113,17 +111,9 @@ export function createConversationProjectOrdering({list, status, initialOrder, g
     if (target) target.section.dataset.projectDrop = target.after ? "after" : "before"
   }
   function dropTarget({clientX, clientY}: Point, source: string): DropTarget | undefined {
-    const container = drag?.rail?.container ?? list
-    const {left, right, top, bottom} = container.getBoundingClientRect()
+    const {left, right, top, bottom} = list.getBoundingClientRect()
     if (clientX < left || clientX >= right || clientY < top || clientY >= bottom) return
     const hit = list.ownerDocument.elementFromPoint?.(clientX, clientY)
-    if (drag?.rail) {
-      const section = hit?.closest<HTMLElement>("[data-rail-key]")
-      const key = section?.dataset.railKey
-      const keys = drag.rail.groups.map(group => group.key)
-      if (!section || !key || key === source || !keys.includes(key) || !container.contains(section)) return
-      return {section,key,after:keys.indexOf(source) < keys.indexOf(key)}
-    }
     if (hit && (!list.contains(hit) || hit.closest(`.session-browser-group:not(${projectSelector})`))) return
     const projects = [...list.querySelectorAll<HTMLElement>(projectSelector)]
     // Each group owns half of the space above and below its midpoint. This
@@ -142,13 +132,12 @@ export function createConversationProjectOrdering({list, status, initialOrder, g
     scrollFrame = 0
     if (!drag?.started) return
     const {clientX, clientY} = drag.point
-    const container = drag?.rail?.container ?? list
-    const {left, right, top, bottom} = container.getBoundingClientRect()
+    const {left, right, top, bottom} = list.getBoundingClientRect()
     if (clientX < left || clientX >= right || clientY < top || clientY >= bottom) return
     const offset = Math.max(0, scrollEdge - (bottom - clientY)) - Math.max(0, scrollEdge - (clientY - top))
-    const previous = container.scrollTop
-    container.scrollTop += Math.round(offset / 3)
-    if (container.scrollTop !== previous) scrollFrame = window.requestAnimationFrame(scrollNearEdge)
+    const previous = list.scrollTop
+    list.scrollTop += Math.round(offset / 3)
+    if (list.scrollTop !== previous) scrollFrame = window.requestAnimationFrame(scrollNearEdge)
   }
   function endDrag(cancelled = true) {
     if (!drag) return
@@ -159,14 +148,13 @@ export function createConversationProjectOrdering({list, status, initialOrder, g
     showDropTarget()
     window.cancelAnimationFrame(scrollFrame)
     scrollFrame = 0
-    const container = current.rail?.container ?? list
-    if (container.hasPointerCapture?.(current.pointerId)) container.releasePointerCapture(current.pointerId)
+    if (list.hasPointerCapture?.(current.pointerId)) list.releasePointerCapture(current.pointerId)
   }
-  function beginDrag(event:PointerEvent, section:HTMLElement, group:ConversationGroup, canCreate:boolean, rail?:RailDrag) {
+  function beginDrag(event:PointerEvent, section:HTMLElement, group:ConversationGroup, canCreate:boolean) {
     if (event.button !== 0 || drag) return
     suppressClick = false
     const project = canCreate && group.projectID && group.projectPath ? {id: group.projectID, cwd: group.projectPath, environment: group.environment || "local", name: group.name} : undefined
-    drag = {pointerId:event.pointerId,key:group.key,section,point:event,started:false,project,rail}
+    drag = {pointerId:event.pointerId,key:group.key,section,point:event,started:false,project}
   }
   list.addEventListener("pointerdown", event => {
     if (!drag) suppressClick = false
@@ -180,10 +168,9 @@ export function createConversationProjectOrdering({list, status, initialOrder, g
     if (!drag.started) {
       if (Math.hypot(event.clientX - drag.point.clientX, event.clientY - drag.point.clientY) < dragThreshold) return
       drag.started = true
-      suppressClick = !drag.rail
+      suppressClick = true
       drag.section.setAttribute("data-project-dragging", "")
-      const container = drag.rail?.container ?? list
-      container.setPointerCapture?.(event.pointerId)
+      list.setPointerCapture?.(event.pointerId)
       notifyProjectDrag("start", event)
     }
     drag.point = event
@@ -196,17 +183,17 @@ export function createConversationProjectOrdering({list, status, initialOrder, g
   })
   window.addEventListener("pointerup", event => {
     if (!drag || event.pointerId !== drag.pointerId) return
-    const {key, started, rail} = drag
+    const {key, started} = drag
     const target = started ? dropTarget(event, key) : undefined
     if (started) notifyProjectDrag(target ? "cancel" : "end", event)
     endDrag(false)
-    if (target) move(key, target.key, target.after, false, rail?.groups)
+    if (target) move(key, target.key, target.after)
   })
   window.addEventListener("pointercancel", event => {
     if (event.pointerId === drag?.pointerId) endDrag()
   })
   window.addEventListener("lostpointercapture", event => {
-    if (event.target === (drag?.rail?.container ?? list) && event.pointerId === drag?.pointerId) endDrag()
+    if (event.target === list && event.pointerId === drag?.pointerId) endDrag()
   })
   window.addEventListener("keydown", event => {
     if (event.key === "Escape") endDrag()
@@ -214,5 +201,5 @@ export function createConversationProjectOrdering({list, status, initialOrder, g
   window.addEventListener("blur", () => endDrag())
   window.addEventListener("pagehide", () => endDrag())
 
-  return { move, beginDrag, get order() { return saved } }
+  return { get order() { return saved } }
 }

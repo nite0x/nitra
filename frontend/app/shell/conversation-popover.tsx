@@ -1,4 +1,4 @@
-import {useNavigationOverlay} from "@/shared/lib/navigation-overlay"
+import {previewSide,previewBusy as nested,previewInUse,useNavigationOverlay} from "@/shared/lib/navigation-overlay"
 import {createRecoverableRoot} from "@/shared/ui/feedback/root"
 import {useCallback, useLayoutEffect, useRef} from "react"
 import {Popover} from "radix-ui"
@@ -7,7 +7,6 @@ import {MessagesSquare, PanelLeftOpen, SquarePen} from "lucide-react"
 import {uiText} from "@/shared/i18n"
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/shared/ui/primitives/tooltip"
 
-const nested = () => document.querySelector('body[data-pane-dragging],dialog[open],[role=menu][data-state=open],[role=listbox][data-state=open],.sidebar-conversation-popover details[open]')
 const noScroll = () => 0
 function RetainedList({list, getScrollTop}: {list: HTMLElement; getScrollTop: () => number}) {
   const slot = useRef<HTMLDivElement>(null)
@@ -63,9 +62,9 @@ function ConversationPopover({filter,dock,create,status,waiting,list, open, chan
   },[open,filter,close,cancel])
   const leave = () => {
     cancel()
-    if (temporary.current) timer.current = window.setTimeout(() => {
-      if (!nested() && !content.current?.matches(":hover") && !trigger.current?.matches(":hover")) close()
-    },250)
+    if (open && temporary.current) timer.current = window.setTimeout(() => {
+      if (!nested() && !content.current?.matches(":hover,:focus-within") && !trigger.current?.matches(":hover,:focus-within")) close()
+    },300)
   }
   return <Popover.Root modal={false} open={open} onOpenChange={next => {
     cancel()
@@ -76,8 +75,8 @@ function ConversationPopover({filter,dock,create,status,waiting,list, open, chan
       onPointerEnter={cancel}
       onPointerMove={event => {
         if (!open && timer.current === undefined && event.pointerType === "mouse" && !event.buttons)
-          timer.current = window.setTimeout(() => { temporary.current = true; change(true) },200)
-      }} onPointerLeave={leave}
+          timer.current = window.setTimeout(() => { timer.current = undefined; if (!previewInUse()) {temporary.current = true; change(true)} },200)
+      }} onPointerLeave={leave} onBlur={leave}
       onClick={event => {
         cancel()
         if (open && temporary.current) {event.preventDefault(); temporary.current = false}
@@ -86,8 +85,8 @@ function ConversationPopover({filter,dock,create,status,waiting,list, open, chan
       {status && <span className="rail-status" data-status={status}>{waiting || null}</span>}
     </Popover.Trigger></TooltipTrigger>
     {!open && <TooltipContent side="right" className="window-header-tooltip">{uiText("对话列表")}</TooltipContent>}</Tooltip>
-    <Popover.Portal><Popover.Content ref={content} className="sidebar-conversation-popover shadcn-scope" data-overlay-owner="sidebar" side="right" align="start" sideOffset={8} collisionPadding={{top:document.documentElement.dataset.workhubPlatform === "macos" ? 44 : 8,right:8,bottom:8,left:8}} aria-label={uiText("对话列表")}
-      onPointerEnter={cancel} onPointerLeave={leave} onPointerDownCapture={() => {cancel(); temporary.current = false}}
+    <Popover.Portal><Popover.Content ref={content} className="sidebar-conversation-popover shadcn-scope" data-overlay-owner="sidebar" side={previewSide(trigger.current)} align="start" sideOffset={16} collisionPadding={8} aria-label={uiText("对话列表")}
+      onPointerEnter={cancel} onPointerLeave={leave} onBlur={leave}
       onOpenAutoFocus={event => { event.preventDefault(); if (!temporary.current) content.current?.focus({preventScroll:true}) }}
       onFocusOutside={event => event.preventDefault()}
       onInteractOutside={event => {

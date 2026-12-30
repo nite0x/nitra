@@ -48,14 +48,6 @@
 #sessionBrowserError { margin: 0 12px 8px; padding: 9px; font-size: 12px; white-space: pre-wrap; color: var(--destructive); background: var(--muted); border-radius: var(--nitra-radius-sm); }
 .session-browser-list-scroll { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
 #sessionBrowserList { overflow-y: auto; overflow-x: hidden; min-width: 0; min-height: 0; flex: 1; padding: 0 7px 12px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; overflow-anchor: none; }
-[data-conversation-scroll-viewport], #sessionBrowserList[data-conversation-scroll-viewport] { scrollbar-width: none; scrollbar-gutter: auto; }
-[data-conversation-scroll-viewport]::-webkit-scrollbar { display: none; }
-.conversation-scrollbar { position: absolute; z-index: 2; inset-block: 0; inset-inline-end: 0; width: 11px; pointer-events: none; }
-.conversation-scrollbar > div { position: absolute; top: 0; width: 100%; opacity: 0; touch-action: none; transition: opacity .15s ease; }
-.conversation-scrollbar > div::after { content: ""; position: absolute; inset: 0 3px; border-radius: var(--nitra-radius-full); background: var(--nitra-muted-ink); }
-.conversation-scrollbar[data-visible] > div { opacity: .55; pointer-events: auto; }
-.conversation-scrollbar[data-visible] > div:is(:hover, :active) { opacity: .85; }
-@media (prefers-reduced-motion: reduce) { .conversation-scrollbar > div { transition: none; } }
 .session-list-spacer { flex-shrink: 0; pointer-events: none; overflow-anchor: none; }
 .session-list-more { margin: 0; padding: 12px 4px 4px; text-align: center; color: var(--muted-foreground); font-size: 11px; }
 .session-browser-items {

@@ -174,8 +174,8 @@ test("rail omits empty projects and retains scoped worktrees and attention in bo
     assert.deepEqual(projects.map(p => p.group.key), grouped
       .filter(row => row.kind === "group")
       .map(row => row.group.key))
-    assert.deepEqual(projects.map(p=>[p.sessions.length,p.focused,p.waiting,!!p.group.failed]),[
-      [9,true,1,false],[1,false,0,true],[1,false,0,false],[1,false,0,false],
+    assert.deepEqual(projects.map(p=>[p.group.total,p.waiting,!!p.group.failed]),[
+      [9,1,false],[1,0,true],[1,0,false],[1,0,false],
     ])
   }
 })

@@ -33,9 +33,7 @@ export type ConversationTreeRow = { key: string; group: ConversationGroup } & (
 type NavigatorDirectory = {cwd: string; key: string; environment: string; environmentName?: string; name: string; projectID?: string; projectName?: string; projectRoot?: boolean; rootBranch?: string}
 export interface RailProject {
   group: ConversationGroup
-  sessions: Session[]
   waiting: number
-  focused: boolean
 }
 interface TreeOptions {
   projects?: RailProject[]
@@ -170,14 +168,14 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
   const revealed = options.reveal && [...groups.values()].find(({sessions}) =>
     sessions.some(session => sessionIdentity(session) === options.reveal))
   for (const { group, sessions } of groups.values()) {
+    group.total = sessions.length
     group.running = sessions.some(session => conversationStatusMatches(session, "running"))
     group.waiting = sessions.some(session => conversationStatusMatches(session, "waiting"))
     group.failed = sessions.some(session => session.chat_status === "failed" || !!session.error)
     group.unread = sessions.some(session => conversationStatusMatches(session, "unread"))
     options.projects?.push({
-      group, sessions,
+      group,
       waiting:sessions.filter(item => conversationStatusMatches(item,"waiting")).length,
-      focused:sessions.some(item => sessionIdentity(item) === options.selected),
     })
     if (options.recent) continue
     if (revealed && revealed.group === group) group.collapsed = false
@@ -195,7 +193,6 @@ export function conversationTree(sessions: Session[], options: TreeOptions): Con
       }
     }
     const visible = showAll ? sessions : sessions.filter(session => preview.has(session))
-    group.total = sessions.length
     group.shown = visible.length
     group.showContext = group.collection === "independent" || new Set(sessions.map(session => conversationPathKey(session.cwd))).size > 1
     rows.push({ key: JSON.stringify(["group", group.key]), kind: "group", group })

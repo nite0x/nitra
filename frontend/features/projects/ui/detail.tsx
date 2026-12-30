@@ -1,3 +1,4 @@
+import {setupPaneScrollbar} from "@/shared/lib/overlay-scrollbar"
 import type {ReactNode} from "react"
 import {ChevronDown, ChevronRight, Folder, ListTodo, Maximize2, MoreHorizontal, Plus, RefreshCw, SquarePen, Trash2} from "lucide-react"
 import {uiText} from "@/shared/i18n"
@@ -124,7 +125,7 @@ export function ProjectDetail({project, tool, view,environment}: {environment?:s
                 <NativeSelect size="sm" defaultValue={sort} data-project-directory-sort aria-label={uiText("排序工作目录")}><NativeSelectOption value="recent">{uiText("最近使用")}</NativeSelectOption><NativeSelectOption value="name">{uiText("名称")}</NativeSelectOption><NativeSelectOption value="changes">{uiText("改动数量")}</NativeSelectOption></NativeSelect>
               </div>
             </div>
-            <div className="project-worktree-scroll">
+            <div ref={setupPaneScrollbar} className="project-worktree-scroll">
               {groups.filter(group => group.entries.length > 0).map(group => <section key={group.label} className="project-worktree-group"><h4>{group.label}<span>{group.entries.length}</span></h4>{group.entries.map(item => <Action key={item.tree.path} action="project-directory-select" id={project.id} data-path={item.tree.path} variant="ghost" className="project-worktree-row justify-start h-auto" aria-pressed={selected === item}>
                 <Folder aria-hidden="true" /><span><strong title={item.name}>{item.name}</strong><small title={item.tree.path}>{directoryBranch(item.tree)}</small></span>{item.tree.error ? <span className="project-worktree-badge" title={item.tree.error}>{uiText("读取失败")}</span> : item.tree.dirty ? <span className="project-worktree-badge">{item.tree.dirty}</span> : null}
               </Action>)}</section>)}

@@ -32,11 +32,12 @@ test('conversation scrollbars appear independently and fade without reserving sp
   await page.addInitScript(() => localStorage.setItem('workhub:conversation-list-mode:v1', 'recent'));
   const nav = page.locator('#workspaceSharedList');
   const list = nav.locator('#sessionBrowserList');
-  const listBar = nav.locator('.conversation-scrollbar');
+  const listBar = nav.locator('.overlay-scrollbar');
   const row = id => nav.locator(`[data-conversation-session="${id}"]`);
   const viewports = '[data-slot="aui_thread-viewport"]';
   const frames = page.locator('.workspace-page:visible');
   await page.goto(app.url);
+  await page.locator('.floating-toolbar .sidebar-float-button').click();
   const running = row(first).locator('.session-browser-item-status');
   await expect(running).toHaveAttribute('data-state', 'running');
   await expect(running).toBeVisible();
@@ -95,7 +96,7 @@ test('conversation scrollbars appear independently and fade without reserving sp
     await expect(thumb).toHaveCSS('opacity', '0');
     assert.deepEqual(await dimensions(), before);
   };
-  const paneBars = [0, 1].map(index => frames.nth(index).locator('.chat-reading .conversation-scrollbar'));
+  const paneBars = [0, 1].map(index => frames.nth(index).locator('.chat-reading .overlay-scrollbar'));
   await checkScroll(list, listBar, 120, paneBars, true);
   for (let index = 0; index < 2; index++) {
     const pane = frames.nth(index);
@@ -131,6 +132,7 @@ test('project groups can be dropped in gaps and keep their order after reload', 
   const group = name => nav.locator(`[data-collection="project"][aria-label="${name}"]`);
   const zeta = group('Zeta').locator('[data-project-reorder]');
   await page.goto(app.url);
+  await page.locator('.floating-toolbar .sidebar-float-button').click();
   await expect(names).toHaveText(['Nitra','Browser fixture','Zeta']);
   await group('Nitra').locator('.session-collection-toggle').click({modifiers:['Alt']});
   // Project headings arrive before their conversation inventories. Measuring
@@ -627,7 +629,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(`${entry} preserves draf
     const sidebarMode = await page.locator('body').getAttribute('data-sidebar-mode');
     if (sidebarMode !== 'docked') {
       await expect(page.locator('.floating-toolbar')).toBeVisible();
-      assert.equal(canvas.x,sidebarMode === 'compact' ? 56 : 0);
+      assert.equal(canvas.x,0);
       await expect(page.locator('#workspacePages')).not.toHaveAttribute('inert','');
     } else {
       const card = await navigator.boundingBox();
@@ -812,6 +814,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' shows the root
   sessions.push({id:'independent-entry',name:'Unbound session',provider:'codex',cwd:'/tmp/independent-entry',updated_at:nowSec-20});
   await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
   await page.goto(app.url);
+  await page.locator('.floating-toolbar .sidebar-float-button').click();
   const nav = page.locator('#workspaceSharedList');
   const list = nav.locator('#sessionBrowserList');
   const project = list.locator('[data-collection="project"]').first();
@@ -927,6 +930,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
     kind:'task', id:String(index), session:app.sessions[0].id, title:'Build', status, started:nowSec,
   }))}));
   await page.goto(app.url);
+  await page.locator('.floating-toolbar .sidebar-float-button').click();
   const nav = page.locator('#workspaceSharedList');
   const list = nav.locator('#sessionBrowserList');
   const project = list.locator('[data-collection="project"]').first();
@@ -1042,7 +1046,7 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
     await page.keyboard.press('Escape');
     await expect(groups).toHaveCount(0);
   };
-  await checkList('compact');
+  await checkList('floating');
   const bar=page.locator('.floating-toolbar');
   const bot=bar.locator('[data-view=assistant]');
   const conversations=bar.locator('.window-conversations-trigger');
@@ -1064,8 +1068,9 @@ for (const entry of ['browser', 'desktop-chrome']) test(entry + ' indents only c
   await moveFirst(conversations,bot);
   await expect.poll(first).toBe('对话列表');
   await page.locator('.sidebar-float-button').click();
+  await page.locator('.sidebar-float-button').click();
   await expect.poll(first).toBe('对话列表');
-  await checkList('floating');
+  await checkList('restored');
   await moveFirst(bot,conversations);
   await page.reload();
   await expect(bot).toBeVisible();
@@ -1108,6 +1113,7 @@ test('sidebar scrolling retains visible rows through batch loading and window sh
     await page.route('**/api/state', route => route.fulfill({json:{...state, projects}}));
     await page.route('**/api/sessions?*', route => route.fulfill({json:{sessions}}));
     await page.goto(app.url);
+    await page.locator('.floating-toolbar .sidebar-float-button').click();
     const nav = page.locator('#workspaceSharedList');
     const list = nav.locator('#sessionBrowserList');
     await expect(list.locator('[data-conversation-session]').first()).toBeVisible();
@@ -1147,7 +1153,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} composer activi
   if (entry==='desktop-chrome') await page.addInitScript({content:(await readFile(new URL('../../src-tauri/src/window-chrome.js',import.meta.url),'utf8'))+'("macos");'});
   await page.goto(app.url);
   const open = async()=> {
-    await page.locator('.window-sidebar-footer [data-view="settings"]').click();
+    await page.locator('.window-sidebar-settings').click();
     await page.locator('[data-settings-section="settings-general"]').click();
   };
   await open();
@@ -1200,7 +1206,7 @@ for (const entry of ['browser','desktop-chrome']) test(`${entry} composer activi
   await expect.poll(()=>canvas.evaluate(el=>el.isConnected && el.height>130)).toBe(true);
   const other = await page.context().newPage();
   await other.goto(app.url);
-  await other.locator('.window-sidebar-footer [data-view="settings"]').click();
+  await other.locator('.window-sidebar-settings').click();
   await other.locator('[data-settings-section="settings-general"]').click();
   const live = other.locator('.settings-activity');
   await live.locator('.activity-options label').nth(1).click();

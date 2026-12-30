@@ -1,4 +1,5 @@
-import {useNavigationOverlay} from "@/shared/lib/navigation-overlay"
+import {setupPaneScrollbar} from "@/shared/lib/overlay-scrollbar"
+import {previewSide,previewBusy,previewInUse,useNavigationOverlay} from "@/shared/lib/navigation-overlay"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react"
 import { Popover } from "radix-ui"
 import { Maximize2 } from "lucide-react"
@@ -9,9 +10,10 @@ import "./popover.css"
 
 export function useRunPreview(visible: boolean) {
   const [shown, setShown] = useState(false)
-  const [side, setSide] = useState<"right"|"left">("right")
+  const [side, setSide] = useState<ReturnType<typeof previewSide>>("right")
   const [decision, setDecision] = useState<{key:string; request?:string}>()
   const timer = useRef<number>(undefined)
+  const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const cancel = useCallback(() => clearTimeout(timer.current), [])
   const close = useCallback(() => {
@@ -28,16 +30,17 @@ export function useRunPreview(visible: boolean) {
     cancel()
     if (!shown) return
     timer.current = window.setTimeout(() => {
-      if (!panel.current?.querySelector('.rc-card-tools [aria-expanded=true], [data-dragging], .rc-card-decision:focus-within')) close()
-    }, 250)
+      if (!previewInUse() && !panel.current?.matches(":hover") && !trigger.current?.matches(":hover,:focus-visible")) close()
+    }, 300)
   }
   const enter = (event: React.PointerEvent<HTMLButtonElement>) => {
     cancel()
     if (visible || shown || event.pointerType === "touch" || event.buttons) return
     const button = event.currentTarget
+    trigger.current = button
     timer.current = window.setTimeout(() => {
-      if (!button.isConnected) return
-      setSide(button.getBoundingClientRect().left > innerWidth / 2 ? "left" : "right")
+      if (!button.isConnected || previewInUse()) return
+      setSide(previewSide(button))
       setShown(true)
     }, 200)
   }
@@ -81,6 +84,7 @@ function PreviewRows({rows, render}: {rows:Run[]; render:(items:Run[])=>ReactEle
   // Keep the mounted order while interacting, even when the feed changes timestamps.
   const order = useRef(new Map<string,number>())
   const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => setupPaneScrollbar(list.current), [])
   const held = list.current?.matches(':hover, :focus-within, :has([aria-expanded=true]), :has([data-dragging])')
   const items = rows.filter(row => phase(row) !== "unknown")
   const rank = (row:Run) => order.current.get(keyOf(row)) ?? order.current.size
@@ -107,11 +111,12 @@ export function RunCenterPopover({preview, anchor, rows, running, launch, error,
   return <Popover.Root open={preview.open} onOpenChange={open => { if (!open) preview.close() }}>
     <Popover.Anchor asChild>{anchor}</Popover.Anchor>
     <Popover.Portal>
-      <Popover.Content ref={preview.panel} side={preview.side} collisionPadding={6}
+      <Popover.Content ref={preview.panel} side={preview.side} collisionPadding={8}
         aria-label={t("运行中心")} className="rc-preview shadcn-scope"
         onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
         onFocusOutside={event => event.preventDefault()}
-        onPointerEnter={preview.cancel} onPointerLeave={preview.leave}>
+        onInteractOutside={event => { if (previewBusy()) event.preventDefault() }}
+        onBlur={preview.leave} onPointerEnter={preview.cancel} onPointerLeave={preview.leave}>
         <div className="rc-preview-body">
           <header><strong>{t("运行中心")}</strong>{t("{0} 个运行中",running)}
             <IconButton size="icon-xs" label={t("打开运行中心")} onClick={launch}><Maximize2 /></IconButton>

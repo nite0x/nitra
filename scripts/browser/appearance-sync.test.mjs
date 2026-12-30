@@ -17,7 +17,7 @@ test('queued appearance saves converge across settings windows, roll back failed
   await second.addInitScript({content:chrome+'("macos");'});
   const open = async page => {
     await page.goto(app.url);
-    await page.locator('.window-sidebar-footer [data-view=settings]').click();
+    await page.locator('.window-sidebar-settings').click();
     await page.locator('[data-settings-section=settings-general]').click();
   };
   const persisted = async () => (await app.request('/api/settings/appearance')).appearance;

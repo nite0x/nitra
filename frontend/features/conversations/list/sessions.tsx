@@ -1,3 +1,4 @@
+import {setupPaneScrollbar} from "@/shared/lib/overlay-scrollbar"
 import {uiText} from "@/shared/i18n"
 import {Files} from "lucide-react"
 import {ModalHeader} from "@/shared/ui/layout/dialog"
@@ -23,7 +24,7 @@ export function SessionHistoryPanel() {
     <Feedback id="sessionHistoryAttention" className="session-history-attention" role="alert" aria-live="polite" tabIndex={0} aria-label={uiText("终端待确认事项")} hidden />
   </header>
   {/* biome-ignore lint/a11y/noNoninteractiveTabindex: This independently scrollable history region needs keyboard scrolling. */}
-  <section id="sessionHistoryScroll" className="session-history-scroll" tabIndex={0} aria-label={uiText("对话历史记录")}><Feedback id="sessionHistoryError" tone="error" hidden /><Button type="button" variant="outline" size="sm" id="loadOlderHistory" className="history-more mx-auto mb-5 flex w-fit" hidden>{uiText("加载更早记录")}</Button><div id="sessionHistoryEntries" /><div id="sessionChatLiveEntries" /></section>
+  <section ref={setupPaneScrollbar} id="sessionHistoryScroll" className="session-history-scroll" tabIndex={0} aria-label={uiText("对话历史记录")}><Feedback id="sessionHistoryError" tone="error" hidden /><Button type="button" variant="outline" size="sm" id="loadOlderHistory" className="history-more mx-auto mb-5 flex w-fit" hidden>{uiText("加载更早记录")}</Button><div id="sessionHistoryEntries" /><div id="sessionChatLiveEntries" /></section>
   <div id="sessionChatApprovals" className="session-chat-approvals" aria-live="polite" />
   <form id="sessionChatForm" className="session-chat-form"><div id="sessionChatStatus" role="status" aria-live="polite" /><p id="sessionHandoffNotice" className="session-description" role="status" hidden /><Button type="button" variant="outline" size="sm" id="handoffSessionChat" hidden>{uiText("切换到侧栏（等本轮结束）")}</Button><Feedback id="sessionChatError" tone="error" hidden />
     <Label htmlFor="sessionChatInput" id="sessionChatLabel" className="text-xs text-muted-foreground">{uiText("继续这个对话")}</Label><Textarea id="sessionChatInput" rows={2} maxLength={32000} placeholder={uiText("补充说明、询问进展，或交代下一步…")} aria-label={uiText("对话消息")} />
